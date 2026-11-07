@@ -32,3 +32,13 @@
 # OS noise
 # ---------------------------------------------------------------------------
 .DS_Store
+
+# ---------------------------------------------------------------------------
+# Secrets and local environment
+# ---------------------------------------------------------------------------
+# Supabase connection details and keys live in Vercel environment variables as
+# the source of truth, pulled locally with `vercel env pull`. Never commit a
+# pulled file: the API's secret key (sb_secret_...) would be in it.
+.env
+.env.*
+!.env.example
