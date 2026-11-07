@@ -63,9 +63,41 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 - **Map**: `$ISSUES/<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
 - **Child ticket**: `$ISSUES/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
 - **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `$ISSUES/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
-- **Claim**: set `Status: claimed` and save before any work.
+- **Frontier**: scan `$ISSUES/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins. **But a `Blocked by:` entry may be a wikilink to another effort's ticket** (see *Cross-effort coordination*), so this folder alone is not sufficient — derive the frontier with the script instead.
+- **Claim**: set `Status: claimed` **plus `Claimed-by:` and `Claimed-at:`** (ISO, e.g. `2026-11-07T16:30:00`) and save before any work. `Status: claimed` alone cannot distinguish two concurrent sessions, and a claim left by a dead session would hold the frontier shut forever; with an owner and a timestamp a stale claim can be spotted and released.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+
+## Cross-effort coordination
+
+The vault holds **one effort per `<Folder>/<effort>/map.md`**, and efforts block
+on each other by wikilink, so no single folder shows the true frontier. A script
+in the vault root derives it live from the ticket files:
+
+```sh
+cd "/Users/brendanbetts/Documents/FM Squad Planner" && ./wayfinder-status.py
+```
+
+It prints the cross-effort frontier, claims with their age, blockers (marking
+cross-effort ones), and warnings — including a resolved ticket missing its
+pointer in `map.md`, a claim with no owner, and a dangling or broken blocker.
+`--write` regenerates `TRACKER.md`, a **generated** Obsidian-browsable view that
+is safe to delete and never edited by hand.
+
+The script holds no state: it is a query, not a store, so it cannot go stale and
+no session has to update it. It lives in the vault rather than in either repo so
+both repos' sessions reach it by one path, which also means it is **not
+version-controlled** — recreate it from
+`FM Squad Planner/Wayfinder — coordination.md` if it is lost.
+
+Full conventions — the claim fields, how to patch `map.md` without clobbering a
+concurrent session, recording a cross-effort resolution on **both** maps, and
+why research subagents need worktree isolation — are in that same vault note.
+
+**Research subagents must use worktree isolation.** An agent that checks out
+`research/<name>` in the main working tree leaves the repo on that branch when
+it finishes, which has already cost this repo its `CLAUDE.md` and
+`docs/agents/` for a spell — and with them the override that points issues at
+the vault rather than `.scratch/`.
 
 ## Access note
 
