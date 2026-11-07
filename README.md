@@ -1,0 +1,1 @@
+# fm-squad-planner-client
