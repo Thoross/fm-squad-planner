@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/* Dark mode.
+   `dark:` follows the OS preference by default, and an explicit
+   `data-theme="light"|"dark"` on <html> overrides it. No JavaScript, so there
+   is no flash of the wrong theme on first paint.
+   The design system ticket defines the tokens; this only wires the variant. */
+@custom-variant dark {
+	@media (prefers-color-scheme: dark) {
+		&:where(:not([data-theme='light']), :not([data-theme='light']) *) {
+			@slot;
+		}
+	}
+	&:where([data-theme='dark'], [data-theme='dark'] *) {
+		@slot;
+	}
+}
+
+/* Keep native UI — form controls, scrollbars, caret — in step with the theme. */
+:root {
+	color-scheme: light dark;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
