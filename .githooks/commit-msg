@@ -1,0 +1,72 @@
+#!/bin/sh
+# Conventional Commits validator. Dependency-free on purpose: this repo has no
+# package.json, and a commit hook that needs `npm install` to work is a hook
+# that silently does nothing on a fresh clone.
+#
+# Enabled per clone with:  git config core.hooksPath .githooks
+# Also enforced on pull requests by .github/workflows/commit-lint.yml, which is
+# the backstop for anyone who skipped that step.
+#
+# Convention: docs/agents/commit-conventions.md
+
+set -eu
+
+msg_file=$1
+# Strip comment lines git adds to the editor template.
+subject=$(grep -v '^#' "$msg_file" | sed '/^[[:space:]]*$/d' | head -1)
+
+[ -z "$subject" ] && { echo "commit-msg: empty commit message." >&2; exit 1; }
+
+# Let git's own machinery through untouched.
+case $subject in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+
+if ! printf '%s' "$subject" | grep -Eq "^($types)(\([a-z0-9][a-z0-9._/-]*\))?!?: .+"; then
+  cat >&2 <<EOF
+commit-msg: subject is not a Conventional Commit.
+
+  got:    $subject
+  want:   <type>[(scope)][!]: <description>
+  types:  $(printf '%s' "$types" | tr '|' ' ')
+
+  e.g.    feat(api): add save upsert endpoint
+          fix: stop RLS check reading the service-role key
+          chore!: drop legacy anon key support
+
+See docs/agents/commit-conventions.md
+EOF
+  exit 1
+fi
+
+# A trailing period reads as prose; the subject is a summary line.
+case $subject in
+  *.) echo "commit-msg: drop the trailing period from the subject." >&2; exit 1 ;;
+esac
+
+if [ "${#subject}" -gt 72 ]; then
+  echo "commit-msg: subject is ${#subject} chars; keep it to 72 or fewer." >&2
+  exit 1
+fi
+
+# Imperative mood, caught cheaply: the common -ed/-ing/3rd-person slips.
+description=$(printf '%s' "$subject" | sed -E "s/^($types)(\([^)]*\))?!?: //")
+first_word=$(printf '%s' "$description" | cut -d' ' -f1)
+case $first_word in
+  *ing|Added|added|Fixed|fixed|Updated|updated|Removed|removed|Adds|adds|Fixes|fixes|Updates|updates)
+    echo "commit-msg: write the description in the imperative — \"add\", not \"$first_word\"." >&2
+    exit 1 ;;
+esac
+
+# If there is a body, it must be separated from the subject by a blank line.
+if [ "$(grep -vc '^#' "$msg_file")" -gt 1 ]; then
+  second=$(grep -v '^#' "$msg_file" | sed -n '2p')
+  if [ -n "$second" ]; then
+    echo "commit-msg: leave a blank line between the subject and the body." >&2
+    exit 1
+  fi
+fi
+
+exit 0

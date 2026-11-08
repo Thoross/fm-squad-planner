@@ -13,3 +13,11 @@ The five canonical triage roles, used verbatim: `needs-triage`, `needs-info`, `r
 ### Domain docs
 
 Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root, both created lazily. See `docs/agents/domain.md`.
+
+### Commit conventions
+
+Commit subjects follow Conventional Commits — `<type>[(scope)][!]: <description>`,
+imperative mood, no trailing period, 72 characters or fewer. Enforced by the
+committed `.githooks/commit-msg` hook (opt in once per clone with `mise run setup`)
+and re-checked on pull requests, including the PR title, since a squash merge
+uses it as the commit message. See `docs/agents/commit-conventions.md`.
