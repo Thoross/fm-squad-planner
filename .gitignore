@@ -23,7 +23,7 @@
 # and the coordination note all live OUTSIDE this repo, in the shared Obsidian
 # vault:
 #
-#     /Users/brendanbetts/Documents/FM Squad Planner/
+#     $FM_VAULT/
 #
 # Git therefore never sees them and they need no ignore rule. That location is
 # deliberate: both repos' sessions reach the tracker by one path, and it is not
