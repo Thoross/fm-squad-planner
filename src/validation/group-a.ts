@@ -1,0 +1,166 @@
+/**
+ * **Group A — one record is enough.**
+ *
+ * The rules you can apply with a single record in front of you: field shapes
+ * and types, the closed vocabularies, stars in half steps, `ceiling >= floor`,
+ * an ability never existing without its scale, a season carrying a label and
+ * two real dates, a wage recording its period, and positions drawn from the
+ * catalogue's slot codes.
+ *
+ * Runs client-side in local mode and server-side on every write. The server
+ * re-validates regardless of what the client checked: there is no fast path
+ * and no trusted caller (client ADR 0001).
+ */
+import { z } from 'zod';
+import { ENTITY_SCHEMAS, type EntityName } from '../entities.js';
+import { isSlotCode, positionGroupOf } from '../catalogue/index.js';
+import {
+	rejection,
+	rejectionsFromZodError,
+	type Rejection,
+	type RejectionContext,
+	type ValidationResult
+} from '../rejection.js';
+
+/** How a record of each entity labels itself in a rejection. */
+const LABEL_FIELD: Partial<Record<EntityName, string>> = {
+	save: 'manager_name',
+	club: 'name',
+	season: 'label',
+	player: 'name',
+	formation: 'name',
+	transfer_plan_target: 'name'
+};
+
+function labelOf(entity: EntityName, record: unknown): string | null {
+	const field = LABEL_FIELD[entity];
+	if (field === undefined || typeof record !== 'object' || record === null) return null;
+	const value = (record as Record<string, unknown>)[field];
+	return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+function idOf(record: unknown): string | null {
+	if (typeof record !== 'object' || record === null) return null;
+	const value = (record as Record<string, unknown>)['id'];
+	return typeof value === 'string' ? value : null;
+}
+
+/**
+ * The catalogue-backed Group A rules, which a Zod schema cannot express
+ * because they consult reference data rather than the record alone.
+ */
+function catalogueRejections(
+	entity: EntityName,
+	record: Record<string, unknown>,
+	context: RejectionContext
+): readonly Rejection[] {
+	const found: Rejection[] = [];
+
+	if (entity === 'player') {
+		const best = record['best_position'];
+		if (typeof best === 'string' && !isSlotCode(best)) {
+			found.push(
+				rejection(context, 'slot_code_unknown', `${best} is not a position the game defines.`, [
+					'best_position'
+				])
+			);
+		}
+	}
+
+	if (entity === 'player_position') {
+		const code = record['slot_code'];
+		if (typeof code === 'string' && !isSlotCode(code)) {
+			found.push(
+				rejection(context, 'slot_code_unknown', `${code} is not a position the game defines.`, [
+					'slot_code'
+				])
+			);
+		}
+	}
+
+	if (entity === 'formation_position') {
+		const code = record['slot_code'];
+		const group = record['position_group'];
+		if (typeof code === 'string' && !isSlotCode(code)) {
+			found.push(
+				rejection(context, 'slot_code_unknown', `${code} is not a position the game defines.`, [
+					'slot_code'
+				])
+			);
+		} else if (typeof code === 'string' && typeof group === 'string') {
+			const actual = positionGroupOf(code);
+			if (actual !== group) {
+				found.push(
+					rejection(
+						context,
+						'role_not_valid_for_position',
+						`${code} belongs to ${actual}, not ${group}.`,
+						['position_group']
+					)
+				);
+			}
+		}
+	}
+
+	return found;
+}
+
+/**
+ * Validate one record of a known entity.
+ *
+ * Returns the parsed record — with the DDL's defaults applied — or the
+ * rejections, one per failing field. Never throws on invalid data.
+ */
+export function validateRecord<E extends EntityName>(
+	entity: E,
+	record: unknown,
+	index: number | null = null
+): ValidationResult<z.infer<(typeof ENTITY_SCHEMAS)[E]>> {
+	const context: RejectionContext = {
+		entity,
+		id: idOf(record),
+		label: labelOf(entity, record),
+		index
+	};
+
+	const parsed = ENTITY_SCHEMAS[entity].safeParse(record);
+	if (!parsed.success) {
+		return { ok: false, rejections: rejectionsFromZodError(parsed.error, context) };
+	}
+
+	const extra = catalogueRejections(entity, parsed.data as Record<string, unknown>, context);
+	if (extra.length > 0) return { ok: false, rejections: extra };
+
+	return {
+		ok: true,
+		value: parsed.data as z.infer<(typeof ENTITY_SCHEMAS)[E]>,
+		rejections: []
+	};
+}
+
+/**
+ * Validate a collection, keeping the valid rows and listing the rejected ones.
+ *
+ * This is the shape import needs: a single transaction that let the database's
+ * `not null` fire would abort and take every valid row with it, which is the
+ * opposite of the decided behaviour (server ADR 0002). Rejection happens here,
+ * **before** the write.
+ */
+export function validateRecords<E extends EntityName>(
+	entity: E,
+	records: readonly unknown[]
+): {
+	readonly accepted: ReadonlyArray<z.infer<(typeof ENTITY_SCHEMAS)[E]>>;
+	readonly rejections: readonly Rejection[];
+} {
+	const accepted: Array<z.infer<(typeof ENTITY_SCHEMAS)[E]>> = [];
+	const rejections: Rejection[] = [];
+
+	records.forEach((record, index) => {
+		const result = validateRecord(entity, record, index);
+		if (result.ok) accepted.push(result.value);
+		else rejections.push(...result.rejections);
+	});
+
+	return { accepted, rejections };
+}

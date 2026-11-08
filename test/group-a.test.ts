@@ -1,0 +1,213 @@
+/**
+ * Group A — one record is enough.
+ *
+ * Each case is a rule client ADR 0001 lists, and most of them mirror a CHECK
+ * constraint. The constraint is the backstop against a bad writer; these
+ * assertions are about *reporting* it before the write, which is what import's
+ * partial-success behaviour depends on.
+ */
+import { describe, expect, it } from 'vitest';
+import { validateRecord, validateRecords } from '../src/validation/index.js';
+import { ids } from './fixtures/save.js';
+
+const soundPlayer = {
+	id: ids.keeper,
+	club_id: ids.club,
+	name: 'A. Keeper',
+	current_ability_stars: 3.5,
+	current_ability_scale: 'first_team',
+	potential_floor: 3,
+	potential_ceiling: 4.5
+};
+
+describe('a sound record passes and comes back with the DDL defaults applied', () => {
+	it('applies the defaults rather than leaving them undefined', () => {
+		const result = validateRecord('player', soundPlayer);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.contract_type).toBe('full_time');
+		expect(result.value.ownership).toBe('owned');
+		expect(result.value.homegrown_status).toBe('none');
+		expect(result.value.availability).toBe('available');
+		expect(result.value.hierarchy).toBe('other');
+		// `null` means no wage, and is distinct from 0.
+		expect(result.value.wage_amount).toBeNull();
+	});
+
+	it('defaults a save to GBP, which labels figures and converts nothing', () => {
+		const result = validateRecord('save', {
+			id: ids.save,
+			manager_name: 'A. Manager',
+			save_type: 'single_club',
+			game_label: 'FM26'
+		});
+		expect(result.ok && result.value.display_currency).toBe('GBP');
+	});
+});
+
+describe('stars carry their scale, in half steps', () => {
+	it('rejects a third of a star', () => {
+		const result = validateRecord('player', { ...soundPlayer, current_ability_stars: 3.2 });
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]?.message).toContain('half steps');
+	});
+
+	it('rejects more than five stars', () => {
+		const result = validateRecord('player', { ...soundPlayer, current_ability_stars: 6 });
+		expect(result.ok).toBe(false);
+	});
+
+	it('refuses an ability with no scale', () => {
+		const { current_ability_scale: _omitted, ...noScale } = soundPlayer;
+		const result = validateRecord('player', noScale);
+		expect(result.ok).toBe(false);
+		expect(result.rejections.some((r) => r.path.includes('current_ability_scale'))).toBe(true);
+	});
+
+	it('refuses a scale the vocabulary does not define', () => {
+		const result = validateRecord('player', { ...soundPlayer, current_ability_scale: 'reserves' });
+		expect(result.ok).toBe(false);
+	});
+});
+
+describe('potential is a range on the first-team scale', () => {
+	it('rejects a ceiling below its floor', () => {
+		const result = validateRecord('player', {
+			...soundPlayer,
+			potential_floor: 4,
+			potential_ceiling: 2
+		});
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]?.path).toEqual(['potential_ceiling']);
+	});
+
+	it('accepts a floor equal to its ceiling', () => {
+		const result = validateRecord('player', {
+			...soundPlayer,
+			potential_floor: 4,
+			potential_ceiling: 4
+		});
+		expect(result.ok).toBe(true);
+	});
+});
+
+describe('co-nullability: an amount always records its period, a range both ends', () => {
+	it('rejects a wage with no period', () => {
+		const result = validateRecord('player', { ...soundPlayer, wage_amount: 2500 });
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]?.path).toEqual(['wage_period']);
+	});
+
+	it('accepts no wage at all, which is not a wage of zero', () => {
+		const result = validateRecord('player', { ...soundPlayer, wage_amount: null });
+		expect(result.ok && result.value.wage_amount).toBeNull();
+	});
+
+	it('rejects half a transfer value range', () => {
+		const result = validateRecord('player', { ...soundPlayer, transfer_value_low: 1_000_000 });
+		expect(result.ok).toBe(false);
+	});
+
+	it('rejects a high below its low', () => {
+		const result = validateRecord('player', {
+			...soundPlayer,
+			transfer_value_low: 2_000_000,
+			transfer_value_high: 1_000_000
+		});
+		expect(result.ok).toBe(false);
+	});
+
+	it('rejects a wage budget with no period', () => {
+		const result = validateRecord('season', {
+			id: ids.season,
+			club_id: ids.club,
+			label: '2026/27',
+			start_date: '2026-07-01',
+			end_date: '2027-06-30',
+			wage_budget: 125000
+		});
+		expect(result.ok).toBe(false);
+	});
+});
+
+describe('a season is a label plus two real dates', () => {
+	const season = {
+		id: ids.season,
+		club_id: ids.club,
+		label: '2026/27',
+		start_date: '2026-07-01',
+		end_date: '2027-06-30'
+	};
+
+	it('rejects a blank label', () => {
+		expect(validateRecord('season', { ...season, label: '   ' }).ok).toBe(false);
+	});
+
+	it('rejects a date that does not exist', () => {
+		expect(validateRecord('season', { ...season, end_date: '2027-02-30' }).ok).toBe(false);
+	});
+
+	it('rejects an end before the start', () => {
+		expect(validateRecord('season', { ...season, end_date: '2026-06-30' }).ok).toBe(false);
+	});
+
+	it('accepts a free-text label, because season naming differs by country', () => {
+		expect(validateRecord('season', { ...season, label: '2027' }).ok).toBe(true);
+	});
+});
+
+describe('positions are drawn from the catalogue', () => {
+	it('rejects a best position the game does not define', () => {
+		const result = validateRecord('player', { ...soundPlayer, best_position: 'SW' });
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]?.rule).toBe('slot_code_unknown');
+	});
+
+	it('rejects a position-set entry that is not a slot code', () => {
+		const result = validateRecord('player_position', {
+			player_id: ids.keeper,
+			slot_code: 'SWEEPER'
+		});
+		expect(result.ok).toBe(false);
+	});
+
+	it('rejects a formation position whose group does not match its slot code', () => {
+		const result = validateRecord('formation_position', {
+			id: ids.position,
+			formation_id: ids.formation,
+			slot_code: 'GK',
+			position_group: 'Striker'
+		});
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]?.message).toContain('Goalkeeper');
+	});
+});
+
+describe('a client-generated UUID is never optional', () => {
+	it('rejects a record with no id, because the server mints none', () => {
+		const { id: _omitted, ...noId } = soundPlayer;
+		expect(validateRecord('player', noId).ok).toBe(false);
+	});
+});
+
+describe('a collection keeps its valid rows and names the rest', () => {
+	it('is a partial success, not an abort', () => {
+		const { accepted, rejections } = validateRecords('player', [
+			soundPlayer,
+			{ ...soundPlayer, id: ids.defender, name: 'B. Broken', current_ability_stars: 3.3 },
+			{ ...soundPlayer, id: ids.otherClub, name: 'C. Fine' }
+		]);
+		expect(accepted).toHaveLength(2);
+		expect(rejections).toHaveLength(1);
+		// The user is told *which player* was dropped.
+		expect(rejections[0]?.label).toBe('B. Broken');
+		expect(rejections[0]?.index).toBe(1);
+	});
+
+	it('reports every bad field of a row, not just the first', () => {
+		const { rejections } = validateRecords('player', [
+			{ ...soundPlayer, current_ability_stars: 9, name: '  ' }
+		]);
+		expect(rejections.length).toBeGreaterThan(1);
+	});
+});

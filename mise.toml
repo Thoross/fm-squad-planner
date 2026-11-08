@@ -1,0 +1,6 @@
+[tools]
+node = "26"
+
+[tasks.setup]
+description = "Point git at the repo's committed hooks (run once per clone)"
+run = "git config core.hooksPath .githooks"

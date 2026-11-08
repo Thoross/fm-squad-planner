@@ -1,0 +1,5 @@
+{
+	"env": {
+		"FM_VAULT": "/absolute/path/to/FM Squad Planner"
+	}
+}

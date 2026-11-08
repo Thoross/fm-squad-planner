@@ -1,0 +1,141 @@
+/**
+ * The catalogue — the game's fixed reference data, shared by every user.
+ *
+ * 24 slot codes mapped to 10 position groups, 50 in-possession roles and 37
+ * out-of-possession roles. Identical in FM26 and FM27, which is why the game
+ * label is only a label. Never user data: it has no owner and it is read-only
+ * to both halves.
+ *
+ * `fm26-roles.json` lives here because both halves need it and it had no
+ * version-controlled home before this package: the server seeds its reference
+ * tables from it, and the client must bundle it because local mode has no
+ * database.
+ *
+ * ## Two traps this accessor exists to encode
+ *
+ * 1. **The JSON's values are single-element arrays, not strings.**
+ *    `slotCodeToPositionGroup.DC` is `['Centre-Back']`, not `'Centre-Back'`.
+ *    Reading it as a string yields `undefined` field-by-field rather than
+ *    failing, so it is unwrapped here, once.
+ * 2. **A role is not identified by its name.** The 50 in-possession entries
+ *    cover only 40 distinct names — `Winger` is a role of both `Wide Midfield`
+ *    and `Winger`, and they are different roles. Identity is
+ *    **(position group, role name)**, which is also the primary key of the
+ *    server's role tables. Every lookup here therefore takes a position group.
+ */
+import rolesJson from './fm26-roles.json' with { type: 'json' };
+
+/** The raw JSON, exactly as it is seeded into the server's reference tables. */
+export const CATALOGUE_SOURCE: {
+	readonly inPossessionRoles: Readonly<Record<string, readonly string[]>>;
+	readonly outOfPossessionRoles: Readonly<Record<string, readonly string[]>>;
+	readonly slotCodeToPositionGroup: Readonly<Record<string, readonly string[]>>;
+} = rolesJson;
+
+/** A position group — one of the 10 the slot codes map onto. */
+export type PositionGroup = string & { readonly __brand?: 'PositionGroup' };
+/** An FM slot code, with side: `GK`, `DCR`, `WBL`, `STCL`. */
+export type SlotCode = string & { readonly __brand?: 'SlotCode' };
+
+/**
+ * A role's identity: the pair, never the name alone.
+ * Mirrors `primary key (position_group, name)` on the server's role tables.
+ */
+export interface RoleRef {
+	readonly positionGroup: PositionGroup;
+	readonly name: string;
+}
+
+function unwrapSingle(value: readonly string[], key: string): string {
+	const [first, ...rest] = value;
+	if (first === undefined || rest.length > 0) {
+		throw new Error(
+			`catalogue: expected exactly one position group for slot code ${key}, got ${value.length}`
+		);
+	}
+	return first;
+}
+
+const slotCodeEntries: ReadonlyArray<readonly [SlotCode, PositionGroup]> = Object.entries(
+	CATALOGUE_SOURCE.slotCodeToPositionGroup
+).map(([code, groups]) => [code, unwrapSingle(groups, code)] as const);
+
+/** Every slot code, in catalogue order (GK first, STCL last). */
+export const SLOT_CODES: readonly SlotCode[] = slotCodeEntries.map(([code]) => code);
+
+/** Every position group, in catalogue order. */
+export const POSITION_GROUPS: readonly PositionGroup[] = Object.keys(
+	CATALOGUE_SOURCE.inPossessionRoles
+);
+
+const slotCodeToGroup = new Map<string, PositionGroup>(slotCodeEntries);
+
+/** The position group a slot code belongs to, or `undefined` if the code is unknown. */
+export function positionGroupOf(slotCode: string): PositionGroup | undefined {
+	return slotCodeToGroup.get(slotCode);
+}
+
+/** Is this a slot code the game defines? */
+export function isSlotCode(value: string): value is SlotCode {
+	return slotCodeToGroup.has(value);
+}
+
+/** Is this a position group the game defines? */
+export function isPositionGroup(value: string): value is PositionGroup {
+	return Object.hasOwn(CATALOGUE_SOURCE.inPossessionRoles, value);
+}
+
+/** The slot codes belonging to a position group, in catalogue order. */
+export function slotCodesOf(positionGroup: string): readonly SlotCode[] {
+	return slotCodeEntries.filter(([, group]) => group === positionGroup).map(([code]) => code);
+}
+
+/**
+ * The in-possession roles valid for a position group, in catalogue order.
+ * Empty for an unknown group — the caller decides whether that is a rejection.
+ */
+export function inPossessionRolesOf(positionGroup: string): readonly string[] {
+	return CATALOGUE_SOURCE.inPossessionRoles[positionGroup] ?? [];
+}
+
+/** The out-of-possession roles valid for a position group, in catalogue order. */
+export function outOfPossessionRolesOf(positionGroup: string): readonly string[] {
+	return CATALOGUE_SOURCE.outOfPossessionRoles[positionGroup] ?? [];
+}
+
+/** Is `name` an in-possession role of `positionGroup`? Identity is the pair. */
+export function isInPossessionRole(positionGroup: string, name: string): boolean {
+	return inPossessionRolesOf(positionGroup).includes(name);
+}
+
+/** Is `name` an out-of-possession role of `positionGroup`? Identity is the pair. */
+export function isOutOfPossessionRole(positionGroup: string, name: string): boolean {
+	return outOfPossessionRolesOf(positionGroup).includes(name);
+}
+
+function refs(table: Readonly<Record<string, readonly string[]>>): readonly RoleRef[] {
+	return Object.entries(table).flatMap(([positionGroup, names]) =>
+		names.map((name) => ({ positionGroup, name }))
+	);
+}
+
+/** All 50 in-possession roles as (position group, name) pairs. */
+export const IN_POSSESSION_ROLES: readonly RoleRef[] = refs(CATALOGUE_SOURCE.inPossessionRoles);
+
+/** All 37 out-of-possession roles as (position group, name) pairs. */
+export const OUT_OF_POSSESSION_ROLES: readonly RoleRef[] = refs(
+	CATALOGUE_SOURCE.outOfPossessionRoles
+);
+
+/**
+ * The counts the catalogue is expected to hold, asserted by
+ * `test/catalogue.test.ts` so a re-scrape that silently drops rows is caught.
+ */
+export const CATALOGUE_COUNTS = {
+	slotCodes: 24,
+	positionGroups: 10,
+	inPossessionRoles: 50,
+	outOfPossessionRoles: 37,
+	/** Distinct in-possession role *names* — fewer than the roles, deliberately. */
+	distinctInPossessionRoleNames: 40
+} as const;

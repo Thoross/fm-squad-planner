@@ -1,0 +1,58 @@
+{
+	"name": "@thoross/fm-squad-planner-shared",
+	"version": "0.1.0",
+	"description": "Shared domain types, closed vocabularies, the FM role catalogue and the Group A/B validators for both halves of FM Squad Planner",
+	"license": "UNLICENSED",
+	"private": false,
+	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Thoross/fm-squad-planner-shared.git"
+	},
+	"publishConfig": {
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./catalogue": {
+			"types": "./dist/catalogue/index.d.ts",
+			"import": "./dist/catalogue/index.js"
+		},
+		"./import-format": {
+			"types": "./dist/import-format/index.d.ts",
+			"import": "./dist/import-format/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": false,
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json && node scripts/copy-catalogue.mjs",
+		"watch": "tsc -p tsconfig.build.json --watch",
+		"check": "tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"lint": "prettier --check .",
+		"format": "prettier --write .",
+		"check:consumer-pins": "node scripts/check-consumer-pins.mjs",
+		"prepare": "git config core.hooksPath .githooks",
+		"prepublishOnly": "npm run build"
+	},
+	"dependencies": {
+		"zod": "^4.1.12"
+	},
+	"devDependencies": {
+		"@types/node": "^26",
+		"prettier": "^3.8.3",
+		"typescript": "^6.0.3",
+		"vitest": "^4.1.8"
+	}
+}

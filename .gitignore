@@ -1,0 +1,23 @@
+node_modules
+dist
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Agent local state. Transient checkouts created by subagents working in
+# isolation; committing one would nest a second copy of the repo inside itself.
+.claude/worktrees/
+
+# Machine-local settings. Shared project settings (.claude/settings.json) are
+# deliberately NOT ignored.
+.claude/settings.local.json
+
+# This repo holds no issues of its own: it records no decisions, so it has no
+# wayfinder effort and no vault issues folder. See CLAUDE.md.
+.scratch/

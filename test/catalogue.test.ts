@@ -1,0 +1,95 @@
+/**
+ * The catalogue's two traps, pinned.
+ *
+ * Both are mistakes the client map already recorded as easy to make, which is
+ * why the accessor exists at all rather than consumers reading the JSON.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+	CATALOGUE_COUNTS,
+	CATALOGUE_SOURCE,
+	IN_POSSESSION_ROLES,
+	OUT_OF_POSSESSION_ROLES,
+	POSITION_GROUPS,
+	SLOT_CODES,
+	inPossessionRolesOf,
+	isInPossessionRole,
+	isOutOfPossessionRole,
+	isPositionGroup,
+	isSlotCode,
+	outOfPossessionRolesOf,
+	positionGroupOf,
+	slotCodesOf
+} from '../src/catalogue/index.js';
+
+describe('the catalogue holds what the glossary says it holds', () => {
+	it('has 24 slot codes over 10 position groups', () => {
+		expect(SLOT_CODES).toHaveLength(CATALOGUE_COUNTS.slotCodes);
+		expect(POSITION_GROUPS).toHaveLength(CATALOGUE_COUNTS.positionGroups);
+	});
+
+	it('has 50 in-possession and 37 out-of-possession roles', () => {
+		expect(IN_POSSESSION_ROLES).toHaveLength(CATALOGUE_COUNTS.inPossessionRoles);
+		expect(OUT_OF_POSSESSION_ROLES).toHaveLength(CATALOGUE_COUNTS.outOfPossessionRoles);
+	});
+
+	it('defines roles for every position group, in both phases', () => {
+		for (const group of POSITION_GROUPS) {
+			expect(inPossessionRolesOf(group).length).toBeGreaterThan(0);
+			expect(outOfPossessionRolesOf(group).length).toBeGreaterThan(0);
+		}
+	});
+
+	it('maps every slot code to a group it knows', () => {
+		for (const code of SLOT_CODES) {
+			const group = positionGroupOf(code);
+			expect(group, code).toBeDefined();
+			expect(isPositionGroup(group as string)).toBe(true);
+		}
+	});
+});
+
+describe('trap 1: the JSON values are single-element arrays, not strings', () => {
+	it('is really an array in the source, so the unwrap is load-bearing', () => {
+		expect(CATALOGUE_SOURCE.slotCodeToPositionGroup['DC']).toEqual(['Centre-Back']);
+	});
+
+	it('is unwrapped to a string by the accessor', () => {
+		expect(positionGroupOf('DC')).toBe('Centre-Back');
+		expect(positionGroupOf('STCL')).toBe('Striker');
+	});
+
+	it('groups the sided codes together', () => {
+		expect(slotCodesOf('Centre-Back')).toEqual(['DC', 'DCR', 'DCL']);
+		expect(slotCodesOf('Goalkeeper')).toEqual(['GK']);
+	});
+});
+
+describe('trap 2: a role is identified by (position group, name), not by name', () => {
+	it('has fewer distinct names than roles', () => {
+		const names = new Set(IN_POSSESSION_ROLES.map((role) => role.name));
+		expect(names.size).toBe(CATALOGUE_COUNTS.distinctInPossessionRoleNames);
+		expect(names.size).toBeLessThan(IN_POSSESSION_ROLES.length);
+	});
+
+	it('treats one name under two groups as two different roles', () => {
+		// `Winger` is a role of both Wide Midfield and Winger, and they differ.
+		expect(isInPossessionRole('Winger', 'Winger')).toBe(true);
+		expect(isInPossessionRole('Wide Midfield', 'Winger')).toBe(true);
+		// …and a name valid elsewhere is not valid everywhere.
+		expect(isInPossessionRole('Goalkeeper', 'Winger')).toBe(false);
+		expect(isInPossessionRole('Striker', 'Deep-Lying Playmaker')).toBe(false);
+	});
+
+	it('keeps the two phases apart', () => {
+		expect(isOutOfPossessionRole('Goalkeeper', 'Sweeper Keeper')).toBe(true);
+		// An out-of-possession role is not an in-possession one.
+		expect(isInPossessionRole('Goalkeeper', 'Sweeper Keeper')).toBe(false);
+	});
+
+	it('knows what is not a slot code', () => {
+		expect(isSlotCode('GK')).toBe(true);
+		expect(isSlotCode('SW')).toBe(false);
+		expect(isSlotCode('')).toBe(false);
+	});
+});
