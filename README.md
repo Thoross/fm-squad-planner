@@ -5,7 +5,7 @@ Football Manager. SvelteKit single-page app; the API is a separate deployment
 in [`fm-squad-planner-server`](https://github.com/Thoross/fm-squad-planner-server).
 
 Issues, specs and the wayfinder maps live outside this repo, in the Obsidian
-vault at `~/Documents/FM Squad Planner`. See `CLAUDE.md`.
+vault at `$FM_VAULT`. See `CLAUDE.md`.
 
 ## Toolchain
 

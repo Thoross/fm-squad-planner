@@ -37,7 +37,7 @@ playwright-report
 .claude/settings.local.json
 
 # Wayfinder maps, tickets and the generated TRACKER.md live in the Obsidian
-# vault at "~/Documents/FM Squad Planner", outside this repo, so they need no
+# vault at "$FM_VAULT", outside this repo, so they need no
 # ignore. .scratch/ is the tracker default this repo overrides — if a session
 # falls back to it anyway, the files are scratch, not history.
 .scratch/

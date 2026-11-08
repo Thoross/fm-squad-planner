@@ -3,12 +3,32 @@
 Issues and specs (you may know a spec as a PRD) for this repo live as markdown files in an **external directory outside this repo**:
 
 ```
-/Users/brendanbetts/Documents/FM Squad Planner/Client Issues/
+$FM_VAULT/Client Issues/
 ```
 
 Referred to below as `$ISSUES`. **The path contains spaces — always quote it in shell commands** (`"$ISSUES/<feature-slug>"`). This directory is **not** inside the working tree and is **not** version-controlled with the code.
 
+**`$FM_VAULT` is a real environment variable and the vault's location is never committed.** No file in this repo may name the vault by an absolute system path: an absolute path hardcodes one machine and one account name into shared files, breaks for any other clone, and makes the vault un-relocatable without a commit in both repos. The vault is outside version control precisely because its location is local configuration, so that is where the path lives.
+
 It is an **Obsidian vault** (`FM Squad Planner`), shared with the server-side issues in `Server Issues/` and the `FM Squad Planner — Design.md` design note. Issue files are therefore also vault notes: prefer Obsidian-friendly markdown, and link to related notes with `[[wikilinks]]` where it helps.
+
+## Where `$FM_VAULT` comes from
+
+Set per clone in `.claude/settings.local.json`, which is gitignored:
+
+```json
+{
+  "env": {
+    "FM_VAULT": "/absolute/path/to/FM Squad Planner"
+  }
+}
+```
+
+`.claude/settings.local.json.example` records that shape. The variable is then set for every tool call in this project, so `"$FM_VAULT/Client Issues"` resolves without anyone retyping a path.
+
+**If `$FM_VAULT` is unset, say so and stop — do not substitute a literal path**, and do not fall back to `.scratch/`. An unset variable is a one-line fix for the author; a hardcoded path is a commit that has to be found and reverted later.
+
+Vault-internal links are unaffected: Obsidian `[[wikilinks]]` use vault-relative paths and were never absolute.
 
 ## This overrides the skills' default location
 
@@ -74,7 +94,7 @@ on each other by wikilink, so no single folder shows the true frontier. A script
 in the vault root derives it live from the ticket files:
 
 ```sh
-cd "/Users/brendanbetts/Documents/FM Squad Planner" && ./wayfinder-status.py
+cd "$FM_VAULT" && ./wayfinder-status.py
 ```
 
 It prints the cross-effort frontier, claims with their age, blockers (marking

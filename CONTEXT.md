@@ -14,7 +14,7 @@ vault (see `docs/agents/issue-tracker.md`), and architectural decisions land in
 The domain vocabulary is **shared with the server** and lives in the vault:
 
 ```
-/Users/brendanbetts/Documents/FM Squad Planner/FM Squad Planner — Glossary.md
+$FM_VAULT/FM Squad Planner — Glossary.md
 ```
 
 Read it before naming a domain concept here, and use its terms verbatim — in
