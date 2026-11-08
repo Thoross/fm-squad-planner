@@ -236,3 +236,12 @@ extend it, and the pointer follows its established pattern.
   read-only-to-any-authenticated-user for the six reference tables.
 - **Nothing was applied.** No `supabase/migrations/`, no DDL run against
   `flgdmhcsvahosifkfopg`. This effort produces decisions.
+
+## Amended by
+
+- **ADR 0006 (conditional writes)** adds `version bigint not null default 1`
+  to every table carrying `updated_at`, and makes the shared trigger fire
+  `before insert or update` and set `version`. `player_positions` and the
+  reference tables are unchanged. The "tombstones now span fifteen tables"
+  consequence above is answered without tombstones: an update with a base
+  version against a missing row is refused as gone.

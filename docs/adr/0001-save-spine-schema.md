@@ -125,3 +125,10 @@ which would break the upsert identity the whole sync model rests on.
   `clubs.active_formation_id` (a stored pointer with a composite FK to
   `formations (id, club_id)`, following the same pattern as active club and
   active season). Neither changes a decision recorded above.
+- **ADR 0006 (conditional writes)** adds `version bigint not null default 1`
+  to all three tables, and replaces the `before update` trigger with
+  `set_row_version()`, fired `before insert or update`, which also sets
+  `version`. It also adds `save_revisions` as a one-to-one child of `saves`.
+  Last-write-wins is now a conditional write against the row's version. The
+  "deletes do not yet propagate" consequence above is answered without
+  tombstones.

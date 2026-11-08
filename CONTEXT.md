@@ -38,6 +38,14 @@ the glossary's.
   what makes a formation edit unable to destroy one.
 - **Catalogue.** Seeded into the database; these tables carry natural keys
   rather than client-generated UUIDs and no `user_id`.
+- **Last write wins.** Implemented as a conditional write against a per-row
+  `version bigint` that the server sets. The client echoes the version it last
+  saw, and a mismatch refuses the whole batch. `updated_at` is display-only.
+  See ADR 0006.
+- **Batch.** One user action against one save, applied atomically, with a
+  client-minted idempotency key recorded in `applied_batches`.
+- **Save revision.** Lives in `save_revisions`, not on `saves`, and is bumped
+  once per committed batch so a device can tell its loaded save is stale.
 
 ## The shared package — wiring still to do
 
