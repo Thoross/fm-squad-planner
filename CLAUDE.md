@@ -12,7 +12,9 @@ The five canonical triage roles, used verbatim: `needs-triage`, `needs-info`, `r
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root, both created lazily. See `docs/agents/domain.md`.
+Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root, both created lazily.
+
+The **glossary is shared with the other repo** and lives in the same Obsidian vault as the issues, at `/Users/brendanbetts/Documents/FM Squad Planner/FM Squad Planner — Glossary.md` — not in `CONTEXT.md`. Use its terms verbatim; edit terms there, and keep only repo-specific notes in `CONTEXT.md`. See `docs/agents/domain.md`.
 
 ## Commits
 
