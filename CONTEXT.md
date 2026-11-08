@@ -39,6 +39,44 @@ the glossary's.
 - **Catalogue.** Seeded into the database; these tables carry natural keys
   rather than client-generated UUIDs and no `user_id`.
 
+## The shared package — wiring still to do
+
+Validation is **not** written here. Groups A and B — field shapes, the closed
+vocabularies, `ceiling >= floor`, the catalogue, the cross-entity invariants —
+live in `@thoross/fm-squad-planner-shared`, a private package published to
+GitHub Packages from `Thoross/fm-squad-planner-shared`. The API applies them on
+**every write**: no fast path and no trusted caller, because client-generated
+UUIDs plus upsert semantics mean a stale or tampered client could otherwise
+persist bad rows permanently under someone's account.
+
+Group C stays here, and only here: ownership of a save against the session, the
+per-user storage cap, uniqueness across a user's saves, rate limits.
+
+The decision is client ADR `docs/adr/0001-shared-seam.md` in
+`fm-squad-planner-client`, from `Client Issues/client-half/issues/02`. An ADR
+cross-reference in this repo is still outstanding.
+
+**This repo has no `package.json` yet, so none of the wiring exists.** Whoever
+scaffolds the API does these four things:
+
+1. A committed `.npmrc` pointing the `@thoross` scope at
+   `https://npm.pkg.github.com`.
+2. **An exact pin** of `@thoross/fm-squad-planner-shared` — no `^`. The two
+   halves install at different times, and a range would let the API apply a
+   different rule set from the client. A CI job in the shared repo checks that
+   both consumers pin the same exact version, and it fails once this repo has a
+   `package.json` that does not.
+3. A `mise run link` / `mise run unlink` task pair, matching the client's, for
+   the sibling checkout under `~/Documents/projects/`.
+4. The read credential — a **classic** PAT with `read:packages` — supplied at
+   **Docker image build time as a BuildKit secret mount**, with Secret Manager
+   as its home (ADR 0004). This is deliberately **not** how the client does it:
+   the client is a Vercel project and takes an environment variable, while the
+   API is a container on Cloud Run. **Never copy an `.npmrc` into an image
+   layer** — that ships the credential to anyone who can pull the image.
+
+Task ticket: `Client Issues/client-half/issues/14-create-shared-package.md`.
+
 ## Cross-cutting rules
 
 These bind every table, not just the spine. The first three are the shared
