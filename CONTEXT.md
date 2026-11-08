@@ -51,3 +51,10 @@ what the storage interface calls it).
   name and appears on hover and focus. Stars come in three even pixel sizes
   only, `12`/`14`/`20`, so a half star splits on a whole pixel. A stored 0
   draws, displays and reads as 0.5; comparisons use the stored value.
+- **Storage interface.** One `SaveStore` contract with two implementations,
+  `storage/local.ts` and `storage/remote.ts`. The selector picks one by where
+  the live save is, and `storage/upload.ts` is the only module that imports
+  both. The local implementation keeps `version` and `revision` and refuses
+  stale writes exactly as the server does. Nothing in the repo may be named
+  `*.server.*` or sit under a `server/` directory
+  (`docs/adr/0002-storage-interface-contract.md`).
