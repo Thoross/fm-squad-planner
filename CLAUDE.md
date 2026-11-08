@@ -13,3 +13,7 @@ The five canonical triage roles, used verbatim: `needs-triage`, `needs-info`, `r
 ### Domain docs
 
 Single-context: one `CONTEXT.md` plus `docs/adr/` at the repo root, both created lazily. See `docs/agents/domain.md`.
+
+## Commits
+
+**Conventional Commits, enforced.** `<type>[(scope)][!]: <description>`, subject imperative and 72 characters or fewer, no trailing period. `.githooks/commit-msg` rejects anything else at commit time — `npm install` enables it via `prepare` — and `.github/workflows/commit-lint.yml` re-checks every commit and the PR title. Get it right first time; do not pass `--no-verify`. Types, scopes and the rules the hook cannot check are in `docs/agents/commit-conventions.md`. The hook is byte-identical to the server repo's: change both or neither.
