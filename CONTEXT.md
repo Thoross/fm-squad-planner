@@ -46,6 +46,9 @@ the glossary's.
   client-minted idempotency key recorded in `applied_batches`.
 - **Save revision.** Lives in `save_revisions`, not on `saves`, and is bumped
   once per committed batch so a device can tell its loaded save is stale.
+- **Canonical row / import.** The server never sees one. There is no import
+  endpoint: the client validates, reviews and merges, and an import arrives as
+  one ordinary batch. See ADR 0008.
 
 ## The shared package — wiring still to do
 
