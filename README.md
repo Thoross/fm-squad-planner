@@ -28,10 +28,32 @@ mise install && npm install
 | `npm run test:unit` | Vitest — a node project and a browser-mode project      |
 | `npm run test:e2e`  | Playwright against the production build                 |
 | `npm test`          | Both of the above                                       |
+| `mise run link`     | Use the sibling `fm-squad-planner-shared` checkout      |
+| `mise run unlink`   | Go back to the published shared package                 |
 
 Vitest runs two projects: `server` (node, `*.test.ts` / `*.spec.ts`) and
 `client` (real Chromium via `vitest-browser-svelte`, `*.svelte.test.ts` /
 `*.svelte.spec.ts`). Playwright matches `**/*.e2e.ts`.
+
+## The shared rules are a package
+
+Validation lives in `@thoross/fm-squad-planner-shared` — Groups A and B, the
+closed vocabularies, the entity types and the FM role catalogue — because the
+API applies the same rules and a copy per repo would drift. See
+`docs/adr/0001-shared-seam.md`.
+
+It is **private, on GitHub Packages**, and **pinned exactly** (no `^`): the two
+deployments install at different times, and a range would let the two halves
+apply different rule sets. Installing it needs a classic PAT with
+`read:packages` in your own `~/.npmrc`; a build takes the same token through
+whatever secret mechanism its host provides. The client's host is not decided
+yet, so `docs/adr/0001-shared-seam.md` states that requirement rather than
+naming a platform.
+
+`mise run link` swaps in a sibling checkout for local iteration — run
+`npm run watch` there, since the package ships compiled output — and
+**`mise run unlink` before testing a deploy**, because a link is invisible and
+is never committed.
 
 ## Shapes worth knowing
 

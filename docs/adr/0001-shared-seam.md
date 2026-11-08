@@ -88,8 +88,8 @@ CI hash check.
   single-element arrays and that a role's identity is (position group, role).
 - **`npm link` via `mise run link` / `mise run unlink`**, with
   `optimizeDeps.exclude` in the client's Vite config and `tsc --watch` in the
-  package. Never committed, so CI, Vercel and the container build always
-  install the published artifact.
+  package. Never committed, so CI and both deploy builds always install the
+  published artifact.
 - **Exact pins, `0.x`, minor bump per change, published from CI on a tag** with
   Actions' native `GITHUB_TOKEN`.
 - **A CI check that both consumers pin the same exact version.**
@@ -122,11 +122,21 @@ committed `.npmrc` scoping `@thoross` to `npm.pkg.github.com`.
 **The two consumers install that PAT differently.** Server ADRs 0003 and 0004,
 landed concurrently with this decision on branch `docs/neon-and-cloud-run`, move
 the database to Neon with Managed Better Auth and ship the API as a **container
-on Cloud Run** rather than a Vercel project. The client's build therefore takes
-the PAT as a Vercel environment variable; the API's takes it at **Docker image
-build time** as a BuildKit secret mount, with Secret Manager as its home. An
-`.npmrc` copied into an image layer would publish the credential to anyone able
-to pull the image, so that is ruled out explicitly.
+on Cloud Run** rather than a Vercel project. The API's build therefore takes the
+PAT at **Docker image build time** as a BuildKit secret mount, with Secret
+Manager as its home. An `.npmrc` copied into an image layer would publish the
+credential to anyone able to pull the image, so that is ruled out explicitly.
+
+**The client's half of that was overstated here.** This section originally read
+"the client's build takes the PAT as a Vercel environment variable", which
+presumed Vercel — and Vercel is itself downstream of whether the client stays a
+static SPA, which is still open (`$FM_VAULT`, Client Issues, *Static SPA or
+server-rendered: does account management force a server?*). A static SPA belongs
+on CDN hosting; a server-rendered client belongs in a container beside the API,
+and would then take the PAT exactly as the API does. What this ADR requires is
+only that **the build obtain the token without committing it and without baking
+it into a pullable image layer**. Which host supplies it is that ticket's to
+settle, not this one's.
 
 **The drift guard did not disappear, it moved.** A package relocates drift from
 two copies of the code to two versions of the dependency. Exact pins plus the
@@ -161,8 +171,8 @@ item on whether the note is amended or forked.
   Rejected by the author in favour of a real published artifact.
 - **Public npm.** Removes all registry auth, and nothing in the package is
   secret. Rejected: the author chose to keep it private.
-- **Git submodule or subtree.** Worst local ergonomics; private submodules on
-  Vercel are genuinely fiddly.
+- **Git submodule or subtree.** Worst local ergonomics; private submodules are
+  genuinely fiddly on hosted build platforms.
 - **Duplication pinned by contract tests.** Weakest against drift — behaviour
   diverges anywhere the fixtures do not reach, which is the failure mode the
   note exists to prevent.

@@ -5,6 +5,13 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	optimizeDeps: {
+		// A symlinked dependency otherwise gets pre-bundled and edits stop
+		// appearing — the failure that makes people abandon `npm link`. Excluded
+		// unconditionally: it costs nothing when the package is installed
+		// normally, and `mise run link` would not work without it.
+		exclude: ['@thoross/fm-squad-planner-shared']
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

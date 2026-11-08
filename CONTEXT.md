@@ -23,6 +23,20 @@ edit that note — not a copy in this repo — so both halves move together.
 
 This file holds only what is specific to the client half.
 
+## The shared package
+
+The terms this glossary defines are **code** in
+`@thoross/fm-squad-planner-shared`, not types declared here: the closed
+vocabularies, the entity shapes, the catalogue accessor, the Group A and
+Group B validators and the per-row rejection shape. The client imports them;
+it does not restate them, and a second spelling of a vocabulary value in this
+repo is a bug.
+
+Group C — ownership, the per-user storage cap, uniqueness across saves, rate
+limits — is **not** in the package and never reaches the client: it is the
+API's authorisation layer. Local mode is still fully validated, which is the
+point of the split (`docs/adr/0001-shared-seam.md`).
+
 ## Client-side notes on shared terms
 
 Where the glossary's terms land in this codebase. The definitions themselves
