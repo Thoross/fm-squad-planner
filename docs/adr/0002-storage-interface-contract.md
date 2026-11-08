@@ -95,6 +95,10 @@ copy still never increments `version`: there the server is the authority.
 The application reacts to categories, never to "IndexedDB failed" or
 "HTTP 503".
 
+> **Amended by ADR 0003 (2026-11-08):** a fourth kind, `outdated`, covers a
+> client too old for the data — a stored `schema_version` newer than the code,
+> or an API that no longer supports the client. See ADR 0003 section 4.
+
 `BatchResult` carries the **expected** outcomes:
 
 | Result | Carries |
