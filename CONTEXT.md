@@ -43,3 +43,11 @@ Where the glossary's terms land in this codebase. The definitions themselves
 are the glossary's. Empty for now — add an entry when a decision here gives a
 shared term a client-specific shape (which store owns it, how it is rendered,
 what the storage interface calls it).
+
+- **Current ability / Potential ability — rendering.** Drawn exactly as FM
+  draws them: gold, grey and hollow, with no chip, texture or extra glyph
+  (client ticket 03, variant A). The non-colour channel is **text**: every
+  rating has a short form (`3.5 Y`, `4 FT`, `2–4.5`) that is its accessible
+  name and appears on hover and focus. Stars come in three even pixel sizes
+  only, `12`/`14`/`20`, so a half star splits on a whole pixel. A stored 0
+  draws, displays and reads as 0.5; comparisons use the stored value.
