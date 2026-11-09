@@ -32,6 +32,9 @@ the glossary's.
   constraint.
 - **Active club / season / formation.** The stored pointers are kept inside
   their own parent by composite foreign keys.
+- **Active save.** Not a column on `saves`: one row per user in `active_saves`,
+  so switching saves moves no save's `version`. The switch is unconditional.
+  See ADR 0009.
 - **Snapshot.** Stored as a single JSONB blob row per save rather than
   duplicated rows across every table.
 - **Player.** No foreign key reaches a player from the formation side, which is
