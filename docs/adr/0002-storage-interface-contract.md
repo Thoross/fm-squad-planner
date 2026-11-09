@@ -207,6 +207,12 @@ and the optimistic queue keeps the UI from waiting on local writes too.
 
 ### 8. Snapshots
 
+> **Amended by ADR 0004 (2026-11-08):** `restoreSnapshot` is removed. A
+> snapshot is a small record the caller writes (`Batch.snapshot`), not
+> pre-batch state the implementation captures, and an undo is an ordinary
+> `applyBatch` built above the interface with `consume_snapshot: true`.
+> `getSnapshot` returns the full `Snapshot`. The text below is the original.
+
 What a snapshot contains and how it is stored are client ticket 07's to decide.
 The contract:
 
