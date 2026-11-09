@@ -58,3 +58,27 @@ what the storage interface calls it).
   stale writes exactly as the server does. Nothing in the repo may be named
   `*.server.*` or sit under a `server/` directory
   (`docs/adr/0002-storage-interface-contract.md`).
+- **Save — the active save.** One module singleton, `activeSave`, holds the
+  loaded save in its `$state` field `current`. The exported instance never
+  changes; loading another save reassigns the field. The shell loads the save
+  once, and routes have no `load` functions for save data
+  (`docs/adr/0009-routing-app-shell-active-save.md`).
+- **Active club / active season.** Always `$derived` from the stored pointers,
+  never copied. Switching club is an ordinary batch that writes the pointer.
+  Only Advance Season and its undo move the season pointer (ADR 0009).
+
+## Client-only terms
+
+- **Shell state.** One of `booting`, `blocked`, `checking`, `empty`, `ready`,
+  `outdated`. `empty` means no save is loaded and redirects to `/new`;
+  `checking` means the signed-in hint is set and the session is being checked
+  (ADR 0009).
+- **Screen route / account route / public route.** The three kinds of route.
+  Screen routes need `ready`, account routes need a session, and public routes
+  (`/new`, sign-in, sign-up, the email-outcome pages) always render. All guards
+  shape the UX only.
+- **Season picker.** A screen-local choice of which season's budget, limits or
+  transfer plan to view. It isn't in the URL, isn't stored, and isn't the
+  active season. A past season picked in it is always marked as past.
+- **Signed-in hint.** A `localStorage` flag, never a token, that tells boot to
+  try account mode (ADR 0008).
