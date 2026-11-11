@@ -47,6 +47,7 @@ Plain JSON over HTTP:
 | `applyBatch` | `POST /v1/saves/{id}/batches` | `Batch` → `BatchResult` |
 | `getSnapshot` | `GET /v1/saves/{id}/snapshot` | → `Snapshot`, or `null` |
 | `checkCapacity` | `POST /v1/capacity-check` | `{bytes}` → `204` or `507` |
+| — (ADR 0011) | `GET /v1/wake` | → `204`; unauthenticated, wakes Cloud Run and Neon |
 
 - **The revision check is HTTP's own.** The save's `revision` is its `ETag`, so
   the check the client makes on every tab focus is a body-less `HEAD`.
@@ -207,6 +208,8 @@ on Tuesday must not delete a week of work done since on another device.
 ### 7. The request path
 
 In order, each step answering before the next runs:
+
+(`/v1/wake` runs step 1 then its handler, skipping the rest; ADR 0011.)
 
 1. CORS, per the session model's policy.
 2. **The `FMSP-Wire` check**, before auth, so an outdated client is told

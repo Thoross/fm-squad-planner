@@ -87,6 +87,8 @@ only the API, which is unaffected either way.
   scale-to-zero. Both are sub-second in the normal case, but the sign-in path is
   the one the design note already flagged as latency-sensitive, and this has not
   been measured.
+  *Resolved by ADR 0011*: accepted at $0, mitigated by a `GET /v1/wake` the
+  client fires early, revisited when anyone other than the author relies on it.
 - **GCP has no hard spend cap**; budgets are alerts, not limits. A billing budget
   with alerts is a prerequisite of using the account at all, not an optimisation.
 - **The cost figures here are partly from secondary sources.**
