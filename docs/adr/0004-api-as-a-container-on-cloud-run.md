@@ -29,6 +29,10 @@ app's needs. The API talks to Neon over a pooled connection string; with Neon in
 `aws-us-west-2` and Cloud Run in `us-west1`, both in Oregon, the cross-cloud hop
 is single-digit milliseconds and the payloads are small JSON.
 
+*Amended by ADR 0013*: the API's public hostnames are Cloudflare Worker proxies
+in front of Cloud Run. The `run.app` URL is an upstream that only the Worker is
+meant to call, and the API rejects requests that lack the Worker's origin secret.
+
 ### Secret Manager replaces the Vercel env-var story
 
 Ticket 01 made Vercel environment variables the source of truth, pulled locally

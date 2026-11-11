@@ -1,6 +1,6 @@
 # ADR 0005 — One dedicated domain: client on the apex, API on a subdomain
 
-Status: Proposed
+Status: Accepted (*via ADR 0013*, 2026-11-11)
 Date: 2026-11-08
 Deciders: author + session (`session_01MHzWAjkyKrL6SYxVBfBLGu`)
 Ticket: `Server Issues/server-half/issues/15-domain-layout.md`
@@ -102,6 +102,9 @@ enforces that allowlist.
   serve `api.<domain>` at $0 (ticket 28). If it cannot, the API stays on
   `run.app`, which is cross-site, and the topology falls back to bearer tokens
   despite the domain.
+  *Resolved by ADR 0013*: a Cloudflare Worker serves `api.<domain>` and
+  `api.staging.<domain>` from Cloud Run at $0, so the option is open and the
+  `__Host-` rule stands.
 - **A second Resend domain may not be free.** The author's account already
   spends its domain on another project (ticket 29). The sender decision stands
   either way; only its price is open.
