@@ -137,6 +137,11 @@ Account users reach the same form through "New save".
 
 ### 8. Shell states and the boot order
 
+> **Amended by ADR 0010 (2026-11-10):** after step 2 renders, a
+> `pending-upload` record matching a valid session resumes the upload. Sign-out
+> lands on a declined user's live local save rather than `empty`. The text below
+> is the original.
+
 The shell has six states: `booting → blocked | checking | empty | ready |
 outdated`.
 
@@ -196,6 +201,9 @@ replaces the local save, the other tab's next write gets `gone` and reloads.
 `BroadcastChannel`.** ADR 0003 leaves room to add one inside `local.ts` later.
 
 ### 12. The shell header
+
+> **Amended by ADR 0010 (2026-11-10):** a signed-in user whose live save is
+> local has sign-out and **Upload** in the menu, in place of sign up and sign in.
 
 Every screen route has a header with:
 

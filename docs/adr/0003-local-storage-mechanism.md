@@ -166,6 +166,11 @@ is the real backstop, and this is how it is surfaced.
 
 ### 9. `deleteSave` removes everything the save owns
 
+> **Amended by ADR 0010 (2026-11-10):** `meta` also holds
+> `upload-declined:<user_id>` and `pending-upload`, and this transaction also
+> clears `pending-upload` when it names the deleted save. The text below is the
+> original.
+
 `local.deleteSave(id)` deletes, **in one transaction**, the document, its
 snapshot, its migration backup, and the active-save entry in `meta`. A leftover
 backup would be an orphaned full copy of a plan the user believes has moved to

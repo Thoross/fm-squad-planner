@@ -154,6 +154,10 @@ unenforceable locally and becomes enforceable at upload, so the API must expose
 the limit rather than only enforcing it on write, and the check must happen
 before the account is created or the save is moved.
 
+> **Narrowed by ADR 0010 (2026-11-10):** the check must happen before the save
+> is moved. "Before the account is created" guarded the automatic upload; under
+> a prompt, a refusal leaves the local save live, and the cap is per user.
+
 **Work this implies** is tracked as
 `Client Issues/client-half/issues/14-create-shared-package.md`.
 
