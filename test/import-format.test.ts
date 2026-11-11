@@ -1,0 +1,251 @@
+/**
+ * The canonical import format's promises (server ADR 0008), pinned.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
+import {
+	CONTRACT_TYPES,
+	CURRENT_ABILITY_SCALES,
+	HIERARCHIES,
+	HOMEGROWN_STATUSES,
+	OWNERSHIPS,
+	WAGE_PERIODS
+} from '../src/vocabularies.js';
+import {
+	CANONICAL_FIELDS,
+	EXAMPLE_ROWS,
+	FIELD_GUIDE,
+	IMPORT_FORMAT_DECIDED,
+	canonicalRowSchema,
+	fromCsv,
+	fromJson,
+	normaliseName,
+	renderFormatDocument,
+	toCsv,
+	toJson,
+	validateCanonicalRow,
+	validateCanonicalRows,
+	type CanonicalRow,
+	type DecodeResult
+} from '../src/import-format/index.js';
+
+const fixture = (name: string) =>
+	readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8');
+
+function decoded(result: DecodeResult): readonly unknown[] {
+	if (!result.ok) throw new Error(JSON.stringify(result.errors));
+	return result.rows;
+}
+
+function valid(rows: readonly unknown[]): CanonicalRow[] {
+	const { accepted, rejected } = validateCanonicalRows(rows);
+	expect(rejected).toEqual([]);
+	return accepted.map((item) => item.row);
+}
+
+describe('CSV and JSON are one format (§4)', () => {
+	it('decodes one squad, written in both forms, to identical rows', () => {
+		const fromBoth = [
+			valid(decoded(fromCsv(fixture('import-squad.csv')))),
+			valid(decoded(fromJson(fixture('import-squad.json'))))
+		];
+		expect(fromBoth[0]).toHaveLength(3);
+		expect(fromBoth[0]).toEqual(fromBoth[1]);
+	});
+
+	it('round-trips any valid row through both forms', () => {
+		const star = fc.integer({ min: 0, max: 10 }).map((n) => n / 2);
+		const money = fc.integer({ min: 0, max: 10_000_000_00 }).map((n) => n / 100);
+		const text = fc
+			.string({ minLength: 1, maxLength: 20 })
+			.filter((s) => s.trim() === s && s !== '');
+		const date = fc
+			.date({ min: new Date('2000-01-01'), max: new Date('2099-12-31'), noInvalidDate: true })
+			.map((d) => d.toISOString().slice(0, 10));
+		const pick = <T>(values: readonly T[]) => fc.constantFrom(...values);
+
+		const row = fc
+			.record(
+				{
+					name: text,
+					positions: fc.uniqueArray(pick(SLOT_CODES), { minLength: 1, maxLength: 4 }),
+					current_ability_stars: star,
+					current_ability_scale: pick(CURRENT_ABILITY_SCALES),
+					floor: star,
+					rise: star,
+					best_position: pick(SLOT_CODES),
+					best_role: text,
+					age: fc.integer({ min: 14, max: 50 }),
+					nationality: pick(NATIONS.map((n) => n.code)),
+					playing_time: text,
+					contract_expiry: date,
+					contract_type: pick(CONTRACT_TYPES),
+					ownership: pick(OWNERSHIPS),
+					homegrown_status: pick(HOMEGROWN_STATUSES),
+					transfer: fc.tuple(money, money),
+					wage: fc.tuple(money, pick(WAGE_PERIODS)),
+					hierarchy: pick(HIERARCHIES)
+				},
+				{
+					requiredKeys: [
+						'name',
+						'positions',
+						'current_ability_stars',
+						'current_ability_scale',
+						'floor',
+						'rise'
+					]
+				}
+			)
+			.map(({ floor, rise, transfer, wage, ...rest }) => {
+				const out: Record<string, unknown> = {
+					...rest,
+					potential_floor: floor,
+					potential_ceiling: Math.min(5, floor + rise)
+				};
+				if (transfer !== undefined) {
+					out['transfer_value_low'] = Math.min(...transfer);
+					out['transfer_value_high'] = Math.max(...transfer);
+				}
+				if (wage !== undefined) {
+					out['wage_amount'] = wage[0];
+					out['wage_period'] = wage[1];
+				}
+				return out as CanonicalRow;
+			});
+
+		fc.assert(
+			fc.property(fc.array(row, { minLength: 1, maxLength: 5 }), (rows) => {
+				expect(valid(rows)).toEqual(rows);
+				expect(valid(decoded(fromCsv(toCsv(rows))))).toEqual(rows);
+				expect(valid(decoded(fromJson(toJson(rows))))).toEqual(rows);
+			}),
+			{ numRuns: 300 }
+		);
+	});
+});
+
+describe('the decoders fail only when the file cannot be read as rows', () => {
+	it('rejects an unknown CSV column, so a typo is never ignored', () => {
+		const result = fromCsv('name,wage_ammount\nA,1\n');
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.errors[0]?.message).toContain('wage_ammount');
+	});
+
+	it('rejects a CSV row with the wrong number of cells, naming its line', () => {
+		const result = fromCsv('name,age\nA,20\nB\n');
+		expect(result).toMatchObject({ ok: false, errors: [{ line: 3 }] });
+	});
+
+	it('rejects JSON that is not a bare array', () => {
+		expect(fromJson('{"players": []}').ok).toBe(false);
+		expect(fromJson('[').ok).toBe(false);
+	});
+
+	it('leaves FM display text for validation to reject against its row', () => {
+		const rows = decoded(
+			fromCsv(
+				'name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,wage_amount,wage_period\nA,MC,3,first_team,3,3,£1.2M,per_week\n'
+			)
+		);
+		const result = validateCanonicalRow(rows[0], 0);
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]).toMatchObject({
+			entity: 'player',
+			label: 'A',
+			index: 0,
+			path: ['wage_amount']
+		});
+	});
+});
+
+describe('validation (§3, §7, §8)', () => {
+	const base = {
+		name: 'A',
+		positions: ['MC'],
+		current_ability_stars: 3,
+		current_ability_scale: 'first_team',
+		potential_floor: 3,
+		potential_ceiling: 4
+	};
+
+	it('rejects a row missing CA or PA, never defaulting it', () => {
+		const { current_ability_stars: _, ...noCa } = base;
+		expect(validateCanonicalRow(noCa, 0).ok).toBe(false);
+	});
+
+	it('treats null, blank and absent as "not supplied", never as the default', () => {
+		const result = validateCanonicalRow(
+			{ ...base, age: null, best_role: '  ', hierarchy: null },
+			0
+		);
+		expect(result.ok && result.value).toEqual(base);
+	});
+
+	it('rejects fields a canonical row does not carry', () => {
+		for (const field of ['id', 'club_id', 'version', 'notes', 'availability']) {
+			expect(validateCanonicalRow({ ...base, [field]: 'x' }, 0).ok).toBe(false);
+		}
+	});
+
+	it('checks positions, best position and nationality against the catalogue', () => {
+		const rules = (row: object) => validateCanonicalRow(row, 0).rejections.map((r) => r.rule);
+		expect(rules({ ...base, positions: ['SW'] })).toEqual(['slot_code_unknown']);
+		expect(rules({ ...base, positions: ['MC', 'MC'] })).toEqual(['duplicate']);
+		expect(rules({ ...base, positions: [] })).toEqual(['shape']);
+		expect(rules({ ...base, nationality: 'GB' })).toEqual(['nation_unknown']);
+		expect(rules({ ...base, best_position: 'D (C)' })).toEqual(['slot_code_unknown']);
+	});
+
+	it('needs a transfer value and a wage whole, or not at all', () => {
+		expect(validateCanonicalRow({ ...base, transfer_value_low: 5 }, 0).ok).toBe(false);
+		expect(validateCanonicalRow({ ...base, wage_amount: 5 }, 0).ok).toBe(false);
+		expect(validateCanonicalRow({ ...base, wage_amount: 5, wage_period: 'per_week' }, 0).ok).toBe(
+			true
+		);
+	});
+
+	it('keeps the valid rows when others are rejected', () => {
+		const { accepted, rejected } = validateCanonicalRows([base, { name: 'B' }, base]);
+		expect(accepted.map((a) => a.index)).toEqual([0, 2]);
+		expect(rejected.map((r) => r.index)).toEqual([1]);
+		expect(rejected[0]?.rejections[0]?.label).toBe('B');
+	});
+});
+
+describe('the matching key (§6)', () => {
+	it('folds case, accents and whitespace', () => {
+		expect(normaliseName('  José   GÓMEZ ')).toBe('jose gomez');
+		expect(normaliseName('Martin Ødegaard')).toBe(normaliseName('martin odegaard'));
+		expect(normaliseName('Jakub Błaszczykowski')).toBe('jakub blaszczykowski');
+	});
+
+	it('does not fold one name into a different one', () => {
+		expect(normaliseName('Jon Smith')).not.toBe(normaliseName('John Smith'));
+	});
+});
+
+describe('the format document', () => {
+	it("documents exactly the schema's fields", () => {
+		expect(Object.keys(FIELD_GUIDE).sort()).toEqual([...CANONICAL_FIELDS].sort());
+		expect(Object.keys(canonicalRowSchema.shape).sort()).toEqual([...CANONICAL_FIELDS].sort());
+	});
+
+	it('shows examples that are valid rows', () => {
+		expect(valid(EXAMPLE_ROWS)).toEqual(EXAMPLE_ROWS);
+	});
+
+	it('is committed as docs/import-format.md, up to date', () => {
+		const path = fileURLToPath(new URL('../docs/import-format.md', import.meta.url));
+		const rendered = renderFormatDocument();
+		if (process.env['UPDATE_FORMAT_DOC'] === '1') writeFileSync(path, rendered);
+		expect(readFileSync(path, 'utf8')).toBe(rendered);
+	});
+
+	it('says the subpath is decided', () => {
+		expect(IMPORT_FORMAT_DECIDED).toBe(true);
+	});
+});

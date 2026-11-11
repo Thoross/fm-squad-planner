@@ -1,0 +1,406 @@
+# The canonical import format
+
+This file is generated from `@thoross/fm-squad-planner-shared`'s
+`./import-format`. Do not edit it by hand.
+
+A squad import is **one file of players**, in CSV or JSON. Both forms hold the
+same rows: one row is one player, and its fields are the player's own.
+
+## Rules
+
+- **Values are normalised, not FM's display text**: slot codes rather than
+  `D (RC)`, plain numbers rather than `£1.2M`, dates as `YYYY-MM-DD`, and
+  the vocabulary values below rather than FM's badges.
+- **Money is the amount FM shows**, as a plain number. Nothing is converted.
+  A value FM does not show (`Not for Sale`, `-`) is left empty.
+- **Leave a field empty when FM does not show it.** Empty means "not supplied":
+  a new player gets the default, an existing player keeps what is stored.
+- **Unknown fields are an error.** Use exactly the field names below.
+- The badges `Lst`, `Wnt`, `Rst`, `Ctr` and `U19` have no field and are left out.
+- There is no `id`, no club and no season: an import targets the active club.
+- **Ability imported from screenshots cannot be trusted.** Every import is
+  reviewed before anything is saved.
+
+## Fields
+
+| Field | Required | FM column | Value |
+|---|---|---|---|
+| `name` | yes | Player | The name as FM shows it. |
+| `positions` | yes | Position | Slot codes, at least one. FM's `D (RC), WB (R)` is `DCR`, `DCL`, `WBR`. |
+| `current_ability_stars` | yes | Ability | Stars, 0–5 in half steps (`3.5`). |
+| `current_ability_scale` | yes | Ability (star colour) | `first_team` for gold stars, `youth` for grey. |
+| `potential_floor` | yes | Potential | The lower end of the potential range, in stars. |
+| `potential_ceiling` | yes | Potential | The upper end, in stars; never below the floor. One star figure goes in both. |
+| `best_position` | no | Best Pos | One slot code. |
+| `best_role` | no | Best Role | FM's abbreviation exactly as shown (`NGK`, `CHF`). |
+| `age` | no | Age | Whole years, 14–50. |
+| `nationality` | no | Nation | A nation code from the table below — never `GB`. |
+| `playing_time` | no | Playing Time | FM's label as shown (`Star Player`). |
+| `contract_expiry` | no | Expires | `YYYY-MM-DD`. |
+| `contract_type` | no | inferred | From `Ama`, the youth badge and an absent wage. Defaults to `full_time` on a new player. |
+| `ownership` | no | Inf (`Loa`) | `on_loan` for a player loaned in. Defaults to `owned`. |
+| `homegrown_status` | no | Home-Grown Status | Defaults to `none`. |
+| `transfer_value_low` | no | Transfer Value | A plain number in the amount FM shows. A single figure goes in both ends. |
+| `transfer_value_high` | no | Transfer Value | The upper end; never below the low. |
+| `wage_amount` | no | Wage | A plain number in the amount FM shows. Empty when there is no wage. |
+| `wage_period` | no | Wage | Required whenever a wage is given. |
+| `hierarchy` | no | Hierarchy | Defaults to `other`. |
+
+## Vocabularies
+
+- `current_ability_scale`: `first_team`, `youth`
+- `contract_type`: `youth`, `amateur`, `part_time`, `full_time`
+- `ownership`: `owned`, `on_loan`, `loaned_out`
+- `homegrown_status`: `trained_at_club`, `trained_in_country`, `none`
+- `wage_period`: `per_week`, `per_annum`
+- `hierarchy`: `team_leader`, `highly_influential`, `influential`, `other`
+
+## CSV
+
+- RFC 4180, UTF-8, with a **header row of field names** in any order.
+- An empty cell is "not supplied"; an optional column may be left out entirely.
+- `positions` is the only list, written in one cell separated by `;`: `DCR;DCL;WBR`.
+- Numbers are plain: `1200000`, `3.5` — no separators, symbols or units.
+
+```csv
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy
+Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,2028-06-30,,,90000000,110000000,240000,per_week,team_leader
+Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,youth,trained_at_club,,,,,
+```
+
+## JSON
+
+A bare array of player objects. `positions` is an array; an absent key or
+`null` is "not supplied".
+
+```json
+[
+  {
+    "name": "Martin Ødegaard",
+    "positions": [
+      "AMC",
+      "MC"
+    ],
+    "current_ability_stars": 4.5,
+    "current_ability_scale": "first_team",
+    "potential_floor": 4.5,
+    "potential_ceiling": 5,
+    "best_position": "AMC",
+    "best_role": "AP",
+    "age": 27,
+    "nationality": "NO",
+    "contract_expiry": "2028-06-30",
+    "transfer_value_low": 90000000,
+    "transfer_value_high": 110000000,
+    "wage_amount": 240000,
+    "wage_period": "per_week",
+    "hierarchy": "team_leader"
+  },
+  {
+    "name": "Ethan Nwaneri",
+    "positions": [
+      "AMR",
+      "AMC"
+    ],
+    "current_ability_stars": 2,
+    "current_ability_scale": "youth",
+    "potential_floor": 3.5,
+    "potential_ceiling": 4.5,
+    "age": 18,
+    "nationality": "GB-ENG",
+    "contract_type": "youth",
+    "homegrown_status": "trained_at_club"
+  }
+]
+```
+
+## Slot codes
+
+| Slot code | Position group |
+|---|---|
+| `GK` | Goalkeeper |
+| `DC` | Centre-Back |
+| `DCR` | Centre-Back |
+| `DCL` | Centre-Back |
+| `DR` | Full-Back |
+| `DL` | Full-Back |
+| `WBR` | Wing-Back |
+| `WBL` | Wing-Back |
+| `DMC` | Defensive Midfield |
+| `DMCR` | Defensive Midfield |
+| `DMCL` | Defensive Midfield |
+| `MC` | Central Midfield |
+| `MCR` | Central Midfield |
+| `MCL` | Central Midfield |
+| `MR` | Wide Midfield |
+| `ML` | Wide Midfield |
+| `AMC` | Attacking Midfield |
+| `AMCR` | Attacking Midfield |
+| `AMCL` | Attacking Midfield |
+| `AMR` | Winger |
+| `AML` | Winger |
+| `STC` | Striker |
+| `STCR` | Striker |
+| `STCL` | Striker |
+
+## Nation codes
+
+ISO 3166-1 alpha-2, plus Kosovo as `XK` and FM's four home nations as
+`GB-ENG`, `GB-SCT`, `GB-WLS` and `GB-NIR`. There is **no `GB`**. FM's
+own three-letter codes (`ENG`, `BRA`) are not accepted.
+
+| Code | Nation | Also known as |
+|---|---|---|
+| `AF` | Afghanistan |  |
+| `AX` | Åland Islands |  |
+| `AL` | Albania |  |
+| `DZ` | Algeria |  |
+| `AS` | American Samoa |  |
+| `AD` | Andorra |  |
+| `AO` | Angola |  |
+| `AI` | Anguilla |  |
+| `AQ` | Antarctica |  |
+| `AG` | Antigua & Barbuda |  |
+| `AR` | Argentina |  |
+| `AM` | Armenia |  |
+| `AW` | Aruba |  |
+| `AU` | Australia |  |
+| `AT` | Austria |  |
+| `AZ` | Azerbaijan |  |
+| `BS` | Bahamas |  |
+| `BH` | Bahrain |  |
+| `BD` | Bangladesh |  |
+| `BB` | Barbados |  |
+| `BY` | Belarus |  |
+| `BE` | Belgium |  |
+| `BZ` | Belize |  |
+| `BJ` | Benin |  |
+| `BM` | Bermuda |  |
+| `BT` | Bhutan |  |
+| `BO` | Bolivia |  |
+| `BA` | Bosnia & Herzegovina | Bosnia |
+| `BW` | Botswana |  |
+| `BV` | Bouvet Island |  |
+| `BR` | Brazil |  |
+| `IO` | British Indian Ocean Territory |  |
+| `VG` | British Virgin Islands |  |
+| `BN` | Brunei |  |
+| `BG` | Bulgaria |  |
+| `BF` | Burkina Faso |  |
+| `BI` | Burundi |  |
+| `KH` | Cambodia |  |
+| `CM` | Cameroon |  |
+| `CA` | Canada |  |
+| `CV` | Cape Verde |  |
+| `BQ` | Caribbean Netherlands |  |
+| `KY` | Cayman Islands |  |
+| `CF` | Central African Republic |  |
+| `TD` | Chad |  |
+| `CL` | Chile |  |
+| `CN` | China | China PR |
+| `CX` | Christmas Island |  |
+| `CC` | Cocos (Keeling) Islands |  |
+| `CO` | Colombia |  |
+| `KM` | Comoros |  |
+| `CG` | Congo | Congo - Brazzaville |
+| `CK` | Cook Islands |  |
+| `CR` | Costa Rica |  |
+| `CI` | Côte d’Ivoire | Ivory Coast |
+| `HR` | Croatia |  |
+| `CU` | Cuba |  |
+| `CW` | Curaçao |  |
+| `CY` | Cyprus |  |
+| `CZ` | Czechia | Czech Republic |
+| `DK` | Denmark |  |
+| `DJ` | Djibouti |  |
+| `DM` | Dominica |  |
+| `DO` | Dominican Republic |  |
+| `CD` | DR Congo | Congo DR, Zaire, Congo - Kinshasa |
+| `EC` | Ecuador |  |
+| `EG` | Egypt |  |
+| `SV` | El Salvador |  |
+| `GB-ENG` | England |  |
+| `GQ` | Equatorial Guinea |  |
+| `ER` | Eritrea |  |
+| `EE` | Estonia |  |
+| `SZ` | Eswatini | Swaziland |
+| `ET` | Ethiopia |  |
+| `FK` | Falkland Islands |  |
+| `FO` | Faroe Islands |  |
+| `FJ` | Fiji |  |
+| `FI` | Finland |  |
+| `FR` | France |  |
+| `GF` | French Guiana |  |
+| `PF` | French Polynesia |  |
+| `TF` | French Southern Territories |  |
+| `GA` | Gabon |  |
+| `GM` | Gambia |  |
+| `GE` | Georgia |  |
+| `DE` | Germany |  |
+| `GH` | Ghana |  |
+| `GI` | Gibraltar |  |
+| `GR` | Greece |  |
+| `GL` | Greenland |  |
+| `GD` | Grenada |  |
+| `GP` | Guadeloupe |  |
+| `GU` | Guam |  |
+| `GT` | Guatemala |  |
+| `GG` | Guernsey |  |
+| `GN` | Guinea |  |
+| `GW` | Guinea-Bissau |  |
+| `GY` | Guyana |  |
+| `HT` | Haiti |  |
+| `HM` | Heard & McDonald Islands |  |
+| `HN` | Honduras |  |
+| `HK` | Hong Kong |  |
+| `HU` | Hungary |  |
+| `IS` | Iceland |  |
+| `IN` | India |  |
+| `ID` | Indonesia |  |
+| `IR` | Iran |  |
+| `IQ` | Iraq |  |
+| `IE` | Ireland | Republic of Ireland |
+| `IM` | Isle of Man |  |
+| `IL` | Israel |  |
+| `IT` | Italy |  |
+| `JM` | Jamaica |  |
+| `JP` | Japan |  |
+| `JE` | Jersey |  |
+| `JO` | Jordan |  |
+| `KZ` | Kazakhstan |  |
+| `KE` | Kenya |  |
+| `KI` | Kiribati |  |
+| `XK` | Kosovo |  |
+| `KW` | Kuwait |  |
+| `KG` | Kyrgyzstan |  |
+| `LA` | Laos |  |
+| `LV` | Latvia |  |
+| `LB` | Lebanon |  |
+| `LS` | Lesotho |  |
+| `LR` | Liberia |  |
+| `LY` | Libya |  |
+| `LI` | Liechtenstein |  |
+| `LT` | Lithuania |  |
+| `LU` | Luxembourg |  |
+| `MO` | Macau |  |
+| `MG` | Madagascar |  |
+| `MW` | Malawi |  |
+| `MY` | Malaysia |  |
+| `MV` | Maldives |  |
+| `ML` | Mali |  |
+| `MT` | Malta |  |
+| `MH` | Marshall Islands |  |
+| `MQ` | Martinique |  |
+| `MR` | Mauritania |  |
+| `MU` | Mauritius |  |
+| `YT` | Mayotte |  |
+| `MX` | Mexico |  |
+| `FM` | Micronesia |  |
+| `MD` | Moldova |  |
+| `MC` | Monaco |  |
+| `MN` | Mongolia |  |
+| `ME` | Montenegro |  |
+| `MS` | Montserrat |  |
+| `MA` | Morocco |  |
+| `MZ` | Mozambique |  |
+| `MM` | Myanmar | Burma |
+| `NA` | Namibia |  |
+| `NR` | Nauru |  |
+| `NP` | Nepal |  |
+| `NL` | Netherlands | Holland |
+| `NC` | New Caledonia |  |
+| `NZ` | New Zealand |  |
+| `NI` | Nicaragua |  |
+| `NE` | Niger |  |
+| `NG` | Nigeria |  |
+| `NU` | Niue |  |
+| `NF` | Norfolk Island |  |
+| `KP` | North Korea | Korea DPR |
+| `MK` | North Macedonia | Macedonia, FYR Macedonia |
+| `GB-NIR` | Northern Ireland |  |
+| `MP` | Northern Mariana Islands |  |
+| `NO` | Norway |  |
+| `OM` | Oman |  |
+| `PK` | Pakistan |  |
+| `PW` | Palau |  |
+| `PS` | Palestine | Palestinian Territories |
+| `PA` | Panama |  |
+| `PG` | Papua New Guinea |  |
+| `PY` | Paraguay |  |
+| `PE` | Peru |  |
+| `PH` | Philippines |  |
+| `PN` | Pitcairn Islands |  |
+| `PL` | Poland |  |
+| `PT` | Portugal |  |
+| `PR` | Puerto Rico |  |
+| `QA` | Qatar |  |
+| `RE` | Réunion |  |
+| `RO` | Romania |  |
+| `RU` | Russia |  |
+| `RW` | Rwanda |  |
+| `WS` | Samoa |  |
+| `SM` | San Marino |  |
+| `ST` | São Tomé & Príncipe |  |
+| `SA` | Saudi Arabia |  |
+| `GB-SCT` | Scotland |  |
+| `SN` | Senegal |  |
+| `RS` | Serbia |  |
+| `SC` | Seychelles |  |
+| `SL` | Sierra Leone |  |
+| `SG` | Singapore |  |
+| `SX` | Sint Maarten |  |
+| `SK` | Slovakia |  |
+| `SI` | Slovenia |  |
+| `SB` | Solomon Islands |  |
+| `SO` | Somalia |  |
+| `ZA` | South Africa |  |
+| `GS` | South Georgia & South Sandwich Islands |  |
+| `KR` | South Korea | Korea Republic |
+| `SS` | South Sudan |  |
+| `ES` | Spain |  |
+| `LK` | Sri Lanka |  |
+| `BL` | St. Barthélemy |  |
+| `SH` | St. Helena |  |
+| `KN` | St. Kitts & Nevis |  |
+| `LC` | St. Lucia |  |
+| `MF` | St. Martin |  |
+| `PM` | St. Pierre & Miquelon |  |
+| `VC` | St. Vincent & Grenadines |  |
+| `SD` | Sudan |  |
+| `SR` | Suriname |  |
+| `SJ` | Svalbard & Jan Mayen |  |
+| `SE` | Sweden |  |
+| `CH` | Switzerland |  |
+| `SY` | Syria |  |
+| `TW` | Taiwan | Chinese Taipei |
+| `TJ` | Tajikistan |  |
+| `TZ` | Tanzania |  |
+| `TH` | Thailand |  |
+| `TL` | Timor-Leste | East Timor |
+| `TG` | Togo |  |
+| `TK` | Tokelau |  |
+| `TO` | Tonga |  |
+| `TT` | Trinidad & Tobago |  |
+| `TN` | Tunisia |  |
+| `TR` | Türkiye | Turkey |
+| `TM` | Turkmenistan |  |
+| `TC` | Turks & Caicos Islands |  |
+| `TV` | Tuvalu |  |
+| `UM` | U.S. Outlying Islands |  |
+| `VI` | U.S. Virgin Islands |  |
+| `UG` | Uganda |  |
+| `UA` | Ukraine |  |
+| `AE` | United Arab Emirates | UAE |
+| `US` | United States | USA, United States of America |
+| `UY` | Uruguay |  |
+| `UZ` | Uzbekistan |  |
+| `VU` | Vanuatu |  |
+| `VA` | Vatican City | Holy See |
+| `VE` | Venezuela |  |
+| `VN` | Vietnam | Viet Nam |
+| `GB-WLS` | Wales |  |
+| `WF` | Wallis & Futuna |  |
+| `EH` | Western Sahara |  |
+| `YE` | Yemen |  |
+| `ZM` | Zambia |  |
+| `ZW` | Zimbabwe |  |

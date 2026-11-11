@@ -17,8 +17,8 @@
  * 3. **The DDL guarantees integrity.** A constraint violation reaching a user
  *    means layers 1 and 2 both had a bug.
  *
- * Subpaths: `./catalogue` for the game's reference data, `./import-format` for
- * the canonical import schema once server ticket 10 lands.
+ * Subpaths: `./catalogue` for the game's reference data and the nations,
+ * `./import-format` for the canonical import format (server ADR 0008).
  */
 export * from './vocabularies.js';
 export * from './scalars.js';
@@ -28,4 +28,4 @@ export * from './validation/index.js';
 export * from './storage.js';
 
 /** The package's own version, so a consumer can report what rules it is running. */
-export const SHARED_PACKAGE_VERSION = '0.2.0';
+export const SHARED_PACKAGE_VERSION = '0.3.0';
