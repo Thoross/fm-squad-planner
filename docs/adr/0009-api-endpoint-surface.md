@@ -225,6 +225,10 @@ In order, each step answering before the next runs:
    4. bump the save's `revision`;
    5. store the response with the key.
 
+*Amended by ADR 0015*: step 1's CORS policy is defined there, and
+`Access-Control-Expose-Headers: ETag` is added so the SPA can read
+`loadSave`'s `ETag` across origins.
+
 ## Amendments
 
 - **ADR 0001.** `saves.is_active` and its partial unique index
