@@ -1,0 +1,47 @@
+[
+	{
+		"name": "David Raya",
+		"positions": ["GK"],
+		"current_ability_stars": 4,
+		"current_ability_scale": "first_team",
+		"potential_floor": 4,
+		"potential_ceiling": 4,
+		"best_position": "GK",
+		"best_role": "SK",
+		"age": 31,
+		"nationality": "ES",
+		"playing_time": "Star Player",
+		"contract_expiry": "2028-06-30",
+		"transfer_value_low": 30000000,
+		"transfer_value_high": 38000000,
+		"wage_amount": 120000,
+		"wage_period": "per_week",
+		"hierarchy": "highly_influential"
+	},
+	{
+		"name": "José Gómez",
+		"positions": ["DCR", "DCL", "WBR"],
+		"current_ability_stars": 3.5,
+		"current_ability_scale": "first_team",
+		"potential_floor": 3.5,
+		"potential_ceiling": 4,
+		"age": 24,
+		"nationality": "AR",
+		"ownership": "on_loan",
+		"transfer_value_low": null,
+		"transfer_value_high": null
+	},
+	{
+		"name": "Callum \"Cal\" O'Neill",
+		"positions": ["STC"],
+		"current_ability_stars": 1.5,
+		"current_ability_scale": "youth",
+		"potential_floor": 3,
+		"potential_ceiling": 4.5,
+		"age": 17,
+		"nationality": "GB-NIR",
+		"contract_type": "youth",
+		"homegrown_status": "trained_at_club",
+		"best_role": "AF, PF"
+	}
+]

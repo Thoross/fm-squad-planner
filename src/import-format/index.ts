@@ -1,24 +1,30 @@
 /**
- * The canonical import format — **not yet decided.**
+ * `./import-format` — the canonical import format (server ADR 0008).
  *
- * The subpath exists so that both consumers can be wired against it now and
- * the shape can land without a packaging change. What goes in it is
- * `Server Issues/server-half/issues/10-canonical-import-format.md`, which was
- * unblocked by client ticket 02 and is open on the server map at the time this
- * package was published.
+ * The client runs the whole pipeline — `source file → adapter → canonical rows
+ * → validation → review screen → merge` — and commits one ordinary batch;
+ * there is no import endpoint, so this is a **file format, not a wire
+ * contract**. What lives here is everything both the pipeline and a future
+ * adapter must agree on:
  *
- * When that ticket resolves, the schema lands here and the rejection shape it
- * produces is the one already exported from the package root — the review
- * screen and the API error body share it (client ADR 0001).
+ * - `canonicalRowSchema`, derived from the player's own fields;
+ * - `fromCsv` / `fromJson`, one schema behind two decoders, and `toCsv` /
+ *   `toJson` for the round trip;
+ * - `validateCanonicalRows`, with rejections in the package's per-row shape;
+ * - `normaliseName`, the matching key;
+ * - `renderFormatDocument`, the generated document the AI prompt is written
+ *   against.
  *
- * Nothing imports this yet. It deliberately exports no placeholder schema: a
- * stub that parsed something would be a shape nobody decided, and the first
- * consumer to build against it would make it real by accident.
+ * Matching, the merge and the batch are the client's.
  */
+export * from './schema.js';
+export * from './codec.js';
+export * from './normalise.js';
+export * from './document.js';
 
-/** Where the format is decided, for a reader who lands here looking for it. */
-export const IMPORT_FORMAT_TICKET =
-	'Server Issues/server-half/issues/10-canonical-import-format.md' as const;
+/** Where the format was decided, for a reader who lands here looking for it. */
+export const IMPORT_FORMAT_ADR =
+	'fm-squad-planner-server docs/adr/0008-canonical-import-format.md' as const;
 
-/** Whether this subpath yet carries a schema. `false` until server ticket 10 lands. */
-export const IMPORT_FORMAT_DECIDED = false as const;
+/** Whether this subpath carries the schema. It does, as of `0.3.0`. */
+export const IMPORT_FORMAT_DECIDED = true as const;

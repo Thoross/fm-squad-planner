@@ -211,3 +211,21 @@ describe('a collection keeps its valid rows and names the rest', () => {
 		expect(rejections.length).toBeGreaterThan(1);
 	});
 });
+
+describe('a nationality is a known catalogue code (client ADR 0013)', () => {
+	it('accepts an ISO code and a home nation', () => {
+		expect(validateRecord('player', { ...soundPlayer, nationality: 'BR' }).ok).toBe(true);
+		expect(validateRecord('player', { ...soundPlayer, nationality: 'GB-ENG' }).ok).toBe(true);
+	});
+
+	it('rejects GB, because FM has no UK nation', () => {
+		const result = validateRecord('player', { ...soundPlayer, nationality: 'GB' });
+		expect(result.ok).toBe(false);
+		expect(result.rejections[0]).toMatchObject({ rule: 'nation_unknown', path: ['nationality'] });
+	});
+
+	it("rejects FM's own three-letter codes", () => {
+		const result = validateRecord('player', { ...soundPlayer, nationality: 'ENG' });
+		expect(result.rejections[0]?.rule).toBe('nation_unknown');
+	});
+});

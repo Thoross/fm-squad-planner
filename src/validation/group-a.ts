@@ -5,7 +5,7 @@
  * and types, the closed vocabularies, stars in half steps, `ceiling >= floor`,
  * an ability never existing without its scale, a season carrying a label and
  * two real dates, a wage recording its period, and positions drawn from the
- * catalogue's slot codes.
+ * catalogue's slot codes, and a nationality drawn from its nations.
  *
  * Runs client-side in local mode and server-side on every write. The server
  * re-validates regardless of what the client checked: there is no fast path
@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import { ENTITY_SCHEMAS, type EntityName } from '../entities.js';
-import { isSlotCode, positionGroupOf } from '../catalogue/index.js';
+import { isNationCode, isSlotCode, positionGroupOf } from '../catalogue/index.js';
 import {
 	rejection,
 	rejectionsFromZodError,
@@ -48,8 +48,11 @@ function idOf(record: unknown): string | null {
 /**
  * The catalogue-backed Group A rules, which a Zod schema cannot express
  * because they consult reference data rather than the record alone.
+ *
+ * Exported for `./import-format`, whose canonical row is a player's fields and
+ * must meet the same rules — not re-exported from the package root.
  */
-function catalogueRejections(
+export function catalogueRejections(
 	entity: EntityName,
 	record: Record<string, unknown>,
 	context: RejectionContext
@@ -63,6 +66,19 @@ function catalogueRejections(
 				rejection(context, 'slot_code_unknown', `${best} is not a position the game defines.`, [
 					'best_position'
 				])
+			);
+		}
+		const nation = record['nationality'];
+		if (typeof nation === 'string' && !isNationCode(nation)) {
+			found.push(
+				rejection(
+					context,
+					'nation_unknown',
+					nation === 'GB'
+						? 'GB is not a nation in FM — use GB-ENG, GB-SCT, GB-WLS or GB-NIR.'
+						: `${nation} is not a nation code the game defines.`,
+					['nationality']
+				)
 			);
 		}
 	}
