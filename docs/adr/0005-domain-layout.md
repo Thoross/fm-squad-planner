@@ -36,7 +36,7 @@ name is chosen. Everything sits under it:
 | ---------------- | ------------------ | -------------------------- |
 | Client           | `<domain>` (apex)  | `staging.<domain>`         |
 | API              | `api.<domain>`     | `api.staging.<domain>`     |
-| Mail sender      | `mail.<domain>`    | `mail.staging.<domain>`, if any |
+| Mail sender      | `mail.<domain>`    | `mail.staging.<domain>`, if any (*amended by ADR 0012*: `mail.<domain>`, test recipients only) |
 
 `www.<domain>` redirects to the apex.
 
@@ -68,6 +68,10 @@ and its reputation is isolated from the unrelated project and from any future
 apex mail. The other project's verified domain is **not** reused. A cold
 reputation start is accepted at transactional volume. Until a staging sender is
 verified, staging sends only to Resend's test addresses.
+
+*Amended by ADR 0012*: no staging sender is verified. Staging sends from
+`mail.<domain>`, only to `@resend.dev` and `@<id>.resend.app`, and the API
+enforces that allowlist.
 
 ## Alternatives rejected
 
@@ -101,6 +105,7 @@ verified, staging sends only to Resend's test addresses.
 - **A second Resend domain may not be free.** The author's account already
   spends its domain on another project (ticket 29). The sender decision stands
   either way; only its price is open.
+  *Resolved by ADR 0012*: free, by sharing the existing team.
 - **The cross-origin trigger behind the identity re-decision weakens.** If
   ticket 28 succeeds, every environment that carries real auth is same-site.
   Ticket 27 must say so explicitly rather than inherit the old framing.
