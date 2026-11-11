@@ -28,7 +28,7 @@ DDL guarantees integrity** as the backstop.
 ## Install
 
 ```sh
-npm install @thoross/fm-squad-planner-shared@0.2.0
+npm install @thoross/fm-squad-planner-shared@0.3.0
 ```
 
 Both consumers **pin exactly, no `^`** — two deployments install at different
@@ -99,8 +99,51 @@ Also: `LoadedSave`, `SaveSummary`, `Batch`, `BatchResult`, `DeleteSaveResult`,
 Zod schemas for every wire body. `WIRE_VERSION` is bumped **only** when a
 request or response shape changes — never for a validator or catalogue change.
 
-Subpaths: `.`, `./catalogue`, `./import-format` (empty until server ticket 10
-decides the canonical import format).
+### Nations
+
+```ts
+import { NATIONS, isNationCode, nationOf } from '@thoross/fm-squad-planner-shared/catalogue';
+
+isNationCode('GB-ENG'); // true — FM's home nations are ISO 3166-2
+isNationCode('GB'); // false — FM has no UK nation
+nationOf('DE'); // { code: 'DE', name: 'Germany', short: 'GER', aliases: [] }
+```
+
+`nations.json` (client ADR 0013) is frozen: ISO 3166-1 plus `XK` and the four
+home nations, minus `GB`. `short` is FIFA's trigramme and is display-only. The
+server seeds `countries (code, name)` from this file. A player's
+`nationality` must be one of these codes (rule `nation_unknown`).
+`scripts/generate-nations.mjs` records how it was made; re-running it is a
+decision, not a build step.
+
+### The canonical import format
+
+Server ADR 0008. The client runs the whole pipeline; this subpath is what the
+pipeline and any later adapter share.
+
+```ts
+import {
+	fromCsv,
+	fromJson,
+	validateCanonicalRows,
+	normaliseName,
+	renderFormatDocument
+} from '@thoross/fm-squad-planner-shared/import-format';
+
+const decoded = fromCsv(text); // or fromJson — one schema, two decoders
+if (!decoded.ok) show(decoded.errors); // the file itself is unreadable
+const { accepted, rejected } = validateCanonicalRows(decoded.rows); // partial success
+normaliseName('José  Gómez'); // 'jose gomez' — the matching key
+```
+
+An optional field a row does not supply is **absent** on the validated row,
+whether it arrived as an empty cell, `null` or a blank string. Matching, the
+merge and the batch are the client's. `docs/import-format.md` is the generated
+format document, and a test fails when it drifts from
+`renderFormatDocument()`. Regenerate it with
+`UPDATE_FORMAT_DOC=1 npx vitest run test/import-format.test.ts`.
+
+Subpaths: `.`, `./catalogue`, `./import-format`.
 
 ## Local iteration
 
