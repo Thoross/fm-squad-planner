@@ -229,3 +229,44 @@ describe('Group C is absent on purpose', () => {
 		expect(validateSaveBundle(save)).toEqual([]);
 	});
 });
+
+describe('ranks within a formation position have no gaps (client ADR 0007)', () => {
+	it('accepts ranks 1..n', () => {
+		const save = soundSave();
+		save.depth_slots.push({
+			...save.depth_slots[0]!,
+			id: ids.target,
+			player_id: ids.defender,
+			rank: 2
+		});
+		expect(validateSaveBundle(save).filter((r) => r.rule === 'rank_gap')).toEqual([]);
+	});
+
+	it('refuses a chart with rank 1 empty', () => {
+		const save = soundSave();
+		save.depth_slots[0]!.rank = 2;
+		const found = validateSaveBundle(save);
+		expect(found).toEqual([
+			expect.objectContaining({
+				entity: 'depth_slot',
+				id: ids.slot,
+				rule: 'rank_gap',
+				path: ['rank']
+			})
+		]);
+	});
+
+	it('reports the gap once per position, on the first slot past it', () => {
+		const save = soundSave();
+		save.formation_positions[0]!.depth = 5;
+		save.depth_slots[0]!.rank = 1;
+		save.depth_slots.push(
+			{ ...save.depth_slots[0]!, id: ids.target, player_id: ids.defender, rank: 3 },
+			{ ...save.depth_slots[0]!, id: ids.sale, player_id: ids.otherClub, rank: 5 }
+		);
+		const gaps = validateSaveBundle(save).filter((r) => r.rule === 'rank_gap');
+		expect(gaps).toHaveLength(1);
+		expect(gaps[0]).toMatchObject({ id: ids.target });
+		expect(gaps[0]!.message).toContain('Rank 2');
+	});
+});

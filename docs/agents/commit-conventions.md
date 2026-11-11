@@ -42,7 +42,7 @@ Optional, lowercase, and only where it genuinely narrows things. Current
 vocabulary — extend it rather than inventing synonyms:
 
 `vocabularies`, `entities`, `validation`, `catalogue`, `rejection`,
-`import-format`, `deps`, `ci`, `docs`.
+`import-format`, `storage`, `deps`, `ci`, `docs`.
 
 The scopes are this package's own modules. A commit that touches the rules
 _and_ their consumers does not exist here — the consumers install a published

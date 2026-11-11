@@ -16,6 +16,9 @@
  *   — `foreign key (signed_player_id, club_id) references players (id, club_id)`
  * - a player never holding two ranks within one formation position
  *   — `unique (formation_position_id, player_id)`, and `unique (…, rank)`
+ * - a formation position's filled ranks running 1..n with no gaps
+ *   — no DDL constraint can say this; the package is its only home
+ *   (client ADR 0007)
  * - seasons within one club not overlapping
  *   — the `exclude using gist` constraint
  * - the active club, season and formation pointers staying inside their parent
@@ -288,6 +291,34 @@ export function validateSaveBundle(bundle: SaveBundle): readonly Rejection[] {
 				)
 			);
 		}
+	}
+
+	// Ranks have no gaps (client ADR 0007): within one formation position the
+	// filled ranks are exactly 1..n. A drop inserts and a removal closes up, so
+	// a gapped chart is a bug in whatever wrote it — refused, never rendered.
+	// Reported once per position, on the slot sitting past the first gap.
+	for (const [positionId, ranks] of ranksPerPosition) {
+		let expected = 1;
+		while (ranks.has(expected)) expected += 1;
+		const beyond = [...ranks].filter((rank) => rank > expected).sort((a, b) => a - b)[0];
+		if (beyond === undefined) continue;
+		const index = bundle.depth_slots.findIndex(
+			(slot) => slot.formation_position_id === positionId && slot.rank === beyond
+		);
+		const slot = bundle.depth_slots[index];
+		found.push(
+			rejection(
+				{
+					entity: 'depth_slot',
+					id: slot?.id ?? null,
+					label: slot === undefined ? null : (playerName.get(slot.player_id) ?? null),
+					index: index === -1 ? null : index
+				},
+				'rank_gap',
+				`Rank ${expected} at this position is empty but rank ${beyond} is filled. Ranks run from 1 with no gaps.`,
+				['rank']
+			)
+		);
 	}
 
 	// --- transfer plans, sales and targets ----------------------------------

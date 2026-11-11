@@ -15,25 +15,45 @@
  * is why a rejection carries a `label` and not only a field path.
  */
 import { z } from 'zod';
-import type { EntityName } from './entities.js';
+import { ENTITY_NAMES, type EntityName } from './entities.js';
 
 /**
  * A stable code for the rule that rejected the row, so a consumer can branch
  * or group on it without matching on prose.
+ *
+ * - `shape` — a Group A field-level failure: type, range, vocabulary, half steps
+ * - `missing_parent` — a reference pointing at a record that is not in the save
+ * - `wrong_club` — a reference crossing a club boundary
+ * - `role_not_valid_for_position` — a role outside its position group
+ * - `slot_code_unknown` — not a slot code the catalogue defines
+ * - `duplicate` — a uniqueness rule: a player twice in one position, two
+ *   seasons overlapping, one row written twice in a batch
+ * - `rank_gap` — a formation position's filled ranks are not exactly 1..n
+ * - `dangling_pointer` — an active-club/season/formation pointer outside its parent
  */
-export type RejectionRule =
-	| 'shape' // a Group A field-level failure: type, range, vocabulary, half steps
-	| 'missing_parent' // a reference pointing at a record that is not in the save
-	| 'wrong_club' // a reference crossing a club boundary
-	| 'role_not_valid_for_position' // a role outside its position group
-	| 'slot_code_unknown' // not a slot code the catalogue defines
-	| 'duplicate' // a uniqueness rule: a player twice in one position, two seasons overlapping
-	| 'dangling_pointer'; // an active-club/season/formation pointer outside its parent
+export const REJECTION_RULES = [
+	'shape',
+	'missing_parent',
+	'wrong_club',
+	'role_not_valid_for_position',
+	'slot_code_unknown',
+	'duplicate',
+	'rank_gap',
+	'dangling_pointer'
+] as const;
+export type RejectionRule = (typeof REJECTION_RULES)[number];
+
+/**
+ * What a rejection is about: an entity, or — for a write batch — the batch
+ * itself or the snapshot it carries, neither of which is a row of the save.
+ */
+export const REJECTION_SUBJECTS = [...ENTITY_NAMES, 'batch', 'snapshot'] as const;
+export type RejectionSubject = EntityName | 'batch' | 'snapshot';
 
 /** One rejected record, or one rejected field of one record. */
 export interface Rejection {
 	/** Which entity the row is, named as the glossary names it. */
-	readonly entity: EntityName;
+	readonly entity: RejectionSubject;
 	/** The record's client-generated UUID, where the row carried a usable one. */
 	readonly id: string | null;
 	/**
@@ -57,7 +77,7 @@ export type ValidationResult<T> =
 
 /** Where a rejection came from, supplied by the caller that has the context. */
 export interface RejectionContext {
-	readonly entity: EntityName;
+	readonly entity: RejectionSubject;
 	readonly id?: string | null;
 	readonly label?: string | null;
 	readonly index?: number | null;
@@ -104,7 +124,7 @@ export function rejectionsFromZodError(
 }
 
 /** How an entity name reads in a sentence. */
-const ENTITY_LABELS: Record<EntityName, { one: string; many: string }> = {
+const ENTITY_LABELS: Record<RejectionSubject, { one: string; many: string }> = {
 	save: { one: 'save', many: 'saves' },
 	club: { one: 'club', many: 'clubs' },
 	season: { one: 'season', many: 'seasons' },
@@ -115,7 +135,9 @@ const ENTITY_LABELS: Record<EntityName, { one: string; many: string }> = {
 	depth_slot: { one: 'depth slot', many: 'depth slots' },
 	transfer_plan: { one: 'transfer plan', many: 'transfer plans' },
 	transfer_plan_sale: { one: 'sell-list entry', many: 'sell-list entries' },
-	transfer_plan_target: { one: 'transfer target', many: 'transfer targets' }
+	transfer_plan_target: { one: 'transfer target', many: 'transfer targets' },
+	batch: { one: 'change', many: 'changes' },
+	snapshot: { one: 'undo record', many: 'undo records' }
 };
 
 /** How one rejection reads on its own: `Jude Bellingham — Stars go in half steps…`. */
@@ -135,7 +157,7 @@ export function formatRejection(item: Rejection): string {
 export function formatRejections(rejections: readonly Rejection[]): string {
 	if (rejections.length === 0) return '';
 
-	const byEntity = new Map<EntityName, Rejection[]>();
+	const byEntity = new Map<RejectionSubject, Rejection[]>();
 	for (const item of rejections) {
 		const bucket = byEntity.get(item.entity);
 		if (bucket === undefined) byEntity.set(item.entity, [item]);
@@ -157,8 +179,22 @@ export function formatRejections(rejections: readonly Rejection[]): string {
 /** The rejections that name a given record, for a per-row display. */
 export function rejectionsFor(
 	rejections: readonly Rejection[],
-	entity: EntityName,
+	entity: RejectionSubject,
 	id: string
 ): readonly Rejection[] {
 	return rejections.filter((item) => item.entity === entity && item.id === id);
 }
+
+/**
+ * The wire form of a rejection, for a consumer reading one off the network —
+ * the remote implementation parsing a `422`'s `BatchResult`.
+ */
+export const rejectionSchema = z.object({
+	entity: z.enum(REJECTION_SUBJECTS),
+	id: z.string().nullable(),
+	label: z.string().nullable(),
+	index: z.number().int().min(0).nullable(),
+	rule: z.enum(REJECTION_RULES),
+	path: z.array(z.union([z.string(), z.number()])),
+	message: z.string()
+});

@@ -25,6 +25,18 @@
  *   not been consulted for yet.
  * - **`created_at` / `updated_at` are optional.** The server sets them. A
  *   record created locally has not been stamped yet.
+ *
+ * ## `version` marks persistence
+ *
+ * Every entity except `player_position` carries an optional `version`: the
+ * row version server ADR 0006 issues, and the local implementation issues the
+ * same way (client ADR 0002 section 7). **Its presence means the row has been
+ * persisted.** A record without one is a create; a record with one names the
+ * base version an update or delete is conditional on. `player_position` has no
+ * version because the player's own version guards the set.
+ *
+ * `revision` is not an entity field. It belongs to the save as a whole and
+ * sits beside the graph on `LoadedSave` (see `./storage.js`).
  */
 import { z } from 'zod';
 import {
@@ -50,7 +62,11 @@ import {
 	uuidSchema
 } from './scalars.js';
 
+/** A server-issued row version: 1 on create, plus one on every write. */
+export const versionSchema = z.number().int().min(1, { error: 'A version starts at 1.' });
+
 const stamps = {
+	version: versionSchema.optional(),
 	created_at: timestampSchema.optional(),
 	updated_at: timestampSchema.optional()
 };
@@ -66,7 +82,8 @@ export const saveSchema = z.object({
 	game_label: gameLabelSchema,
 	/** A stored pointer, set explicitly rather than derived. */
 	active_club_id: uuidSchema.nullable().default(null),
-	is_active: z.boolean().default(false),
+	// `is_active` is not a field of the save (server ADR 0009 section 4): the
+	// active save is a per-user pointer, reported on `SaveSummary`.
 	/** Presentational. No amount is converted and no arithmetic depends on it. */
 	display_currency: currencyCodeSchema.default('GBP'),
 	...stamps
@@ -332,6 +349,7 @@ export const ENTITY_SCHEMAS = {
 
 /** The entity names, used verbatim in rejections and in the glossary. */
 export type EntityName = keyof typeof ENTITY_SCHEMAS;
+export const ENTITY_NAMES = Object.keys(ENTITY_SCHEMAS) as [EntityName, ...EntityName[]];
 
 /**
  * A whole save, as the upload and the import review screen see it — the unit

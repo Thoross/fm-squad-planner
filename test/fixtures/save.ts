@@ -29,8 +29,7 @@ export function soundSave(): SaveBundle {
 			manager_name: 'A. Manager',
 			save_type: 'journeyman',
 			game_label: 'FM26',
-			active_club_id: ids.club,
-			is_active: true
+			active_club_id: ids.club
 		},
 		clubs: [
 			{

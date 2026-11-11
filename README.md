@@ -28,7 +28,7 @@ DDL guarantees integrity** as the backstop.
 ## Install
 
 ```sh
-npm install @thoross/fm-squad-planner-shared@0.1.0
+npm install @thoross/fm-squad-planner-shared@0.2.0
 ```
 
 Both consumers **pin exactly, no `^`** — two deployments install at different
@@ -41,11 +41,12 @@ The scope resolves through a committed `.npmrc` in each consumer:
 @thoross:registry=https://npm.pkg.github.com
 ```
 
-and a classic PAT with `read:packages` in each build. The two are not
-symmetric: the client takes it as a Vercel environment variable, while the API
-takes it at Docker build time as a **BuildKit secret mount** — never an
-`.npmrc` copied into an image layer, which would ship the credential to anyone
-who can pull the image.
+Locally, a classic PAT with `read:packages` in `~/.npmrc`. The two builds are
+not symmetric: the client builds in GitHub Actions, where this package grants
+the client repo **Read** and the workflow installs with its own `GITHUB_TOKEN`,
+so no PAT is involved (client ADR 0011); the API takes a PAT at Docker build
+time as a **BuildKit secret mount** — never an `.npmrc` copied into an image
+layer, which would ship the credential to anyone who can pull the image.
 
 ## Use
 
@@ -63,6 +64,40 @@ const save = validateSave(bundle);
 // The catalogue: a role's identity is (position group, name), never the name.
 inPossessionRolesOf(positionGroupOf('DCR')!); // → Centre-Back's roles
 ```
+
+### The storage interface's shared half
+
+The wire types the two `SaveStore` implementations and the API compile against
+(client ADR 0002, amended by 0003 and 0004; server ADRs 0006 and 0009), and the
+one rule both must apply identically:
+
+```ts
+import {
+	validateBatch,
+	checkBatchVersions,
+	bundleLookup,
+	validateSaveAfterBatch,
+	WIRE_VERSION,
+	WIRE_HEADER
+} from '@thoross/fm-squad-planner-shared';
+
+// Group A for a batch: rows, create-without-version / update-with-version,
+// each row once, a player's position set, the snapshot's shape.
+const parsed = validateBatch(body);
+
+// Server ADR 0006's table: stale / gone / apply, against the rows before the batch.
+const check = checkBatchVersions(batch, bundleLookup(storedSave));
+
+// Group B against the save as the batch leaves it, snapshot ids included.
+const rejections = validateSaveAfterBatch(batch, after);
+
+fetch(url, { headers: { [WIRE_HEADER]: String(WIRE_VERSION) } });
+```
+
+Also: `LoadedSave`, `SaveSummary`, `Batch`, `BatchResult`, `DeleteSaveResult`,
+`Snapshot`, `StorageError` with its four kinds, the `SaveStore` interface, and
+Zod schemas for every wire body. `WIRE_VERSION` is bumped **only** when a
+request or response shape changes — never for a validator or catalogue change.
 
 Subpaths: `.`, `./catalogue`, `./import-format` (empty until server ticket 10
 decides the canonical import format).
