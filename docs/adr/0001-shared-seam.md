@@ -138,6 +138,13 @@ only that **the build obtain the token without committing it and without baking
 it into a pullable image layer**. Which host supplies it is that ticket's to
 settle, not this one's.
 
+*Settled by ADR 0011 (2026-11-10):* the client is a static SPA (ADR 0008)
+built in GitHub Actions and served by Cloudflare. Its workflow installs the
+package with its own `GITHUB_TOKEN` after the package grants the repo read
+access, so **the client's build needs no PAT at all** and the asymmetry above
+reduces to: the API takes a PAT through a BuildKit secret mount, the client
+takes none.
+
 **The drift guard did not disappear, it moved.** A package relocates drift from
 two copies of the code to two versions of the dependency. Exact pins plus the
 version-match CI check are what replace the vendored route's hash check;

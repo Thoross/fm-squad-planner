@@ -45,10 +45,10 @@ API applies the same rules and a copy per repo would drift. See
 It is **private, on GitHub Packages**, and **pinned exactly** (no `^`): the two
 deployments install at different times, and a range would let the two halves
 apply different rule sets. Installing it needs a classic PAT with
-`read:packages` in your own `~/.npmrc`; a build takes the same token through
-whatever secret mechanism its host provides. The client's host is not decided
-yet, so `docs/adr/0001-shared-seam.md` states that requirement rather than
-naming a platform.
+`read:packages` in your own `~/.npmrc`. CI needs none: the client builds in
+GitHub Actions, which installs the package with its own `GITHUB_TOKEN` because
+the package grants this repo read access, and Cloudflare only receives the
+finished `build/`. See `docs/adr/0011-client-hosting.md`.
 
 `mise run link` swaps in a sibling checkout for local iteration — run
 `npm run watch` there, since the package ships compiled output — and
