@@ -1,6 +1,6 @@
 # ADR 0003 — Neon, not Supabase, as the data platform
 
-Status: Accepted
+Status: Accepted; identity half superseded by ADR 0014
 Date: 2026-11-07
 Deciders: author + session (`session_01MHzWAjkyKrL6SYxVBfBLGu`)
 Ticket: `Server Issues/server-half/issues/01-provision-supabase.md` (superseded)
@@ -48,6 +48,12 @@ unrelated project in `aws-us-west-2`. Identifiers are deliberately not recorded
 here — see the ticket for them.
 
 ### Managed Better Auth keeps the user record inside Postgres
+
+> **Superseded by ADR 0014 (2026-11-11).** Identity moved to Kinde, with users
+> mirrored into Postgres. Managed Better Auth's session lives on Neon's auth
+> host, which stays cross-site to our apex even under ADR 0005's same-site
+> layout. Neon remains the database. This section is kept as the record of why
+> it was chosen.
 
 Managed Better Auth (formerly Neon Auth) is GA and included on the free plan to
 60,000 MAU per project, with the Data API and Realtime carrying no separate

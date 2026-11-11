@@ -132,3 +132,9 @@ which would break the upsert identity the whole sync model rests on.
   Last-write-wins is now a conditional write against the row's version. The
   "deletes do not yet propagate" consequence above is answered without
   tombstones.
+- **ADR 0014 (Kinde as the identity provider)** replaces `auth.users` with a
+  mirror table, `users (id uuid primary key default gen_random_uuid(), subject
+  text not null unique)`. `saves.user_id` cascades from `users.id`, so account
+  deletion keeps its database-level path. The users themselves live in Kinde.
+  `users.id` is server-minted, the one exception to the defaultless-UUID rule,
+  because the client never creates a user.

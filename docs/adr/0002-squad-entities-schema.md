@@ -245,3 +245,6 @@ extend it, and the pointer follows its established pattern.
   reference tables are unchanged. The "tombstones now span fifteen tables"
   consequence above is answered without tombstones: an update with a base
   version against a missing row is refused as gone.
+- **ADR 0014 (Kinde as the identity provider)**: the cascade that reaches a
+  player through ADR 0001 now starts at the `users` mirror table, not at
+  `auth.users`. No other change.

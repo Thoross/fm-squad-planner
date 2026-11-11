@@ -170,3 +170,10 @@ a different save first. `createSave` stays a pure create.
   identity, whatever the provider.
 - **The storage cap's figure** and the body limit tied to it remain open.
 - **Nothing was applied.**
+
+## Amended by
+
+- **ADR 0014 (Kinde as the identity provider).** Section 5's open point,
+  whether an unverified user is issued a session at all, is answered: no. Kinde
+  verifies by code during sign-up, before it issues a token. 0014 records this
+  as an assumption with a fallback. `403 unverified` stays.
