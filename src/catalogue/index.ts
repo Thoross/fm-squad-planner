@@ -6,6 +6,9 @@
  * label is only a label. Never user data: it has no owner and it is read-only
  * to both halves.
  *
+ * It also holds the **nations** (`nations.json`): ISO-based codes with FM's four
+ * home nations, the list the `nationality` field is checked against.
+ *
  * `fm26-roles.json` lives here because both halves need it and it had no
  * version-controlled home before this package: the server seeds its reference
  * tables from it, and the client must bundle it because local mode has no
@@ -24,6 +27,7 @@
  *    server's role tables. Every lookup here therefore takes a position group.
  */
 import rolesJson from './fm26-roles.json' with { type: 'json' };
+import nationsJson from './nations.json' with { type: 'json' };
 
 /** The raw JSON, exactly as it is seeded into the server's reference tables. */
 export const CATALOGUE_SOURCE: {
@@ -139,3 +143,47 @@ export const CATALOGUE_COUNTS = {
 	/** Distinct in-possession role *names* — fewer than the roles, deliberately. */
 	distinctInPossessionRoleNames: 40
 } as const;
+
+// ---------------------------------------------------------------------------
+// Nations (client ADR 0013)
+// ---------------------------------------------------------------------------
+
+/**
+ * A nation code: ISO 3166-1 alpha-2, plus `XK` and FM's four home nations as
+ * ISO 3166-2 (`GB-ENG`, `GB-SCT`, `GB-WLS`, `GB-NIR`) — and never `GB`, because
+ * FM has no UK nation (server ADR 0008 §9, client ADR 0013).
+ */
+export type NationCode = string & { readonly __brand?: 'NationCode' };
+
+/** One nation, as `nations.json` holds it. */
+export interface Nation {
+	readonly code: NationCode;
+	/** CLDR English, frozen into the file, a few hand-fixed. */
+	readonly name: string;
+	/** FIFA's trigramme, or ISO alpha-3 where FIFA has none. **Display only.** */
+	readonly short: string;
+	/** Search-only alternative names (`Ivory Coast`, `Holland`). Never matched on import. */
+	readonly aliases: readonly string[];
+}
+
+/**
+ * Every nation, sorted by English name. A frozen superset of FM's nations,
+ * shared by FM26 and FM27. The server seeds `countries (code, name)` from
+ * this same file.
+ */
+export const NATIONS: readonly Nation[] = nationsJson;
+
+const nationByCode = new Map<string, Nation>(NATIONS.map((nation) => [nation.code, nation]));
+
+/** Is this a nation code the catalogue holds? */
+export function isNationCode(value: string): value is NationCode {
+	return nationByCode.has(value);
+}
+
+/** The nation with this code, or `undefined` if the code is unknown. */
+export function nationOf(code: string): Nation | undefined {
+	return nationByCode.get(code);
+}
+
+/** How many nations the catalogue holds, so a regeneration that drops rows is caught. */
+export const NATION_COUNT = 253;

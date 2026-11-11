@@ -1,6 +1,6 @@
 {
 	"name": "@thoross/fm-squad-planner-shared",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Shared domain types, closed vocabularies, the FM role catalogue and the Group A/B validators for both halves of FM Squad Planner",
 	"license": "UNLICENSED",
 	"private": false,
@@ -51,6 +51,9 @@
 	},
 	"devDependencies": {
 		"@types/node": "^26",
+		"fast-check": "4.3.0",
+		"flag-icons": "7.6.0",
+		"i18n-iso-countries": "7.14.0",
 		"prettier": "^3.8.3",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.8"
