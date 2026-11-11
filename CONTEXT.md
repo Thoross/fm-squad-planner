@@ -67,6 +67,16 @@ what the storage interface calls it).
   never copied. Switching club is an ordinary batch that writes the pointer.
   Only Advance Season and its undo move the season pointer (ADR 0009).
 
+- **Depth risk.** A pure function in `src/lib/depth-risk/` over one
+  formation's slice, built by `formationSlice(save, formation_id)`. It returns
+  findings and never touches storage or Svelte. The chart analyses the open tab,
+  and summaries use the active formation. Both are a full recompute in
+  `$derived` (`docs/adr/0012-depth-risk-module.md`).
+- **Current ability — comparison.** `src/lib/ratings/` is the only place that
+  compares or sorts current ability. `compareCurrentAbility` refuses to compare
+  across scales, and `byCurrentAbility` groups first-team above youth (ADR
+  0012).
+
 ## Client-only terms
 
 - **Shell state.** One of `booting`, `blocked`, `checking`, `empty`, `ready`,
@@ -82,3 +92,7 @@ what the storage interface calls it).
   active season. A past season picked in it is always marked as past.
 - **Signed-in hint.** A `localStorage` flag, never a token, that tells boot to
   try account mode (ADR 0008).
+- **Finding.** One depth-risk result: `{ key, formation_position_id,
+  severity, kind, ...ids }`, with severity `critical`, `warning` or `note`. It
+  holds ids only, and components own the copy. `key` is
+  `${formation_position_id}:${kind}` (ADR 0012).
