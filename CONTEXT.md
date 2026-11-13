@@ -75,7 +75,14 @@ what the storage interface calls it).
 - **Current ability — comparison.** `src/lib/ratings/` is the only place that
   compares or sorts current ability. `compareCurrentAbility` refuses to compare
   across scales, and `byCurrentAbility` groups first-team above youth (ADR
-  0012).
+  0012). `sameCurrentAbility` is the equality check the import's diff uses
+  (ADR 0014).
+- **Import.** A pure module in `src/lib/import/`. The import screen holds the
+  parsed file and one decision per row, and the proposal is `$derived` from
+  them and the active save, so a conflict reload recomputes it. Commit drains
+  the queue and waits on one batch, never optimistically. Only the starting
+  eleven is placed on a depth chart, from the import-only `selected_slot`
+  (`docs/adr/0014-import-pipeline.md`).
 
 ## Client-only terms
 
