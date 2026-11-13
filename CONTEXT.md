@@ -64,7 +64,8 @@ UUIDs plus upsert semantics mean a stale or tampered client could otherwise
 persist bad rows permanently under someone's account.
 
 Group C stays here, and only here: ownership of a save against the session, the
-per-user storage cap, uniqueness across a user's saves, rate limits.
+per-account storage cap (10 MiB and 3 saves, enforced inside the transaction;
+ADR 0022), uniqueness across a user's saves, rate limits.
 
 The decision is client ADR `docs/adr/0001-shared-seam.md` in
 `fm-squad-planner-client`, from `Client Issues/client-half/issues/02`. An ADR

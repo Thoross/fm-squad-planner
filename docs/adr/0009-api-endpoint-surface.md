@@ -265,3 +265,13 @@ In order, each step answering before the next runs:
   API first.
 - **The storage cap's value** and the body limit tied to it remain open.
 - **Nothing was applied.** This effort produces decisions.
+
+## Amended by
+
+- **ADR 0022 (the storage cap and body limits)**: the cap is 10 MiB of
+  document bytes and at most 3 saves per account. It leaves step 6, which keeps
+  only ownership, and is enforced in step 7 after `lock_account()`, beside
+  Group B, by `507` and a rollback. `507`'s envelope gains `reason`
+  (`save_count` or `bytes`), and `checkCapacity` answers from the server's own
+  measure. The body limit is 12 MiB for the API group and 64 KiB for identity
+  events. The open items in §6 and *Consequences* are closed.

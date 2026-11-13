@@ -128,3 +128,10 @@ snapshot instead. Each save has at most one, and it is a few KB.
   only.
 - A stale snapshot can no longer exist through a well-formed batch. If one
   somehow appears, the undo batch fails Group B, and nothing worse happens.
+
+## Amended by
+
+- **ADR 0022 (the storage cap)**: §4's measure is the server's own, the sum of
+  `octet_length(row_to_json(t)::text)` over the account's save-document rows,
+  measured in the transaction. Snapshots stay excluded. `checkCapacity {bytes}`
+  is a close estimate of that figure, not the identical one.

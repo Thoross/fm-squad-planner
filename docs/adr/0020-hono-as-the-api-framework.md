@@ -139,3 +139,9 @@ secret, answers a bare `404` on failure, and only then trusts
   header comes back, on a preflight as well as on a normal request.
 - **Boot time** was not a criterion, and nothing here changes ADR 0011.
 - **Nothing was built.** This effort produces decisions.
+
+## Amended by
+
+- **ADR 0022 (the storage cap and body limits)**: §4's `bodyLimit()` value is
+  12 MiB on the API group and 64 KiB on identity events. Probe and wake read no
+  body and take no limit.

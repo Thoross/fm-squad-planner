@@ -234,3 +234,9 @@ is what covers Neon-specific role drift.
   (ADR 0004's constraint). Fallback: the sweep as an endpoint on a **separate**
   Cloud Run service that holds the `sweeper` secret, not on the API.
 - **Nothing was provisioned.**
+
+## Amended by
+
+- **ADR 0022 (the storage cap)**: §2's table gains `lock_account()`, granted
+  to `app` only. It takes `for update` on the caller's `users` row and returns
+  nothing, so `app` still holds no grant on the identity tables.
