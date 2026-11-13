@@ -98,3 +98,9 @@ only the API, which is unaffected either way.
 - **The cost figures here are partly from secondary sources.**
   `Server Issues/server-half/issues/17-gcp-and-neon-cost-verification.md` verifies
   them against a live billing report before anything is provisioned.
+
+## Amended by
+
+- **ADR 0023 (rate limiting)**: the service runs with `max-instances = 2` per
+  environment, which bounds the API's in-memory rate-limit multiplier and its
+  spend under abuse. `min-instances` stays 0.

@@ -240,3 +240,8 @@ is what covers Neon-specific role drift.
 - **ADR 0022 (the storage cap)**: §2's table gains `lock_account()`, granted
   to `app` only. It takes `for update` on the caller's `users` row and returns
   nothing, so `app` still holds no grant on the identity tables.
+- **ADR 0023 (rate limiting)**: §2's table gains `hit_limits()` and
+  `add_read_bytes()`, granted to `app`. `rate_counters` takes the identity-table
+  shape in §5: RLS forced, no policies, no grants. `resolve_user()` checks the
+  new-account limits on its insert branch. `delete_own_account()` and
+  `delete_user_by_subject()` also delete the account's counter rows.

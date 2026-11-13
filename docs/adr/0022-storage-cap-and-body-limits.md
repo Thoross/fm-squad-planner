@@ -214,3 +214,9 @@ write; and a trigger counting saves, which covers the count but not the bytes.
   - a shrinking batch over the cap is accepted;
   - a fourth `createSave` is refused with `save_count`.
 - **Nothing was applied.**
+
+## Amended by
+
+- **ADR 0023 (rate limiting)**: §5's exemption is withdrawn. Every batch takes
+  `lock_account()`, pure-delete batches included, because the 2 MiB
+  `applied_batches` budget is checked in every batch.

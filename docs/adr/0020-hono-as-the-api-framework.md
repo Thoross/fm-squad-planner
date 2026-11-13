@@ -145,3 +145,7 @@ secret, answers a bare `404` on failure, and only then trusts
 - **ADR 0022 (the storage cap and body limits)**: §4's `bodyLimit()` value is
   12 MiB on the API group and 64 KiB on identity events. Probe and wake read no
   body and take no limit.
+- **ADR 0023 (rate limiting)**: §3's API stack runs the count limits after the
+  session (sharing `resolve_user`'s transaction) and before the body limit, with
+  byte budgets in the handler transaction. Wake runs a per-IP limit after CORS.
+  Identity events count failed verifications per IP. The probe stays unlimited.
