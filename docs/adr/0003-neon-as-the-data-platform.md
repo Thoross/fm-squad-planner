@@ -126,3 +126,11 @@ pooled connection string.
   secondary sources. `Server Issues/server-half/issues/17-gcp-and-neon-cost-verification.md`
   verifies them. This ADR does not wait on it: the constraint that forced the
   move is verified and recorded in ticket 01's own answer.
+
+## Amended by
+
+- **ADR 0024 (deploy path, secrets and spend cap)**: two of ticket 17's
+  corrections. The `e2-micro` alternative is not "genuinely free" (its external
+  IPv4 address is about $3.65 a month; the rejection stands). Neon's 5 GB of
+  public transfer per project per month suspends the compute when exhausted, a
+  downtime risk that will not bind at this scale.

@@ -104,3 +104,11 @@ only the API, which is unaffected either way.
 - **ADR 0023 (rate limiting)**: the service runs with `max-instances = 2` per
   environment, which bounds the API's in-memory rate-limit multiplier and its
   spend under abuse. `min-instances` stays 0.
+- **ADR 0024 (deploy path, secrets and spend cap)**: ticket 17's corrections.
+  The free allowances quoted are the request-based billing set. $0 holds only
+  with cold starts accepted (ADR 0011). Artifact Registry is the binding
+  allowance and needs a cleanup policy. Secret Manager versions count per
+  replica location, so replication is automatic. It also corrects "GCP has no
+  hard spend cap": Cloud Run takes a $5 spend cap. "Cloud Build or equivalent
+  CI" becomes GitHub Actions with Workload Identity Federation. Secrets become
+  four per-process bundles.

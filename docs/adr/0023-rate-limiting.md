@@ -316,3 +316,10 @@ the map's feature-flags fog item.
   creating no row; the read budget refusing the request after the one that
   crossed it.
 - **Nothing was applied.**
+
+## Amended by
+
+- **ADR 0024 (deploy path, secrets and spend cap)**: the limits live in
+  `deploy/<env>.env.yaml`, applied on every deploy. The
+  `gcloud run services update --update-env-vars` override is for emergencies,
+  and must be followed by a commit to that file, or the next deploy reverts it.

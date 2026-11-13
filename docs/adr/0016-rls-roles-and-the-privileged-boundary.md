@@ -245,3 +245,8 @@ is what covers Neon-specific role drift.
   shape in §5: RLS forced, no policies, no grants. `resolve_user()` checks the
   new-account limits on its insert branch. `delete_own_account()` and
   `delete_user_by_subject()` also delete the account's counter rows.
+- **ADR 0024 (deploy path, secrets and spend cap)**: each role's credential is
+  one field of its process's secret bundle (`api-<env>` or `sweep-<env>`), not a
+  secret of its own. The API's identity still cannot read the sweeper's. The
+  open item on the daily Cloud Run Job is closed: it is $0, within Jobs' own
+  free allowance, so the fallback sweep service is not needed.
