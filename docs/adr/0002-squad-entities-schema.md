@@ -248,3 +248,10 @@ extend it, and the pointer follows its established pattern.
 - **ADR 0014 (Kinde as the identity provider)**: the cascade that reaches a
   player through ADR 0001 now starts at the `users` mirror table, not at
   `auth.users`. No other change.
+- **Client ADR 0023 (the transfer planner), 2026-11-14**: a target is a
+  name, a position, or both. `transfer_plan_targets.name` becomes nullable,
+  keeping its non-blank check for when it is set, and the table gains
+  `check (name is not null or position_group is not null)`. No backfill is
+  needed, because every existing row has a name. The shared package mirrors
+  both checks from `0.5.0`, which moves the wire to 3. Ticket 07's DDL is
+  amended to match.
