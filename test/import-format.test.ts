@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
+import { BASE_POSITIONS, SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
 import { playerFieldsSchema } from '../src/entities.js';
 import {
 	CONTRACT_TYPES,
@@ -78,7 +78,7 @@ describe('CSV and JSON are one format (§4)', () => {
 					current_ability_scale: pick(CURRENT_ABILITY_SCALES),
 					floor: star,
 					rise: star,
-					best_position: pick(SLOT_CODES),
+					best_position: pick(BASE_POSITIONS),
 					best_role: text,
 					age: fc.integer({ min: 14, max: 50 }),
 					nationality: pick(NATIONS.map((n) => n.code)),
@@ -201,6 +201,21 @@ describe('validation (§3, §7, §8)', () => {
 		expect(rules({ ...base, positions: [] })).toEqual(['shape']);
 		expect(rules({ ...base, nationality: 'GB' })).toEqual(['nation_unknown']);
 		expect(rules({ ...base, best_position: 'D (C)' })).toEqual(['slot_code_unknown']);
+		expect(rules({ ...base, best_position: 'DMC' })).toEqual(['slot_code_unknown']);
+	});
+
+	it('folds a side-slot best position into its base rather than rejecting it', () => {
+		const fold = (best_position: string) => {
+			const result = validateCanonicalRow({ ...base, best_position }, 0);
+			return result.ok ? result.value.best_position : result.rejections.map((r) => r.rule);
+		};
+		expect(fold('DCR')).toBe('DC');
+		expect(fold('DML')).toBe('DM');
+		expect(fold('MCR')).toBe('MC');
+		expect(fold('AMCL')).toBe('AMC');
+		expect(fold('STR')).toBe('ST');
+		expect(fold('WBL')).toBe('WBL');
+		expect(fold('AMR')).toBe('AMR');
 	});
 
 	it("takes a selected slot that is a known code, in the row's positions or not", () => {

@@ -163,6 +163,14 @@ describe('positions are drawn from the catalogue', () => {
 		expect(result.rejections[0]?.rule).toBe('slot_code_unknown');
 	});
 
+	it('takes a best position only as one of the 14 base positions', () => {
+		expect(validateRecord('player', { ...soundPlayer, best_position: 'DM' }).ok).toBe(true);
+		const result = validateRecord('player', { ...soundPlayer, best_position: 'DCR' });
+		expect(result.ok).toBe(false);
+		expect(result.rejections.map((r) => r.rule)).toEqual(['best_position_not_base']);
+		expect(result.rejections[0]?.path).toEqual(['best_position']);
+	});
+
 	it('rejects a position-set entry that is not a slot code', () => {
 		const result = validateRecord('player_position', {
 			player_id: ids.keeper,

@@ -13,7 +13,13 @@
  */
 import { z } from 'zod';
 import { ENTITY_SCHEMAS, type EntityName } from '../entities.js';
-import { isNationCode, isSlotCode, positionGroupOf } from '../catalogue/index.js';
+import {
+	baseOf,
+	isBasePosition,
+	isNationCode,
+	isSlotCode,
+	positionGroupOf
+} from '../catalogue/index.js';
 import {
 	rejection,
 	rejectionsFromZodError,
@@ -60,12 +66,23 @@ export function catalogueRejections(
 	const found: Rejection[] = [];
 
 	if (entity === 'player') {
+		// A best position is one of the 14 base positions, not any slot code
+		// (client ADR 0015 §5). An import folds a side slot before it gets here.
 		const best = record['best_position'];
 		if (typeof best === 'string' && !isSlotCode(best)) {
 			found.push(
 				rejection(context, 'slot_code_unknown', `${best} is not a position the game defines.`, [
 					'best_position'
 				])
+			);
+		} else if (typeof best === 'string' && !isBasePosition(best)) {
+			found.push(
+				rejection(
+					context,
+					'best_position_not_base',
+					`A best position has no side — ${best} is ${baseOf(best)}.`,
+					['best_position']
+				)
 			);
 		}
 		const nation = record['nationality'];

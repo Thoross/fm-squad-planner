@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { playerFieldsSchema } from '../entities.js';
-import { isSlotCode } from '../catalogue/index.js';
+import { baseOf, isSlotCode } from '../catalogue/index.js';
 import {
 	rejection,
 	rejectionsFromZodError,
@@ -175,6 +175,20 @@ function dropUnsupplied(raw: unknown): unknown {
 	return out;
 }
 
+/**
+ * A best position is a base position, but FM's `Best Pos` can name a side slot
+ * (`D (RC)`). An import **folds rather than rejects** (client ADR 0015 §5): a
+ * known side slot becomes its base before validation, so `DCR` is stored as
+ * `DC`. An unknown code is left alone for validation to reject.
+ */
+function foldBestPosition(raw: unknown): unknown {
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+	const best = (raw as Record<string, unknown>)['best_position'];
+	if (typeof best !== 'string') return raw;
+	const base = baseOf(best);
+	return base === undefined || base === best ? raw : { ...raw, best_position: base };
+}
+
 function labelOf(raw: unknown): string | null {
 	if (typeof raw !== 'object' || raw === null) return null;
 	const name = (raw as Record<string, unknown>)['name'];
@@ -190,7 +204,7 @@ function labelOf(raw: unknown): string | null {
 export function validateCanonicalRow(raw: unknown, index: number): ValidationResult<CanonicalRow> {
 	const context: RejectionContext = { entity: 'player', label: labelOf(raw), index };
 
-	const parsed = canonicalRowSchema.safeParse(dropUnsupplied(raw));
+	const parsed = canonicalRowSchema.safeParse(foldBestPosition(dropUnsupplied(raw)));
 	if (!parsed.success) {
 		return { ok: false, rejections: rejectionsFromZodError(parsed.error, context) };
 	}

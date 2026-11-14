@@ -29,7 +29,14 @@
 import rolesJson from './fm26-roles.json' with { type: 'json' };
 import nationsJson from './nations.json' with { type: 'json' };
 
-/** The raw JSON, exactly as it is seeded into the server's reference tables. */
+/**
+ * The raw JSON, exactly as it is seeded into the server's reference tables.
+ *
+ * **Amended from the recovered original**, in one respect: six slot codes are
+ * renamed to FM's own spelling — `DMC`/`DMCL`/`DMCR` → `DM`/`DML`/`DMR` and
+ * `STC`/`STCL`/`STCR` → `ST`/`STL`/`STR` (client ADR 0015 §4). Their groups
+ * are unchanged, so the role tables, keyed by group, are as recovered.
+ */
 export const CATALOGUE_SOURCE: {
 	readonly inPossessionRoles: Readonly<Record<string, readonly string[]>>;
 	readonly outOfPossessionRoles: Readonly<Record<string, readonly string[]>>;
@@ -38,7 +45,7 @@ export const CATALOGUE_SOURCE: {
 
 /** A position group — one of the 10 the slot codes map onto. */
 export type PositionGroup = string & { readonly __brand?: 'PositionGroup' };
-/** An FM slot code, with side: `GK`, `DCR`, `WBL`, `STCL`. */
+/** An FM slot code, with side: `GK`, `DCR`, `WBL`, `STL`. */
 export type SlotCode = string & { readonly __brand?: 'SlotCode' };
 
 /**
@@ -64,7 +71,7 @@ const slotCodeEntries: ReadonlyArray<readonly [SlotCode, PositionGroup]> = Objec
 	CATALOGUE_SOURCE.slotCodeToPositionGroup
 ).map(([code, groups]) => [code, unwrapSingle(groups, code)] as const);
 
-/** Every slot code, in catalogue order (GK first, STCL last). */
+/** Every slot code, in catalogue order (GK first, STL last). */
 export const SLOT_CODES: readonly SlotCode[] = slotCodeEntries.map(([code]) => code);
 
 /** Every position group, in catalogue order. */
@@ -87,6 +94,55 @@ export function isSlotCode(value: string): value is SlotCode {
 /** Is this a position group the game defines? */
 export function isPositionGroup(value: string): value is PositionGroup {
 	return Object.hasOwn(CATALOGUE_SOURCE.inPossessionRoles, value);
+}
+
+/**
+ * A base position: a slot code with its side folded away. One of the 14 a
+ * player's **best position** may be (client ADR 0015 §5).
+ */
+export type BasePosition = SlotCode & { readonly __base?: true };
+
+/**
+ * The 14 base positions, in pitch order. A side slot (`DCR`, `STL`) is not one;
+ * it folds into its centre with `baseOf`. A wide code (`DL`, `WBR`, `AML`) is
+ * its own base — it has no centre to fold into.
+ */
+export const BASE_POSITIONS: readonly BasePosition[] = [
+	'GK',
+	'DL',
+	'DC',
+	'DR',
+	'WBL',
+	'WBR',
+	'DM',
+	'ML',
+	'MC',
+	'MR',
+	'AML',
+	'AMC',
+	'AMR',
+	'ST'
+];
+
+const basePositions = new Set<string>(BASE_POSITIONS);
+
+/** Is this one of the 14 base positions? A side slot such as `DCR` is not. */
+export function isBasePosition(value: string): value is BasePosition {
+	return basePositions.has(value);
+}
+
+/**
+ * The base position a slot code folds into: a side slot to its centre
+ * (`DCR` → `DC`, `STL` → `ST`), a base position to itself. `undefined` for a
+ * code the catalogue does not define.
+ */
+export function baseOf(slotCode: string): BasePosition | undefined {
+	if (!isSlotCode(slotCode)) return undefined;
+	if (isBasePosition(slotCode)) return slotCode;
+	const centre = slotCode.slice(0, -1);
+	return isBasePosition(centre) && positionGroupOf(centre) === positionGroupOf(slotCode)
+		? centre
+		: undefined;
 }
 
 /** The slot codes belonging to a position group, in catalogue order. */
@@ -137,6 +193,7 @@ export const OUT_OF_POSSESSION_ROLES: readonly RoleRef[] = refs(
  */
 export const CATALOGUE_COUNTS = {
 	slotCodes: 24,
+	basePositions: 14,
 	positionGroups: 10,
 	inPossessionRoles: 50,
 	outOfPossessionRoles: 37,

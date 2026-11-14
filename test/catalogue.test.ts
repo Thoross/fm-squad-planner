@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+	BASE_POSITIONS,
 	CATALOGUE_COUNTS,
 	CATALOGUE_SOURCE,
 	IN_POSSESSION_ROLES,
@@ -13,6 +14,8 @@ import {
 	POSITION_GROUPS,
 	SLOT_CODES,
 	inPossessionRolesOf,
+	baseOf,
+	isBasePosition,
 	isInPossessionRole,
 	isOutOfPossessionRole,
 	isPositionGroup,
@@ -56,7 +59,7 @@ describe('trap 1: the JSON values are single-element arrays, not strings', () =>
 
 	it('is unwrapped to a string by the accessor', () => {
 		expect(positionGroupOf('DC')).toBe('Centre-Back');
-		expect(positionGroupOf('STCL')).toBe('Striker');
+		expect(positionGroupOf('STL')).toBe('Striker');
 	});
 
 	it('groups the sided codes together', () => {
@@ -91,5 +94,52 @@ describe('trap 2: a role is identified by (position group, name), not by name', 
 		expect(isSlotCode('GK')).toBe(true);
 		expect(isSlotCode('SW')).toBe(false);
 		expect(isSlotCode('')).toBe(false);
+	});
+});
+
+describe('the catalogue spells DM and ST as FM does (client ADR 0015 §4)', () => {
+	it('has no DMC or STC codes', () => {
+		for (const old of ['DMC', 'DMCL', 'DMCR', 'STC', 'STCL', 'STCR']) {
+			expect(isSlotCode(old), old).toBe(false);
+		}
+	});
+
+	it('keeps the renamed codes in their groups', () => {
+		expect(slotCodesOf('Defensive Midfield')).toEqual(['DM', 'DMR', 'DML']);
+		expect(slotCodesOf('Striker')).toEqual(['ST', 'STR', 'STL']);
+	});
+});
+
+describe('base positions (client ADR 0015 §5)', () => {
+	it('has 14, every one a slot code', () => {
+		expect(BASE_POSITIONS).toHaveLength(CATALOGUE_COUNTS.basePositions);
+		for (const code of BASE_POSITIONS) expect(isSlotCode(code), code).toBe(true);
+	});
+
+	it('folds every slot code into a base position of the same group', () => {
+		for (const code of SLOT_CODES) {
+			const base = baseOf(code);
+			expect(base, code).toBeDefined();
+			expect(isBasePosition(base as string), code).toBe(true);
+			expect(positionGroupOf(base as string), code).toBe(positionGroupOf(code));
+		}
+	});
+
+	it('folds side slots into their centre and leaves a base alone', () => {
+		expect(baseOf('DCR')).toBe('DC');
+		expect(baseOf('DCL')).toBe('DC');
+		expect(baseOf('DMR')).toBe('DM');
+		expect(baseOf('MCL')).toBe('MC');
+		expect(baseOf('AMCR')).toBe('AMC');
+		expect(baseOf('STL')).toBe('ST');
+		expect(baseOf('WBL')).toBe('WBL');
+		expect(baseOf('AML')).toBe('AML');
+		expect(baseOf('SW')).toBeUndefined();
+	});
+
+	it('does not count a side slot as a base', () => {
+		expect(isBasePosition('DC')).toBe(true);
+		expect(isBasePosition('DCR')).toBe(false);
+		expect(isBasePosition('SW')).toBe(false);
 	});
 });

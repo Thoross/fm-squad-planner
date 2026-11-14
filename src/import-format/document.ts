@@ -15,7 +15,13 @@ import {
 	OWNERSHIPS,
 	WAGE_PERIODS
 } from '../vocabularies.js';
-import { NATIONS, SLOT_CODES, positionGroupOf } from '../catalogue/index.js';
+import {
+	BASE_POSITIONS,
+	NATIONS,
+	SLOT_CODES,
+	baseOf,
+	positionGroupOf
+} from '../catalogue/index.js';
 import {
 	CANONICAL_FIELDS,
 	REQUIRED_FIELDS,
@@ -46,7 +52,11 @@ export const FIELD_GUIDE: Readonly<
 		fm: 'Potential',
 		value: 'The upper end, in stars; never below the floor. One star figure goes in both.'
 	},
-	best_position: { fm: 'Best Pos', value: 'One slot code.' },
+	best_position: {
+		fm: 'Best Pos',
+		value:
+			'One base position, with no side: `DC`, not `DCR`. A side slot is accepted and folded into its centre.'
+	},
 	best_role: { fm: 'Best Role', value: "FM's abbreviation exactly as shown (`NGK`, `CHF`)." },
 	age: { fm: 'Age', value: 'Whole years, 14–50.' },
 	nationality: { fm: 'Nation', value: 'A nation code from the table below — never `GB`.' },
@@ -196,9 +206,16 @@ ${toJson(EXAMPLE_ROWS).trimEnd()}
 
 ## Slot codes
 
+A \`best_position\` is a **base position** — the slot code with its side folded
+away. There are 14: ${BASE_POSITIONS.map((code) => `\`${code}\``).join(', ')}.
+
 ${table(
-	['Slot code', 'Position group'],
-	SLOT_CODES.map((code) => [`\`${code}\``, positionGroupOf(code) ?? ''])
+	['Slot code', 'Position group', 'Base position'],
+	SLOT_CODES.map((code) => [
+		`\`${code}\``,
+		positionGroupOf(code) ?? '',
+		`\`${baseOf(code) ?? ''}\``
+	])
 )}
 
 ## Nation codes

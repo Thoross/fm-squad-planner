@@ -26,6 +26,8 @@ import { ENTITY_NAMES, type EntityName } from './entities.js';
  * - `wrong_club` — a reference crossing a club boundary
  * - `role_not_valid_for_position` — a role outside its position group
  * - `slot_code_unknown` — not a slot code the catalogue defines
+ * - `best_position_not_base` — a best position that is a known slot code but
+ *   not one of the 14 base positions (client ADR 0015 §5)
  * - `nation_unknown` — not a nation code the catalogue defines
  * - `duplicate` — a uniqueness rule: a player twice in one position, two
  *   seasons overlapping, one row written twice in a batch
@@ -38,6 +40,7 @@ export const REJECTION_RULES = [
 	'wrong_club',
 	'role_not_valid_for_position',
 	'slot_code_unknown',
+	'best_position_not_base',
 	'nation_unknown',
 	'duplicate',
 	'rank_gap',

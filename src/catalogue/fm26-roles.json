@@ -155,13 +155,13 @@
     "WBL": [
       "Wing-Back"
     ],
-    "DMC": [
+    "DM": [
       "Defensive Midfield"
     ],
-    "DMCR": [
+    "DMR": [
       "Defensive Midfield"
     ],
-    "DMCL": [
+    "DML": [
       "Defensive Midfield"
     ],
     "MC": [
@@ -194,13 +194,13 @@
     "AML": [
       "Winger"
     ],
-    "STC": [
+    "ST": [
       "Striker"
     ],
-    "STCR": [
+    "STR": [
       "Striker"
     ],
-    "STCL": [
+    "STL": [
       "Striker"
     ]
   }

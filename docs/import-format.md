@@ -32,7 +32,7 @@ same rows: one row is one player, and its fields are the player's own, plus
 | `current_ability_scale` | yes | Ability (star colour) | `first_team` for gold stars, `youth` for grey. |
 | `potential_floor` | yes | Potential | The lower end of the potential range, in stars. |
 | `potential_ceiling` | yes | Potential | The upper end, in stars; never below the floor. One star figure goes in both. |
-| `best_position` | no | Best Pos | One slot code. |
+| `best_position` | no | Best Pos | One base position, with no side: `DC`, not `DCR`. A side slot is accepted and folded into its centre. |
 | `best_role` | no | Best Role | FM's abbreviation exactly as shown (`NGK`, `CHF`). |
 | `age` | no | Age | Whole years, 14–50. |
 | `nationality` | no | Nation | A nation code from the table below — never `GB`. |
@@ -119,32 +119,35 @@ A bare array of player objects. `positions` is an array; an absent key or
 
 ## Slot codes
 
-| Slot code | Position group |
-|---|---|
-| `GK` | Goalkeeper |
-| `DC` | Centre-Back |
-| `DCR` | Centre-Back |
-| `DCL` | Centre-Back |
-| `DR` | Full-Back |
-| `DL` | Full-Back |
-| `WBR` | Wing-Back |
-| `WBL` | Wing-Back |
-| `DMC` | Defensive Midfield |
-| `DMCR` | Defensive Midfield |
-| `DMCL` | Defensive Midfield |
-| `MC` | Central Midfield |
-| `MCR` | Central Midfield |
-| `MCL` | Central Midfield |
-| `MR` | Wide Midfield |
-| `ML` | Wide Midfield |
-| `AMC` | Attacking Midfield |
-| `AMCR` | Attacking Midfield |
-| `AMCL` | Attacking Midfield |
-| `AMR` | Winger |
-| `AML` | Winger |
-| `STC` | Striker |
-| `STCR` | Striker |
-| `STCL` | Striker |
+A `best_position` is a **base position** — the slot code with its side folded
+away. There are 14: `GK`, `DL`, `DC`, `DR`, `WBL`, `WBR`, `DM`, `ML`, `MC`, `MR`, `AML`, `AMC`, `AMR`, `ST`.
+
+| Slot code | Position group | Base position |
+|---|---|---|
+| `GK` | Goalkeeper | `GK` |
+| `DC` | Centre-Back | `DC` |
+| `DCR` | Centre-Back | `DC` |
+| `DCL` | Centre-Back | `DC` |
+| `DR` | Full-Back | `DR` |
+| `DL` | Full-Back | `DL` |
+| `WBR` | Wing-Back | `WBR` |
+| `WBL` | Wing-Back | `WBL` |
+| `DM` | Defensive Midfield | `DM` |
+| `DMR` | Defensive Midfield | `DM` |
+| `DML` | Defensive Midfield | `DM` |
+| `MC` | Central Midfield | `MC` |
+| `MCR` | Central Midfield | `MC` |
+| `MCL` | Central Midfield | `MC` |
+| `MR` | Wide Midfield | `MR` |
+| `ML` | Wide Midfield | `ML` |
+| `AMC` | Attacking Midfield | `AMC` |
+| `AMCR` | Attacking Midfield | `AMC` |
+| `AMCL` | Attacking Midfield | `AMC` |
+| `AMR` | Winger | `AMR` |
+| `AML` | Winger | `AML` |
+| `ST` | Striker | `ST` |
+| `STR` | Striker | `ST` |
+| `STL` | Striker | `ST` |
 
 ## Nation codes
 
