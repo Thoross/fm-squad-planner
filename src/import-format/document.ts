@@ -72,7 +72,12 @@ export const FIELD_GUIDE: Readonly<
 		value: 'A plain number in the amount FM shows. Empty when there is no wage.'
 	},
 	wage_period: { fm: 'Wage', value: 'Required whenever a wage is given.' },
-	hierarchy: { fm: 'Hierarchy', value: 'Defaults to `other`.' }
+	hierarchy: { fm: 'Hierarchy', value: 'Defaults to `other`.' },
+	selected_slot: {
+		fm: 'the current lineup',
+		value:
+			'The slot code the player is picked at in the starting eleven; empty for everyone else. Need not be one of their `positions`. Places the eleven on the depth chart and is never stored on the player.'
+	}
 };
 
 const VOCABULARIES: ReadonlyArray<readonly [CanonicalField, readonly string[]]> = [
@@ -102,7 +107,8 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		transfer_value_high: 110000000,
 		wage_amount: 240000,
 		wage_period: 'per_week',
-		hierarchy: 'team_leader'
+		hierarchy: 'team_leader',
+		selected_slot: 'AMC'
 	},
 	{
 		name: 'Ethan Nwaneri',
@@ -134,7 +140,8 @@ This file is generated from \`@thoross/fm-squad-planner-shared\`'s
 \`./import-format\`. Do not edit it by hand.
 
 A squad import is **one file of players**, in CSV or JSON. Both forms hold the
-same rows: one row is one player, and its fields are the player's own.
+same rows: one row is one player, and its fields are the player's own, plus
+\`selected_slot\`, which places the starting eleven and is never stored.
 
 ## Rules
 

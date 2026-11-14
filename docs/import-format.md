@@ -4,7 +4,8 @@ This file is generated from `@thoross/fm-squad-planner-shared`'s
 `./import-format`. Do not edit it by hand.
 
 A squad import is **one file of players**, in CSV or JSON. Both forms hold the
-same rows: one row is one player, and its fields are the player's own.
+same rows: one row is one player, and its fields are the player's own, plus
+`selected_slot`, which places the starting eleven and is never stored.
 
 ## Rules
 
@@ -45,6 +46,7 @@ same rows: one row is one player, and its fields are the player's own.
 | `wage_amount` | no | Wage | A plain number in the amount FM shows. Empty when there is no wage. |
 | `wage_period` | no | Wage | Required whenever a wage is given. |
 | `hierarchy` | no | Hierarchy | Defaults to `other`. |
+| `selected_slot` | no | the current lineup | The slot code the player is picked at in the starting eleven; empty for everyone else. Need not be one of their `positions`. Places the eleven on the depth chart and is never stored on the player. |
 
 ## Vocabularies
 
@@ -63,9 +65,9 @@ same rows: one row is one player, and its fields are the player's own.
 - Numbers are plain: `1200000`, `3.5` — no separators, symbols or units.
 
 ```csv
-name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy
-Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,2028-06-30,,,90000000,110000000,240000,per_week,team_leader
-Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,youth,trained_at_club,,,,,
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
+Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,2028-06-30,,,90000000,110000000,240000,per_week,team_leader,AMC
+Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,youth,trained_at_club,,,,,,
 ```
 
 ## JSON
@@ -94,7 +96,8 @@ A bare array of player objects. `positions` is an array; an absent key or
     "transfer_value_high": 110000000,
     "wage_amount": 240000,
     "wage_period": "per_week",
-    "hierarchy": "team_leader"
+    "hierarchy": "team_leader",
+    "selected_slot": "AMC"
   },
   {
     "name": "Ethan Nwaneri",

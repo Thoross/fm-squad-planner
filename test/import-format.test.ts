@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
+import { playerFieldsSchema } from '../src/entities.js';
 import {
 	CONTRACT_TYPES,
 	CURRENT_ABILITY_SCALES,
@@ -18,6 +19,7 @@ import {
 	CANONICAL_FIELDS,
 	EXAMPLE_ROWS,
 	FIELD_GUIDE,
+	IMPORT_ONLY_FIELDS,
 	IMPORT_FORMAT_DECIDED,
 	canonicalRowSchema,
 	fromCsv,
@@ -87,7 +89,8 @@ describe('CSV and JSON are one format (§4)', () => {
 					homegrown_status: pick(HOMEGROWN_STATUSES),
 					transfer: fc.tuple(money, money),
 					wage: fc.tuple(money, pick(WAGE_PERIODS)),
-					hierarchy: pick(HIERARCHIES)
+					hierarchy: pick(HIERARCHIES),
+					selected_slot: pick(SLOT_CODES)
 				},
 				{
 					requiredKeys: [
@@ -198,6 +201,20 @@ describe('validation (§3, §7, §8)', () => {
 		expect(rules({ ...base, positions: [] })).toEqual(['shape']);
 		expect(rules({ ...base, nationality: 'GB' })).toEqual(['nation_unknown']);
 		expect(rules({ ...base, best_position: 'D (C)' })).toEqual(['slot_code_unknown']);
+	});
+
+	it("takes a selected slot that is a known code, in the row's positions or not", () => {
+		const rules = (row: object) => validateCanonicalRow(row, 0).rejections.map((r) => r.rule);
+		expect(rules({ ...base, selected_slot: 'GK' })).toEqual([]);
+		expect(rules({ ...base, selected_slot: 'SW' })).toEqual(['slot_code_unknown']);
+		expect(rules({ ...base, selected_slot: 5 })).toEqual(['shape']);
+		const blank = validateCanonicalRow({ ...base, selected_slot: '' }, 0);
+		expect(blank.ok && blank.value).toEqual(base);
+	});
+
+	it('names selected_slot as an import-only column, not a player field', () => {
+		expect(IMPORT_ONLY_FIELDS).toEqual(['selected_slot']);
+		expect(Object.keys(playerFieldsSchema.shape)).not.toContain('selected_slot');
 	});
 
 	it('needs a transfer value and a wage whole, or not at all', () => {
