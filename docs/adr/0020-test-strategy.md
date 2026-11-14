@@ -74,8 +74,11 @@ The CI plan, whole:
 
 ## Consequences
 
-- **Client CI needs read access to the server's image registry** (Artifact
-  Registry, server ADR 0004) — workload identity federation, not a key.
+- **Client CI pulls the image from the server's GHCR mirror**
+  (`ghcr.io/thoross/fm-squad-planner-api`) with its own `GITHUB_TOKEN`, under
+  a Read grant on the package (server ADR 0030). No long-lived key and no GCP
+  access. A dispatched run uses its `digest` input; every other run resolves
+  the mirror's `staging` tag to a digest once, then runs that digest.
 - **The server image must accept a configurable issuer**, so the conformance
   job can point it at the test issuer. Build work on the server side.
 - **Server ADR 0016's "Postgres 17 container" is stale**; the project runs 18.
@@ -96,3 +99,9 @@ The CI plan, whole:
   conformance workflow therefore declares a `workflow_dispatch` trigger with a
   `digest` input. The server sends it with a GitHub App installed on this repo
   only.
+- **Server ADR 0030 (2026-11-14, the client pulls from a GHCR mirror)**: the
+  *Consequences* line on registry access no longer reads "Artifact Registry —
+  workload identity federation". Artifact Registry bills pulls to GitHub's
+  runners as internet transfer, so the server mirrors each staging image to a
+  private GHCR package with its digest unchanged, and this repo pulls it with
+  `GITHUB_TOKEN` (`packages: read`). Fork PRs get no access, which is accepted.
