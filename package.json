@@ -21,7 +21,7 @@
 		"test:e2e": "playwright install && playwright test"
 	},
 	"dependencies": {
-		"@thoross/fm-squad-planner-shared": "0.3.0"
+		"@thoross/fm-squad-planner-shared": "0.4.0"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
