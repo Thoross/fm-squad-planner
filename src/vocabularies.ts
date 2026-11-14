@@ -13,7 +13,8 @@
  *
  * External vocabularies — slot codes, roles, playing-time categories,
  * countries — are *not* here. They are owned by the game or by ISO, live in
- * reference tables, and reach this package through `./catalogue`.
+ * reference tables, and reach this package through `./catalogue` — which is
+ * where `PLAYING_TIME_CATEGORIES` lives, though it is shaped like these.
  *
  * Array order follows the DDL's order, so the drift test can compare exactly
  * rather than as sets.

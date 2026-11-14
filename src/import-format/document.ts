@@ -15,7 +15,14 @@ import {
 	OWNERSHIPS,
 	WAGE_PERIODS
 } from '../vocabularies.js';
-import { NATIONS, SLOT_CODES, positionGroupOf } from '../catalogue/index.js';
+import {
+	BASE_POSITIONS,
+	NATIONS,
+	PLAYING_TIME_CATALOGUE,
+	SLOT_CODES,
+	baseOf,
+	positionGroupOf
+} from '../catalogue/index.js';
 import {
 	CANONICAL_FIELDS,
 	REQUIRED_FIELDS,
@@ -35,7 +42,7 @@ export const FIELD_GUIDE: Readonly<
 	},
 	current_ability_stars: {
 		fm: 'Ability',
-		value: 'Stars, 0–5 in half steps (`3.5`).'
+		value: 'Stars, 0–5 in half steps (`3.5`). Gold stars are never above the potential ceiling.'
 	},
 	current_ability_scale: {
 		fm: 'Ability (star colour)',
@@ -46,11 +53,19 @@ export const FIELD_GUIDE: Readonly<
 		fm: 'Potential',
 		value: 'The upper end, in stars; never below the floor. One star figure goes in both.'
 	},
-	best_position: { fm: 'Best Pos', value: 'One slot code.' },
+	best_position: {
+		fm: 'Best Pos',
+		value:
+			'One base position, with no side: `DC`, not `DCR`. A side slot is accepted and folded into its centre.'
+	},
 	best_role: { fm: 'Best Role', value: "FM's abbreviation exactly as shown (`NGK`, `CHF`)." },
 	age: { fm: 'Age', value: 'Whole years, 14–50.' },
 	nationality: { fm: 'Nation', value: 'A nation code from the table below — never `GB`.' },
-	playing_time: { fm: 'Playing Time', value: "FM's label as shown (`Star Player`)." },
+	playing_time: {
+		fm: 'Playing Time',
+		value:
+			"The code for FM's label, from the table below: `Star Player` is `star_player`. Goalkeeper and outfield categories differ, and need `best_position`."
+	},
 	contract_expiry: { fm: 'Expires', value: '`YYYY-MM-DD`.' },
 	contract_type: {
 		fm: 'inferred',
@@ -62,6 +77,11 @@ export const FIELD_GUIDE: Readonly<
 		value: '`on_loan` for a player loaned in. Defaults to `owned`.'
 	},
 	homegrown_status: { fm: 'Home-Grown Status', value: 'Defaults to `none`.' },
+	counts_as_foreign: {
+		fm: 'the registration screen',
+		value:
+			'`true` if the column marking a foreign or non-EU place marks the player, `false` if it does not; empty if the screen does not show one. Never worked out from `nationality`.'
+	},
 	transfer_value_low: {
 		fm: 'Transfer Value',
 		value: 'A plain number in the amount FM shows. A single figure goes in both ends.'
@@ -72,7 +92,12 @@ export const FIELD_GUIDE: Readonly<
 		value: 'A plain number in the amount FM shows. Empty when there is no wage.'
 	},
 	wage_period: { fm: 'Wage', value: 'Required whenever a wage is given.' },
-	hierarchy: { fm: 'Hierarchy', value: 'Defaults to `other`.' }
+	hierarchy: { fm: 'Hierarchy', value: 'Defaults to `other`.' },
+	selected_slot: {
+		fm: 'the current lineup',
+		value:
+			'The slot code the player is picked at in the starting eleven; empty for everyone else. Need not be one of their `positions`. Places the eleven on the depth chart and is never stored on the player.'
+	}
 };
 
 const VOCABULARIES: ReadonlyArray<readonly [CanonicalField, readonly string[]]> = [
@@ -97,12 +122,15 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		best_role: 'AP',
 		age: 27,
 		nationality: 'NO',
+		playing_time: 'star_player',
 		contract_expiry: '2028-06-30',
 		transfer_value_low: 90000000,
 		transfer_value_high: 110000000,
 		wage_amount: 240000,
 		wage_period: 'per_week',
-		hierarchy: 'team_leader'
+		counts_as_foreign: true,
+		hierarchy: 'team_leader',
+		selected_slot: 'AMC'
 	},
 	{
 		name: 'Ethan Nwaneri',
@@ -114,7 +142,16 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		age: 18,
 		nationality: 'GB-ENG',
 		contract_type: 'youth',
-		homegrown_status: 'trained_at_club'
+		homegrown_status: 'trained_at_club',
+		counts_as_foreign: false
+	},
+	{
+		name: 'Jack Porter',
+		positions: ['GK'],
+		current_ability_stars: 1,
+		current_ability_scale: 'youth',
+		potential_floor: 2.5,
+		potential_ceiling: 3.5
 	}
 ];
 
@@ -134,7 +171,8 @@ This file is generated from \`@thoross/fm-squad-planner-shared\`'s
 \`./import-format\`. Do not edit it by hand.
 
 A squad import is **one file of players**, in CSV or JSON. Both forms hold the
-same rows: one row is one player, and its fields are the player's own.
+same rows: one row is one player, and its fields are the player's own, plus
+\`selected_slot\`, which places the starting eleven and is never stored.
 
 ## Rules
 
@@ -173,6 +211,7 @@ ${VOCABULARIES.map(([field, values]) => `- \`${field}\`: ${values.map((v) => `\`
 - An empty cell is "not supplied"; an optional column may be left out entirely.
 - \`positions\` is the only list, written in one cell separated by \`;\`: \`DCR;DCL;WBR\`.
 - Numbers are plain: \`1200000\`, \`3.5\` — no separators, symbols or units.
+- Booleans are \`true\` or \`false\`; a spreadsheet's \`TRUE\` and \`FALSE\` are accepted.
 
 \`\`\`csv
 ${toCsv(EXAMPLE_ROWS).replaceAll('\r\n', '\n').trimEnd()}
@@ -189,9 +228,29 @@ ${toJson(EXAMPLE_ROWS).trimEnd()}
 
 ## Slot codes
 
+A \`best_position\` is a **base position** — the slot code with its side folded
+away. There are 14: ${BASE_POSITIONS.map((code) => `\`${code}\``).join(', ')}.
+
 ${table(
-	['Slot code', 'Position group'],
-	SLOT_CODES.map((code) => [`\`${code}\``, positionGroupOf(code) ?? ''])
+	['Slot code', 'Position group', 'Base position'],
+	SLOT_CODES.map((code) => [
+		`\`${code}\``,
+		positionGroupOf(code) ?? '',
+		`\`${baseOf(code) ?? ''}\``
+	])
+)}
+
+## Playing-time categories
+
+FM's label, as shown, and the code that goes in \`playing_time\`. FM offers a
+goalkeeper and an outfield player different lists: a goalkeeper (best position
+\`GK\`) may hold the \`goalkeeper\` and \`any\` categories, everyone else the
+\`outfield\` and \`any\` ones. A row whose category does not fit its
+\`best_position\` is refused. The prospect categories fit any age.
+
+${table(
+	['FM label', 'Code', 'Fits'],
+	PLAYING_TIME_CATALOGUE.map((entry) => [entry.label, `\`${entry.code}\``, entry.fit])
 )}
 
 ## Nation codes

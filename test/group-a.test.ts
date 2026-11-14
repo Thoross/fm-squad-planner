@@ -91,6 +91,100 @@ describe('potential is a range on the first-team scale', () => {
 	});
 });
 
+describe('current ability may not exceed potential (client ADR 0016 §8)', () => {
+	const rules = (overrides: object) =>
+		validateRecord('player', { ...soundPlayer, ...overrides }).rejections.map((r) => r.rule);
+
+	it('rejects a first-team CA above the ceiling, on the current-ability path', () => {
+		const result = validateRecord('player', { ...soundPlayer, current_ability_stars: 5 });
+		expect(result.ok).toBe(false);
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'ca_above_potential',
+				path: ['current_ability_stars'],
+				label: 'A. Keeper',
+				message: "Current ability can't be higher than potential — 5★ against 4.5★."
+			}
+		]);
+	});
+
+	it('accepts a CA equal to the top of the potential', () => {
+		expect(rules({ current_ability_stars: 4.5 })).toEqual([]);
+	});
+
+	it('compares against the fixed value when potential is fixed', () => {
+		const fixed = { potential_floor: 3.5, potential_ceiling: 3.5 };
+		expect(rules({ ...fixed, current_ability_stars: 3.5 })).toEqual([]);
+		expect(rules({ ...fixed, current_ability_stars: 4 })).toEqual(['ca_above_potential']);
+	});
+
+	it('leaves a youth-scale CA uncompared, since potential is first-team stars', () => {
+		expect(
+			rules({ current_ability_scale: 'youth', current_ability_stars: 5, potential_ceiling: 3 })
+		).toEqual([]);
+	});
+
+	it('is not reported over a broken potential range, which the shape rule owns', () => {
+		const result = validateRecord('player', {
+			...soundPlayer,
+			current_ability_stars: 4,
+			potential_floor: 4,
+			potential_ceiling: 2
+		});
+		expect(result.rejections.map((r) => r.rule)).toEqual(['shape']);
+	});
+});
+
+describe('playing time fits the best position', () => {
+	const rules = (overrides: object) =>
+		validateRecord('player', { ...soundPlayer, ...overrides }).rejections.map((r) => r.rule);
+
+	it('is one of the 14 codes, or null', () => {
+		expect(rules({ playing_time: null })).toEqual([]);
+		expect(rules({ best_position: 'GK', playing_time: 'star_player' })).toEqual([]);
+		expect(rules({ playing_time: 'Star Player' })).toEqual(['shape']);
+		expect(rules({ playing_time: 'rotation' })).toEqual(['shape']);
+	});
+
+	it('gives a goalkeeper the goalkeeper block and refuses the outfield one', () => {
+		expect(rules({ best_position: 'GK', playing_time: 'first_choice_goalkeeper' })).toEqual([]);
+		const result = validateRecord('player', {
+			...soundPlayer,
+			best_position: 'GK',
+			playing_time: 'regular_starter'
+		});
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'playing_time_not_for_position',
+				path: ['playing_time'],
+				message:
+					"Regular Starter is an outfield player's playing time, and this player is a goalkeeper."
+			}
+		]);
+	});
+
+	it('gives everyone else the outfield block, including a player with no best position', () => {
+		expect(rules({ best_position: 'DC', playing_time: 'squad_player' })).toEqual([]);
+		expect(rules({ best_position: 'DC', playing_time: 'backup' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+		const result = validateRecord('player', {
+			...soundPlayer,
+			best_position: null,
+			playing_time: 'cup_goalkeeper'
+		});
+		expect(result.rejections[0]?.message).toBe(
+			"Cup Goalkeeper is a goalkeeper's playing time, and this player has no best position, so counts as outfield."
+		);
+	});
+
+	it('offers the prospect categories at any age, in either list', () => {
+		for (const best_position of ['GK', 'ST']) {
+			expect(rules({ best_position, age: 34, playing_time: 'breakthrough_prospect' })).toEqual([]);
+		}
+	});
+});
+
 describe('co-nullability: an amount always records its period, a range both ends', () => {
 	it('rejects a wage with no period', () => {
 		const result = validateRecord('player', { ...soundPlayer, wage_amount: 2500 });
@@ -161,6 +255,14 @@ describe('positions are drawn from the catalogue', () => {
 		const result = validateRecord('player', { ...soundPlayer, best_position: 'SW' });
 		expect(result.ok).toBe(false);
 		expect(result.rejections[0]?.rule).toBe('slot_code_unknown');
+	});
+
+	it('takes a best position only as one of the 14 base positions', () => {
+		expect(validateRecord('player', { ...soundPlayer, best_position: 'DM' }).ok).toBe(true);
+		const result = validateRecord('player', { ...soundPlayer, best_position: 'DCR' });
+		expect(result.ok).toBe(false);
+		expect(result.rejections.map((r) => r.rule)).toEqual(['best_position_not_base']);
+		expect(result.rejections[0]?.path).toEqual(['best_position']);
 	});
 
 	it('rejects a position-set entry that is not a slot code', () => {

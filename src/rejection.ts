@@ -26,10 +26,18 @@ import { ENTITY_NAMES, type EntityName } from './entities.js';
  * - `wrong_club` — a reference crossing a club boundary
  * - `role_not_valid_for_position` — a role outside its position group
  * - `slot_code_unknown` — not a slot code the catalogue defines
+ * - `best_position_not_base` — a best position that is a known slot code but
+ *   not one of the 14 base positions (client ADR 0015 §5)
  * - `nation_unknown` — not a nation code the catalogue defines
+ * - `ca_above_potential` — a first-team current ability above the top of the
+ *   player's potential (client ADR 0016 §8)
+ * - `playing_time_not_for_position` — a goalkeeper's playing-time category on
+ *   an outfield player, or an outfield player's on a goalkeeper
  * - `duplicate` — a uniqueness rule: a player twice in one position, two
  *   seasons overlapping, one row written twice in a batch
  * - `rank_gap` — a formation position's filled ranks are not exactly 1..n
+ * - `formation_size` — a formation without exactly eleven positions, one of
+ *   them `GK` (client ADR 0019 §5)
  * - `dangling_pointer` — an active-club/season/formation pointer outside its parent
  */
 export const REJECTION_RULES = [
@@ -38,9 +46,13 @@ export const REJECTION_RULES = [
 	'wrong_club',
 	'role_not_valid_for_position',
 	'slot_code_unknown',
+	'best_position_not_base',
 	'nation_unknown',
+	'ca_above_potential',
+	'playing_time_not_for_position',
 	'duplicate',
 	'rank_gap',
+	'formation_size',
 	'dangling_pointer'
 ] as const;
 export type RejectionRule = (typeof REJECTION_RULES)[number];

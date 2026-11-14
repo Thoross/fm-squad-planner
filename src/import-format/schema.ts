@@ -2,13 +2,14 @@
  * The canonical row and its validation (server ADR 0008 §3, §7, §8).
  *
  * **A canonical row is the player entity's own fields** — same `snake_case`
- * names, same vocabulary spellings — plus `positions` as slot codes. The schema
- * is derived from `playerFieldsSchema`, never written beside it, so a player
- * field changing changes the import with it.
+ * names, same vocabulary spellings — plus `positions` as slot codes, **plus
+ * `selected_slot`**, an import-only column (client ADR 0014 §7). The schema is
+ * derived from `playerFieldsSchema`, never written beside it, so a player field
+ * changing changes the import with it.
  */
 import { z } from 'zod';
 import { playerFieldsSchema } from '../entities.js';
-import { isSlotCode } from '../catalogue/index.js';
+import { baseOf, isSlotCode } from '../catalogue/index.js';
 import {
 	rejection,
 	rejectionsFromZodError,
@@ -16,7 +17,11 @@ import {
 	type RejectionContext,
 	type ValidationResult
 } from '../rejection.js';
-import { catalogueRejections } from '../validation/group-a.js';
+import {
+	abilityRejections,
+	catalogueRejections,
+	playingTimeRejections
+} from '../validation/group-a.js';
 
 /** The fields a row must carry. CA always travels with its scale. */
 export const REQUIRED_FIELDS = [
@@ -45,6 +50,7 @@ export const OPTIONAL_FIELDS = [
 	'contract_type',
 	'ownership',
 	'homegrown_status',
+	'counts_as_foreign',
 	'transfer_value_low',
 	'transfer_value_high',
 	'wage_amount',
@@ -52,8 +58,24 @@ export const OPTIONAL_FIELDS = [
 	'hierarchy'
 ] as const;
 
+/**
+ * Columns a row may carry that are **not player fields**: never stored on the
+ * player, and consumed by the import alone. `selected_slot` is the slot the
+ * player is picked at in FM's current lineup, and directs the depth placement
+ * of the starting eleven (client ADR 0014 §7).
+ */
+export const IMPORT_ONLY_FIELDS = ['selected_slot'] as const;
+export type ImportOnlyField = (typeof IMPORT_ONLY_FIELDS)[number];
+
+/** Every optional column: the player's, then the import's own. */
+const SKIPPABLE_FIELDS: readonly string[] = [...OPTIONAL_FIELDS, ...IMPORT_ONLY_FIELDS];
+
 /** Every column, in the order the format document and `toCsv` write them. */
-export const CANONICAL_FIELDS = [...REQUIRED_FIELDS, ...OPTIONAL_FIELDS] as const;
+export const CANONICAL_FIELDS = [
+	...REQUIRED_FIELDS,
+	...OPTIONAL_FIELDS,
+	...IMPORT_ONLY_FIELDS
+] as const;
 export type CanonicalField = (typeof CANONICAL_FIELDS)[number];
 export type OptionalField = (typeof OPTIONAL_FIELDS)[number];
 
@@ -80,26 +102,39 @@ export const positionsSchema = z
 	.array(z.string(), { error: 'Needs a list of positions.' })
 	.min(1, { error: 'Needs at least one position.' });
 
+/**
+ * A slot code. Unknown codes are a catalogue rejection, not a shape one, and it
+ * **need not be one of the row's `positions`**: FM lets a player start out of
+ * position, so the review notes it rather than refusing the row.
+ */
+export const selectedSlotSchema = z.string({ error: 'Needs a slot code.' });
+
 const neitherOrBoth = (a: unknown, b: unknown) => (a === undefined) === (b === undefined);
 
+const playerRowSchema = z.strictObject({
+	name: fields.name,
+	positions: positionsSchema,
+	current_ability_stars: fields.current_ability_stars,
+	current_ability_scale: fields.current_ability_scale,
+	potential_floor: fields.potential_floor,
+	potential_ceiling: fields.potential_ceiling,
+	...optionalShape
+});
+
 /**
- * One canonical row, as validated. **Unknown fields are an error**, so a typo
- * like `wage_ammount` cannot be silently ignored (§4).
+ * One canonical row, as validated: the player's columns **`.extend()`ed with
+ * the import-only ones**, so they are added to the derived schema rather than
+ * written beside it. **Unknown fields are an error**, so a typo like
+ * `wage_ammount` cannot be silently ignored (§4).
  *
  * The cross-field rules are the player's, restated for a row whose optional
  * fields may be absent: a transfer value or a wage is supplied whole or not
  * at all, because half of one cannot be merged onto a stored player sensibly.
+ * The rules across rows — exactly eleven selected, each slot once, one `GK` —
+ * are not the package's: they are review warnings in the client.
  */
-export const canonicalRowSchema = z
-	.strictObject({
-		name: fields.name,
-		positions: positionsSchema,
-		current_ability_stars: fields.current_ability_stars,
-		current_ability_scale: fields.current_ability_scale,
-		potential_floor: fields.potential_floor,
-		potential_ceiling: fields.potential_ceiling,
-		...optionalShape
-	})
+export const canonicalRowSchema = playerRowSchema
+	.extend({ selected_slot: selectedSlotSchema.optional() })
 	.refine((row) => row.potential_ceiling >= row.potential_floor, {
 		error: 'Potential cannot have a ceiling below its floor.',
 		path: ['potential_ceiling']
@@ -136,13 +171,27 @@ function dropUnsupplied(raw: unknown): unknown {
 	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
 	const out: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(raw)) {
-		const optional = (OPTIONAL_FIELDS as readonly string[]).includes(key);
+		const optional = SKIPPABLE_FIELDS.includes(key);
 		if (optional && (value === null || (typeof value === 'string' && value.trim() === ''))) {
 			continue;
 		}
 		out[key] = value;
 	}
 	return out;
+}
+
+/**
+ * A best position is a base position, but FM's `Best Pos` can name a side slot
+ * (`D (RC)`). An import **folds rather than rejects** (client ADR 0015 §5): a
+ * known side slot becomes its base before validation, so `DCR` is stored as
+ * `DC`. An unknown code is left alone for validation to reject.
+ */
+function foldBestPosition(raw: unknown): unknown {
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+	const best = (raw as Record<string, unknown>)['best_position'];
+	if (typeof best !== 'string') return raw;
+	const base = baseOf(best);
+	return base === undefined || base === best ? raw : { ...raw, best_position: base };
 }
 
 function labelOf(raw: unknown): string | null {
@@ -160,13 +209,17 @@ function labelOf(raw: unknown): string | null {
 export function validateCanonicalRow(raw: unknown, index: number): ValidationResult<CanonicalRow> {
 	const context: RejectionContext = { entity: 'player', label: labelOf(raw), index };
 
-	const parsed = canonicalRowSchema.safeParse(dropUnsupplied(raw));
+	const parsed = canonicalRowSchema.safeParse(foldBestPosition(dropUnsupplied(raw)));
 	if (!parsed.success) {
 		return { ok: false, rejections: rejectionsFromZodError(parsed.error, context) };
 	}
 	const row = parsed.data;
 
-	const found: Rejection[] = [...catalogueRejections('player', row, context)];
+	const found: Rejection[] = [
+		...abilityRejections(row, context),
+		...playingTimeRejections(row, context, row.best_position !== undefined),
+		...catalogueRejections('player', row, context)
+	];
 	const seen = new Set<string>();
 	row.positions.forEach((code, i) => {
 		if (!isSlotCode(code)) {
@@ -181,6 +234,16 @@ export function validateCanonicalRow(raw: unknown, index: number): ValidationRes
 		}
 		seen.add(code);
 	});
+	if (row.selected_slot !== undefined && !isSlotCode(row.selected_slot)) {
+		found.push(
+			rejection(
+				context,
+				'slot_code_unknown',
+				`${row.selected_slot} is not a position the game defines.`,
+				['selected_slot']
+			)
+		);
+	}
 
 	return found.length > 0
 		? { ok: false, rejections: found }

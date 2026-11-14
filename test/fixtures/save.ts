@@ -1,7 +1,8 @@
 /**
  * A sound save, as the smallest thing every Group B rule can be tested
- * against: one club, one season, two players, one formation with one position,
- * one filled depth slot, a transfer plan with a sale and a signed target.
+ * against: one club, one season, two players, one 4-2-3-1 formation with its
+ * eleven positions (client ADR 0019 §5), one filled depth slot at the keeper's
+ * position, a transfer plan with a sale and a signed target.
  */
 import { saveBundleSchema, type SaveBundle } from '../../src/entities.js';
 
@@ -21,6 +22,27 @@ export const ids = {
 	target: id(11),
 	otherClub: id(12)
 } as const;
+
+/**
+ * The ten outfield positions of the fixture's 4-2-3-1, each with the first
+ * roles its group allows. The keeper's position is written out in full below,
+ * because most tests reach for it as `formation_positions[0]`.
+ */
+const OUTFIELD: ReadonlyArray<readonly [string, string, string, string]> = [
+	['DR', 'Full-Back', 'Full-Back', 'Full-Back'],
+	['DCR', 'Centre-Back', 'Advanced Centre-Back', 'Centre-Back'],
+	['DCL', 'Centre-Back', 'Advanced Centre-Back', 'Centre-Back'],
+	['DL', 'Full-Back', 'Full-Back', 'Full-Back'],
+	['DMR', 'Defensive Midfield', 'Defensive Midfielder', 'Defensive Midfielder'],
+	['DML', 'Defensive Midfield', 'Defensive Midfielder', 'Defensive Midfielder'],
+	['AMR', 'Winger', 'Inside Forward', 'Inside Outlet Winger'],
+	['AMC', 'Attacking Midfield', 'Attacking Midfielder', 'Attacking Midfielder'],
+	['AML', 'Winger', 'Inside Forward', 'Inside Outlet Winger'],
+	['ST', 'Striker', 'Centre Forward', 'Centre Forward']
+];
+
+/** The fixture's outfield position ids, in `OUTFIELD`'s order. */
+export const outfieldPositionIds: readonly string[] = OUTFIELD.map((_, n) => id(20 + n));
 
 export function soundSave(): SaveBundle {
 	return saveBundleSchema.parse({
@@ -88,7 +110,18 @@ export function soundSave(): SaveBundle {
 				depth: 2,
 				in_possession_role: 'Ball-Playing Goalkeeper',
 				out_of_possession_role: 'Sweeper Keeper'
-			}
+			},
+			...OUTFIELD.map(
+				([slot_code, position_group, in_possession_role, out_of_possession_role], n) => ({
+					id: outfieldPositionIds[n],
+					formation_id: ids.formation,
+					slot_code,
+					position_group,
+					depth: 2,
+					in_possession_role,
+					out_of_possession_role
+				})
+			)
 		],
 		depth_slots: [
 			{

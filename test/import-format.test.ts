@@ -5,7 +5,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
+import {
+	BASE_POSITIONS,
+	NATIONS,
+	PLAYING_TIME_CATEGORIES,
+	SLOT_CODES,
+	playingTimeCategoriesFor,
+	playingTimeFits
+} from '../src/catalogue/index.js';
+import { playerFieldsSchema } from '../src/entities.js';
 import {
 	CONTRACT_TYPES,
 	CURRENT_ABILITY_SCALES,
@@ -18,6 +26,7 @@ import {
 	CANONICAL_FIELDS,
 	EXAMPLE_ROWS,
 	FIELD_GUIDE,
+	IMPORT_ONLY_FIELDS,
 	IMPORT_FORMAT_DECIDED,
 	canonicalRowSchema,
 	fromCsv,
@@ -76,18 +85,20 @@ describe('CSV and JSON are one format (§4)', () => {
 					current_ability_scale: pick(CURRENT_ABILITY_SCALES),
 					floor: star,
 					rise: star,
-					best_position: pick(SLOT_CODES),
+					best_position: pick(BASE_POSITIONS),
 					best_role: text,
 					age: fc.integer({ min: 14, max: 50 }),
 					nationality: pick(NATIONS.map((n) => n.code)),
-					playing_time: text,
+					playing_time: pick(PLAYING_TIME_CATEGORIES),
 					contract_expiry: date,
 					contract_type: pick(CONTRACT_TYPES),
 					ownership: pick(OWNERSHIPS),
 					homegrown_status: pick(HOMEGROWN_STATUSES),
+					counts_as_foreign: fc.boolean(),
 					transfer: fc.tuple(money, money),
 					wage: fc.tuple(money, pick(WAGE_PERIODS)),
-					hierarchy: pick(HIERARCHIES)
+					hierarchy: pick(HIERARCHIES),
+					selected_slot: pick(SLOT_CODES)
 				},
 				{
 					requiredKeys: [
@@ -101,11 +112,26 @@ describe('CSV and JSON are one format (§4)', () => {
 				}
 			)
 			.map(({ floor, rise, transfer, wage, ...rest }) => {
+				const ceiling = Math.min(5, floor + rise);
 				const out: Record<string, unknown> = {
 					...rest,
+					// A first-team CA never exceeds potential (client ADR 0016 §8).
+					current_ability_stars:
+						rest.current_ability_scale === 'first_team'
+							? Math.min(rest.current_ability_stars, ceiling)
+							: rest.current_ability_stars,
 					potential_floor: floor,
-					potential_ceiling: Math.min(5, floor + rise)
+					potential_ceiling: ceiling
 				};
+				// A category fits the best position; a row without one isn't judged.
+				const best = rest.best_position;
+				if (
+					rest.playing_time !== undefined &&
+					best !== undefined &&
+					!playingTimeFits(rest.playing_time, best)
+				) {
+					out['playing_time'] = playingTimeCategoriesFor(best)[0];
+				}
 				if (transfer !== undefined) {
 					out['transfer_value_low'] = Math.min(...transfer);
 					out['transfer_value_high'] = Math.max(...transfer);
@@ -198,6 +224,89 @@ describe('validation (§3, §7, §8)', () => {
 		expect(rules({ ...base, positions: [] })).toEqual(['shape']);
 		expect(rules({ ...base, nationality: 'GB' })).toEqual(['nation_unknown']);
 		expect(rules({ ...base, best_position: 'D (C)' })).toEqual(['slot_code_unknown']);
+		expect(rules({ ...base, best_position: 'DMC' })).toEqual(['slot_code_unknown']);
+	});
+
+	it('folds a side-slot best position into its base rather than rejecting it', () => {
+		const fold = (best_position: string) => {
+			const result = validateCanonicalRow({ ...base, best_position }, 0);
+			return result.ok ? result.value.best_position : result.rejections.map((r) => r.rule);
+		};
+		expect(fold('DCR')).toBe('DC');
+		expect(fold('DML')).toBe('DM');
+		expect(fold('MCR')).toBe('MC');
+		expect(fold('AMCL')).toBe('AMC');
+		expect(fold('STR')).toBe('ST');
+		expect(fold('WBL')).toBe('WBL');
+		expect(fold('AMR')).toBe('AMR');
+	});
+
+	it("takes a selected slot that is a known code, in the row's positions or not", () => {
+		const rules = (row: object) => validateCanonicalRow(row, 0).rejections.map((r) => r.rule);
+		expect(rules({ ...base, selected_slot: 'GK' })).toEqual([]);
+		expect(rules({ ...base, selected_slot: 'SW' })).toEqual(['slot_code_unknown']);
+		expect(rules({ ...base, selected_slot: 5 })).toEqual(['shape']);
+		const blank = validateCanonicalRow({ ...base, selected_slot: '' }, 0);
+		expect(blank.ok && blank.value).toEqual(base);
+	});
+
+	it('keeps counts_as_foreign as FM reports it, with false distinct from not supplied', () => {
+		const value = (row: object) => {
+			const result = validateCanonicalRow(row, 0);
+			return result.ok ? result.value.counts_as_foreign : result.rejections.map((r) => r.rule);
+		};
+		expect(value({ ...base, counts_as_foreign: true })).toBe(true);
+		expect(value({ ...base, counts_as_foreign: false })).toBe(false);
+		expect(value({ ...base, counts_as_foreign: null })).toBeUndefined();
+		expect(value({ ...base, counts_as_foreign: 'yes' })).toEqual(['shape']);
+		// Unknown is `null` on the player, never `false` (client ADR 0021).
+		expect(playerFieldsSchema.shape.counts_as_foreign.parse(undefined)).toBeNull();
+	});
+
+	it('decodes a CSV boolean in any case, as a spreadsheet saves it, and nothing else', () => {
+		const cells = (cell: string) => {
+			const [row] = decoded(fromCsv(`name,counts_as_foreign\nA,${cell}\n`));
+			return (row as Record<string, unknown>)['counts_as_foreign'];
+		};
+		expect(cells('true')).toBe(true);
+		expect(cells('FALSE')).toBe(false);
+		expect(cells(' True ')).toBe(true);
+		expect(cells('')).toBeNull();
+		expect(cells('yes')).toBe('yes');
+		expect(cells('1')).toBe('1');
+	});
+
+	it('names selected_slot as an import-only column, not a player field', () => {
+		expect(IMPORT_ONLY_FIELDS).toEqual(['selected_slot']);
+		expect(Object.keys(playerFieldsSchema.shape)).not.toContain('selected_slot');
+	});
+
+	it('rejects a first-team CA above potential, and leaves a youth CA alone', () => {
+		const result = validateCanonicalRow({ ...base, current_ability_stars: 4.5 }, 0);
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'ca_above_potential',
+				path: ['current_ability_stars'],
+				label: 'A',
+				message: "Current ability can't be higher than potential — 4.5★ against 4★."
+			}
+		]);
+		expect(validateCanonicalRow({ ...base, current_ability_stars: 4 }, 0).ok).toBe(true);
+		expect(
+			validateCanonicalRow(
+				{ ...base, current_ability_scale: 'youth', current_ability_stars: 4.5 },
+				0
+			).ok
+		).toBe(true);
+	});
+
+	it('drops only the row whose CA is above potential', () => {
+		const { accepted, rejected } = validateCanonicalRows([
+			base,
+			{ ...base, name: 'B', current_ability_stars: 5 }
+		]);
+		expect(accepted.map((a) => a.index)).toEqual([0]);
+		expect(rejected[0]?.rejections.map((r) => r.rule)).toEqual(['ca_above_potential']);
 	});
 
 	it('needs a transfer value and a wage whole, or not at all', () => {
@@ -225,6 +334,39 @@ describe('the matching key (§6)', () => {
 
 	it('does not fold one name into a different one', () => {
 		expect(normaliseName('Jon Smith')).not.toBe(normaliseName('John Smith'));
+	});
+});
+
+describe('playing time on an import row', () => {
+	const base = {
+		name: 'A. Keeper',
+		positions: ['GK'],
+		current_ability_stars: 3,
+		current_ability_scale: 'first_team',
+		potential_floor: 3,
+		potential_ceiling: 4
+	};
+	const rules = (overrides: object) => {
+		const result = validateCanonicalRow({ ...base, ...overrides }, 0);
+		return result.ok ? [] : result.rejections.map((r) => r.rule);
+	};
+
+	it("takes the code, not FM's label", () => {
+		expect(rules({ best_position: 'GK', playing_time: 'cup_goalkeeper' })).toEqual([]);
+		expect(rules({ best_position: 'GK', playing_time: 'Cup Goalkeeper' })).toEqual(['shape']);
+	});
+
+	it("refuses a category that does not fit the row's best position", () => {
+		expect(rules({ best_position: 'DC', playing_time: 'cup_goalkeeper' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+		expect(rules({ best_position: 'GK', playing_time: 'impact_sub' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+	});
+
+	it('leaves a row with no best position to the merged player, which keeps the stored one', () => {
+		expect(rules({ playing_time: 'cup_goalkeeper' })).toEqual([]);
 	});
 });
 

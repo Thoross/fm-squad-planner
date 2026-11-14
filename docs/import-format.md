@@ -4,7 +4,8 @@ This file is generated from `@thoross/fm-squad-planner-shared`'s
 `./import-format`. Do not edit it by hand.
 
 A squad import is **one file of players**, in CSV or JSON. Both forms hold the
-same rows: one row is one player, and its fields are the player's own.
+same rows: one row is one player, and its fields are the player's own, plus
+`selected_slot`, which places the starting eleven and is never stored.
 
 ## Rules
 
@@ -27,24 +28,26 @@ same rows: one row is one player, and its fields are the player's own.
 |---|---|---|---|
 | `name` | yes | Player | The name as FM shows it. |
 | `positions` | yes | Position | Slot codes, at least one. FM's `D (RC), WB (R)` is `DCR`, `DCL`, `WBR`. |
-| `current_ability_stars` | yes | Ability | Stars, 0–5 in half steps (`3.5`). |
+| `current_ability_stars` | yes | Ability | Stars, 0–5 in half steps (`3.5`). Gold stars are never above the potential ceiling. |
 | `current_ability_scale` | yes | Ability (star colour) | `first_team` for gold stars, `youth` for grey. |
 | `potential_floor` | yes | Potential | The lower end of the potential range, in stars. |
 | `potential_ceiling` | yes | Potential | The upper end, in stars; never below the floor. One star figure goes in both. |
-| `best_position` | no | Best Pos | One slot code. |
+| `best_position` | no | Best Pos | One base position, with no side: `DC`, not `DCR`. A side slot is accepted and folded into its centre. |
 | `best_role` | no | Best Role | FM's abbreviation exactly as shown (`NGK`, `CHF`). |
 | `age` | no | Age | Whole years, 14–50. |
 | `nationality` | no | Nation | A nation code from the table below — never `GB`. |
-| `playing_time` | no | Playing Time | FM's label as shown (`Star Player`). |
+| `playing_time` | no | Playing Time | The code for FM's label, from the table below: `Star Player` is `star_player`. Goalkeeper and outfield categories differ, and need `best_position`. |
 | `contract_expiry` | no | Expires | `YYYY-MM-DD`. |
 | `contract_type` | no | inferred | From `Ama`, the youth badge and an absent wage. Defaults to `full_time` on a new player. |
 | `ownership` | no | Inf (`Loa`) | `on_loan` for a player loaned in. Defaults to `owned`. |
 | `homegrown_status` | no | Home-Grown Status | Defaults to `none`. |
+| `counts_as_foreign` | no | the registration screen | `true` if the column marking a foreign or non-EU place marks the player, `false` if it does not; empty if the screen does not show one. Never worked out from `nationality`. |
 | `transfer_value_low` | no | Transfer Value | A plain number in the amount FM shows. A single figure goes in both ends. |
 | `transfer_value_high` | no | Transfer Value | The upper end; never below the low. |
 | `wage_amount` | no | Wage | A plain number in the amount FM shows. Empty when there is no wage. |
 | `wage_period` | no | Wage | Required whenever a wage is given. |
 | `hierarchy` | no | Hierarchy | Defaults to `other`. |
+| `selected_slot` | no | the current lineup | The slot code the player is picked at in the starting eleven; empty for everyone else. Need not be one of their `positions`. Places the eleven on the depth chart and is never stored on the player. |
 
 ## Vocabularies
 
@@ -61,11 +64,13 @@ same rows: one row is one player, and its fields are the player's own.
 - An empty cell is "not supplied"; an optional column may be left out entirely.
 - `positions` is the only list, written in one cell separated by `;`: `DCR;DCL;WBR`.
 - Numbers are plain: `1200000`, `3.5` — no separators, symbols or units.
+- Booleans are `true` or `false`; a spreadsheet's `TRUE` and `FALSE` are accepted.
 
 ```csv
-name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy
-Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,2028-06-30,,,90000000,110000000,240000,per_week,team_leader
-Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,youth,trained_at_club,,,,,
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,playing_time,contract_expiry,contract_type,homegrown_status,counts_as_foreign,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
+Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,star_player,2028-06-30,,,true,90000000,110000000,240000,per_week,team_leader,AMC
+Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,,youth,trained_at_club,false,,,,,,
+Jack Porter,GK,1,youth,2.5,3.5,,,,,,,,,,,,,,,
 ```
 
 ## JSON
@@ -89,12 +94,15 @@ A bare array of player objects. `positions` is an array; an absent key or
     "best_role": "AP",
     "age": 27,
     "nationality": "NO",
+    "playing_time": "star_player",
     "contract_expiry": "2028-06-30",
+    "counts_as_foreign": true,
     "transfer_value_low": 90000000,
     "transfer_value_high": 110000000,
     "wage_amount": 240000,
     "wage_period": "per_week",
-    "hierarchy": "team_leader"
+    "hierarchy": "team_leader",
+    "selected_slot": "AMC"
   },
   {
     "name": "Ethan Nwaneri",
@@ -109,39 +117,78 @@ A bare array of player objects. `positions` is an array; an absent key or
     "age": 18,
     "nationality": "GB-ENG",
     "contract_type": "youth",
-    "homegrown_status": "trained_at_club"
+    "homegrown_status": "trained_at_club",
+    "counts_as_foreign": false
+  },
+  {
+    "name": "Jack Porter",
+    "positions": [
+      "GK"
+    ],
+    "current_ability_stars": 1,
+    "current_ability_scale": "youth",
+    "potential_floor": 2.5,
+    "potential_ceiling": 3.5
   }
 ]
 ```
 
 ## Slot codes
 
-| Slot code | Position group |
-|---|---|
-| `GK` | Goalkeeper |
-| `DC` | Centre-Back |
-| `DCR` | Centre-Back |
-| `DCL` | Centre-Back |
-| `DR` | Full-Back |
-| `DL` | Full-Back |
-| `WBR` | Wing-Back |
-| `WBL` | Wing-Back |
-| `DMC` | Defensive Midfield |
-| `DMCR` | Defensive Midfield |
-| `DMCL` | Defensive Midfield |
-| `MC` | Central Midfield |
-| `MCR` | Central Midfield |
-| `MCL` | Central Midfield |
-| `MR` | Wide Midfield |
-| `ML` | Wide Midfield |
-| `AMC` | Attacking Midfield |
-| `AMCR` | Attacking Midfield |
-| `AMCL` | Attacking Midfield |
-| `AMR` | Winger |
-| `AML` | Winger |
-| `STC` | Striker |
-| `STCR` | Striker |
-| `STCL` | Striker |
+A `best_position` is a **base position** — the slot code with its side folded
+away. There are 14: `GK`, `DL`, `DC`, `DR`, `WBL`, `WBR`, `DM`, `ML`, `MC`, `MR`, `AML`, `AMC`, `AMR`, `ST`.
+
+| Slot code | Position group | Base position |
+|---|---|---|
+| `GK` | Goalkeeper | `GK` |
+| `DC` | Centre-Back | `DC` |
+| `DCR` | Centre-Back | `DC` |
+| `DCL` | Centre-Back | `DC` |
+| `DR` | Full-Back | `DR` |
+| `DL` | Full-Back | `DL` |
+| `WBR` | Wing-Back | `WBR` |
+| `WBL` | Wing-Back | `WBL` |
+| `DM` | Defensive Midfield | `DM` |
+| `DMR` | Defensive Midfield | `DM` |
+| `DML` | Defensive Midfield | `DM` |
+| `MC` | Central Midfield | `MC` |
+| `MCR` | Central Midfield | `MC` |
+| `MCL` | Central Midfield | `MC` |
+| `MR` | Wide Midfield | `MR` |
+| `ML` | Wide Midfield | `ML` |
+| `AMC` | Attacking Midfield | `AMC` |
+| `AMCR` | Attacking Midfield | `AMC` |
+| `AMCL` | Attacking Midfield | `AMC` |
+| `AMR` | Winger | `AMR` |
+| `AML` | Winger | `AML` |
+| `ST` | Striker | `ST` |
+| `STR` | Striker | `ST` |
+| `STL` | Striker | `ST` |
+
+## Playing-time categories
+
+FM's label, as shown, and the code that goes in `playing_time`. FM offers a
+goalkeeper and an outfield player different lists: a goalkeeper (best position
+`GK`) may hold the `goalkeeper` and `any` categories, everyone else the
+`outfield` and `any` ones. A row whose category does not fit its
+`best_position` is refused. The prospect categories fit any age.
+
+| FM label | Code | Fits |
+|---|---|---|
+| Star Player | `star_player` | any |
+| Important Player | `important_player` | any |
+| First-Choice Goalkeeper | `first_choice_goalkeeper` | goalkeeper |
+| Cup Goalkeeper | `cup_goalkeeper` | goalkeeper |
+| Backup | `backup` | goalkeeper |
+| Regular Starter | `regular_starter` | outfield |
+| Squad Player | `squad_player` | outfield |
+| Impact Sub | `impact_sub` | outfield |
+| Fringe Player | `fringe_player` | outfield |
+| Breakthrough Prospect | `breakthrough_prospect` | any |
+| Future Prospect | `future_prospect` | any |
+| Youngster | `youngster` | any |
+| Emergency Backup | `emergency_backup` | any |
+| Surplus to Requirements | `surplus_to_requirements` | any |
 
 ## Nation codes
 

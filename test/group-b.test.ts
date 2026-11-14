@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { validateSave, validateSaveBundle } from '../src/validation/index.js';
-import { ids, soundSave } from './fixtures/save.js';
+import { ids, outfieldPositionIds, soundSave } from './fixtures/save.js';
 
 describe('a sound save has nothing to report', () => {
 	it('passes Group A and Group B together', () => {
@@ -58,10 +58,11 @@ describe('a formation position uses roles valid for its position group', () => {
 
 	it('accepts a role name that is valid under this group but not every group', () => {
 		const save = soundSave();
-		save.formation_positions[0]!.slot_code = 'MR';
-		save.formation_positions[0]!.position_group = 'Wide Midfield';
-		save.formation_positions[0]!.in_possession_role = 'Winger';
-		save.formation_positions[0]!.out_of_possession_role = 'Wide Midfielder';
+		const right = save.formation_positions.find((p) => p.slot_code === 'DR')!;
+		right.slot_code = 'MR';
+		right.position_group = 'Wide Midfield';
+		right.in_possession_role = 'Winger';
+		right.out_of_possession_role = 'Wide Midfielder';
 		expect(validateSaveBundle(save)).toEqual([]);
 	});
 
@@ -94,18 +95,11 @@ describe('a player never holds two ranks within one formation position', () => {
 
 	it('allows one player at several positions within one formation', () => {
 		const save = soundSave();
-		save.formation_positions.push({
-			...save.formation_positions[0]!,
-			id: ids.sale,
-			slot_code: 'DC',
-			position_group: 'Centre-Back',
-			in_possession_role: 'Ball-Playing Centre-Back',
-			out_of_possession_role: 'Covering Centre-Back'
-		});
+		const centreBack = save.formation_positions.find((p) => p.slot_code === 'DCR')!;
 		save.depth_slots.push({
 			...save.depth_slots[0]!,
 			id: ids.target,
-			formation_position_id: ids.sale
+			formation_position_id: centreBack.id
 		});
 		// Counting once toward squad size is a query, not a constraint: the same
 		// player at two positions is legal.
@@ -268,5 +262,85 @@ describe('ranks within a formation position have no gaps (client ADR 0007)', () 
 		expect(gaps).toHaveLength(1);
 		expect(gaps[0]).toMatchObject({ id: ids.target });
 		expect(gaps[0]!.message).toContain('Rank 2');
+	});
+});
+
+describe('a formation is exactly eleven positions, one of them GK (client ADR 0019 §5)', () => {
+	const sizeRejections = (save: ReturnType<typeof soundSave>) =>
+		validateSaveBundle(save).filter((r) => r.rule === 'formation_size');
+
+	it('accepts the sound 4-2-3-1', () => {
+		expect(sizeRejections(soundSave())).toEqual([]);
+	});
+
+	it('refuses ten, naming the formation and the count it found', () => {
+		const save = soundSave();
+		save.formation_positions = save.formation_positions.filter(
+			(p) => p.id !== outfieldPositionIds[9]
+		);
+		expect(sizeRejections(save)).toEqual([
+			{
+				entity: 'formation',
+				id: ids.formation,
+				label: '4-2-3-1',
+				index: 0,
+				rule: 'formation_size',
+				path: [],
+				message:
+					'This formation has 10 positions. A formation needs exactly eleven positions, one of them the goalkeeper.'
+			}
+		]);
+	});
+
+	it('refuses twelve', () => {
+		const save = soundSave();
+		save.formation_positions.push({
+			...save.formation_positions[1]!,
+			id: ids.sale,
+			slot_code: 'DC',
+			position_group: 'Centre-Back',
+			in_possession_role: 'Advanced Centre-Back',
+			out_of_possession_role: 'Centre-Back'
+		});
+		expect(sizeRejections(save).map((r) => r.message)).toEqual([
+			expect.stringContaining('has 12 positions')
+		]);
+	});
+
+	it('refuses a formation with no positions at all', () => {
+		const save = soundSave();
+		save.formations.push({ ...save.formations[0]!, id: ids.otherClub, name: '4-4-2' });
+		expect(sizeRejections(save)).toMatchObject([{ id: ids.otherClub, label: '4-4-2' }]);
+		expect(sizeRejections(save)[0]!.message).toContain('has 0 positions');
+	});
+
+	it('refuses eleven with no goalkeeper', () => {
+		const save = soundSave();
+		save.depth_slots = [];
+		const keeper = save.formation_positions[0]!;
+		keeper.slot_code = 'DC';
+		keeper.position_group = 'Centre-Back';
+		keeper.in_possession_role = 'Advanced Centre-Back';
+		keeper.out_of_possession_role = 'Centre-Back';
+		expect(validateSaveBundle(save)).toEqual([
+			expect.objectContaining({
+				rule: 'formation_size',
+				message: expect.stringContaining('has eleven positions but no goalkeeper')
+			})
+		]);
+	});
+
+	it('is judged per formation', () => {
+		const save = soundSave();
+		const other = '00000000-0000-4000-8000-0000000000f0';
+		save.formations.push({ ...save.formations[0]!, id: other, name: 'Copy' });
+		save.formation_positions.push(
+			...save.formation_positions.map((p, n) => ({
+				...p,
+				id: `00000000-0000-4000-8000-0000000000f${n.toString(16)}`,
+				formation_id: other
+			}))
+		);
+		expect(sizeRejections(save)).toEqual([]);
 	});
 });
