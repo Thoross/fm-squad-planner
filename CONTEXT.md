@@ -53,44 +53,33 @@ the glossary's.
   endpoint: the client validates, reviews and merges, and an import arrives as
   one ordinary batch. See ADR 0008.
 
-## The shared package — wiring still to do
+## The shared package — wiring
 
-Validation is **not** written here. Groups A and B — field shapes, the closed
-vocabularies, `ceiling >= floor`, the catalogue, the cross-entity invariants —
-live in `@thoross/fm-squad-planner-shared`, a private package published to
-GitHub Packages from `Thoross/fm-squad-planner-shared`. The API applies them on
-**every write**: no fast path and no trusted caller, because client-generated
-UUIDs plus upsert semantics mean a stale or tampered client could otherwise
-persist bad rows permanently under someone's account.
+Validation is **not** written here. Groups A and B, meaning field shapes, the
+closed vocabularies, `ceiling >= floor`, the catalogue and the cross-entity
+invariants, live in `@thoross/fm-squad-planner-shared`. That package is a private
+package on GitHub Packages, published from `Thoross/fm-squad-planner-shared`. The
+API applies those rules on **every write**. The decision is client ADR
+`docs/adr/0001-shared-seam.md` in `fm-squad-planner-client`. This repo's side is
+`docs/adr/0031-shared-seam-server-side.md`.
 
 Group C stays here, and only here: ownership of a save against the session, the
-per-account storage cap (10 MiB and 3 saves, enforced inside the transaction;
-ADR 0022), uniqueness across a user's saves, rate limits.
+per-account storage cap (ADR 0022), uniqueness across a user's saves, and rate
+limits.
 
-The decision is client ADR `docs/adr/0001-shared-seam.md` in
-`fm-squad-planner-client`, from `Client Issues/client-half/issues/02`. An ADR
-cross-reference in this repo is still outstanding.
+The wiring that existed as a to-do list now exists:
 
-**This repo has no `package.json` yet, so none of the wiring exists.** Whoever
-scaffolds the API does these four things:
-
-1. A committed `.npmrc` pointing the `@thoross` scope at
-   `https://npm.pkg.github.com`.
-2. **An exact pin** of `@thoross/fm-squad-planner-shared` — no `^`. The two
-   halves install at different times, and a range would let the API apply a
-   different rule set from the client. A CI job in the shared repo checks that
-   both consumers pin the same exact version, and it fails once this repo has a
-   `package.json` that does not.
-3. A `mise run link` / `mise run unlink` task pair, matching the client's, for
-   the sibling checkout under `~/Documents/projects/`.
-4. The read credential — a **classic** PAT with `read:packages` — supplied at
-   **Docker image build time as a BuildKit secret mount**, with Secret Manager
-   as its home (ADR 0004). This is deliberately **not** how the client does it:
-   the client is a Vercel project and takes an environment variable, while the
-   API is a container on Cloud Run. **Never copy an `.npmrc` into an image
-   layer** — that ships the credential to anyone who can pull the image.
-
-Task ticket: `Client Issues/client-half/issues/14-create-shared-package.md`.
+1. **Done.** A committed `.npmrc` scopes `@thoross` to
+   `https://npm.pkg.github.com`. It holds no credential.
+2. **Done.** `package.json` pins `@thoross/fm-squad-planner-shared` at exactly
+   `0.5.0`. The check that both consumers pin the same version lives in the shared
+   repo, and is still to be built there.
+3. **Done.** `mise run link` and `mise run unlink` use the sibling
+   `../fm-squad-planner-shared` checkout, as the client's tasks do.
+4. **Done.** The `Dockerfile` takes the classic PAT with `read:packages` as a
+   BuildKit secret mount. CI's `image` job fails if any layer holds a credential.
+   The PAT is only needed for local image builds. CI uses `GITHUB_TOKEN`.
+   Secret Manager is not yet provisioned as a home for it (ADR 0024).
 
 ## Cross-cutting rules
 
