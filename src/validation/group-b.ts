@@ -19,6 +19,8 @@
  * - a formation position's filled ranks running 1..n with no gaps
  *   — no DDL constraint can say this; the package is its only home
  *   (client ADR 0007)
+ * - a formation having exactly eleven positions, one of them `GK`
+ *   — no DDL constraint can say this either (client ADR 0019 §5)
  * - seasons within one club not overlapping
  *   — the `exclude using gist` constraint
  * - the active club, season and formation pointers staying inside their parent
@@ -31,6 +33,9 @@
 import { isInPossessionRole, isOutOfPossessionRole } from '../catalogue/index.js';
 import type { SaveBundle } from '../entities.js';
 import { rejection, type Rejection } from '../rejection.js';
+
+/** How many positions every formation has: FM never fields a tactic of any other size. */
+export const FORMATION_SIZE = 11;
 
 function overlaps(
 	a: { start_date: string; end_date: string },
@@ -212,6 +217,38 @@ export function validateSaveBundle(bundle: SaveBundle): readonly Rejection[] {
 		}
 		seen.add(position.slot_code);
 		slotCodesPerFormation.set(position.formation_id, seen);
+	}
+
+	// A formation is exactly eleven positions, one of them the keeper (client
+	// ADR 0019 §5). Judged on the end state, so a shape change made as one
+	// batch — some positions deleted, others created — passes, while no batch
+	// may leave ten or twelve. Two keepers is already a duplicate slot code
+	// (`unique (formation_id, slot_code)`), so only "no GK" needs a check. The
+	// formation's name rides in the label, so the message says only the count.
+	const positionsPerFormation = new Map<string, { count: number; keeper: boolean }>();
+	for (const position of bundle.formation_positions) {
+		const tally = positionsPerFormation.get(position.formation_id) ?? { count: 0, keeper: false };
+		tally.count += 1;
+		if (position.slot_code === 'GK') tally.keeper = true;
+		positionsPerFormation.set(position.formation_id, tally);
+	}
+	for (const [index, formation] of bundle.formations.entries()) {
+		const { count, keeper } = positionsPerFormation.get(formation.id) ?? {
+			count: 0,
+			keeper: false
+		};
+		if (count === FORMATION_SIZE && keeper) continue;
+		const counted =
+			count === FORMATION_SIZE
+				? 'This formation has eleven positions but no goalkeeper.'
+				: `This formation has ${count} ${count === 1 ? 'position' : 'positions'}.`;
+		found.push(
+			rejection(
+				{ entity: 'formation', id: formation.id, label: formation.name, index },
+				'formation_size',
+				`${counted} A formation needs exactly eleven positions, one of them the goalkeeper.`
+			)
+		);
 	}
 
 	// --- depth slots: the heart of Group B ----------------------------------

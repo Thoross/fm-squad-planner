@@ -36,6 +36,8 @@ import { ENTITY_NAMES, type EntityName } from './entities.js';
  * - `duplicate` — a uniqueness rule: a player twice in one position, two
  *   seasons overlapping, one row written twice in a batch
  * - `rank_gap` — a formation position's filled ranks are not exactly 1..n
+ * - `formation_size` — a formation without exactly eleven positions, one of
+ *   them `GK` (client ADR 0019 §5)
  * - `dangling_pointer` — an active-club/season/formation pointer outside its parent
  */
 export const REJECTION_RULES = [
@@ -50,6 +52,7 @@ export const REJECTION_RULES = [
 	'playing_time_not_for_position',
 	'duplicate',
 	'rank_gap',
+	'formation_size',
 	'dangling_pointer'
 ] as const;
 export type RejectionRule = (typeof REJECTION_RULES)[number];
