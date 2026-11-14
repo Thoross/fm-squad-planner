@@ -103,3 +103,8 @@ what the storage interface calls it).
   severity, kind, ...ids }`, with severity `critical`, `warning` or `note`. It
   holds ids only, and components own the copy. `key` is
   `${formation_position_id}:${kind}` (ADR 0012).
+- **Squad statistics.** One pure `squadStats(slice)` in `src/lib/squad-stats/`,
+  held as a `$derived` on `activeSave`; ability averages come from `ratings/`,
+  drawn as half-step stars with the exact figure in the text form
+  (`avg 3.3 · 18 players`). The output holds ids and counts only
+  (`docs/adr/0018-squad-statistics.md`).
