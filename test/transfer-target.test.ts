@@ -5,8 +5,9 @@
  * null)` on `transfer_plan_targets`, and `targetDisplay` is the one way either
  * half names a target.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { targetDisplay } from '../src/index.js';
+import { SHARED_PACKAGE_VERSION, targetDisplay } from '../src/index.js';
 import { validateRecord, validateSaveBundle } from '../src/validation/index.js';
 import { ids, soundSave } from './fixtures/save.js';
 
@@ -127,5 +128,14 @@ describe('a nameless target is labelled by its position in rejections', () => {
 				label: 'Striker · Sweeper Keeper'
 			})
 		]);
+	});
+});
+
+describe('the package reports its own version', () => {
+	it('matches package.json', () => {
+		const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+			version: string;
+		};
+		expect(SHARED_PACKAGE_VERSION).toBe(pkg.version);
 	});
 });
