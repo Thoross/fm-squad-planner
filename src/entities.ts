@@ -203,6 +203,13 @@ export const playerFieldsSchema = z.object({
 	playing_time: playingTimeCategorySchema.nullable().default(null),
 	ownership: ownershipSchema.default('owned'),
 	homegrown_status: homegrownStatusSchema.default('none'),
+	/**
+	 * Whether FM counts the player against the league's foreign player limit,
+	 * as FM reports it on the registration screen (client ADR 0021). **Not
+	 * derived from nationality**: the rule is the league's, and FM has already
+	 * applied it. `null` is unknown — never read as `false`.
+	 */
+	counts_as_foreign: z.boolean().nullable().default(null),
 	availability: availabilitySchema.default('available'),
 	availability_note: z.string().nullable().default(null),
 

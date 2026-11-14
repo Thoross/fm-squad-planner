@@ -65,8 +65,8 @@ function batch(writes: Batch['writes'], extra: Partial<Batch> = {}): Batch {
 }
 
 describe('the wire', () => {
-	it('starts WIRE_VERSION at 1', () => {
-		expect(WIRE_VERSION).toBe(1);
+	it('is at WIRE_VERSION 2, since counts_as_foreign joined the player', () => {
+		expect(WIRE_VERSION).toBe(2);
 	});
 
 	it('has four failure kinds, outdated among them', () => {

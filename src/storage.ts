@@ -51,8 +51,19 @@ import { validateSaveBundle } from './validation/group-b.js';
  * **Bump it only when the shape of a request or response changes**, never for
  * a validator, catalogue entry or message: those bump this package's version
  * and nothing else. A bump ships the API first, expand-then-contract.
+ *
+ * **An added entity field is a shape change**, even a nullable one with a
+ * default. Entity schemas strip unknown keys, so across a mismatch the field
+ * is lost, not refused: an API without it drops what a newer client sends,
+ * and an older client writes a player back without it, resetting the stored
+ * value to the default. Neither is an error, so it can only be fenced off here.
+ *
+ * - `1` — the storage contract (shared `0.2.0`).
+ * - `2` — `counts_as_foreign` on the player (shared `0.4.0`, client ADR 0021).
+ *   An API at 2 sets `min_supported` to 2 as well. Accepting 1 would let an
+ *   older client reset the field on every player it saves.
  */
-export const WIRE_VERSION = 1;
+export const WIRE_VERSION = 2;
 
 /** The request header carrying `WIRE_VERSION`. */
 export const WIRE_HEADER = 'FMSP-Wire';

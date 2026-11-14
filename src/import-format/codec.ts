@@ -33,6 +33,14 @@ const NUMERIC_FIELDS: ReadonlySet<CanonicalField> = new Set([
 	'wage_amount'
 ]);
 
+/**
+ * The columns whose CSV cells are booleans: `true` or `false`, in any case,
+ * since a spreadsheet saves them as `TRUE`/`FALSE`. Anything else stays text
+ * and is refused by validation, against its row.
+ */
+const BOOLEAN_FIELDS: ReadonlySet<CanonicalField> = new Set(['counts_as_foreign']);
+const PLAIN_BOOLEAN = /^(?:true|false)$/iu;
+
 /** How `positions` is written in one CSV cell: `DCR;DCL;WBR`. */
 export const POSITION_SEPARATOR = ';';
 
@@ -154,6 +162,9 @@ function cellValue(field: CanonicalField, cell: string): unknown {
 			.filter((code) => code !== '');
 	}
 	if (NUMERIC_FIELDS.has(field) && PLAIN_NUMBER.test(cell.trim())) return Number(cell.trim());
+	if (BOOLEAN_FIELDS.has(field) && PLAIN_BOOLEAN.test(cell.trim())) {
+		return cell.trim().toLowerCase() === 'true';
+	}
 	// Anything else stays text — a `£1.2M` reaches validation and is rejected
 	// there, against its row, rather than failing the file.
 	return cell;
@@ -162,7 +173,8 @@ function cellValue(field: CanonicalField, cell: string): unknown {
 /**
  * CSV: a header row of field names, in any order. **An unknown column is an
  * error**; an empty cell is `null`; a missing optional column means "not
- * supplied"; numbers are plain (`1200000`, `3.5`).
+ * supplied"; numbers are plain (`1200000`, `3.5`); booleans are `true` or
+ * `false`.
  */
 export function fromCsv(text: string): DecodeResult {
 	const parsed = parseCsv(text);

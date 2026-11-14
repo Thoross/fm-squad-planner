@@ -77,6 +77,11 @@ export const FIELD_GUIDE: Readonly<
 		value: '`on_loan` for a player loaned in. Defaults to `owned`.'
 	},
 	homegrown_status: { fm: 'Home-Grown Status', value: 'Defaults to `none`.' },
+	counts_as_foreign: {
+		fm: 'the registration screen',
+		value:
+			'`true` if the column marking a foreign or non-EU place marks the player, `false` if it does not; empty if the screen does not show one. Never worked out from `nationality`.'
+	},
 	transfer_value_low: {
 		fm: 'Transfer Value',
 		value: 'A plain number in the amount FM shows. A single figure goes in both ends.'
@@ -123,6 +128,7 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		transfer_value_high: 110000000,
 		wage_amount: 240000,
 		wage_period: 'per_week',
+		counts_as_foreign: true,
 		hierarchy: 'team_leader',
 		selected_slot: 'AMC'
 	},
@@ -136,7 +142,16 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		age: 18,
 		nationality: 'GB-ENG',
 		contract_type: 'youth',
-		homegrown_status: 'trained_at_club'
+		homegrown_status: 'trained_at_club',
+		counts_as_foreign: false
+	},
+	{
+		name: 'Jack Porter',
+		positions: ['GK'],
+		current_ability_stars: 1,
+		current_ability_scale: 'youth',
+		potential_floor: 2.5,
+		potential_ceiling: 3.5
 	}
 ];
 
@@ -196,6 +211,7 @@ ${VOCABULARIES.map(([field, values]) => `- \`${field}\`: ${values.map((v) => `\`
 - An empty cell is "not supplied"; an optional column may be left out entirely.
 - \`positions\` is the only list, written in one cell separated by \`;\`: \`DCR;DCL;WBR\`.
 - Numbers are plain: \`1200000\`, \`3.5\` — no separators, symbols or units.
+- Booleans are \`true\` or \`false\`; a spreadsheet's \`TRUE\` and \`FALSE\` are accepted.
 
 \`\`\`csv
 ${toCsv(EXAMPLE_ROWS).replaceAll('\r\n', '\n').trimEnd()}

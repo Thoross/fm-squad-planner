@@ -94,6 +94,7 @@ describe('CSV and JSON are one format (§4)', () => {
 					contract_type: pick(CONTRACT_TYPES),
 					ownership: pick(OWNERSHIPS),
 					homegrown_status: pick(HOMEGROWN_STATUSES),
+					counts_as_foreign: fc.boolean(),
 					transfer: fc.tuple(money, money),
 					wage: fc.tuple(money, pick(WAGE_PERIODS)),
 					hierarchy: pick(HIERARCHIES),
@@ -247,6 +248,32 @@ describe('validation (§3, §7, §8)', () => {
 		expect(rules({ ...base, selected_slot: 5 })).toEqual(['shape']);
 		const blank = validateCanonicalRow({ ...base, selected_slot: '' }, 0);
 		expect(blank.ok && blank.value).toEqual(base);
+	});
+
+	it('keeps counts_as_foreign as FM reports it, with false distinct from not supplied', () => {
+		const value = (row: object) => {
+			const result = validateCanonicalRow(row, 0);
+			return result.ok ? result.value.counts_as_foreign : result.rejections.map((r) => r.rule);
+		};
+		expect(value({ ...base, counts_as_foreign: true })).toBe(true);
+		expect(value({ ...base, counts_as_foreign: false })).toBe(false);
+		expect(value({ ...base, counts_as_foreign: null })).toBeUndefined();
+		expect(value({ ...base, counts_as_foreign: 'yes' })).toEqual(['shape']);
+		// Unknown is `null` on the player, never `false` (client ADR 0021).
+		expect(playerFieldsSchema.shape.counts_as_foreign.parse(undefined)).toBeNull();
+	});
+
+	it('decodes a CSV boolean in any case, as a spreadsheet saves it, and nothing else', () => {
+		const cells = (cell: string) => {
+			const [row] = decoded(fromCsv(`name,counts_as_foreign\nA,${cell}\n`));
+			return (row as Record<string, unknown>)['counts_as_foreign'];
+		};
+		expect(cells('true')).toBe(true);
+		expect(cells('FALSE')).toBe(false);
+		expect(cells(' True ')).toBe(true);
+		expect(cells('')).toBeNull();
+		expect(cells('yes')).toBe('yes');
+		expect(cells('1')).toBe('1');
 	});
 
 	it('names selected_slot as an import-only column, not a player field', () => {

@@ -11,6 +11,7 @@
 		"age": 31,
 		"nationality": "ES",
 		"playing_time": "star_player",
+		"counts_as_foreign": true,
 		"contract_expiry": "2028-06-30",
 		"transfer_value_low": 30000000,
 		"transfer_value_high": 38000000,
@@ -42,6 +43,7 @@
 		"nationality": "GB-NIR",
 		"contract_type": "youth",
 		"homegrown_status": "trained_at_club",
+		"counts_as_foreign": false,
 		"best_role": "AF, PF"
 	}
 ]

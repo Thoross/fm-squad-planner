@@ -50,6 +50,7 @@ export const OPTIONAL_FIELDS = [
 	'contract_type',
 	'ownership',
 	'homegrown_status',
+	'counts_as_foreign',
 	'transfer_value_low',
 	'transfer_value_high',
 	'wage_amount',

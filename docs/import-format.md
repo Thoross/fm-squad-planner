@@ -41,6 +41,7 @@ same rows: one row is one player, and its fields are the player's own, plus
 | `contract_type` | no | inferred | From `Ama`, the youth badge and an absent wage. Defaults to `full_time` on a new player. |
 | `ownership` | no | Inf (`Loa`) | `on_loan` for a player loaned in. Defaults to `owned`. |
 | `homegrown_status` | no | Home-Grown Status | Defaults to `none`. |
+| `counts_as_foreign` | no | the registration screen | `true` if the column marking a foreign or non-EU place marks the player, `false` if it does not; empty if the screen does not show one. Never worked out from `nationality`. |
 | `transfer_value_low` | no | Transfer Value | A plain number in the amount FM shows. A single figure goes in both ends. |
 | `transfer_value_high` | no | Transfer Value | The upper end; never below the low. |
 | `wage_amount` | no | Wage | A plain number in the amount FM shows. Empty when there is no wage. |
@@ -63,11 +64,13 @@ same rows: one row is one player, and its fields are the player's own, plus
 - An empty cell is "not supplied"; an optional column may be left out entirely.
 - `positions` is the only list, written in one cell separated by `;`: `DCR;DCL;WBR`.
 - Numbers are plain: `1200000`, `3.5` — no separators, symbols or units.
+- Booleans are `true` or `false`; a spreadsheet's `TRUE` and `FALSE` are accepted.
 
 ```csv
-name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,playing_time,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
-Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,star_player,2028-06-30,,,90000000,110000000,240000,per_week,team_leader,AMC
-Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,,youth,trained_at_club,,,,,,
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,playing_time,contract_expiry,contract_type,homegrown_status,counts_as_foreign,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
+Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,star_player,2028-06-30,,,true,90000000,110000000,240000,per_week,team_leader,AMC
+Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,,youth,trained_at_club,false,,,,,,
+Jack Porter,GK,1,youth,2.5,3.5,,,,,,,,,,,,,,,
 ```
 
 ## JSON
@@ -93,6 +96,7 @@ A bare array of player objects. `positions` is an array; an absent key or
     "nationality": "NO",
     "playing_time": "star_player",
     "contract_expiry": "2028-06-30",
+    "counts_as_foreign": true,
     "transfer_value_low": 90000000,
     "transfer_value_high": 110000000,
     "wage_amount": 240000,
@@ -113,7 +117,18 @@ A bare array of player objects. `positions` is an array; an absent key or
     "age": 18,
     "nationality": "GB-ENG",
     "contract_type": "youth",
-    "homegrown_status": "trained_at_club"
+    "homegrown_status": "trained_at_club",
+    "counts_as_foreign": false
+  },
+  {
+    "name": "Jack Porter",
+    "positions": [
+      "GK"
+    ],
+    "current_ability_stars": 1,
+    "current_ability_scale": "youth",
+    "potential_floor": 2.5,
+    "potential_ceiling": 3.5
   }
 ]
 ```
