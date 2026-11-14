@@ -82,7 +82,7 @@ one club, so the marker and the dates cannot contradict each other.
 `on delete set null (active_club_id)` — the column-list form — is required
 because the composite FK includes the table's own primary key, and the
 unqualified `set null` would try to null it. That form is Postgres 15+; the
-project runs Postgres 17.
+project runs Postgres 18.
 
 ### One active save per user is a partial unique index
 
@@ -138,3 +138,7 @@ which would break the upsert identity the whole sync model rests on.
   deletion keeps its database-level path. The users themselves live in Kinde.
   `users.id` is server-minted, the one exception to the defaultless-UUID rule,
   because the client never creates a user.
+- **ADR 0025 (Neon compute budget) and client ADR 0020 (test strategy)**,
+  recorded 2026-11-13: the project runs **Postgres 18**, not 17. Neon
+  provisioned 18.7 on 2026-11-13. The column-list `set null` above needs 15+, so
+  the decision stands unchanged.

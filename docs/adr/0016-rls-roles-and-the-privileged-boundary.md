@@ -164,7 +164,7 @@ the functions in section 2.
 
 ### 6. Testing: the database layer, with the API bypassed
 
-The suite runs in CI against a **Postgres 17 container**, Neon's major version,
+The suite runs in CI against a **Postgres 18 container**, Neon's major version,
 with the real migrations applied, and a **PgBouncer transaction-mode container**
 in front of it for the leak test. It connects directly as `app` and `sweeper`.
 
@@ -250,3 +250,8 @@ is what covers Neon-specific role drift.
   secret of its own. The API's identity still cannot read the sweeper's. The
   open item on the daily Cloud Run Job is closed: it is $0, within Jobs' own
   free allowance, so the fallback sweep service is not needed.
+- **ADR 0025 (Neon compute budget) and client ADR 0020 (test strategy)**,
+  recorded 2026-11-13: §6's container is **Postgres 18**, not 17. Neon
+  provisioned 18.7 on 2026-11-13, and the client's conformance job runs the
+  staging API image against Postgres 18, so both CI databases match production.
+  The container tracks the major version of the provisioned projects.
