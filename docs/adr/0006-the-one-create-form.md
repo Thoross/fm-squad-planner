@@ -122,6 +122,12 @@ rating's short text form.
 
 ### 5. Esc
 
+> **Amended by ADR 0023 (2026-11-14):** the `sign` entry has a second caller,
+> the **Sign…** action on a `/transfers` buy row. Esc goes back to where the
+> flow started: the squad screen's picker, or that row's **Sign…** button. A
+> target with no name (a position-only target) opens on Name, not Age (§7).
+
+
 - In an open select, the first Esc closes the list and is stopped there (ADR
   0005, unchanged).
 - Otherwise Esc **goes back** at once, with no dialog:
