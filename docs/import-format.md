@@ -36,7 +36,7 @@ same rows: one row is one player, and its fields are the player's own, plus
 | `best_role` | no | Best Role | FM's abbreviation exactly as shown (`NGK`, `CHF`). |
 | `age` | no | Age | Whole years, 14–50. |
 | `nationality` | no | Nation | A nation code from the table below — never `GB`. |
-| `playing_time` | no | Playing Time | FM's label as shown (`Star Player`). |
+| `playing_time` | no | Playing Time | The code for FM's label, from the table below: `Star Player` is `star_player`. Goalkeeper and outfield categories differ, and need `best_position`. |
 | `contract_expiry` | no | Expires | `YYYY-MM-DD`. |
 | `contract_type` | no | inferred | From `Ama`, the youth badge and an absent wage. Defaults to `full_time` on a new player. |
 | `ownership` | no | Inf (`Loa`) | `on_loan` for a player loaned in. Defaults to `owned`. |
@@ -65,9 +65,9 @@ same rows: one row is one player, and its fields are the player's own, plus
 - Numbers are plain: `1200000`, `3.5` — no separators, symbols or units.
 
 ```csv
-name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
-Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,2028-06-30,,,90000000,110000000,240000,per_week,team_leader,AMC
-Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,youth,trained_at_club,,,,,,
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,playing_time,contract_expiry,contract_type,homegrown_status,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy,selected_slot
+Martin Ødegaard,AMC;MC,4.5,first_team,4.5,5,AMC,AP,27,NO,star_player,2028-06-30,,,90000000,110000000,240000,per_week,team_leader,AMC
+Ethan Nwaneri,AMR;AMC,2,youth,3.5,4.5,,,18,GB-ENG,,,youth,trained_at_club,,,,,,
 ```
 
 ## JSON
@@ -91,6 +91,7 @@ A bare array of player objects. `positions` is an array; an absent key or
     "best_role": "AP",
     "age": 27,
     "nationality": "NO",
+    "playing_time": "star_player",
     "contract_expiry": "2028-06-30",
     "transfer_value_low": 90000000,
     "transfer_value_high": 110000000,
@@ -148,6 +149,31 @@ away. There are 14: `GK`, `DL`, `DC`, `DR`, `WBL`, `WBR`, `DM`, `ML`, `MC`, `MR`
 | `ST` | Striker | `ST` |
 | `STR` | Striker | `ST` |
 | `STL` | Striker | `ST` |
+
+## Playing-time categories
+
+FM's label, as shown, and the code that goes in `playing_time`. FM offers a
+goalkeeper and an outfield player different lists: a goalkeeper (best position
+`GK`) may hold the `goalkeeper` and `any` categories, everyone else the
+`outfield` and `any` ones. A row whose category does not fit its
+`best_position` is refused. The prospect categories fit any age.
+
+| FM label | Code | Fits |
+|---|---|---|
+| Star Player | `star_player` | any |
+| Important Player | `important_player` | any |
+| First-Choice Goalkeeper | `first_choice_goalkeeper` | goalkeeper |
+| Cup Goalkeeper | `cup_goalkeeper` | goalkeeper |
+| Backup | `backup` | goalkeeper |
+| Regular Starter | `regular_starter` | outfield |
+| Squad Player | `squad_player` | outfield |
+| Impact Sub | `impact_sub` | outfield |
+| Fringe Player | `fringe_player` | outfield |
+| Breakthrough Prospect | `breakthrough_prospect` | any |
+| Future Prospect | `future_prospect` | any |
+| Youngster | `youngster` | any |
+| Emergency Backup | `emergency_backup` | any |
+| Surplus to Requirements | `surplus_to_requirements` | any |
 
 ## Nation codes
 

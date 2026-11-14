@@ -18,6 +18,7 @@ import {
 import {
 	BASE_POSITIONS,
 	NATIONS,
+	PLAYING_TIME_CATALOGUE,
 	SLOT_CODES,
 	baseOf,
 	positionGroupOf
@@ -60,7 +61,11 @@ export const FIELD_GUIDE: Readonly<
 	best_role: { fm: 'Best Role', value: "FM's abbreviation exactly as shown (`NGK`, `CHF`)." },
 	age: { fm: 'Age', value: 'Whole years, 14–50.' },
 	nationality: { fm: 'Nation', value: 'A nation code from the table below — never `GB`.' },
-	playing_time: { fm: 'Playing Time', value: "FM's label as shown (`Star Player`)." },
+	playing_time: {
+		fm: 'Playing Time',
+		value:
+			"The code for FM's label, from the table below: `Star Player` is `star_player`. Goalkeeper and outfield categories differ, and need `best_position`."
+	},
 	contract_expiry: { fm: 'Expires', value: '`YYYY-MM-DD`.' },
 	contract_type: {
 		fm: 'inferred',
@@ -112,6 +117,7 @@ export const EXAMPLE_ROWS: readonly CanonicalRow[] = [
 		best_role: 'AP',
 		age: 27,
 		nationality: 'NO',
+		playing_time: 'star_player',
 		contract_expiry: '2028-06-30',
 		transfer_value_low: 90000000,
 		transfer_value_high: 110000000,
@@ -216,6 +222,19 @@ ${table(
 		positionGroupOf(code) ?? '',
 		`\`${baseOf(code) ?? ''}\``
 	])
+)}
+
+## Playing-time categories
+
+FM's label, as shown, and the code that goes in \`playing_time\`. FM offers a
+goalkeeper and an outfield player different lists: a goalkeeper (best position
+\`GK\`) may hold the \`goalkeeper\` and \`any\` categories, everyone else the
+\`outfield\` and \`any\` ones. A row whose category does not fit its
+\`best_position\` is refused. The prospect categories fit any age.
+
+${table(
+	['FM label', 'Code', 'Fits'],
+	PLAYING_TIME_CATALOGUE.map((entry) => [entry.label, `\`${entry.code}\``, entry.fit])
 )}
 
 ## Nation codes

@@ -5,7 +5,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { BASE_POSITIONS, SLOT_CODES, NATIONS } from '../src/catalogue/index.js';
+import {
+	BASE_POSITIONS,
+	NATIONS,
+	PLAYING_TIME_CATEGORIES,
+	SLOT_CODES,
+	playingTimeCategoriesFor,
+	playingTimeFits
+} from '../src/catalogue/index.js';
 import { playerFieldsSchema } from '../src/entities.js';
 import {
 	CONTRACT_TYPES,
@@ -82,7 +89,7 @@ describe('CSV and JSON are one format (§4)', () => {
 					best_role: text,
 					age: fc.integer({ min: 14, max: 50 }),
 					nationality: pick(NATIONS.map((n) => n.code)),
-					playing_time: text,
+					playing_time: pick(PLAYING_TIME_CATEGORIES),
 					contract_expiry: date,
 					contract_type: pick(CONTRACT_TYPES),
 					ownership: pick(OWNERSHIPS),
@@ -115,6 +122,15 @@ describe('CSV and JSON are one format (§4)', () => {
 					potential_floor: floor,
 					potential_ceiling: ceiling
 				};
+				// A category fits the best position; a row without one isn't judged.
+				const best = rest.best_position;
+				if (
+					rest.playing_time !== undefined &&
+					best !== undefined &&
+					!playingTimeFits(rest.playing_time, best)
+				) {
+					out['playing_time'] = playingTimeCategoriesFor(best)[0];
+				}
 				if (transfer !== undefined) {
 					out['transfer_value_low'] = Math.min(...transfer);
 					out['transfer_value_high'] = Math.max(...transfer);
@@ -291,6 +307,39 @@ describe('the matching key (§6)', () => {
 
 	it('does not fold one name into a different one', () => {
 		expect(normaliseName('Jon Smith')).not.toBe(normaliseName('John Smith'));
+	});
+});
+
+describe('playing time on an import row', () => {
+	const base = {
+		name: 'A. Keeper',
+		positions: ['GK'],
+		current_ability_stars: 3,
+		current_ability_scale: 'first_team',
+		potential_floor: 3,
+		potential_ceiling: 4
+	};
+	const rules = (overrides: object) => {
+		const result = validateCanonicalRow({ ...base, ...overrides }, 0);
+		return result.ok ? [] : result.rejections.map((r) => r.rule);
+	};
+
+	it("takes the code, not FM's label", () => {
+		expect(rules({ best_position: 'GK', playing_time: 'cup_goalkeeper' })).toEqual([]);
+		expect(rules({ best_position: 'GK', playing_time: 'Cup Goalkeeper' })).toEqual(['shape']);
+	});
+
+	it("refuses a category that does not fit the row's best position", () => {
+		expect(rules({ best_position: 'DC', playing_time: 'cup_goalkeeper' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+		expect(rules({ best_position: 'GK', playing_time: 'impact_sub' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+	});
+
+	it('leaves a row with no best position to the merged player, which keeps the stored one', () => {
+		expect(rules({ playing_time: 'cup_goalkeeper' })).toEqual([]);
 	});
 });
 

@@ -10,7 +10,7 @@
 		"best_role": "SK",
 		"age": 31,
 		"nationality": "ES",
-		"playing_time": "Star Player",
+		"playing_time": "star_player",
 		"contract_expiry": "2028-06-30",
 		"transfer_value_low": 30000000,
 		"transfer_value_high": 38000000,

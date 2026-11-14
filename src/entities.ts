@@ -61,6 +61,7 @@ import {
 	timestampSchema,
 	uuidSchema
 } from './scalars.js';
+import { playingTimeCategorySchema } from './catalogue/index.js';
 
 /** A server-issued row version: 1 on create, plus one on every write. */
 export const versionSchema = z.number().int().min(1, { error: 'A version starts at 1.' });
@@ -193,8 +194,13 @@ export const playerFieldsSchema = z.object({
 
 	contract_expiry: dateSchema.nullable().default(null),
 	contract_type: contractTypeSchema.default('full_time'),
-	/** FM's agreed playing time. The reference table's rows are not captured yet. */
-	playing_time: z.string().nullable().default(null),
+	/**
+	 * FM's agreed playing time, as a code from the catalogue's
+	 * `PLAYING_TIME_CATEGORIES`. Whether it fits the player's best position —
+	 * a goalkeeper's list or an outfield player's — is checked by the Group A
+	 * validator, since it needs both fields.
+	 */
+	playing_time: playingTimeCategorySchema.nullable().default(null),
 	ownership: ownershipSchema.default('owned'),
 	homegrown_status: homegrownStatusSchema.default('none'),
 	availability: availabilitySchema.default('available'),

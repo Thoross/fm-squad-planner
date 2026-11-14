@@ -6,7 +6,8 @@
  * an ability never existing without its scale, a season carrying a label and
  * two real dates, a wage recording its period, and positions drawn from the
  * catalogue's slot codes, and a nationality drawn from its nations, and a
- * first-team current ability no higher than the player's potential.
+ * first-team current ability no higher than the player's potential, and a
+ * playing-time category that fits the player's best position.
  *
  * Runs client-side in local mode and server-side on every write. The server
  * re-validates regardless of what the client checked: there is no fast path
@@ -18,7 +19,10 @@ import {
 	baseOf,
 	isBasePosition,
 	isNationCode,
+	isGoalkeeperForPlayingTime,
 	isSlotCode,
+	playingTimeFits,
+	playingTimeLabelOf,
 	positionGroupOf
 } from '../catalogue/index.js';
 import {
@@ -91,6 +95,42 @@ export function abilityRejections(
 			['current_ability_stars']
 		)
 	];
+}
+
+/**
+ * **A playing-time category fits the player's position.** FM offers a
+ * goalkeeper (best position `GK`) and an outfield player different lists, so
+ * `cup_goalkeeper` on a centre-back, or `impact_sub` on a goalkeeper, is
+ * refused. A player with no best position counts as outfield. Age is never
+ * consulted, though FM gates the prospect categories by it.
+ *
+ * Like `abilityRejections`, it needs two fields, and an update carries the
+ * whole row, so a write changing only one of them is judged against the
+ * stored other: moving a Cup Goalkeeper's best position off `GK` is refused
+ * until the same write changes `playing_time`. Reported on the playing-time
+ * path, since that is the field the create form filters.
+ *
+ * `bestPositionKnown: false` is for an import row that omits `best_position`:
+ * on an update the stored one is kept, so the row alone cannot judge, and the
+ * merged player is checked when it is written.
+ */
+export function playingTimeRejections(
+	record: Record<string, unknown>,
+	context: RejectionContext,
+	bestPositionKnown = true
+): readonly Rejection[] {
+	const code = record['playing_time'];
+	if (typeof code !== 'string' || !bestPositionKnown) return [];
+	const best = record['best_position'];
+	const position = typeof best === 'string' ? best : null;
+	if (playingTimeFits(code, position)) return [];
+	const label = playingTimeLabelOf(code) ?? code;
+	const message = isGoalkeeperForPlayingTime(position)
+		? `${label} is an outfield player's playing time, and this player is a goalkeeper.`
+		: position === null
+			? `${label} is a goalkeeper's playing time, and this player has no best position, so counts as outfield.`
+			: `${label} is a goalkeeper's playing time, and this player's best position is ${position}.`;
+	return [rejection(context, 'playing_time_not_for_position', message, ['playing_time'])];
 }
 
 /**
@@ -205,7 +245,9 @@ export function validateRecord<E extends EntityName>(
 
 	const fields = parsed.data as Record<string, unknown>;
 	const extra = [
-		...(entity === 'player' ? abilityRejections(fields, context) : []),
+		...(entity === 'player'
+			? [...abilityRejections(fields, context), ...playingTimeRejections(fields, context)]
+			: []),
 		...catalogueRejections(entity, fields, context)
 	];
 	if (extra.length > 0) return { ok: false, rejections: extra };

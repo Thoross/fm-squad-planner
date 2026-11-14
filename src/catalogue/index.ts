@@ -7,7 +7,9 @@
  * to both halves.
  *
  * It also holds the **nations** (`nations.json`): ISO-based codes with FM's four
- * home nations, the list the `nationality` field is checked against.
+ * home nations, the list the `nationality` field is checked against — and the
+ * **playing-time categories**, FM's agreed-playing-time statuses, which
+ * `playing_time` is drawn from.
  *
  * `fm26-roles.json` lives here because both halves need it and it had no
  * version-controlled home before this package: the server seeds its reference
@@ -26,6 +28,7 @@
  *    **(position group, role name)**, which is also the primary key of the
  *    server's role tables. Every lookup here therefore takes a position group.
  */
+import { z } from 'zod';
 import rolesJson from './fm26-roles.json' with { type: 'json' };
 import nationsJson from './nations.json' with { type: 'json' };
 
@@ -244,3 +247,105 @@ export function nationOf(code: string): Nation | undefined {
 
 /** How many nations the catalogue holds, so a regeneration that drops rows is caught. */
 export const NATION_COUNT = 253;
+
+// ---------------------------------------------------------------------------
+// Playing-time categories
+// ---------------------------------------------------------------------------
+
+/**
+ * Which players a playing-time category fits. FM offers a goalkeeper and an
+ * outfield player different lists; the categories both lists share are `any`.
+ */
+export type PlayingTimeFit = 'goalkeeper' | 'outfield' | 'any';
+
+/**
+ * FM26's agreed-playing-time categories — the union of the goalkeeper's and the
+ * outfield player's lists, **in FM's order**, with the goalkeeper block before
+ * the outfield block (FM never shows the two side by side, so that interleave
+ * is the author's call). Captured from the player screen's *Performance →
+ * Playing Time Status* panel on 2026-11-13.
+ *
+ * FM also gates the three prospect categories by age. **The planner does
+ * not**: fit is by position alone, and a prospect category is offered at any
+ * age.
+ *
+ * Like the nations, this is external vocabulary with a reference table on the
+ * server, and **the server seeds `playing_time_categories (code, label,
+ * sort_order)` from this array** — `sort_order` is the index — so there is no
+ * hand copy to drift.
+ */
+export const PLAYING_TIME_CATALOGUE = [
+	{ code: 'star_player', label: 'Star Player', fit: 'any' },
+	{ code: 'important_player', label: 'Important Player', fit: 'any' },
+	{ code: 'first_choice_goalkeeper', label: 'First-Choice Goalkeeper', fit: 'goalkeeper' },
+	{ code: 'cup_goalkeeper', label: 'Cup Goalkeeper', fit: 'goalkeeper' },
+	{ code: 'backup', label: 'Backup', fit: 'goalkeeper' },
+	{ code: 'regular_starter', label: 'Regular Starter', fit: 'outfield' },
+	{ code: 'squad_player', label: 'Squad Player', fit: 'outfield' },
+	{ code: 'impact_sub', label: 'Impact Sub', fit: 'outfield' },
+	{ code: 'fringe_player', label: 'Fringe Player', fit: 'outfield' },
+	{ code: 'breakthrough_prospect', label: 'Breakthrough Prospect', fit: 'any' },
+	{ code: 'future_prospect', label: 'Future Prospect', fit: 'any' },
+	{ code: 'youngster', label: 'Youngster', fit: 'any' },
+	{ code: 'emergency_backup', label: 'Emergency Backup', fit: 'any' },
+	{ code: 'surplus_to_requirements', label: 'Surplus to Requirements', fit: 'any' }
+] as const satisfies ReadonlyArray<{
+	readonly code: string;
+	readonly label: string;
+	readonly fit: PlayingTimeFit;
+}>;
+
+type PlayingTimeEntry = (typeof PLAYING_TIME_CATALOGUE)[number];
+
+/** `players.playing_time` — the 14 codes, in FM's order. */
+export const PLAYING_TIME_CATEGORIES = PLAYING_TIME_CATALOGUE.map(
+	(entry) => entry.code
+) as unknown as readonly [PlayingTimeEntry['code'], ...PlayingTimeEntry['code'][]];
+export type PlayingTimeCategory = PlayingTimeEntry['code'];
+export const playingTimeCategorySchema = z.enum(PLAYING_TIME_CATEGORIES);
+
+const playingTimeByCode = new Map<string, PlayingTimeEntry>(
+	PLAYING_TIME_CATALOGUE.map((entry) => [entry.code, entry])
+);
+
+/** FM's label for a category (`star_player` → `Star Player`), or `undefined` if unknown. */
+export function playingTimeLabelOf(code: string): string | undefined {
+	return playingTimeByCode.get(code)?.label;
+}
+
+/** Which players a category fits, or `undefined` if the code is unknown. */
+export function playingTimeFitOf(code: string): PlayingTimeFit | undefined {
+	return playingTimeByCode.get(code)?.fit;
+}
+
+/**
+ * A player is a **goalkeeper**, for playing time, when their best position is
+ * `GK`. Everyone else — including a player with no best position — gets the
+ * outfield list.
+ */
+export function isGoalkeeperForPlayingTime(bestPosition: string | null | undefined): boolean {
+	return bestPosition === 'GK';
+}
+
+/**
+ * The categories a player with this best position may hold, in FM's order: the
+ * goalkeeper's 10 or the outfield player's 11. What the create form offers.
+ */
+export function playingTimeCategoriesFor(
+	bestPosition: string | null | undefined
+): readonly PlayingTimeCategory[] {
+	const excluded: PlayingTimeFit = isGoalkeeperForPlayingTime(bestPosition)
+		? 'outfield'
+		: 'goalkeeper';
+	return PLAYING_TIME_CATALOGUE.filter((entry) => entry.fit !== excluded).map(
+		(entry) => entry.code
+	);
+}
+
+/** Does this category fit a player with this best position? `false` for an unknown code. */
+export function playingTimeFits(code: string, bestPosition: string | null | undefined): boolean {
+	const fit = playingTimeFitOf(code);
+	if (fit === undefined) return false;
+	if (fit === 'any') return true;
+	return (fit === 'goalkeeper') === isGoalkeeperForPlayingTime(bestPosition);
+}

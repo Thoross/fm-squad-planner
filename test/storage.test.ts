@@ -177,6 +177,32 @@ describe('validateBatch — Group A for a batch', () => {
 		]);
 	});
 
+	it('refuses moving a Cup Goalkeeper off GK until the same write changes playing time', () => {
+		// The stored playing time is judged against the new best position.
+		const save = persisted();
+		const stored = {
+			...keeper(save),
+			best_position: 'GK',
+			playing_time: 'cup_goalkeeper' as const
+		};
+		const moved = validateBatch(
+			batch([{ op: 'update', entity: 'player', row: { ...stored, best_position: 'DC' } }])
+		);
+		expect(moved.rejections).toMatchObject([
+			{ entity: 'player', rule: 'playing_time_not_for_position', index: 0, path: ['playing_time'] }
+		]);
+		const both = validateBatch(
+			batch([
+				{
+					op: 'update',
+					entity: 'player',
+					row: { ...stored, best_position: 'DC', playing_time: 'squad_player' }
+				}
+			])
+		);
+		expect(both.ok).toBe(true);
+	});
+
 	it('takes a player’s position set as slot codes, checked against the catalogue', () => {
 		const save = persisted();
 		const ok = validateBatch(

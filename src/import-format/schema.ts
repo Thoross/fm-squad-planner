@@ -17,7 +17,11 @@ import {
 	type RejectionContext,
 	type ValidationResult
 } from '../rejection.js';
-import { abilityRejections, catalogueRejections } from '../validation/group-a.js';
+import {
+	abilityRejections,
+	catalogueRejections,
+	playingTimeRejections
+} from '../validation/group-a.js';
 
 /** The fields a row must carry. CA always travels with its scale. */
 export const REQUIRED_FIELDS = [
@@ -212,6 +216,7 @@ export function validateCanonicalRow(raw: unknown, index: number): ValidationRes
 
 	const found: Rejection[] = [
 		...abilityRejections(row, context),
+		...playingTimeRejections(row, context, row.best_position !== undefined),
 		...catalogueRejections('player', row, context)
 	];
 	const seen = new Set<string>();

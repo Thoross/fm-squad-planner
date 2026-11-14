@@ -135,6 +135,56 @@ describe('current ability may not exceed potential (client ADR 0016 §8)', () =>
 	});
 });
 
+describe('playing time fits the best position', () => {
+	const rules = (overrides: object) =>
+		validateRecord('player', { ...soundPlayer, ...overrides }).rejections.map((r) => r.rule);
+
+	it('is one of the 14 codes, or null', () => {
+		expect(rules({ playing_time: null })).toEqual([]);
+		expect(rules({ best_position: 'GK', playing_time: 'star_player' })).toEqual([]);
+		expect(rules({ playing_time: 'Star Player' })).toEqual(['shape']);
+		expect(rules({ playing_time: 'rotation' })).toEqual(['shape']);
+	});
+
+	it('gives a goalkeeper the goalkeeper block and refuses the outfield one', () => {
+		expect(rules({ best_position: 'GK', playing_time: 'first_choice_goalkeeper' })).toEqual([]);
+		const result = validateRecord('player', {
+			...soundPlayer,
+			best_position: 'GK',
+			playing_time: 'regular_starter'
+		});
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'playing_time_not_for_position',
+				path: ['playing_time'],
+				message:
+					"Regular Starter is an outfield player's playing time, and this player is a goalkeeper."
+			}
+		]);
+	});
+
+	it('gives everyone else the outfield block, including a player with no best position', () => {
+		expect(rules({ best_position: 'DC', playing_time: 'squad_player' })).toEqual([]);
+		expect(rules({ best_position: 'DC', playing_time: 'backup' })).toEqual([
+			'playing_time_not_for_position'
+		]);
+		const result = validateRecord('player', {
+			...soundPlayer,
+			best_position: null,
+			playing_time: 'cup_goalkeeper'
+		});
+		expect(result.rejections[0]?.message).toBe(
+			"Cup Goalkeeper is a goalkeeper's playing time, and this player has no best position, so counts as outfield."
+		);
+	});
+
+	it('offers the prospect categories at any age, in either list', () => {
+		for (const best_position of ['GK', 'ST']) {
+			expect(rules({ best_position, age: 34, playing_time: 'breakthrough_prospect' })).toEqual([]);
+		}
+	});
+});
+
 describe('co-nullability: an amount always records its period, a range both ends', () => {
 	it('rejects a wage with no period', () => {
 		const result = validateRecord('player', { ...soundPlayer, wage_amount: 2500 });

@@ -31,6 +31,8 @@ import { ENTITY_NAMES, type EntityName } from './entities.js';
  * - `nation_unknown` — not a nation code the catalogue defines
  * - `ca_above_potential` — a first-team current ability above the top of the
  *   player's potential (client ADR 0016 §8)
+ * - `playing_time_not_for_position` — a goalkeeper's playing-time category on
+ *   an outfield player, or an outfield player's on a goalkeeper
  * - `duplicate` — a uniqueness rule: a player twice in one position, two
  *   seasons overlapping, one row written twice in a batch
  * - `rank_gap` — a formation position's filled ranks are not exactly 1..n
@@ -45,6 +47,7 @@ export const REJECTION_RULES = [
 	'best_position_not_base',
 	'nation_unknown',
 	'ca_above_potential',
+	'playing_time_not_for_position',
 	'duplicate',
 	'rank_gap',
 	'dangling_pointer'
