@@ -54,6 +54,7 @@ jobs:
         run: npx vitest run
 
   image:
+    needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     name: Docker image builds
     runs-on: ubuntu-latest
@@ -72,16 +73,17 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # File secrets go through secret-files, as Docker's GitHub Actions docs
+      # describe. The `secrets` input is for string values.
       - name: Build the image (not pushed)
-        uses: docker/build-push-action@f2a1d5e99d037542a71f64918e516c093c6f3fc4
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
-          secrets: id=npmrc,src=${{ runner.temp }}/npmrc
           load: true
+          secret-files: |
+            npmrc=${{ runner.temp }}/npmrc
           tags: fm-api:ci
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       # The ticket's rule: no credential may exist in any layer. docker save
       # writes every layer uncompressed, so grep covers them all. The pattern
