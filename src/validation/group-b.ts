@@ -31,7 +31,7 @@
  * session, so it lives in the API's authorisation layer.
  */
 import { isInPossessionRole, isOutOfPossessionRole } from '../catalogue/index.js';
-import type { SaveBundle } from '../entities.js';
+import { targetDisplay, type SaveBundle } from '../entities.js';
 import { rejection, type Rejection } from '../rejection.js';
 
 /** How many positions every formation has: FM never fields a tactic of any other size. */
@@ -416,7 +416,7 @@ export function validateSaveBundle(bundle: SaveBundle): readonly Rejection[] {
 		const context = {
 			entity: 'transfer_plan_target' as const,
 			id: target.id,
-			label: target.name,
+			label: targetDisplay(target),
 			index
 		};
 		if (!planIds.has(target.plan_id)) {
