@@ -119,6 +119,10 @@ is still offered: its confirm step says the save becomes journeyman, and
 confirming sets `save_type = journeyman` and creates the club **in the same
 batch**.
 
+> **Amended by ADR 0019 (2026-11-13):** taking over a club asks "How will you
+> start the squad?", as `/new` does (§7), and a hand-built club's preset
+> formation is written in the same batch.
+
 ### 7. First run: one setup form at `/new`
 
 One form creates the save, its first club and its first season with a single
@@ -132,6 +136,12 @@ One form creates the save, its first club and its first season with a single
   They are set later in season settings.
 - **After setup:** you land on the empty squad, with calls to action to import
   a squad or add a player.
+
+> **Amended by ADR 0019 (2026-11-13):** the form also asks **"How will you
+> start the squad?"** *Import from FM* (the default) creates no formation and
+> goes straight to `/import`. *Build it by hand* shows a Formation field (the
+> ten presets and *Custom…*). A preset is written in the same `createSave` and
+> made active, and either choice lands on the depth chart.
 
 Account users reach the same form through "New save".
 

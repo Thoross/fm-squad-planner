@@ -219,6 +219,12 @@ positions already are (`formation_positions.slot_code`):
    - It **becomes the active formation only if the club has none**. Otherwise a
      checkbox, off by default, offers "Make this the active formation".
 
+> **Amended by ADR 0019 (2026-11-13):** when the eleven's slot set exactly
+> matches a formation preset, the proposed name is the preset's
+> (`3-5-2 (wing-backs)`), and the band name is only the fallback. The
+> positions are built by the shared helper in `src/lib/formations/`, with
+> `sort_order` in the grid's reading order.
+
 **Placement reuses the depth chart's rank rules.** Each picked player goes to
 rank 1 of their slot through `placeAt(chart, formation_position_id, player_id,
 rank, {onFull})`. That is one pure function, extracted from ADR 0007's
