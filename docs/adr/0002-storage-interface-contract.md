@@ -128,6 +128,11 @@ failure inline).
 
 ### 4. Writes are optimistic, queued, and keyed by the caller
 
+> **Amended by ADR 0025 (2026-11-14):** the queue stays in memory, but a queue
+> that can't drain under the current session (expiry, or a sign-in redirect)
+> is stashed in `meta` as `pending-writes` and replayed with the same batch
+> keys when the same user returns. The text below is the original.
+
 - **Optimistic.** The state layer applies an edit to the in-memory save at
   once, then dispatches the batch. On `conflict` or `invalid` the reload
   discards it and the user is told the change was not saved.

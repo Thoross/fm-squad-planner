@@ -152,6 +152,13 @@ Account users reach the same form through "New save".
 > lands on a declined user's live local save rather than `empty`. The text below
 > is the original.
 
+> **Amended by ADR 0025 (2026-11-14):** while the restore runs (`restoring`), the
+> menu's account section shows a neutral placeholder. An unreachable auth host
+> is not an invalid session: with a local save nothing visible changes, and in
+> `checking` the skeleton becomes "Can't reach your account" with Retry and
+> Continue without an account, which keeps the hint. A read waiting over 1.5 s
+> shows "Waking up the server".
+
 The shell has six states: `booting → blocked | checking | empty | ready |
 outdated`.
 

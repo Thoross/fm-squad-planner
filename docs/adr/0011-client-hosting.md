@@ -85,6 +85,12 @@ GitHub Actions secret.
 
 ### 5. One build is promoted; the API origin is derived at runtime
 
+> **Amended by ADR 0025 (2026-11-14):** the hostname now picks the Kinde
+> config (domain, client id, audience, `useLocalStorage`) as well as the API
+> origin. The apex entry hard-codes `useLocalStorage: false`, which replaces
+> server ADR 0015's build-time gate on this client. `localhost` gets a
+> staging-Kinde entry only behind `import.meta.env.DEV`.
+
 The bundle carries no environment. At startup it derives the API origin from its
 own hostname:
 

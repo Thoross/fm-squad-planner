@@ -99,6 +99,16 @@ what the storage interface calls it).
   active season. A past season picked in it is always marked as past.
 - **Signed-in hint.** A `localStorage` flag, never a token, that tells boot to
   try account mode (ADR 0008).
+- **Session status.** One of `unavailable` (this host has no accounts),
+  `restoring` (the boot check hasn't settled), `signed-out` or `signed-in`.
+  "A session starts" means the status becomes `signed-in`, whether after a
+  sign-in or at boot (ADR 0025).
+- **Expiry.** The session ending without the user asking, after a second
+  rejection. The user is asked whether to sign in again or continue without an
+  account. An unreachable sign-in host is never expiry (ADR 0025).
+- **Pending writes.** Account edits that couldn't reach the account before the
+  session ended. They are kept in the browser and sent when the same user signs
+  back in (ADR 0025).
 - **Finding.** One depth-risk result: `{ key, formation_position_id,
   severity, kind, ...ids }`, with severity `critical`, `warning` or `note`. It
   holds ids only, and components own the copy. `key` is

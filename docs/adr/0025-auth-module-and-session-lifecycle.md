@@ -1,0 +1,271 @@
+# ADR 0025 — The auth module and the session lifecycle
+
+Status: Accepted
+Date: 2026-11-14
+Deciders: author + wayfinder session (`session_01MHzWAmHQhB2mYQJ8WcvWuU`)
+Ticket: `Client Issues/client-half/issues/39-kinde-sign-in-integration.md`
+Related: ADR 0001 (mode follows the live save), ADR 0002 (the optimistic write
+queue), ADR 0008 (the signed-in hint), ADR 0009 (shell states and boot),
+ADR 0010 (the upload prompt and sign-out), ADR 0011 (the API origin from the
+hostname), ADR 0020 (the token seam); server ADRs 0011 (cold starts and
+`/v1/wake`), 0014 (Kinde), 0015 (the session model), 0023 (rate limiting)
+
+## Context
+
+Server ADR 0014 chose Kinde, with sign-in as a redirect to hosted pages and the
+SPA using `@kinde-oss/kinde-auth-pkce-js`. Server ADR 0015 settled how the
+session behaves: in prod the access token is held in memory with silent refresh
+through Kinde's cookie, tokens refresh under 2 minutes, a `401` gets one refresh
+and one retry before sign-out, and an unreachable auth host is not a sign-out.
+What was left was the client's side: one module that owns the session, and how
+the rest of the app reaches it without knowing Kinde is behind it.
+
+Two conflicts surfaced while deciding it:
+
+- Server ADR 0015 puts `is_dangerously_use_local_storage` in **build-time**
+  config, and says a prod build must not be able to set it. Client ADR 0011 §5
+  promotes **one build** from staging to prod, and that bundle carries no
+  environment. Under ADR 0011 there is no separate prod build.
+- ADR 0002 keeps the account-mode write queue **in memory**. ADR 0010 §6 offers
+  "Sign in again" so the queue drains under a fresh session. But a Kinde sign-in
+  is a full-page redirect, so as written that option loses the edits it is there
+  to save.
+
+## Decision
+
+### 1. The hostname picks the Kinde config
+
+The function that derives the API origin from the hostname (ADR 0011 §5) returns
+the whole environment instead:
+`{ apiOrigin, kinde: { domain, clientId, audience, useLocalStorage } }`, or
+`null`, which means local-only.
+
+- **The apex entry hard-codes `useLocalStorage: false`.** It is built from
+  literals, so no input can change it, and a unit test pins it. "A prod build
+  cannot set the flag" becomes "the prod hostname never sets it". The bytes
+  tested on staging stay the bytes production serves.
+- Staging's entry points at Kinde's development environment. It sets
+  `useLocalStorage` only while that environment is served from `*.kinde.com`
+  (the spike in server ADR 0014).
+- `localhost` gets a staging-Kinde entry only behind `import.meta.env.DEV`, so a
+  production build drops it. Any other host, including a preview's
+  `workers.dev` URL, gets `null`.
+- Shipping staging's client id inside the prod bundle is harmless, because PKCE
+  client ids are public.
+
+### 2. `src/lib/auth/`: a private token source, a public `session`
+
+**Inside: a `TokenSource` with two adapters.**
+
+- `kinde.ts` wraps `createKindeClient`. `seam.ts` is ADR 0020's test-issuer
+  token.
+- ADR 0020's build-time constant picks between them, so a deployed bundle only
+  ever contains the Kinde adapter. Nothing outside `auth/` imports either one.
+- The interface is `restore()`, `token({ force })`,
+  `redirectToSignIn(appState)`, `redirectToSignUp(appState)` and
+  `redirectToSignOut()`.
+
+**Outside: one `session` export.**
+
+- `session.status` is a `$state` with four values:
+  - `unavailable`: this host has no API.
+  - `restoring`: the boot refresh hasn't settled yet.
+  - `signed-out`
+  - `signed-in`, carrying `{ userId }` (the token's `sub`).
+- `session.signIn(returnTo)`, `session.signUp(returnTo)` and
+  `session.signOut()`.
+- `session.fetch(url, init)` is **the only way to make an authenticated API
+  call**. It applies server ADR 0015's policy:
+  - It attaches the bearer, and refreshes first if under 2 minutes remain.
+  - On a `401` it forces one refresh and retries once.
+  - A second `401`, or an `invalid_grant`, is **expiry** (§7).
+  - An unreachable auth host throws `unreachable` and leaves the status as it
+    was.
+
+The remote `SaveStore` never sees a token. It calls `session.fetch` and maps a
+thrown `unauthenticated` to its own error kind (ADR 0010).
+`/v1/wake` uses plain `fetch`, on purpose.
+
+### 3. The redirect round-trip
+
+- **`redirect_uri` is `${origin}/auth/callback`**, a public route registered
+  in Kinde for the apex, staging and `localhost:5173`. Previews have no auth,
+  so they never get one.
+- The route renders only the shell's skeleton. The SDK does the code exchange
+  while `createKindeClient` runs. Then `on_redirect_callback` calls
+  `goto(returnTo, { replaceState: true })`, which drops `code` from history.
+- If the exchange fails (the user cancelled, an `invalid_grant`, or a `state`
+  mismatch), the route goes to `returnTo` signed out, with a toast saying
+  "Sign-in didn't complete."
+- **Only `app_state: { returnTo }` survives the trip.** `returnTo` must be a
+  same-origin path, and is checked on the way back. Everything else that matters
+  is already durable: a local save in IndexedDB, and `pending-upload` and
+  `pending-writes` (§4) in `meta`. ADR 0006's kept create-form draft is
+  in-memory and is lost. That is accepted, because sign-in is never reached from
+  mid-form.
+- **"A session starts" (ADR 0010) is a state, not an event.** It is any change
+  of `session.status` into `signed-in` from any other value, and that includes
+  the post-paint restore at boot. The upload module watches the status in an
+  `$effect` and applies its own guards. `auth/` never imports it. The upload
+  module never asks how the session began, and stored declines keep a boot
+  restore from nagging.
+
+### 4. `pending-writes`: the queue survives a redirect
+
+Whenever the queue can't drain under the current session, it is stashed in
+`meta` under the key `pending-writes`:
+`{ user_id, save_id, in_flight: Batch | null, queued: Edit[] }`.
+Both parts are JSON-plain already (ADR 0002 §7).
+
+- **Written** at expiry (§7), as soon as the queue isn't empty. It doesn't wait
+  for the user to click anything, so a tab closed on the expiry modal still
+  keeps the edits.
+- **Replayed** once a session belongs to the same `user_id`:
+  - Load the save.
+  - Resend `in_flight` unchanged. It is the same `Batch` with the same
+    idempotency key, so a batch that had in fact landed replays its result
+    rather than applying twice.
+  - Re-apply `queued` optimistically on top, and dispatch it as usual.
+  - A `conflict` takes the normal path (reload, then "your change was not
+    saved"), so the version checks keep a late replay safe without any extra
+    rule.
+- **Cleared** once the replay is applied, or when the user confirms losing the
+  edits (§7).
+- **A different user signing in** leaves the record alone, as with
+  `pending-upload`.
+- When the queue is empty, nothing is written. A plain sign-in from local mode
+  never writes one.
+
+### 5. Boot and the signed-in hint
+
+- **The hint is `localStorage` key `fmsp.signed-in` with the value `"1"`.** It
+  holds no `sub`. The guards in `pending-upload` and `pending-writes` compare
+  against the *restored* session, never against the hint.
+  - It is set when the status becomes `signed-in`.
+  - It is cleared on sign-out, on a restore that returns `invalid_grant`, and
+    on expiry.
+- **A live local save while the status is `restoring`:** the save renders at
+  once (ADR 0009). The menu's account section shows a neutral placeholder, so
+  it never shows "Sign in" and then flips. ADR 0010's "only in this browser"
+  warning waits for `signed-in`. After that, ADR 0010's two-mode menu applies,
+  and mode still follows the save (ADR 0001).
+- **The auth host is unreachable at boot**, which is not a sign-out (server
+  ADR 0015):
+  - **With a local save:** nothing visible changes. The account section reads
+    "Can't reach your account right now", the hint stays, and the restore
+    retries on the next interaction with the menu, or on `online`.
+  - **With no local save** (the shell is `checking`): a full page reading
+    "Can't reach your account", with **Retry** and a secondary **Continue
+    without an account**. The secondary action goes to local mode and `empty`
+    and keeps the hint. It is never a silent `empty`, because that would look
+    exactly like a lost account.
+- **When the status is `unavailable`**, account routes and the menu say
+  "Accounts aren't available on this site" (ADR 0011).
+
+### 6. Waking the API
+
+- **The wake fires twice, both times from `auth/`.**
+  - When the user clicks Sign in or Sign up, just before the redirect. It uses
+    `fetch(..., { keepalive: true })` so it survives the unload, and the stack
+    boots while the user types on Kinde's page.
+  - In parallel with the boot restore when the hint is set. It carries no
+    token (server ADR 0015).
+
+  `/auth/callback` doesn't fire one.
+- **"Waking up" shows only while the user is waiting on a read.** That is
+  `checking`'s `listSaves` and the first `loadSave`, including the one after the
+  callback. Writes are optimistic, so they never show it.
+  - **After 1.5 s** with no answer, the skeleton gains one line: "Waking up the
+    server — this can take a few seconds."
+  - **At 20 s for one attempt**, it is ADR 0009's transient case: one automatic
+    retry, then §5's "Can't reach your account" page.
+- **Timeouts** are 20 s per attempt for the first API call of a page load, and
+  10 s for every call after it. These are the remote store's internal retries
+  under ADR 0002.
+- **All three figures are estimates, not measurements.** They are tunable, and
+  are checked on the staging smoke (ADR 0020).
+
+### 7. Expiry: one modal, no loop
+
+At a second `401` or an `invalid_grant`:
+
+1. `session.fetch` stops calling the API. Every later call throws
+   `unauthenticated` at once, with no refresh and no retry. This is server
+   ADR 0015's "no loop", enforced at the choke point.
+2. `pending-writes` is written if the queue isn't empty (§4). The hint is
+   cleared.
+3. The account save stays on screen, read-only, behind one blocking modal,
+   shown once per expiry:
+
+   > **You've been signed out**
+   > Sign in again to carry on with *Save name*. *(When edits are stashed:)*
+   > Your last few changes are kept and will be saved when you're back.
+   > **Sign in again** · Continue without an account
+
+   - **Sign in again** redirects with `returnTo` set to the current path, and
+     §4's replay follows.
+   - **Continue without an account** asks a second time when edits are
+     stashed, with ADR 0010's wording: "N changes haven't reached your account
+     and will be lost. Continue anyway / Sign in again". It then clears the
+     stash and everything that came from the account. It lands on the live
+     local save, or on `empty` → `/new`.
+
+**A voluntary sign-out that hits `unauthenticated` while draining** (ADR 0010
+§6) opens this same modal. That replaces ADR 0010's separate expired variant
+of the dialog.
+
+A `rate_limited` refusal with `new_account` (server ADR 0023) is not expiry.
+The user stays in local mode with that kind's own message.
+
+### 8. Voluntary sign-out
+
+1. Drain, as ADR 0010 §6.
+2. Clear the hint and everything that came from the account.
+3. Call Kinde's logout redirect, with `logout_redirect_uri` set to the origin
+   `/`.
+
+The return trip is a boot with no hint, which lands on the live local save or on
+`/new`. Because the hint is cleared **before** the redirect, a logout that never
+comes back can't leave a stale hint behind.
+
+## Rejected
+
+- **Two builds, one per environment.** This keeps server ADR 0015's
+  build-time wording, but breaks ADR 0011's rule that the bytes tested on
+  staging are the bytes production serves.
+- **The 401 retry policy in the remote `SaveStore`.** The rules belong to the
+  session, not to saves. A single choke point also means no future caller can
+  skip them.
+- **A "session started" event from `auth/`.** The status already says it, and
+  an event would couple `auth/` to the upload module's timing.
+- **Admitting the loss on "Sign in again."** Without the stash, the option
+  would be "Sign out anyway" plus a redirect, and ADR 0010's option would be
+  pointless.
+- **Writing the stash only on clicking Sign in again.** A tab closed on the
+  modal would lose the edits.
+- **Putting the `sub` in the hint.** No guard needs it before the restore, and a
+  bare flag holds nothing worth reading.
+- **Falling to `empty` silently when the auth host is unreachable.** It looks
+  exactly like a lost account.
+
+## Consequences
+
+- **Server ADR 0015's "gated at build time"** now reads, for this client,
+  "gated by hostname". The guarantee is the same: prod never sets the flag.
+  A note goes on the server's session-model ticket. The server repo's ADR file
+  isn't edited from here.
+- **ADR 0002:** the queue is still in memory, but a queue that can't drain is
+  stashed as `pending-writes`.
+- **ADR 0009:** boot gains the unreachable-auth branches and the `restoring`
+  placeholder.
+- **ADR 0010 §6:** the expired variant of the sign-out dialog becomes §7's
+  modal.
+- **ADR 0011 §5:** the hostname now carries the Kinde config as well as the
+  API origin.
+- **Kinde configuration (build work):** callback URLs and logout redirect URLs
+  for the apex, staging and `localhost:5173`, in the matching Kinde
+  environment.
+- **The account screen** (ticket 40) renders `session.status` and reuses §7's
+  modal, and needs no other session state.
+- **The staging smoke** (ADR 0020) gains a check of the §6 timings on a cold
+  stack.

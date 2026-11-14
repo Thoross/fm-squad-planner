@@ -137,6 +137,12 @@ duplicates the save or deletes the only copy.
 
 ### 6. Sign-out drains first
 
+> **Amended by ADR 0025 (2026-11-14):** the expired variant below ("Sign in
+> again" in place of Stay) is replaced by ADR 0025 §7's single "You've been
+> signed out" modal. Unsent edits are stashed as `pending-writes` rather than
+> lost across the sign-in redirect. Draining and the other dialog are
+> unchanged.
+
 - **Sign-out drains the queue** with "Saving your changes…", under section 4's
   retry policy.
 - **If it can't drain** (`unavailable` after retries): "**N changes haven't
