@@ -1,0 +1,131 @@
+/**
+ * A target is a name, a position, or both (client ADR 0023 §3).
+ *
+ * The refinement mirrors `check (name is not null or position_group is not
+ * null)` on `transfer_plan_targets`, and `targetDisplay` is the one way either
+ * half names a target.
+ */
+import { describe, expect, it } from 'vitest';
+import { targetDisplay } from '../src/index.js';
+import { validateRecord, validateSaveBundle } from '../src/validation/index.js';
+import { ids, soundSave } from './fixtures/save.js';
+
+const target = { id: ids.target, plan_id: ids.plan };
+
+describe('a target needs a name or a position, or both', () => {
+	it('accepts a name alone', () => {
+		const result = validateRecord('transfer_plan_target', { ...target, name: 'A Striker' });
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.position_group).toBeNull();
+	});
+
+	it('accepts a position alone, with the name defaulting to null', () => {
+		const result = validateRecord('transfer_plan_target', {
+			...target,
+			position_group: 'Centre-Back'
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.value.name).toBeNull();
+	});
+
+	it('trims a name, and stores blank text as null', () => {
+		const named = validateRecord('transfer_plan_target', { ...target, name: '  A Striker ' });
+		expect(named.ok && named.value.name).toBe('A Striker');
+
+		const blank = validateRecord('transfer_plan_target', {
+			...target,
+			name: '   ',
+			position_group: 'Striker'
+		});
+		expect(blank.ok && blank.value.name).toBeNull();
+	});
+
+	it.each([
+		['neither field', {}],
+		['a null name and no group', { name: null }],
+		['a blank name and no group', { name: '  ' }],
+		['a role without a group', { in_possession_role: 'Poacher' }]
+	])('rejects %s, on the name path', (_, fields) => {
+		const result = validateRecord('transfer_plan_target', { ...target, ...fields });
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.rejections).toEqual([
+			expect.objectContaining({
+				entity: 'transfer_plan_target',
+				id: ids.target,
+				rule: 'shape',
+				path: ['name'],
+				message: 'A target needs a name or a position.'
+			})
+		]);
+	});
+});
+
+describe('targetDisplay', () => {
+	it('is the name, when there is one — the role is not appended to it', () => {
+		expect(
+			targetDisplay({
+				name: 'A Striker',
+				position_group: 'Striker',
+				in_possession_role: 'Poacher'
+			})
+		).toBe('A Striker');
+	});
+
+	it('is the group and the role, when there is no name', () => {
+		expect(
+			targetDisplay({
+				name: null,
+				position_group: 'Centre-Back',
+				in_possession_role: 'Ball-Playing Centre-Back'
+			})
+		).toBe('Centre-Back · Ball-Playing Centre-Back');
+	});
+
+	it('is the group alone, when there is no name and no role', () => {
+		expect(
+			targetDisplay({ name: null, position_group: 'Centre-Back', in_possession_role: null })
+		).toBe('Centre-Back');
+	});
+
+	it('treats a blank name as no name', () => {
+		expect(targetDisplay({ name: ' ', position_group: 'Striker', in_possession_role: null })).toBe(
+			'Striker'
+		);
+	});
+
+	it('still returns text for a record that has not been validated', () => {
+		expect(targetDisplay({ name: null, position_group: null, in_possession_role: null })).toBe(
+			'Unnamed target'
+		);
+	});
+});
+
+describe('a nameless target is labelled by its position in rejections', () => {
+	it('in Group A', () => {
+		const result = validateRecord('transfer_plan_target', {
+			...target,
+			position_group: 'Striker',
+			in_possession_role: 'Poacher',
+			priority: 'urgent'
+		});
+		expect(result.ok).toBe(false);
+		if (result.ok) return;
+		expect(result.rejections[0]?.label).toBe('Striker · Poacher');
+	});
+
+	it('in Group B', () => {
+		const save = soundSave();
+		save.transfer_plan_targets[0]!.name = null;
+		save.transfer_plan_targets[0]!.in_possession_role = 'Sweeper Keeper';
+		const found = validateSaveBundle(save);
+		expect(found).toEqual([
+			expect.objectContaining({
+				rule: 'role_not_valid_for_position',
+				label: 'Striker · Sweeper Keeper'
+			})
+		]);
+	});
+});

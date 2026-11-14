@@ -14,7 +14,7 @@
  * and no trusted caller (client ADR 0001).
  */
 import { z } from 'zod';
-import { ENTITY_SCHEMAS, type EntityName } from '../entities.js';
+import { ENTITY_SCHEMAS, targetDisplay, type EntityName } from '../entities.js';
 import {
 	baseOf,
 	isBasePosition,
@@ -39,13 +39,29 @@ const LABEL_FIELD: Partial<Record<EntityName, string>> = {
 	club: 'name',
 	season: 'label',
 	player: 'name',
-	formation: 'name',
-	transfer_plan_target: 'name'
+	formation: 'name'
 };
 
+/** A raw record's string field, or `null` — the record has not been parsed yet. */
+function textField(record: Record<string, unknown>, field: string): string | null {
+	const value = record[field];
+	return typeof value === 'string' ? value : null;
+}
+
 function labelOf(entity: EntityName, record: unknown): string | null {
+	if (typeof record !== 'object' || record === null) return null;
+	if (entity === 'transfer_plan_target') {
+		// A target may be only a position, so it is labelled as it is displayed.
+		const fields = record as Record<string, unknown>;
+		const target = {
+			name: textField(fields, 'name'),
+			position_group: textField(fields, 'position_group'),
+			in_possession_role: textField(fields, 'in_possession_role')
+		};
+		return target.name?.trim() || target.position_group?.trim() ? targetDisplay(target) : null;
+	}
 	const field = LABEL_FIELD[entity];
-	if (field === undefined || typeof record !== 'object' || record === null) return null;
+	if (field === undefined) return null;
 	const value = (record as Record<string, unknown>)[field];
 	return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
