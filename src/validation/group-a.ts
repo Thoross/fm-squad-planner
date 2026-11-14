@@ -5,7 +5,8 @@
  * and types, the closed vocabularies, stars in half steps, `ceiling >= floor`,
  * an ability never existing without its scale, a season carrying a label and
  * two real dates, a wage recording its period, and positions drawn from the
- * catalogue's slot codes, and a nationality drawn from its nations.
+ * catalogue's slot codes, and a nationality drawn from its nations, and a
+ * first-team current ability no higher than the player's potential.
  *
  * Runs client-side in local mode and server-side on every write. The server
  * re-validates regardless of what the client checked: there is no fast path
@@ -49,6 +50,47 @@ function idOf(record: unknown): string | null {
 	if (typeof record !== 'object' || record === null) return null;
 	const value = (record as Record<string, unknown>)['id'];
 	return typeof value === 'string' ? value : null;
+}
+
+/** Stars as a sentence shows them: `4★`, `3.5★`. */
+const stars = (value: number) => `${value}★`;
+
+/**
+ * **Current ability may not exceed potential** (client ADR 0016 §8): a player
+ * whose current ability is above the top of their potential — the ceiling, or
+ * the floor when the potential is fixed — is rejected, on the current-ability
+ * path.
+ *
+ * **Only on the first-team scale.** Potential is always first-team stars, but a
+ * youth current ability is rated against youth players, so the two cannot be
+ * compared (client ADR 0014 §9).
+ *
+ * A Zod `refine` cannot carry its own rule code, which is why this is not
+ * beside the schema's ceiling-above-floor check. It needs both fields, and an
+ * update carries the whole row, so it always sees the stored value of the
+ * field the update did not change — a lowered potential cannot slip under a
+ * stored current ability.
+ *
+ * Exported for `./import-format`, like `catalogueRejections`.
+ */
+export function abilityRejections(
+	record: Record<string, unknown>,
+	context: RejectionContext
+): readonly Rejection[] {
+	if (record['current_ability_scale'] !== 'first_team') return [];
+	const current = record['current_ability_stars'];
+	const floor = record['potential_floor'];
+	const ceiling = record['potential_ceiling'] ?? floor;
+	if (typeof current !== 'number' || typeof ceiling !== 'number') return [];
+	if (current <= ceiling) return [];
+	return [
+		rejection(
+			context,
+			'ca_above_potential',
+			`Current ability can't be higher than potential — ${stars(current)} against ${stars(ceiling)}.`,
+			['current_ability_stars']
+		)
+	];
 }
 
 /**
@@ -161,7 +203,11 @@ export function validateRecord<E extends EntityName>(
 		return { ok: false, rejections: rejectionsFromZodError(parsed.error, context) };
 	}
 
-	const extra = catalogueRejections(entity, parsed.data as Record<string, unknown>, context);
+	const fields = parsed.data as Record<string, unknown>;
+	const extra = [
+		...(entity === 'player' ? abilityRejections(fields, context) : []),
+		...catalogueRejections(entity, fields, context)
+	];
 	if (extra.length > 0) return { ok: false, rejections: extra };
 
 	return {

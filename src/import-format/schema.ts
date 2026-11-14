@@ -17,7 +17,7 @@ import {
 	type RejectionContext,
 	type ValidationResult
 } from '../rejection.js';
-import { catalogueRejections } from '../validation/group-a.js';
+import { abilityRejections, catalogueRejections } from '../validation/group-a.js';
 
 /** The fields a row must carry. CA always travels with its scale. */
 export const REQUIRED_FIELDS = [
@@ -210,7 +210,10 @@ export function validateCanonicalRow(raw: unknown, index: number): ValidationRes
 	}
 	const row = parsed.data;
 
-	const found: Rejection[] = [...catalogueRejections('player', row, context)];
+	const found: Rejection[] = [
+		...abilityRejections(row, context),
+		...catalogueRejections('player', row, context)
+	];
 	const seen = new Set<string>();
 	row.positions.forEach((code, i) => {
 		if (!isSlotCode(code)) {

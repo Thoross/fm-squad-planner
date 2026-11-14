@@ -29,6 +29,8 @@ import { ENTITY_NAMES, type EntityName } from './entities.js';
  * - `best_position_not_base` — a best position that is a known slot code but
  *   not one of the 14 base positions (client ADR 0015 §5)
  * - `nation_unknown` — not a nation code the catalogue defines
+ * - `ca_above_potential` — a first-team current ability above the top of the
+ *   player's potential (client ADR 0016 §8)
  * - `duplicate` — a uniqueness rule: a player twice in one position, two
  *   seasons overlapping, one row written twice in a batch
  * - `rank_gap` — a formation position's filled ranks are not exactly 1..n
@@ -42,6 +44,7 @@ export const REJECTION_RULES = [
 	'slot_code_unknown',
 	'best_position_not_base',
 	'nation_unknown',
+	'ca_above_potential',
 	'duplicate',
 	'rank_gap',
 	'dangling_pointer'

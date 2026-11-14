@@ -41,7 +41,7 @@ export const FIELD_GUIDE: Readonly<
 	},
 	current_ability_stars: {
 		fm: 'Ability',
-		value: 'Stars, 0–5 in half steps (`3.5`).'
+		value: 'Stars, 0–5 in half steps (`3.5`). Gold stars are never above the potential ceiling.'
 	},
 	current_ability_scale: {
 		fm: 'Ability (star colour)',

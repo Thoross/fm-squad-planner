@@ -28,7 +28,7 @@ same rows: one row is one player, and its fields are the player's own, plus
 |---|---|---|---|
 | `name` | yes | Player | The name as FM shows it. |
 | `positions` | yes | Position | Slot codes, at least one. FM's `D (RC), WB (R)` is `DCR`, `DCL`, `WBR`. |
-| `current_ability_stars` | yes | Ability | Stars, 0–5 in half steps (`3.5`). |
+| `current_ability_stars` | yes | Ability | Stars, 0–5 in half steps (`3.5`). Gold stars are never above the potential ceiling. |
 | `current_ability_scale` | yes | Ability (star colour) | `first_team` for gold stars, `youth` for grey. |
 | `potential_floor` | yes | Potential | The lower end of the potential range, in stars. |
 | `potential_ceiling` | yes | Potential | The upper end, in stars; never below the floor. One star figure goes in both. |

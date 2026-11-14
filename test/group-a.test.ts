@@ -91,6 +91,50 @@ describe('potential is a range on the first-team scale', () => {
 	});
 });
 
+describe('current ability may not exceed potential (client ADR 0016 §8)', () => {
+	const rules = (overrides: object) =>
+		validateRecord('player', { ...soundPlayer, ...overrides }).rejections.map((r) => r.rule);
+
+	it('rejects a first-team CA above the ceiling, on the current-ability path', () => {
+		const result = validateRecord('player', { ...soundPlayer, current_ability_stars: 5 });
+		expect(result.ok).toBe(false);
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'ca_above_potential',
+				path: ['current_ability_stars'],
+				label: 'A. Keeper',
+				message: "Current ability can't be higher than potential — 5★ against 4.5★."
+			}
+		]);
+	});
+
+	it('accepts a CA equal to the top of the potential', () => {
+		expect(rules({ current_ability_stars: 4.5 })).toEqual([]);
+	});
+
+	it('compares against the fixed value when potential is fixed', () => {
+		const fixed = { potential_floor: 3.5, potential_ceiling: 3.5 };
+		expect(rules({ ...fixed, current_ability_stars: 3.5 })).toEqual([]);
+		expect(rules({ ...fixed, current_ability_stars: 4 })).toEqual(['ca_above_potential']);
+	});
+
+	it('leaves a youth-scale CA uncompared, since potential is first-team stars', () => {
+		expect(
+			rules({ current_ability_scale: 'youth', current_ability_stars: 5, potential_ceiling: 3 })
+		).toEqual([]);
+	});
+
+	it('is not reported over a broken potential range, which the shape rule owns', () => {
+		const result = validateRecord('player', {
+			...soundPlayer,
+			current_ability_stars: 4,
+			potential_floor: 4,
+			potential_ceiling: 2
+		});
+		expect(result.rejections.map((r) => r.rule)).toEqual(['shape']);
+	});
+});
+
 describe('co-nullability: an amount always records its period, a range both ends', () => {
 	it('rejects a wage with no period', () => {
 		const result = validateRecord('player', { ...soundPlayer, wage_amount: 2500 });

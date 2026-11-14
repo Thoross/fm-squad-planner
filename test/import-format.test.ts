@@ -104,10 +104,16 @@ describe('CSV and JSON are one format (§4)', () => {
 				}
 			)
 			.map(({ floor, rise, transfer, wage, ...rest }) => {
+				const ceiling = Math.min(5, floor + rise);
 				const out: Record<string, unknown> = {
 					...rest,
+					// A first-team CA never exceeds potential (client ADR 0016 §8).
+					current_ability_stars:
+						rest.current_ability_scale === 'first_team'
+							? Math.min(rest.current_ability_stars, ceiling)
+							: rest.current_ability_stars,
 					potential_floor: floor,
-					potential_ceiling: Math.min(5, floor + rise)
+					potential_ceiling: ceiling
 				};
 				if (transfer !== undefined) {
 					out['transfer_value_low'] = Math.min(...transfer);
@@ -230,6 +236,34 @@ describe('validation (§3, §7, §8)', () => {
 	it('names selected_slot as an import-only column, not a player field', () => {
 		expect(IMPORT_ONLY_FIELDS).toEqual(['selected_slot']);
 		expect(Object.keys(playerFieldsSchema.shape)).not.toContain('selected_slot');
+	});
+
+	it('rejects a first-team CA above potential, and leaves a youth CA alone', () => {
+		const result = validateCanonicalRow({ ...base, current_ability_stars: 4.5 }, 0);
+		expect(result.rejections).toMatchObject([
+			{
+				rule: 'ca_above_potential',
+				path: ['current_ability_stars'],
+				label: 'A',
+				message: "Current ability can't be higher than potential — 4.5★ against 4★."
+			}
+		]);
+		expect(validateCanonicalRow({ ...base, current_ability_stars: 4 }, 0).ok).toBe(true);
+		expect(
+			validateCanonicalRow(
+				{ ...base, current_ability_scale: 'youth', current_ability_stars: 4.5 },
+				0
+			).ok
+		).toBe(true);
+	});
+
+	it('drops only the row whose CA is above potential', () => {
+		const { accepted, rejected } = validateCanonicalRows([
+			base,
+			{ ...base, name: 'B', current_ability_stars: 5 }
+		]);
+		expect(accepted.map((a) => a.index)).toEqual([0]);
+		expect(rejected[0]?.rejections.map((r) => r.rule)).toEqual(['ca_above_potential']);
 	});
 
 	it('needs a transfer value and a wage whole, or not at all', () => {

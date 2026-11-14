@@ -160,6 +160,23 @@ describe('validateBatch — Group A for a batch', () => {
 		expect(result.rejections[0]).toMatchObject({ entity: 'player', rule: 'shape', index: 0 });
 	});
 
+	it('refuses an update that lowers potential under the stored current ability', () => {
+		// An update carries the whole row, so the field it leaves alone is the
+		// stored one — and the pair is judged together (client ADR 0016 §8).
+		const save = persisted();
+		const stored = keeper(save);
+		expect(stored.current_ability_scale).toBe('first_team');
+		const lowered = {
+			...stored,
+			potential_floor: stored.current_ability_stars - 1,
+			potential_ceiling: stored.current_ability_stars - 0.5
+		};
+		const result = validateBatch(batch([{ op: 'update', entity: 'player', row: lowered }]));
+		expect(result.rejections).toMatchObject([
+			{ entity: 'player', rule: 'ca_above_potential', index: 0, path: ['current_ability_stars'] }
+		]);
+	});
+
 	it('takes a player’s position set as slot codes, checked against the catalogue', () => {
 		const save = persisted();
 		const ok = validateBatch(
