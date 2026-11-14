@@ -65,11 +65,15 @@ Rejected (the author's call): FM display text normalised by one parser in the
 package. It would have kept every conversion rule in one place, at the cost of
 parsing FM's locale-dependent formatting.
 
-### 3. A canonical row is the player entity's own fields
+### 3. A canonical row is the player entity's own fields, plus `selected_slot`
 
 The row schema is derived from `playerSchema` with `.pick()`/`.extend()`,
 never written beside it. Same `snake_case` names and the same vocabulary
 spellings, so there is no import vocabulary.
+
+*Amended by client ADR 0014 §7*: the row also carries **`selected_slot`**, an
+import-only column that is **not a player field**. It is never stored on the
+player and goes nowhere except the depth placement of the starting eleven.
 
 | Field | Required | FM column |
 |---|---|---|
@@ -89,6 +93,7 @@ spellings, so there is no import vocabulary.
 | `transfer_value_low`, `transfer_value_high` | no | Transfer Value; a single figure sets both |
 | `wage_amount`, `wage_period` | no | Wage |
 | `hierarchy` | no, default `other` | Hierarchy |
+| `selected_slot` | no; import-only, never stored | the slot the player is picked at in the current lineup |
 
 - **Absent from the row**: `id`, `club_id`, the timestamps and `version`. The
   merge assigns them, so a canonical file can never collide on an id. That
@@ -267,3 +272,14 @@ from the referenced row to its referrers, never back.
 - **The attributes roadmap item** inherits the attribute row kind and the
   three-table storage. Whether `outfield_attributes` is written only for
   players with an outfield position is left to it.
+
+## Amended by
+
+- **Client ADR 0014 §7 (the import pipeline)** adds `selected_slot` to the
+  canonical row (section 3). It is optional, `.extend()`ed onto the derived
+  schema, and must be a known slot code (`slot_code_unknown`), but it **need
+  not be one of the row's `positions`**, because FM lets a player start out of
+  position. The rules across rows (exactly eleven, each slot once, one `GK`)
+  are the client's review warnings, not the package's. `WIRE_VERSION` does not
+  move, because the column never crosses the wire. It ships in shared package
+  `0.4.0`.
