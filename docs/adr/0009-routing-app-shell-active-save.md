@@ -219,6 +219,10 @@ replaces the local save, the other tab's next write gets `gone` and reloads.
 
 ### 12. The shell header
 
+> **Amended by ADR 0026 (2026-11-14):** a round account button sits after the
+> menu, and follows `session.status`. Signed in, it goes to `/account`. Signed
+> out, it opens a sign-up / sign-in panel.
+
 > **Amended by ADR 0010 (2026-11-10):** a signed-in user whose live save is
 > local has sign-out and **Upload** in the menu, in place of sign up and sign in.
 

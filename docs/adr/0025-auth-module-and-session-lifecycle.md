@@ -55,6 +55,9 @@ the whole environment instead:
 
 ### 2. `src/lib/auth/`: a private token source, a public `session`
 
+> **Amended by ADR 0026 (2026-11-14):** `signed-in` carries `{ userId, email }`,
+> with `email` from the ID token, for the delete dialog's typed confirmation.
+
 **Inside: a `TokenSource` with two adapters.**
 
 - `kinde.ts` wraps `createKindeClient`. `seam.ts` is ADR 0020's test-issuer
