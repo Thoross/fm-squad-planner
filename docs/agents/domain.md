@@ -51,6 +51,15 @@ If the concept you need isn't in the glossary yet, that's a signal — either yo
 
 If the vault path is refused by a tool because it is outside the working directory, say so rather than writing a local glossary instead.
 
+## Keep the design note true
+
+`$FM_VAULT/FM Squad Planner — Design.md` is the single product source for both halves, and both repos' issue maps send every session to read it. **An ADR that adds or changes behaviour the design note states amends the note in the same session.**
+
+- **Rewrite, then point.** Rewrite the stale passage so it reads true today, then add one italic line under it: `*Amended <YYYY-MM-DD> — <client|server> ADR NNNN.*`. Drop the old wording; the ADR records what it replaced and why. No strikethrough, and no original text with a patch beneath it.
+- **Product rules, not technical detail.** State a user-visible rule in a sentence. Technical detail appears in the note only as a pointer to the ADR, so a decision still lives in one place.
+- **Status.** Set the note's header to `Status: Amended <date>, pending approval` and update `Last amended:`. Only the author marks it Approved.
+- **The vault isn't version-controlled.** Keep a copy of the note from before the edit outside the vault, and give the author the diff.
+
 ## Flag ADR conflicts
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
