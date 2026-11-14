@@ -376,3 +376,10 @@ in practice, this is the lever.
   20 minutes for one in progress, and honours a `Conformance-Override:` trailer
   in an annotated tag. The credential is a GitHub App with Actions: write on the
   client repo only.
+- **ADR 0030 (2026-11-14, the client pulls from a GHCR mirror)**: §3's merge to
+  `main` copies each staging image to `ghcr.io/thoross/fm-squad-planner-api`
+  with its digest unchanged, moves a `staging` tag and keeps the 2 newest
+  versions, before ADR 0029's dispatch. §4's "image pulls are free" holds only
+  for Google Cloud pulls in the same region: pulls to GitHub's runners are billed
+  internet transfer, which is why the client does not pull from Artifact
+  Registry.

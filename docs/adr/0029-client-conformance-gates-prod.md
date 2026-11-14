@@ -138,3 +138,10 @@ Two facts from GitHub's REST docs (checked 2026-11-14) shaped the answer:
 - **A release can wait up to 20 minutes** if it is tagged while the client run
   is still going.
 - **Nothing was provisioned.**
+
+## Amended by
+
+- **ADR 0030 (2026-11-14, the client pulls from a GHCR mirror)**: answers the
+  open digest item in *Consequences*. The client pulls from a GHCR mirror with
+  its own `GITHUB_TOKEN`, and runs that are not dispatched resolve the mirror's
+  `staging` tag. The mirror step runs before the dispatch.
