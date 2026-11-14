@@ -365,3 +365,14 @@ in practice, this is the lever.
 - **Alerting stays open** as fog on the map. The two budgets cover cost. They
   do not cover uptime or error rates.
 - **Nothing was provisioned.**
+
+## Amended by
+
+- **ADR 0029 (2026-11-14, client conformance gates prod)**: §3's merge to `main`
+  gains a step after the staging deploy that sends a `workflow_dispatch` to the
+  client's conformance workflow, with the digest as an input, and writes a
+  `client-conformance` commit status holding the run's URL. The `v*` tag gains a
+  check before prod migrations that refuses unless that run is green, waits up to
+  20 minutes for one in progress, and honours a `Conformance-Override:` trailer
+  in an annotated tag. The credential is a GitHub App with Actions: write on the
+  client repo only.
