@@ -29,8 +29,10 @@ against it works in either mode without knowing which.
    is an env var; production's value is set by Terraform.
 3. **The conformance job runs on every PR and is required to merge.**
 4. **A server staging deploy re-runs it.** The server's deploy fires a
-   `repository_dispatch`; the client runs conformance on `main` against the new
-   digest. The server's tag-to-prod step refuses while that run is red.
+   `workflow_dispatch` at the conformance workflow, with the new digest as its
+   `digest` input; the client runs conformance on `main` against that digest.
+   The server's tag-to-prod step refuses while that run is red (server ADR
+   0029).
 5. **Pure modules get node unit tests** — `ratings/`, `depth-risk/`, squad
    statistics, `import/`, `season/`, the migrations — **and four property
    suites** (fast-check), each one rule:
@@ -67,7 +69,7 @@ The CI plan, whole:
 |---|---|
 | Every PR (all required) | lint + `svelte-check`; node unit + property suites; browser-mode components; conformance (both stores); Playwright local-mode and seam-signed-in journeys; prod build + seam-absent check; per-PR preview upload (ADR 0011) |
 | Merge to `main` | deploy staging; real-Kinde staging smoke |
-| Server staging deploy (dispatch) | conformance on `main` against the new digest |
+| Server staging deploy (`workflow_dispatch`) | conformance on `main` against the new digest |
 | `v*` tag | prod deploy, refused unless the latest staging smoke is green |
 
 ## Consequences
@@ -83,3 +85,14 @@ The CI plan, whole:
   the bundle check holds; removing that check reopens the risk.
 - **The staging smoke depends on Kinde, Resend and staging being up**, so a red
   smoke can be an outage, not a bug. It blocks a release, not a merge.
+
+## Amended by
+
+- **Server ADR 0029 (2026-11-14, client conformance gates prod)**: §4's
+  `repository_dispatch` is now a `workflow_dispatch` with the digest as an
+  input. A `repository_dispatch` would need a server-held credential with
+  Contents: write on this repo; a `workflow_dispatch` needs only Actions: write,
+  and its response returns the run ID the server's prod step checks. The
+  conformance workflow therefore declares a `workflow_dispatch` trigger with a
+  `digest` input. The server sends it with a GitHub App installed on this repo
+  only.
