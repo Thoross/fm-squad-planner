@@ -58,7 +58,7 @@ the glossary's.
 Validation is **not** written here. Groups A and B, meaning field shapes, the
 closed vocabularies, `ceiling >= floor`, the catalogue and the cross-entity
 invariants, live in `@thoross/fm-squad-planner-shared`. That package is a private
-package on GitHub Packages, published from `Thoross/fm-squad-planner-shared`. The
+package on GitHub Packages, published from the shared repo on GitHub. The
 API applies those rules on **every write**. The decision is client ADR
 `docs/adr/0001-shared-seam.md` in `fm-squad-planner-client`. This repo's side is
 `docs/adr/0031-shared-seam-server-side.md`.

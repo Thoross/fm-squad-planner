@@ -8,4 +8,8 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  test: {
+    // `npm run build` emits compiled tests into dist/. Run only the sources.
+    exclude: ['**/node_modules/**', '**/dist/**'],
+  },
 })

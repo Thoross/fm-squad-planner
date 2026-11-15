@@ -55,7 +55,6 @@ jobs:
 
   image:
     needs: checks
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     name: Docker image builds
     runs-on: ubuntu-latest
     permissions:
@@ -91,7 +90,7 @@ jobs:
       # prefix. It does not match npm's bundled `_authToken=MYTOKEN` fixtures.
       - name: Check no credential reached an image layer
         run: |
-          pattern='npm\.pkg\.github\.com/:_authToken=[^[:space:]]|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}'
+          pattern='npm\.pkg\.github\.com/:_authToken=[^[:space:]]|ghp_[A-Za-z0-9]{36}|ghs_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}'
           if docker save fm-api:ci | grep -a -E -q "$pattern"; then
             echo "::error::a credential was found in the image layers"
             exit 1
