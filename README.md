@@ -35,6 +35,32 @@ Vitest runs two projects: `server` (node, `*.test.ts` / `*.spec.ts`) and
 `client` (real Chromium via `vitest-browser-svelte`, `*.svelte.test.ts` /
 `*.svelte.spec.ts`). Playwright matches `**/*.e2e.ts`.
 
+## Required checks
+
+Every pull request runs these workflows in `.github/workflows/`, and each must
+pass to merge:
+
+- **CI / Build** — `npm run build`, once. Its `build/` is what Playwright
+  tests and what the preview and staging deploy ship.
+- **CI / Lint, types and unit tests** — `npm run lint` (Prettier, ESLint and
+  the architecture guardrails), `npm run check` and the Vitest `server` project.
+- **CI / Browser tests** — the Vitest `client` project, then
+  `npx playwright test` against that `build/` served by `wrangler dev`, in
+  Playwright's Docker image.
+- **Commit messages** (`commit-lint.yml`) — every commit and the PR title, as
+  Conventional Commits.
+
+Each PR also gets a local-mode preview: a `wrangler versions upload` of the
+staging Worker, with its URL commented on the PR. PRs from forks get no preview,
+because their runs cannot read the Cloudflare secrets. A merge to `main` deploys
+`fmsp-client-staging`. Production waits for a `v*` tag, which is not built yet.
+
+**Guardrails.** Two ESLint rules in `eslint-rules/` fail the build when the
+architecture is broken: a file named `*.server.*` or under a `server/` folder
+(SvelteKit's server-only detection is off under test, so this is the only
+check), and IndexedDB access outside the local store (ADR 0003 §9). Their tests
+run in the node project.
+
 ## The shared rules are a package
 
 Validation lives in `@thoross/fm-squad-planner-shared` — Groups A and B, the

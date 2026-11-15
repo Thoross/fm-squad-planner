@@ -109,10 +109,10 @@ what the storage interface calls it).
 - **Pending writes.** Account edits that couldn't reach the account before the
   session ended. They are kept in the browser and sent when the same user signs
   back in (ADR 0025).
-- **Finding.** One depth-risk result: `{ key, formation_position_id,
-  severity, kind, ...ids }`, with severity `critical`, `warning` or `note`. It
-  holds ids only, and components own the copy. `key` is
-  `${formation_position_id}:${kind}` (ADR 0012).
+- **Finding.** One depth-risk result:
+  `{ key, formation_position_id, severity, kind, ...ids }`, with severity
+  `critical`, `warning` or `note`. It holds ids only, and components own the
+  copy. `key` is `${formation_position_id}:${kind}` (ADR 0012).
 - **Squad statistics.** One pure `squadStats(slice)` in `src/lib/squad-stats/`,
   held as a `$derived` on `activeSave`; ability averages come from `ratings/`,
   drawn as half-step stars with the exact figure in the text form
