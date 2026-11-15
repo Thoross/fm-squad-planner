@@ -33,6 +33,12 @@ export const createDb = (connectionString: string): Db => {
 
   const run = async <T>(userId: string | undefined, fn: (tx: Tx) => Promise<T>): Promise<T> => {
     const client = await pool.connect()
+    // pg emits 'error' on a checked-out client whose connection drops (a killed
+    // backend, a compute suspend). With no listener that is an uncaught exception
+    // and takes the process down. The failing query rejects anyway, so the
+    // listener only has to exist. The pool listens while the client is idle.
+    const ignoreDrop = () => {}
+    client.on('error', ignoreDrop)
     let failed = false
     try {
       await client.query('begin')
@@ -51,6 +57,7 @@ export const createDb = (connectionString: string): Db => {
       throw error
     } finally {
       // release(true) discards the connection instead of returning it to the pool.
+      client.off('error', ignoreDrop)
       client.release(failed)
     }
   }

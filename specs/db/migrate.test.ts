@@ -8,6 +8,7 @@ import {
   assertNotRuntimeRole,
   loadMigrations,
   MigrationError,
+  migrateFromEnv,
   planMigrations,
   runMigrations,
   sha256,
@@ -109,25 +110,43 @@ describe('planMigrations', () => {
   })
 })
 
-// Integration tests run against a real Postgres. They drop and recreate tables,
-// so they only run when TEST_DATABASE_URL is set and points at localhost.
-const testUrl = process.env.TEST_DATABASE_URL
+// Integration tests need a Postgres superuser URL (TEST_DATABASE_URL, localhost
+// only). Each suite creates its own scratch database, so it never touches the
+// database where the real migrations are applied.
+const adminUrl = process.env.TEST_DATABASE_URL
 const isLocal =
-  testUrl !== undefined && ['localhost', '127.0.0.1'].includes(new URL(testUrl).hostname)
+  adminUrl !== undefined && ['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname)
 
 describe.skipIf(!isLocal)('runMigrations against Postgres', () => {
+  const scratchName = `migrate_test_${Math.random().toString(36).slice(2, 10)}`
+  // Built in beforeAll, not here: this describe body also runs when the suite is skipped.
+  let scratchUrl = ''
+
   let dir: string
   let client: pg.Client
 
   beforeAll(async () => {
+    const scratch = new URL(adminUrl!)
+    scratch.pathname = `/${scratchName}`
+    scratchUrl = scratch.toString()
+
+    const admin = new pg.Client({ connectionString: adminUrl })
+    await admin.connect()
+    await admin.query(`create database ${scratchName}`)
+    await admin.end()
+
     dir = await mkdtemp(path.join(os.tmpdir(), 'migrate-int-'))
-    client = new pg.Client({ connectionString: testUrl })
+    client = new pg.Client({ connectionString: scratchUrl })
     await client.connect()
   })
 
   afterAll(async () => {
     await client.end()
     await rm(dir, { recursive: true, force: true })
+    const admin = new pg.Client({ connectionString: adminUrl })
+    await admin.connect()
+    await admin.query(`drop database if exists ${scratchName} with (force)`)
+    await admin.end()
   })
 
   beforeEach(async () => {
@@ -135,7 +154,7 @@ describe.skipIf(!isLocal)('runMigrations against Postgres', () => {
     for (const entry of await readdir(dir)) await rm(path.join(dir, entry))
   })
 
-  const run = () => runMigrations({ url: testUrl!, dir })
+  const run = () => runMigrations({ url: scratchUrl, dir })
 
   const tableExists = async (name: string) => {
     const { rows } = await client.query<{ exists: boolean }>(
@@ -195,5 +214,47 @@ describe.skipIf(!isLocal)('runMigrations against Postgres', () => {
       "select relrowsecurity, relforcerowsecurity from pg_class where relname = 'schema_migrations'",
     )
     expect(rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true })
+  })
+})
+
+describe('migrateFromEnv', () => {
+  it('refuses to run without DATABASE_URL_UNPOOLED', async () => {
+    await expect(migrateFromEnv({}, () => {})).rejects.toThrow(
+      new MigrationError('DATABASE_URL_UNPOOLED is not set'),
+    )
+  })
+})
+
+describe.skipIf(!isLocal)('migrateFromEnv against Postgres', () => {
+  const scratchName = `migrate_env_${Math.random().toString(36).slice(2, 10)}`
+  let scratchUrl = ''
+
+  beforeAll(async () => {
+    const scratch = new URL(adminUrl!)
+    scratch.pathname = `/${scratchName}`
+    scratchUrl = scratch.toString()
+    const admin = new pg.Client({ connectionString: adminUrl })
+    await admin.connect()
+    await admin.query(`create database ${scratchName}`)
+    await admin.end()
+  })
+
+  afterAll(async () => {
+    const admin = new pg.Client({ connectionString: adminUrl })
+    await admin.connect()
+    await admin.query(`drop database if exists ${scratchName} with (force)`)
+    await admin.end()
+  })
+
+  it('applies the real migrations, then reports nothing pending', async () => {
+    const lines: string[] = []
+    const env = { DATABASE_URL_UNPOOLED: scratchUrl }
+
+    const applied = await migrateFromEnv(env, (line) => lines.push(line))
+    expect(applied.length).toBeGreaterThan(0)
+    expect(lines.at(-1)).toBe(`applied ${applied.length}`)
+
+    await expect(migrateFromEnv(env, (line) => lines.push(line))).resolves.toEqual([])
+    expect(lines.at(-1)).toBe('no pending migrations')
   })
 })

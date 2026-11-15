@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { createLogger, requestLogger, type LogFields } from '@/logger/index.ts'
 
 const FIXED_TIME = new Date('2026-11-14T12:00:00Z')
@@ -59,6 +59,40 @@ describe('logger', () => {
 
     expect(parsed()[0]).not.toHaveProperty('path')
     expect(parsed()[0]).not.toHaveProperty('email')
+  })
+})
+
+describe('logger severities', () => {
+  it('writes each severity under its Cloud Logging name', () => {
+    const { log, parsed } = capture()
+
+    log.debug('d')
+    log.info('i')
+    log.warning('w')
+    log.error('e')
+
+    expect(parsed().map((entry) => [entry.severity, entry.message])).toEqual([
+      ['DEBUG', 'd'],
+      ['INFO', 'i'],
+      ['WARNING', 'w'],
+      ['ERROR', 'e'],
+    ])
+  })
+})
+
+describe('the default writer', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('writes one line to stdout per entry', () => {
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+
+    createLogger().info('to stdout')
+
+    expect(write).toHaveBeenCalledOnce()
+    const [chunk] = write.mock.calls[0]!
+    expect(String(chunk)).toMatch(/^\{.*"message":"to stdout".*\}\n$/)
   })
 })
 

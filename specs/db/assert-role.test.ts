@@ -1,7 +1,7 @@
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDb, type Db } from './client.js'
-import { assertSafeRole, roleViolations } from './assert-role.js'
+import { createDb, type Db } from '@/db/client.ts'
+import { assertSafeRole, roleViolations } from '@/db/assert-role.ts'
 
 // ADR 0016 §1. TEST_DATABASE_URL is a superuser (localhost) and creates a
 // throwaway role with BYPASSRLS to prove the assertion refuses it.
@@ -56,5 +56,50 @@ describe.skipIf(!appUrl)('startup assertion as the app role', () => {
 
   it('passes for the app role', async () => {
     await expect(roleViolations(db)).resolves.toEqual([])
+  })
+})
+
+// The branches a real role cannot easily reach (a missing pg_roles row, a
+// privileged membership CI's Postgres does not have) run against a fake Db.
+const dbReturning = (rows: unknown[]): Db => ({
+  withUser: async () => {
+    throw new Error('not used')
+  },
+  withAnonymous: async (fn) => fn({ query: async () => ({ rows }) as never }),
+  close: async () => {},
+})
+
+describe('roleViolations on a fake role row', () => {
+  const safe = {
+    rolname: 'app',
+    rolbypassrls: false,
+    owns_relation: false,
+    privileged_memberships: [],
+  }
+
+  it('reports a role missing from pg_roles', async () => {
+    await expect(roleViolations(dbReturning([]))).resolves.toEqual([
+      'the connected role was not found in pg_roles',
+    ])
+  })
+
+  it('reports every violation, each prefixed with the role name', async () => {
+    const row = {
+      ...safe,
+      rolbypassrls: true,
+      owns_relation: true,
+      privileged_memberships: ['neon_superuser', 'pg_read_all_data'],
+    }
+    await expect(roleViolations(dbReturning([row]))).resolves.toEqual([
+      'app has BYPASSRLS',
+      'app owns a relation',
+      'app is a member of neon_superuser',
+      'app is a member of pg_read_all_data',
+    ])
+  })
+
+  it('reports nothing for a safe role', async () => {
+    await expect(roleViolations(dbReturning([safe]))).resolves.toEqual([])
+    await expect(assertSafeRole(dbReturning([safe]))).resolves.toBeUndefined()
   })
 })

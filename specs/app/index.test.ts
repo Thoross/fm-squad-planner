@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createApp } from '@/app.ts'
 import { createLogger } from '@/logger/index.ts'
 import type { Db } from '@/db/client.ts'
+import { defaultConfig as config } from '../fixtures/defaultConfig.ts'
 
 // The app needs a database handle for /v1/wake. These tests never query it.
 const db = { withUser: vi.fn(), withAnonymous: vi.fn(), close: vi.fn() } as unknown as Db
@@ -13,6 +14,7 @@ describe('app', () => {
   it('answers GET /healthz with 200 and builds no database client', async () => {
     const app = createApp(
       db,
+      config,
       createLogger(() => {}),
     )
 
@@ -26,6 +28,7 @@ describe('app', () => {
     const lines: string[] = []
     const app = createApp(
       db,
+      config,
       createLogger((line) => lines.push(line)),
     )
 
@@ -38,6 +41,7 @@ describe('app', () => {
     const lines: string[] = []
     const app = createApp(
       db,
+      config,
       createLogger((line) => lines.push(line)),
     )
 

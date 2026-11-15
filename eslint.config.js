@@ -12,5 +12,16 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   tseslint.configs.recommended,
+  {
+    // tsc leaves the `@/` alias as written, so in src/ it would fail at runtime
+    // with ERR_MODULE_NOT_FOUND. Only specs/ (run through Vitest) may use it.
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@/*'], message: 'Use a relative import in src/.' }] },
+      ],
+    },
+  },
   eslintConfigPrettier,
 ])

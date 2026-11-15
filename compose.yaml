@@ -1,0 +1,53 @@
+# The local Postgres 18 and PgBouncer, set up the way
+# .github/workflows/database.yml sets them up. One cluster holds two databases:
+# `fmsp` for the specs and `fmsp_dev` for local development. Each gets its own
+# PgBouncer pool, so the dev API never shares the leak test's single backend.
+# Local only: both ports bind to 127.0.0.1, and every credential here and in
+# local-db/ is a fixed local value.
+#
+#   mise run db          up, healthy, both databases migrated and seeded
+#   mise run coverage    the full suite against `fmsp`, 100% enforced
+#   mise run db-down     remove it, data included
+#
+# Ports 55432 and 56432 stay clear of a Postgres another project may have on
+# 5432. If you change them, change .env.test, .env.dev and .env.example too.
+name: fmsp
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fmsp
+    ports:
+      - 127.0.0.1:55432:5432
+    volumes:
+      - ./local-db/initdb:/docker-entrypoint-initdb.d:ro
+    # Over TCP on purpose: the image's init server listens on the socket only,
+    # so this stays unhealthy until the real server is up.
+    healthcheck:
+      test: ['CMD', 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'fmsp', '-tAc', 'select 1']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    # Throwaway: nothing survives `down`. `mise run db` re-migrates and re-seeds.
+    tmpfs:
+      - /var/lib/postgresql
+
+  # Transaction mode with one server connection per database and user, as in
+  # CI, so the PgBouncer leak test's two transactions share a backend
+  # (ADR 0016 §6).
+  pgbouncer:
+    image: edoburu/pgbouncer@sha256:8638aa563607256d3c7440437534195f1066a92b68015d89ae9d6b935b444a6d
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:56432:6432
+    volumes:
+      - ./local-db/pgbouncer:/etc/pgbouncer:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-p', '6432']
+      interval: 1s
+      timeout: 5s
+      retries: 30

@@ -29,6 +29,7 @@ lerna-debug.log*
 .vitest
 # build output
 dist/
+coverage/
 
 # ---------------------------------------------------------------------------
 # Agent local state

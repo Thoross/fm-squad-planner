@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDb, type Db } from './client.js'
+import { createDb, type Db } from '@/db/client.ts'
 
 // These connect as the runtime roles, so RLS and grants apply the way they will
 // in production. A superuser connection bypasses both and would prove nothing.
@@ -48,6 +48,16 @@ describe.skipIf(!appUrl)('app_user_id and withUser as the app role', () => {
     // The connection is back in a clean state: a later query works and sees no user.
     const { rows } = await db.withAnonymous((tx) => tx.query('select app_user_id() as id'))
     expect(rows[0]).toEqual({ id: null })
+  })
+
+  it('discards the connection when the rollback itself fails', async () => {
+    // Killing the backend mid-transaction fails the query and then the rollback.
+    await expect(
+      db.withAnonymous((tx) => tx.query('select pg_terminate_backend(pg_backend_pid())')),
+    ).rejects.toThrow()
+    // The dead connection was not returned to the pool: the next query works.
+    const { rows } = await db.withAnonymous((tx) => tx.query('select 1 as ok'))
+    expect(rows[0]).toEqual({ ok: 1 })
   })
 
   it('refuses a user id that is not a UUID', async () => {

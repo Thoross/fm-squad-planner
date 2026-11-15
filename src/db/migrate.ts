@@ -7,8 +7,9 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+import { errorMessage } from '../utils/errorMessage.js'
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../../migrations/', import.meta.url))
 
@@ -173,21 +174,18 @@ const applyOne = async (client: pg.Client, migration: MigrationFile): Promise<vo
       throw error
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    throw new MigrationError(`${migration.name} failed: ${reason}`)
+    throw new MigrationError(`${migration.name} failed: ${errorMessage(error)}`)
   }
 }
 
-const main = async (): Promise<void> => {
-  const url = process.env.DATABASE_URL_UNPOOLED
+// The `npm run migrate` entry, minus the process handling in migrate-cli.ts.
+export const migrateFromEnv = async (
+  env: NodeJS.ProcessEnv,
+  log: (line: string) => void,
+): Promise<string[]> => {
+  const url = env.DATABASE_URL_UNPOOLED
   if (!url) throw new MigrationError('DATABASE_URL_UNPOOLED is not set')
-  const applied = await runMigrations({ url, log: (line) => console.log(line) })
-  console.log(applied.length === 0 ? 'no pending migrations' : `applied ${applied.length}`)
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error)
-    process.exit(1)
-  })
+  const applied = await runMigrations({ url, log })
+  log(applied.length === 0 ? 'no pending migrations' : `applied ${applied.length}`)
+  return applied
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDb, type Db } from './client.js'
+import { createDb, type Db } from '@/db/client.ts'
 
 // ADR 0016 §6.3: the local setting must not survive onto the next transaction
 // through PgBouncer. PGBOUNCER_APP_URL is the app role through PgBouncer in

@@ -29,3 +29,40 @@ npm unlink --no-save @thoross/fm-squad-planner-shared
 npm install
 echo "unlinked — installed the published version"
 '''
+
+# The local database in compose.yaml: Postgres 18 and PgBouncer, set up the
+# way the Database workflow sets them up, holding `fmsp` for the specs and
+# `fmsp_dev` for development. Needs Docker.
+[tasks.db]
+description = "Start the local Postgres and PgBouncer, then migrate and seed both databases"
+run = """
+set -eu
+docker compose up -d --wait
+for db in fmsp fmsp_dev; do
+  echo "$db:"
+  DATABASE_URL_UNPOOLED="postgres://postgres:postgres@127.0.0.1:55432/$db" npm run --silent migrate
+  docker compose exec -T postgres psql -U postgres -d "$db" -q -v ON_ERROR_STOP=1 < local-db/seed.sql
+done
+"""
+
+[tasks.db-down]
+description = "Remove the local Postgres and PgBouncer, data included"
+run = "docker compose down"
+
+# The full suite against `fmsp`, with the 100% threshold enforced, as the
+# Database workflow runs it.
+[tasks.coverage]
+description = "Run every spec with coverage against the local database"
+depends = ["db"]
+run = """
+set -eu
+if [ ! -f .env.test ]; then
+  echo "no .env.test: copy the local-database block from .env.example" >&2
+  exit 1
+fi
+# The file is dotenv style, with no `export`, so set -a exports what it sets.
+set -a
+. ./.env.test
+set +a
+npx vitest run --coverage
+"""

@@ -2,10 +2,10 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import * as client from './client.js'
-import { createDb } from './client.js'
+import * as client from '@/db/client.ts'
+import { createDb } from '@/db/client.ts'
 
-const srcDir = fileURLToPath(new URL('..', import.meta.url))
+const srcDir = fileURLToPath(new URL('../../src/', import.meta.url))
 
 // Lists every .ts file under src/, excluding tests.
 const sourceFiles = async (dir: string): Promise<string[]> => {

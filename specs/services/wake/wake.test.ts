@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Db } from '../../db/client.js'
-import { createLogger } from '../../logger/index.js'
-import { createApp } from '../../app.js'
+import type { Db } from '@/db/client.ts'
+import { createLogger } from '@/logger/index.ts'
+import { createApp } from '@/app.ts'
+import { defaultConfig as config } from '../../fixtures/defaultConfig.ts'
 
 // A fake Db: the wake route's behaviour does not depend on Postgres here.
 const fakeDb = (behaviour: 'ok' | 'fail'): Db => ({
@@ -17,17 +18,19 @@ const fakeDb = (behaviour: 'ok' | 'fail'): Db => ({
 
 const quietLogger = createLogger(() => {})
 
+const originAuth = { 'X-Origin-Auth': 'current-origin-secret' }
+
 describe('GET /v1/wake', () => {
-  it('answers 204 with no body and needs no headers', async () => {
-    const app = createApp(fakeDb('ok'), quietLogger)
-    const res = await app.request('/v1/wake')
+  it('answers 204 with no body and needs only the origin secret', async () => {
+    const app = createApp(fakeDb('ok'), config, quietLogger)
+    const res = await app.request('/v1/wake', { headers: originAuth })
     expect(res.status).toBe(204)
     expect(await res.text()).toBe('')
   })
 
   it('answers 503 with no body when the query fails', async () => {
-    const app = createApp(fakeDb('fail'), quietLogger)
-    const res = await app.request('/v1/wake')
+    const app = createApp(fakeDb('fail'), config, quietLogger)
+    const res = await app.request('/v1/wake', { headers: originAuth })
     expect(res.status).toBe(503)
     expect(await res.text()).toBe('')
   })
@@ -41,7 +44,7 @@ describe('GET /v1/wake', () => {
         throw new Error('should not be called')
       },
     }
-    const res = await createApp(db, quietLogger).request('/healthz')
+    const res = await createApp(db, config, quietLogger).request('/healthz')
     expect(res.status).toBe(200)
     expect(queried).toBe(false)
   })
