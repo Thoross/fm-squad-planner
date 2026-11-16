@@ -3,6 +3,7 @@
 -- apply. It runs on every `mise run db`, against a database that may already
 -- hold it, so every statement must be safe to repeat (`on conflict do nothing`).
 --
--- Nothing to seed yet: the save tables arrive with later tickets.
+-- Nothing to seed yet. The catalogue's rows come from migration 0004, and a
+-- development save needs a `users` row, which the sign-in path (ticket 06) creates.
 --
 -- The specs must not depend on any row here. Each spec creates its own data.

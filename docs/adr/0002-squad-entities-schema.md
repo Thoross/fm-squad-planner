@@ -255,3 +255,8 @@ extend it, and the pointer follows its established pattern.
   needed, because every existing row has a name. The shared package mirrors
   both checks from `0.5.0`, which moves the wire to 3. Ticket 07's DDL is
   amended to match.
+- **Server v1 ticket 05 (the schema build), 2026-11-15**:
+  `transfer_plan_targets` also gets `foreign key (position_group) references
+  position_groups (name)`. The composite `(position_group, in_possession_role)`
+  FK is MATCH SIMPLE, so a target with a position and no role would otherwise
+  hold an unchecked group.

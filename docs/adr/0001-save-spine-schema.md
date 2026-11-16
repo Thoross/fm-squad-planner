@@ -142,3 +142,8 @@ which would break the upsert identity the whole sync model rests on.
   recorded 2026-11-13: the project runs **Postgres 18**, not 17. Neon
   provisioned 18.7 on 2026-11-13. The column-list `set null` above needs 15+, so
   the decision stands unchanged.
+- **Server v1 ticket 05 (the schema build), 2026-11-15**: `btree_gist` is
+  installed into its own `extensions` schema, not `public`. In `public` its
+  functions would be executable by `PUBLIC` and fail ADR 0016 §6.1's lint.
+  The exclusion constraint finds the default operator class by type, so
+  nothing else changes.
