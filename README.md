@@ -31,9 +31,11 @@ mise install && npm install
 | `mise run link`     | Use the sibling `fm-squad-planner-shared` checkout      |
 | `mise run unlink`   | Go back to the published shared package                 |
 
-Vitest runs two projects: `server` (node, `*.test.ts` / `*.spec.ts`) and
-`client` (real Chromium via `vitest-browser-svelte`, `*.svelte.test.ts` /
-`*.svelte.spec.ts`). Playwright matches `**/*.e2e.ts`.
+Every test lives under `specs/`, at the path of the code it covers. Vitest runs
+two projects there: `server` (node, `*.test.ts` / `*.spec.ts`) and `client`
+(real Chromium, `*.svelte.spec.ts` via `vitest-browser-svelte`, and
+`*.browser.spec.ts` for browser APIs without Svelte). Playwright matches
+`specs/**/*.e2e.ts`.
 
 ## Required checks
 

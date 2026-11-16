@@ -42,7 +42,11 @@ export default defineConfig(
     plugins: { guardrails },
     rules: {
       'guardrails/no-server-only-files': 'error',
-      'guardrails/no-indexeddb-outside-local-store': ['error', { allow: localStorePaths }],
+      // The local store's own specs open its database directly to check what it wrote.
+      'guardrails/no-indexeddb-outside-local-store': [
+        'error',
+        { allow: [...localStorePaths, 'specs/lib/storage/'] },
+      ],
     },
   },
   {

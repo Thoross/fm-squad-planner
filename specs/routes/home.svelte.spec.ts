@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import Home from './+page.svelte'
+import Home from '../../src/routes/+page.svelte'
 
 // The placeholder home page is the one real component until the app shell
 // lands (ticket 11). This proves the browser-mode project renders Svelte.

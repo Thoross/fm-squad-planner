@@ -12,5 +12,6 @@ export default defineConfig({
     env: { WRANGLER_SEND_METRICS: 'false' },
   },
   use: { baseURL: 'http://127.0.0.1:4173' },
+  testDir: 'specs',
   testMatch: '**/*.e2e.{ts,js}',
 })

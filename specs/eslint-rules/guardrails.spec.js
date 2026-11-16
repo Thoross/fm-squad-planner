@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Linter } from 'eslint'
-import guardrails, { localStorePaths } from './index.js'
+import guardrails, { localStorePaths } from '../../eslint-rules/index.js'
 
 // The two architecture guardrails (ADR 0002 §9, ADR 0003 §9, ADR 0020). They
 // run through ESLint's own Linter so the test exercises the rule the way
 // `npm run lint` does, with the filename it would be given.
 
+/** @type {import('eslint').Linter.RulesRecord} */
 const RULES = {
   'guardrails/no-server-only-files': 'error',
   'guardrails/no-indexeddb-outside-local-store': ['error', { allow: localStorePaths }],
@@ -16,6 +17,10 @@ const config = [
   { files: ['**/*.ts', '**/*.js', '**/*.svelte'], plugins: { guardrails }, rules: RULES },
 ]
 
+/**
+ * @param {string} code
+ * @param {string} filename
+ */
 function lint(code, filename) {
   return linter
     .verify(code, config, { filename })

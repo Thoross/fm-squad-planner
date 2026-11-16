@@ -82,8 +82,9 @@ Three layers, because each catches what the last one misses:
 3. **The same workflow also checks the pull request title**, because a squash
    merge discards the individual subjects and uses the title instead.
 
-The hook and the workflow are byte-identical to `fm-squad-planner-server`'s, so
-the two repos cannot drift apart on what is valid. **Change both or neither.**
+The workflow is byte-identical to `fm-squad-planner-server`'s and
+`fm-squad-planner-infra`'s, and the hook runs the same checks as theirs,
+differing only in its comments and examples. **Change all three or none.**
 
 ## Agent sessions
 

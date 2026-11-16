@@ -27,6 +27,14 @@ export default defineConfig({
   ],
   test: {
     expect: { requireAssertions: true },
+    // Every line and branch of the app is covered by a unit test. It only
+    // holds across both projects, so measure with the whole suite at once.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,svelte}'],
+      exclude: ['src/**/*.d.ts'],
+      thresholds: { 100: true },
+    },
     projects: [
       {
         extends: './vite.config.ts',
@@ -37,8 +45,12 @@ export default defineConfig({
             provider: playwright(),
             instances: [{ browser: 'chromium', headless: true }],
           },
-          include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
-          exclude: ['src/lib/server/**'],
+          // `*.browser.spec.ts` is browser mode without Svelte: the local
+          // store's conformance spec needs real IndexedDB (ADR 0020 §1).
+          include: [
+            'specs/**/*.svelte.{test,spec}.{js,ts}',
+            'specs/**/*.browser.{test,spec}.{js,ts}',
+          ],
         },
       },
 
@@ -47,8 +59,11 @@ export default defineConfig({
         test: {
           name: 'server',
           environment: 'node',
-          include: ['src/**/*.{test,spec}.{js,ts}', 'eslint-rules/**/*.{test,spec}.{js,ts}'],
-          exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
+          include: ['specs/**/*.{test,spec}.{js,ts}'],
+          exclude: [
+            'specs/**/*.svelte.{test,spec}.{js,ts}',
+            'specs/**/*.browser.{test,spec}.{js,ts}',
+          ],
         },
       },
     ],

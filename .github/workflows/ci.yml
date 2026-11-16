@@ -64,7 +64,7 @@ jobs:
     # installs a browser. The tag must match the Playwright version in
     # package-lock.json; on a mismatch Playwright fails to launch and says so.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     permissions:
       contents: read
       packages: read
@@ -77,9 +77,11 @@ jobs:
           path: build/
       # With CI set, Playwright serves the downloaded build/ instead of
       # building its own (playwright.config.ts).
-      - name: Component tests and journeys
+      # Coverage needs both projects in one run, so the node project runs
+      # again here; `checks` keeps it for fast feedback. Below 100% fails.
+      - name: Unit tests with coverage, and journeys
         run: |
-          npm run test:unit -- --run --project client
+          npm run test:unit -- --run --coverage
           npx playwright test
 
   preview:

@@ -3,8 +3,9 @@
 # a fresh clone before `npm install` has run, and a commit hook that needs its
 # dependencies installed is a hook that silently does nothing when it matters.
 #
-# Identical to the validator in fm-squad-planner-server, so the two repos can
-# never disagree about what a valid commit message is. Change both or neither.
+# The same checks as the validators in fm-squad-planner-server and
+# fm-squad-planner-infra, so the repos can never disagree about what a valid
+# commit message is. Change all three or none.
 #
 # Enabled per clone with:  git config core.hooksPath .githooks
 # `npm install` does that for you via the `prepare` script. Also enforced on
