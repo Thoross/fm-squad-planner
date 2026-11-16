@@ -90,7 +90,7 @@ Rejected:
 | Ours (ADR 0005) | Kinde environment | Auth host |
 |---|---|---|
 | prod | production | `auth.<domain>` (Kinde custom domain) |
-| staging | development | `auth.staging.<domain>` if Kinde allows a custom domain on a non-production environment, otherwise the `*.kinde.com` subdomain |
+| staging | development | `auth.staging.<domain>` (Kinde custom domain; see open item 2) |
 | local dev | development (shared with staging) | as staging |
 | per-PR previews | none | local mode only, unchanged |
 
@@ -209,7 +209,11 @@ None of these blocks the decision. Each names its fallback.
    SDK FAQ). Fallback: Kinde's documented workaround, an explicit
    `refreshToken()` with `credentials: "include"`.
 2. **A custom domain on the development environment.** Fallback: the
-   `*.kinde.com` subdomain for staging and local dev, as tabled above.
+   `*.kinde.com` subdomain for staging and local dev.
+   **Resolved 2026-11-15: Kinde allows it.** The development environment accepted
+   `auth.staging.<domain>` on the Free plan (infra ticket 10). The fallback is
+   not needed, so ADR 0015's localStorage flag stays off everywhere. Infra
+   ticket 12 adds the CNAMEs and ticket 13 checks Kinde's verification.
 3. **No token before verification.** Fallback: the Management API lookup
    described under *Verification*.
 

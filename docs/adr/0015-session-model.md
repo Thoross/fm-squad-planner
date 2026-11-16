@@ -37,7 +37,8 @@ connection state is held across requests.
   is survived by the SDK's silent refresh against that cookie. Our code never
   reads or writes it.
 - **Staging and local dev, only if they run on the `*.kinde.com` subdomain**
-  (ADR 0014 open item 2): the SDK's `is_dangerously_use_local_storage` is
+  (ADR 0014 open item 2, since resolved: they don't, so this fallback is
+  unused): the SDK's `is_dangerously_use_local_storage` is
   enabled. Otherwise the refresh cookie is third-party, Safari ITP blocks it,
   and every reload signs the user out. The flag comes from **build-time
   environment config**, and a production build cannot set it. The XSS exposure
