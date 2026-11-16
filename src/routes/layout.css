@@ -1,10 +1,47 @@
 @import 'tailwindcss';
+@import '../lib/design-system/tokens.css';
+
+/* Type and radii are theme values, so `text-sm` and `--text-sm` are one thing.
+   A system sans stack, 14px body for the dense squad view, and the scale
+   10/12/13/14/16/20/24/32. Tailwind's own sizes and radii are reset, so the
+   scale is closed. `static` emits every value, used or not. */
+@theme static {
+  --text-*: initial;
+  --radius-*: initial;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-2xs: 10px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+  }
+  /* Body links are always underlined, in both themes. In light the muted text
+     is the accent's maroon, so the underline, not the colour, marks a link. */
+  a {
+    color: var(--accent);
+    text-decoration-line: underline;
+  }
+}
 
 /* Dark mode.
    `dark:` follows the OS preference by default, and an explicit
    `data-theme="light"|"dark"` on <html> overrides it. No JavaScript, so there
-   is no flash of the wrong theme on first paint.
-   The design system ticket defines the tokens; this only wires the variant. */
+   is no flash of the wrong theme on first paint. The tokens in
+   lib/design-system/tokens.css follow the same rule. */
 @custom-variant dark {
   @media (prefers-color-scheme: dark) {
     &:where(:not([data-theme='light']), :not([data-theme='light']) *) {

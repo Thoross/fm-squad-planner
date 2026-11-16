@@ -1,0 +1,88 @@
+/* The design system's colour, spacing and star tokens (client ticket 03).
+
+   Palette: coolors a7a5c6-636b61-8c1c13-fdfcdc-1b264f — lavender, grey-green,
+   maroon, cream, navy — as preset P7 maps it. Light is the base. Dark follows
+   the OS unless `data-theme` overrides it, the same rule as the `dark:`
+   variant in routes/layout.css. Tokens are declared on [data-theme] as well as
+   :root, so a region can force one theme.
+
+   The type scale, the font stacks and the radii are Tailwind theme values, in
+   routes/layout.css, so the utilities and the tokens are one set. */
+
+:root,
+[data-theme='light'] {
+  --bg: #fdfcdc;
+  --surface: #f2f2d3;
+  --surface-2: #e4e5c8;
+  --border: #bfc2ab;
+  --text: #1b264f;
+  --text-muted: #8c1c13;
+  /* The accent is maroon in light and lavender in dark. It must never read as
+     "problem": errors get their own bright red, and nothing else uses it. */
+  --accent: #8c1c13;
+  --error: #c62828;
+  --chrome-bg: #1b264f;
+  --chrome-text: #fdfcdc;
+  --selected: #edddc0;
+
+  /* Star gold and grey are FM's, not palette colours. The hollow outline must
+     contrast with headroom grey (ADR 0016 §7.3), so it is a pale lavender
+     here rather than the palette's #a7a5c6. */
+  --star-gold: #b07d00;
+  --star-grey: #8a939e;
+  --star-hollow: #c4c3da;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #1b264f;
+    --surface: #242f55;
+    --surface-2: #2f395c;
+    --border: #3b4557;
+    --text: #fdfcdc;
+    --text-muted: #b0b49f;
+    --accent: #a7a5c6;
+    --error: #f0625f;
+    --chrome-bg: #121933;
+    --chrome-text: #fdfcdc;
+    --selected: #3e466d;
+    --star-gold: #e3b341;
+    --star-grey: #9aa2ac;
+    --star-hollow: #55608a;
+  }
+}
+
+[data-theme='dark'] {
+  --bg: #1b264f;
+  --surface: #242f55;
+  --surface-2: #2f395c;
+  --border: #3b4557;
+  --text: #fdfcdc;
+  --text-muted: #b0b49f;
+  --accent: #a7a5c6;
+  --error: #f0625f;
+  --chrome-bg: #121933;
+  --chrome-text: #fdfcdc;
+  --selected: #3e466d;
+  --star-gold: #e3b341;
+  --star-grey: #9aa2ac;
+  --star-hollow: #55608a;
+}
+
+:root {
+  /* Spacing: a 4px grid, plus a 2px step for dense tables. */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Star sizes. Even only, so a half star splits on a whole pixel. Nothing
+     draws stars at any other size. */
+  --star-sm: 12px;
+  --star-md: 14px;
+  --star-lg: 20px;
+}

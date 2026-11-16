@@ -1,0 +1,104 @@
+// How a rating is shown: its text forms, its screen-reader label, the half
+// stars it draws and half-star rounding. Components never round or format a
+// rating themselves (client ticket 03, ADR 0018 §3).
+import type { CurrentAbilityScale } from '@thoross/fm-squad-planner-shared'
+
+/**
+ * FM never draws an all-hollow rating, so a stored 0 is drawn, written and
+ * read as half a star. Display only: the stored 0 stays valid data, and
+ * comparisons, averages and sorting use it unchanged.
+ */
+export function displayedStars(stored: number): number {
+  return Math.max(0.5, stored)
+}
+
+/** The nearest half star, with ties rounded up: 3.25 → 3.5. */
+export function roundToHalf(value: number): number {
+  return Math.floor(value * 2 + 0.5) / 2
+}
+
+const shownFigure = (stored: number) => String(displayedStars(stored))
+
+const SCALE_MARK: Record<CurrentAbilityScale, string> = { first_team: 'FT', youth: 'Y' }
+const SCALE_NAME: Record<CurrentAbilityScale, string> = {
+  first_team: 'first-team scale',
+  youth: 'youth scale',
+}
+
+/** `3.5 Y`, `4 FT`. The rating's accessible name, shown on hover and focus. */
+export function currentAbilityText(stars: number, scale: CurrentAbilityScale): string {
+  return `${shownFigure(stars)} ${SCALE_MARK[scale]}`
+}
+
+/** `2–4.5`, or `3.5` when the potential ability is fixed. */
+export function potentialAbilityText(floor: number, ceiling: number): string {
+  return isFixed(floor, ceiling)
+    ? shownFigure(floor)
+    : `${shownFigure(floor)}–${shownFigure(ceiling)}`
+}
+
+/** `Current ability 3.5 of 5 stars, youth scale`. */
+export function currentAbilityLabel(stars: number, scale: CurrentAbilityScale): string {
+  return `Current ability ${shownFigure(stars)} of 5 stars, ${SCALE_NAME[scale]}`
+}
+
+/** `Potential 2 to 4.5 of 5 stars`, or `Potential 3 of 5 stars` when fixed. */
+export function potentialAbilityLabel(floor: number, ceiling: number): string {
+  return isFixed(floor, ceiling)
+    ? `Potential ${shownFigure(floor)} of 5 stars`
+    : `Potential ${shownFigure(floor)} to ${shownFigure(ceiling)} of 5 stars`
+}
+
+// Judged on the drawn values, so 0–0.5 reads as fixed, as it is drawn.
+function isFixed(floor: number, ceiling: number): boolean {
+  return displayedStars(floor) === displayedStars(ceiling)
+}
+
+/**
+ * What one half star shows. Youth-scaled current ability and potential
+ * headroom are the same grey, told apart by column, as in FM.
+ */
+export type StarHalf = 'gold' | 'youth' | 'headroom' | 'empty'
+
+/** The ten half stars of a current ability, left to right. */
+export function currentAbilityHalves(stars: number, scale: CurrentAbilityScale): StarHalf[] {
+  const filled: StarHalf = scale === 'first_team' ? 'gold' : 'youth'
+  return tenHalves((v) => (v <= displayedStars(stars) ? filled : 'empty'))
+}
+
+/** The ten half stars of a potential ability: gold to the floor, headroom to the ceiling. */
+export function potentialAbilityHalves(floor: number, ceiling: number): StarHalf[] {
+  return tenHalves((v) =>
+    v <= displayedStars(floor) ? 'gold' : v <= displayedStars(ceiling) ? 'headroom' : 'empty',
+  )
+}
+
+/** The ten half stars, each drawn by `halfAt` from the value it reaches: 0.5, 1, … 5. */
+function tenHalves(halfAt: (reaches: number) => StarHalf): StarHalf[] {
+  return Array.from({ length: 10 }, (_, i) => halfAt((i + 1) / 2))
+}
+
+/** A rating as one value: current ability with its scale, or a potential ability range. */
+export type Rating =
+  | { kind: 'current_ability'; stars: number; scale: CurrentAbilityScale }
+  | { kind: 'potential_ability'; floor: number; ceiling: number }
+
+/** Everything a rating draws and says, in one place. */
+export type RatingDisplay = { halves: StarHalf[]; text: string; label: string }
+
+export function ratingDisplay(rating: Rating): RatingDisplay {
+  if (rating.kind === 'current_ability') {
+    const { stars, scale } = rating
+    return {
+      halves: currentAbilityHalves(stars, scale),
+      text: currentAbilityText(stars, scale),
+      label: currentAbilityLabel(stars, scale),
+    }
+  }
+  const { floor, ceiling } = rating
+  return {
+    halves: potentialAbilityHalves(floor, ceiling),
+    text: potentialAbilityText(floor, ceiling),
+    label: potentialAbilityLabel(floor, ceiling),
+  }
+}

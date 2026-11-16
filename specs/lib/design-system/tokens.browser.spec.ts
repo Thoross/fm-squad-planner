@@ -1,0 +1,86 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import '#lib/design-system/tokens.css'
+import { contrast, tokenIn } from './testing/colour.ts'
+
+type Theme = 'light' | 'dark'
+const THEMES: Theme[] = ['light', 'dark']
+
+afterEach(() => document.body.replaceChildren())
+
+// The palette as the author chose it (client ticket 03, preset P7), with the
+// hollow outline retuned for ADR 0016 §7.3.
+const EXPECTED: Record<Theme, Record<string, string>> = {
+  light: {
+    '--bg': '#fdfcdc',
+    '--text': '#1b264f',
+    '--text-muted': '#8c1c13',
+    '--accent': '#8c1c13',
+    '--star-gold': '#b07d00',
+    '--star-grey': '#8a939e',
+    '--star-hollow': '#c4c3da',
+  },
+  dark: {
+    '--bg': '#1b264f',
+    '--text': '#fdfcdc',
+    '--text-muted': '#b0b49f',
+    '--accent': '#a7a5c6',
+    '--star-gold': '#e3b341',
+    '--star-grey': '#9aa2ac',
+    '--star-hollow': '#55608a',
+  },
+}
+
+describe('the colour tokens', () => {
+  it.each(THEMES)('hold the chosen palette in %s', (theme) => {
+    for (const [token, value] of Object.entries(EXPECTED[theme])) {
+      expect(tokenIn(theme, token), token).toBe(value)
+    }
+  })
+
+  it.each(THEMES)('keep every text colour at 4.5:1 or better in %s', (theme) => {
+    const bg = tokenIn(theme, '--bg')
+    for (const token of ['--text', '--text-muted', '--accent', '--error']) {
+      expect(contrast(tokenIn(theme, token), bg), token).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it.each(THEMES)('keep the error red apart from the accent in %s', (theme) => {
+    expect(tokenIn(theme, '--error')).not.toBe(tokenIn(theme, '--accent'))
+  })
+
+  // ADR 0016 §7.3: in the prototype's dark theme they were one colour, and a
+  // 3.5–4.5 range read as a plain 3.5.
+  it.each(THEMES)('make headroom grey and an empty outline contrast in %s', (theme) => {
+    expect(
+      contrast(tokenIn(theme, '--star-grey'), tokenIn(theme, '--star-hollow')),
+    ).toBeGreaterThanOrEqual(1.75)
+  })
+
+  it('lets a region force a theme inside the other one', () => {
+    const outer = document.createElement('div')
+    outer.dataset.theme = 'light'
+    const inner = document.createElement('div')
+    inner.dataset.theme = 'dark'
+    outer.append(inner)
+    document.body.append(outer)
+
+    expect(getComputedStyle(inner).getPropertyValue('--bg').trim()).toBe('#1b264f')
+  })
+})
+
+describe('the scales', () => {
+  const root = () => getComputedStyle(document.documentElement)
+
+  it('draws stars at 12, 14 and 20 px only', () => {
+    expect(['--star-sm', '--star-md', '--star-lg'].map((t) => root().getPropertyValue(t))).toEqual([
+      '12px',
+      '14px',
+      '20px',
+    ])
+  })
+
+  it('spaces on a 4px grid with a 2px step', () => {
+    const steps = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => root().getPropertyValue(`--space-${n}`))
+    expect(steps).toEqual(['2px', '4px', '8px', '12px', '16px', '24px', '32px', '48px'])
+  })
+})
