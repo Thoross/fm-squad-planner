@@ -46,7 +46,9 @@ the whole environment instead:
   tested on staging stay the bytes production serves.
 - Staging's entry points at Kinde's development environment. It sets
   `useLocalStorage` only while that environment is served from `*.kinde.com`
-  (the spike in server ADR 0014).
+  (the spike in server ADR 0014). **Resolved 2026-11-15:** Kinde's development
+  environment has the custom domain `auth.staging.<domain>`, so staging's entry
+  sets `useLocalStorage: false` too, and no hostname sets it today.
 - `localhost` gets a staging-Kinde entry only behind `import.meta.env.DEV`, so a
   production build drops it. Any other host, including a preview's
   `workers.dev` URL, gets `null`.
