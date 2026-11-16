@@ -39,10 +39,69 @@ Some skills name `.scratch/` directly in their own text — notably `to-tickets`
 - One feature per directory: `$ISSUES/<feature-slug>/`
 - The spec is `$ISSUES/<feature-slug>/spec.md`
 - Implementation issues are one file per ticket at `$ISSUES/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- Every spec, ticket and map opens with YAML front matter (see *Front matter* below). Triage state is its `status:` key (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
-Because the tracker is outside the repo, an issue file should name the repo and branch it relates to in its body — the directory path no longer implies it.
+Because the tracker is outside the repo, an issue file should name the repo and branch it relates to — the directory path no longer implies it. The `repo:` and `branch:` keys do that.
+
+## Front matter
+
+**This extends `to-spec` and `to-tickets`.** Their templates have no front matter; in this tracker, every file they write starts with a YAML block in the shape below, before the `# ` title. Obsidian shows it as the note's properties, and `wayfinder-status.py` reads `type`, `status`, `blocked-by`, `claimed-by` and `claimed-at` from it.
+
+Rules for every file:
+
+- Quote every value except `date`, which is a bare `YYYY-MM-DD`. Wikilinks must be quoted, or YAML reads `[[…]]` as a nested list.
+- Keys are lower-case and hyphenated, in the order shown.
+- Wikilinks use the full vault-relative path, as everywhere else in the vault.
+- The front matter is where `status` and `blocked-by` live. Don't repeat them as `Status:` / `Blocked by:` lines in the body: the script reads the first value it finds, so a body copy that drifts is silently ignored, and a human reading the body sees the stale one. (Older files carry both; leave them as they are.)
+
+### A spec (`to-spec`)
+
+```yaml
+---
+type: "spec"
+status: "ready-for-agent"
+repo: "fm-squad-planner-server"
+branch: "main"
+date: 2026-11-15
+parent-map: "[[Server Issues/<effort>/map|<map title>]]"
+counterpart: "[[Client Issues/<feature-slug>/spec]]"
+design-note: "[[FM Squad Planner — Design]]"
+vocabulary: "[[FM Squad Planner — Glossary]]"
+---
+```
+
+- `date` is the day the spec is written.
+- `branch` is the branch the work starts from.
+- `parent-map` only when the spec was written from a wayfinder map; omit it otherwise.
+- `counterpart` only for a cross-repo feature whose other half exists (see *Cross-repo features*). It replaces the body's `Counterpart:` line.
+
+### A ticket (`to-tickets`)
+
+```yaml
+---
+type: "task"
+status: "ready-for-agent"
+blocked-by: "03, 05, [[Client Issues/<feature-slug>/issues/05-<slug>]]"
+parent-spec: "[[Server Issues/<feature-slug>/spec|<spec title>]]"
+repo: "fm-squad-planner-server"
+branch: "main"
+---
+```
+
+- `blocked-by` takes local ticket numbers and cross-repo wikilinks, comma-separated, or `"None"` when the ticket can start immediately. It replaces the template's `**Blocked by:**` line.
+- `parent-spec` points at the spec the tickets were cut from; omit it when there was no spec.
+
+### A wayfinder child ticket
+
+Same as a ticket, with `parent-map` in place of `parent-spec`, `type` set to the ticket type (`research`/`prototype`/`grilling`/`task`), and the claim and resolve keys added when they happen:
+
+```yaml
+claimed-by: "<model> <session id>"
+claimed-at: "2026-11-07T16:44:18"
+resolved-by: "<model> <session id>"
+resolved-at: "2026-11-07T17:20:05"
+```
 
 ## Cross-repo features
 
@@ -50,23 +109,23 @@ This project is split across two repos — `fm-squad-planner-server` and `fm-squ
 
 **1. Same slug in both folders.** A cross-repo feature uses an identical `<feature-slug>` on each side: `Server Issues/<feature-slug>/` here and `Client Issues/<feature-slug>/` in the client repo. Don't invent a different slug per repo, and don't suffix it with the repo name — the folder already says which half it is.
 
-**2. Paired specs link to each other.** Each `spec.md` of a cross-repo feature carries a `Counterpart:` line directly under its title, pointing at the other half:
+**2. Paired specs link to each other.** Each `spec.md` of a cross-repo feature carries a `counterpart` key in its front matter, pointing at the other half:
 
-```
-Counterpart: [[Client Issues/<feature-slug>/spec]]
+```yaml
+counterpart: "[[Client Issues/<feature-slug>/spec]]"
 ```
 
 Use the **full vault-relative path** in the wikilink, not a bare `[[spec]]`. Every feature's spec is named `spec.md`, so a bare link is ambiguous across the vault and Obsidian will resolve it to the wrong note.
 
 **Numbering is per repo.** Ticket numbers restart at `01` in each folder, so `03` here and `03` in the client repo are unrelated tickets. A blocking edge that crosses repos therefore cannot use a bare number — write it as a wikilink instead:
 
-```
-Blocked by: 02, [[Client Issues/<feature-slug>/issues/05-<slug>]]
+```yaml
+blocked-by: "02, [[Client Issues/<feature-slug>/issues/05-<slug>]]"
 ```
 
-Resolve a cross-repo blocker by reading that file's `Status:` line, the same test as a local blocker.
+Resolve a cross-repo blocker by reading that file's `status:` key, the same test as a local blocker.
 
-**Only create what exists.** If a feature touches just one half, leave the other folder alone — no empty counterpart directory, no `Counterpart:` line.
+**Only create what exists.** If a feature touches just one half, leave the other folder alone — no empty counterpart directory, no `counterpart` key.
 
 ## When a skill says "publish to the issue tracker"
 
@@ -81,11 +140,11 @@ Read the file at the referenced path. The user will normally pass the path or th
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
 - **Map**: `$ISSUES/<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: `$ISSUES/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
-- **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `$ISSUES/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins. **But a `Blocked by:` entry may be a wikilink to another effort's ticket** (see *Cross-effort coordination*), so this folder alone is not sufficient — derive the frontier with the script instead.
-- **Claim**: set `Status: claimed` **plus `Claimed-by:` and `Claimed-at:`** (ISO, e.g. `2026-11-07T16:30:00`) and save before any work. `Status: claimed` alone cannot distinguish two concurrent sessions, and a claim left by a dead session would hold the frontier shut forever; with an owner and a timestamp a stale claim can be spotted and released.
-- **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+- **Child ticket**: `$ISSUES/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. Its front matter `type:` records the ticket type (`research`/`prototype`/`grilling`/`task`); `status:` records `claimed`/`resolved`.
+- **Blocking**: a `blocked-by: "NN, NN"` front matter key. A ticket is unblocked when every file it lists is `resolved`.
+- **Frontier**: scan `$ISSUES/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins. **But a `blocked-by` entry may be a wikilink to another effort's ticket** (see *Cross-effort coordination*), so this folder alone is not sufficient — derive the frontier with the script instead.
+- **Claim**: set `status: "claimed"` **plus `claimed-by` and `claimed-at`** (ISO, e.g. `2026-11-07T16:30:00`) and save before any work. `status` alone cannot distinguish two concurrent sessions, and a claim left by a dead session would hold the frontier shut forever; with an owner and a timestamp a stale claim can be spotted and released.
+- **Resolve**: append the answer under an `## Answer` heading, set `status: "resolved"` and add `resolved-by` / `resolved-at`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
 
 ## Cross-effort coordination
 

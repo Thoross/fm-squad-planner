@@ -1,9 +1,11 @@
 import { Hono } from 'hono'
 import type { Db } from './db/client.js'
+import { createNeonQuotaReporter } from './db/neon-quota.js'
 import { createApiGroup, createIdentityEventsGroup, createWakeGroup } from './http/groups.js'
 import type { AppConfig } from './http/config.js'
-import { unexpectedErrorHandler } from './http/envelope.js'
+import { errorHandler } from './http/envelope.js'
 import { logger as defaultLogger, requestLogger, type Logger } from './logger/index.js'
+import { createPager } from './logger/pager.js'
 import probe from './services/probe/index.js'
 import { bareNotFound } from './utils/notFound.js'
 import type { ApiEnv } from './http/env.js'
@@ -13,15 +15,22 @@ import type { ApiEnv } from './http/env.js'
 //
 // `mountApiRoutes` is the seam for routes that are not built yet. Tests use it to
 // add a stub route behind the real API stack. Production passes nothing.
+//
+// `now` is the clock behind the instance's log rationing (the pager's UTC day,
+// the Neon quota line's 10 minutes). Tests pass a clock they can move.
 export function createApp(
   db: Db,
   config: AppConfig,
   log: Logger = defaultLogger,
   mountApiRoutes?: (api: Hono<ApiEnv>) => void,
+  now: () => Date = () => new Date(),
 ): Hono {
   const app = new Hono()
 
-  app.onError(unexpectedErrorHandler(log))
+  // Per-instance state: one pager and one quota reporter for the app's life.
+  const reportNeonQuota = createNeonQuotaReporter(createPager(log, now), now)
+
+  app.onError(errorHandler(log, reportNeonQuota))
   app.notFound((c) => bareNotFound(c, true))
 
   // The probe is mounted before the request logger, so /healthz runs with an
@@ -33,7 +42,7 @@ export function createApp(
   // Order matters. Wake and identity events are mounted first and answer
   // their own routes, so the API group's /v1/* stack never runs for them. The
   // API group is the catch-all for every other /v1 route (ADR 0020 §3).
-  app.route('/v1/wake', createWakeGroup(db, log, config))
+  app.route('/v1/wake', createWakeGroup(db, log, config, reportNeonQuota))
   app.route('/v1/identity-events', createIdentityEventsGroup(config))
 
   const api = createApiGroup(config)

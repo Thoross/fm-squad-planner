@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Db } from '../db/client.js'
+import type { NeonQuotaReporter } from '../db/neon-quota.js'
 import type { Logger } from '../logger/index.js'
 import { createWake } from '../services/wake/index.js'
 import type { AppConfig } from './config.js'
@@ -16,10 +17,15 @@ import type { ApiEnv } from './env.js'
 // app.ts so that it runs with no stack at all (ADR 0011).
 
 // wake: origin check → CORS → handler (ADR 0009, ADR 0011).
-export const createWakeGroup = (db: Db, log: Logger, config: AppConfig) => {
+export const createWakeGroup = (
+  db: Db,
+  log: Logger,
+  config: AppConfig,
+  reportNeonQuota: NeonQuotaReporter,
+) => {
   const wake = new Hono<ApiEnv>()
   wake.use('*', noStore, originCheck(config.originSecrets), corsGuard(config.allowedOrigins))
-  wake.route('/', createWake(db, log))
+  wake.route('/', createWake(db, log, reportNeonQuota))
   // Terminal: an unmatched method or path ends here, so it never reaches the
   // API group's stack below. Without this, POST /v1/wake would get the wire check.
   wake.all('*', (c) => bareNotFound(c))

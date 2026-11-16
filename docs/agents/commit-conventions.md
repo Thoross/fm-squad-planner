@@ -70,8 +70,10 @@ will still object, so prefer rewording.
   here for legible history, not because anything consumes it yet. If release
   tooling arrives later, the history will already be in the shape it wants.
 
-## The client repo
+## The other repos
 
-`fm-squad-planner-client` is a separate repo with its own history and is **not**
-covered by this. If the convention is wanted there too, it needs the same two
-files and the same one-time `core.hooksPath` opt-in.
+`fm-squad-planner-client` and `fm-squad-planner-infra` enforce the same rule
+with the same hook and the same PR check, and each clone opts in the same way.
+The workflow is byte-identical in all three. The hooks run identical checks
+and differ only in their comments and examples. Change the rule in all three,
+or the repos drift apart.

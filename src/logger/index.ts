@@ -17,6 +17,8 @@ export type LogFields = {
   status?: number
   duration_ms?: number
   port?: number
+  // Which Neon quota suspended the compute (ADR 0025 §4).
+  cause?: string
   page?: string
 }
 
@@ -28,6 +30,7 @@ const ALLOWED_FIELDS = [
   'status',
   'duration_ms',
   'port',
+  'cause',
   'page',
 ] as const satisfies readonly (keyof LogFields)[]
 
