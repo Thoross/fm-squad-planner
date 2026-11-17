@@ -5,12 +5,7 @@
      the shadcn-svelte primitives (ADR 0027): one card under a navy masthead,
      in numbered sections, with the save type as choice cards. -->
 <script lang="ts">
-  import {
-    GAME_LABELS,
-    SAVE_TYPES,
-    type GameLabel,
-    type Rejection,
-  } from '@thoross/fm-squad-planner-shared'
+  import { GAME_LABELS, type GameLabel, type Rejection } from '@thoross/fm-squad-planner-shared'
   import RightArrowIcon from '@lucide/svelte/icons/arrow-right'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
@@ -25,18 +20,12 @@
   import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts'
   import {
-    SAVE_TYPE_HINTS,
-    SAVE_TYPE_LABELS,
+    SAVE_TYPE_CHOICES,
     buildNewSave,
     defaultFields,
     defaultSeason,
   } from '#lib/save/new-save.ts'
 
-  const saveTypes = SAVE_TYPES.map((type) => ({
-    type,
-    label: SAVE_TYPE_LABELS[type],
-    hint: SAVE_TYPE_HINTS[type],
-  }))
   const fields = $state(defaultFields())
   let seasonEdited = false
   let tenureEdited = false
@@ -171,23 +160,23 @@
                   >
                     <!-- Per-choice attributes are spread so the compiled markup
                          has no branch that only its first render takes. -->
-                    {#each saveTypes as choice (choice.type)}
-                      <Field.Label {...{ for: `save-type-${choice.type}` }}>
+                    {#each SAVE_TYPE_CHOICES as choice (choice.key)}
+                      <Field.Label {...{ for: `save-type-${choice.key}` }}>
                         <Field.Field orientation="horizontal">
                           <Field.Content>
-                            <Field.Title {...{ id: `save-type-${choice.type}-label` }}>
+                            <Field.Title {...{ id: `save-type-${choice.key}-label` }}>
                               {choice.label}
                             </Field.Title>
-                            <Field.Description {...{ id: `save-type-${choice.type}-hint` }}>
+                            <Field.Description {...{ id: `save-type-${choice.key}-hint` }}>
                               {choice.hint}
                             </Field.Description>
                           </Field.Content>
                           <RadioGroup.Item
                             {...{
-                              value: choice.type,
-                              id: `save-type-${choice.type}`,
-                              'aria-labelledby': `save-type-${choice.type}-label`,
-                              'aria-describedby': `save-type-${choice.type}-hint`,
+                              value: choice.key,
+                              id: `save-type-${choice.key}`,
+                              'aria-labelledby': `save-type-${choice.key}-label`,
+                              'aria-describedby': `save-type-${choice.key}-hint`,
                             }}
                           />
                         </Field.Field>

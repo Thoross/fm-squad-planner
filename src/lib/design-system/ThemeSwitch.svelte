@@ -1,36 +1,46 @@
-<!-- The theme switch (spec story 172): System, Light or Dark, as a single
-     toggle group (ADR 0027). It sits on the header's always-navy chrome, so
-     the header draws it inside a dark-theme region. -->
+<!-- The theme switch (spec story 172): one shadcn Button that cycles System,
+     Light and Dark, its icon swapping in place. It sits on the header's
+     always-navy chrome, so the header draws it inside a dark-theme region. -->
 <script lang="ts">
-  import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts'
+  import type { Component } from 'svelte'
+  import MonitorIcon from '@lucide/svelte/icons/monitor'
+  import MoonIcon from '@lucide/svelte/icons/moon'
+  import SunIcon from '@lucide/svelte/icons/sun'
+  import { Button } from '#lib/components/ui/button/index.ts'
   import { THEME_CHOICES, applyTheme, keptTheme, type ThemeChoice } from './theme.ts'
 
-  const LABELS: Record<ThemeChoice, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+  const THEMES: Record<ThemeChoice, { label: string; icon: Component }> = {
+    system: { label: 'System', icon: MonitorIcon },
+    light: { label: 'Light', icon: SunIcon },
+    dark: { label: 'Dark', icon: MoonIcon },
+  }
 
   let choice: ThemeChoice = $state(keptTheme())
+  const next = $derived(THEME_CHOICES[(THEME_CHOICES.indexOf(choice) + 1) % THEME_CHOICES.length])
 
-  // A single toggle group lets its pressed item be pressed off, which would
-  // leave no theme: ignore that.
-  function pick(next: string): void {
-    const found = THEME_CHOICES.find((option) => option === next)
-    if (found === undefined) {
-      return
-    }
-    choice = found
-    applyTheme(found)
+  function swap(): void {
+    choice = next
+    applyTheme(choice)
   }
 </script>
 
-<ToggleGroup.Root
-  type="single"
-  variant="outline"
-  size="sm"
-  bind:value={() => choice, pick}
-  aria-label="Theme"
+<Button
+  variant="ghost"
+  size="icon-sm"
+  class="relative overflow-hidden"
+  aria-label={`Theme: ${THEMES[choice].label}`}
+  title={`Switch to the ${THEMES[next].label.toLowerCase()} theme`}
+  onclick={swap}
 >
-  <!-- The value is spread so the compiled item has no branch that only its
-       first render takes. -->
-  {#each THEME_CHOICES as option (option)}
-    <ToggleGroup.Item {...{ value: option }}>{LABELS[option]}</ToggleGroup.Item>
+  <!-- All three icons stay in place; the current one turns in, the others
+       turn out. -->
+  {#each THEME_CHOICES as theme (theme)}
+    {@const Icon = THEMES[theme].icon}
+    <Icon
+      data-theme-icon={theme}
+      data-shown={theme === choice}
+      aria-hidden="true"
+      class="absolute transition-all duration-300 data-[shown=false]:scale-0 data-[shown=false]:-rotate-90 data-[shown=false]:opacity-0"
+    />
   {/each}
-</ToggleGroup.Root>
+</Button>

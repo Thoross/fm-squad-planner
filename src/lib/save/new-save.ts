@@ -1,6 +1,7 @@
 // First-run setup (ADR 0009 §7): what `/new` asks for, its defaults, and the
 // save, club and season it builds for one `createSave`.
 import {
+  SAVE_TYPES,
   validateSave,
   type GameLabel,
   type SaveBundle,
@@ -33,6 +34,13 @@ export const SAVE_TYPE_HINTS: Record<SaveType, string> = {
   single_club: 'One club for the whole save. Club switching stays hidden.',
   journeyman: 'You will move between clubs. Each keeps its own squad and transfer plans.',
 }
+
+/** Each save type as setup and save settings offer it: keyed by type, for the one select. */
+export const SAVE_TYPE_CHOICES = SAVE_TYPES.map((type) => ({
+  key: type,
+  label: SAVE_TYPE_LABELS[type],
+  hint: SAVE_TYPE_HINTS[type],
+}))
 
 /**
  * An English-style season for the game's first year: FM26 opens in 2025/26,

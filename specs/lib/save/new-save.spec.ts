@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { SAVE_TYPES } from '@thoross/fm-squad-planner-shared'
-import { SAVE_TYPE_LABELS, buildNewSave, defaultFields, defaultSeason } from '#lib/save/new-save.ts'
+import {
+  SAVE_TYPE_CHOICES,
+  SAVE_TYPE_LABELS,
+  buildNewSave,
+  defaultFields,
+  defaultSeason,
+} from '#lib/save/new-save.ts'
 
 describe('the setup defaults', () => {
   it("are an English season, the game's first, with tenure from its start", () => {
@@ -27,6 +33,21 @@ describe('the setup defaults', () => {
 
 it('names every save type, and only those', () => {
   expect(Object.keys(SAVE_TYPE_LABELS)).toEqual([...SAVE_TYPES])
+})
+
+it('offers each save type as a choice, keyed by type, with its label and hint', () => {
+  expect(SAVE_TYPE_CHOICES).toEqual([
+    {
+      key: 'single_club',
+      label: 'Single club',
+      hint: 'One club for the whole save. Club switching stays hidden.',
+    },
+    {
+      key: 'journeyman',
+      label: 'Journeyman',
+      hint: 'You will move between clubs. Each keeps its own squad and transfer plans.',
+    },
+  ])
 })
 
 describe('buildNewSave', () => {

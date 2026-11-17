@@ -70,6 +70,6 @@ describe('the shell header', () => {
   it('offers the theme switch', async () => {
     render(AppHeader, { save: loaded(), pathname: '/' })
 
-    await expect.element(page.getByRole('group', { name: 'Theme' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: /^Theme:/ })).toBeVisible()
   })
 })
