@@ -7,7 +7,8 @@ import type { SelectOption } from '#lib/design-system/select-filter.ts'
 import Harness, { type SelectEvents } from './testing/SelectHarness.svelte'
 
 const squad: SelectOption[] = [
-  { key: 'p0', label: 'Martin Ødegaard', lead: '🇳🇴' },
+  // The harness leads this one with a marker.
+  { key: 'p0', label: 'Martin Ødegaard' },
   { key: 'p1', label: 'Gabriel Magalhães', detail: 'CB' },
   { key: 'p2', label: 'Gabriel Martinelli', detail: 'LW' },
   { key: 'p3', label: 'Gabriel Jesus', detail: 'ST' },
@@ -73,7 +74,7 @@ describe('as an ARIA 1.2 combobox', () => {
     await focused({ value: 'p0' })
     await expect.element(box()).toHaveValue('Martin Ødegaard')
     await userEvent.keyboard('{ArrowDown}')
-    await expect.element(options().nth(0)).toHaveTextContent('🇳🇴 Martin Ødegaard')
+    await expect.element(options().nth(0)).toHaveTextContent('◆ Martin Ødegaard')
     await expect.element(options().nth(1)).toHaveTextContent('Gabriel Magalhães CB')
   })
 
@@ -97,7 +98,7 @@ describe('typing', () => {
     await focused()
     await userEvent.keyboard('ode')
     await expect.element(box()).toHaveAttribute('aria-expanded', 'true')
-    await expect.element(options()).toHaveTextContent('🇳🇴 Martin Ødegaard')
+    await expect.element(options()).toHaveTextContent('◆ Martin Ødegaard')
     await expectHighlighted('Martin Ødegaard')
   })
 

@@ -47,7 +47,9 @@
       {required}
       bind:value={() => picked, (key) => (events.changes.push(key), (picked = key))}
       create={withCreate ? (typed) => events.created.push(typed) : undefined}
-    />
+    >
+      {#snippet lead(option)}{option.key === 'p0' ? '◆' : ''}{/snippet}
+    </Select>
     <input aria-label="After" />
   </form>
   <output data-testid="value">{picked ?? 'null'}</output>

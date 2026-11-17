@@ -7,7 +7,7 @@
   import CheckIcon from '@lucide/svelte/icons/check'
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import XIcon from '@lucide/svelte/icons/x'
-  import { tick } from 'svelte'
+  import { tick, type Snippet } from 'svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
   import { filterOptions, fold, type SelectOption } from './select-filter.ts'
@@ -20,6 +20,7 @@
     required = false,
     placeholder = '',
     create,
+    lead,
   }: {
     /** The input's id. Rows' ids are built from it. */
     id: string
@@ -32,6 +33,8 @@
     placeholder?: string
     /** The player variant: adds the trailing Create row, which Enter or a click runs with the typed text. */
     create?: (typed: string) => void
+    /** Decorative, before each option's label and the picked one's: the country variant's flag. */
+    lead?: Snippet<[SelectOption]>
   } = $props()
 
   type Row =
@@ -49,9 +52,10 @@
   let input: HTMLInputElement | null = $state(null)
   let announcement = $state('')
 
-  // The list and its "No matches" share one popup surface under the input.
+  // The list and its "No matches" share one popup surface under the input,
+  // drawn as shadcn-svelte's popover and command list are (nova style).
   const POPUP =
-    'absolute top-full right-0 left-0 z-50 mt-1 rounded-lg bg-popover shadow-md ring-1 ring-input'
+    'absolute top-full right-0 left-0 z-50 mt-1 rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10'
 
   const listId = $derived(`${id}-listbox`)
   const selected = $derived(options.find((option) => option.key === value))
@@ -204,8 +208,8 @@
   <div
     class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
   >
-    {#if !open && selected?.lead}
-      <span class="pl-2.5" aria-hidden="true">{selected.lead}</span>
+    {#if !open && selected && lead}
+      <span class="flex pl-2.5" aria-hidden="true">{@render lead(selected)}</span>
     {/if}
     <input
       bind:this={input}
@@ -247,7 +251,7 @@
     role="listbox"
     aria-label={label}
     hidden={!open}
-    class={[POPUP, 'max-h-64 overflow-y-auto p-1 text-popover-foreground empty:hidden']}
+    class={[POPUP, 'max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto p-1 empty:hidden']}
   >
     {#each rows as row, index (row.id)}
       <!-- The keys are the combobox's (aria-activedescendant); a row only
@@ -258,7 +262,7 @@
         role="option"
         aria-selected={index === highlight}
         class={[
-          'flex cursor-default items-baseline gap-2 rounded-md px-2 py-1 text-sm aria-selected:bg-accent',
+          'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none aria-selected:bg-accent aria-selected:text-accent-foreground',
           row.kind === 'create' && 'mt-1 border-t border-border font-semibold text-(--accent)',
         ]}
         onpointerdown={(event) => event.preventDefault()}
@@ -266,16 +270,18 @@
         onclick={() => pick(index)}
       >
         {#if row.kind === 'option'}
-          {#if row.option.lead}
-            <span aria-hidden="true">{row.option.lead}</span>
+          {#if lead}
+            <span class="flex self-center" aria-hidden="true">{@render lead(row.option)}</span>
           {/if}
-          <span>{row.option.label}</span>
-          {#if row.option.detail}
-            <span class="ml-auto text-xs text-muted-foreground">{row.option.detail}</span>
-          {/if}
-          {#if row.option.key === value}
-            <CheckIcon class="size-3.5 self-center text-(--accent)" aria-hidden="true" />
-          {/if}
+          <span class="truncate">{row.option.label}</span>
+          <span class="ml-auto flex shrink-0 items-center gap-2">
+            {#if row.option.detail}
+              <span class="text-xs text-muted-foreground">{row.option.detail}</span>
+            {/if}
+            {#if row.option.key === value}
+              <CheckIcon class="size-4" aria-hidden="true" />
+            {/if}
+          </span>
         {:else}
           <span>{`＋ Create "${row.text}" as a new player`}</span>
         {/if}
@@ -283,7 +289,7 @@
     {/each}
   </ul>
   {#if open && rows.length === 0}
-    <p class={[POPUP, 'px-3 py-2 text-sm text-muted-foreground']}>No matches</p>
+    <p class={[POPUP, 'py-6 text-center text-sm']}>No matches</p>
   {/if}
   <div class="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
 </div>

@@ -93,6 +93,14 @@ what the storage interface calls it).
   notation over base positions. Same-sided prefixes merge across a prefix
   the set doesn't cover (`D/M (C)`), never across `GK` or `DM`
   (`docs/adr/0015-positions-control.md`).
+- **Nation — rendering.** Picked with `design-system/NationSelect.svelte`, the
+  one select over the catalogue's `NATIONS`, searched by name and alias.
+  Shown with `design-system/Nation.svelte`: the flag and the name, or with
+  `dense` the flag and the `short` trigramme, the name then being the tooltip
+  and the screen-reader text. Flags are `flag-icons` SVGs, each its own file
+  (`src/lib/nations/flags.ts` maps a code to its URL), and `Flag.svelte` asks
+  for one only once it is on screen. The one select's `lead` is a snippet, so
+  a flag is an image and never an emoji (`docs/adr/0013-the-nation-list.md`).
 
 ## Client-only terms
 

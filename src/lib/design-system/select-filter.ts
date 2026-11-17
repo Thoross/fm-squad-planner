@@ -10,8 +10,6 @@ export interface SelectOption {
   readonly detail?: string
   /** Extra terms that are searched but never shown. */
   readonly search?: string
-  /** A decorative glyph before the label, such as a flag. */
-  readonly lead?: string
 }
 
 // Letters that Unicode does not decompose into a base and a mark.

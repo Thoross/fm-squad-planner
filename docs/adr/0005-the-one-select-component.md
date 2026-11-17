@@ -77,6 +77,12 @@ pass:
 - **Country**: `lead` carries the flag. See *Consequences* for where the list
   comes from.
 
+> **Amended 2026-11-17 (client ticket 08):** `lead` is no longer a field of
+> an option. It is a `lead` snippet prop on the select, given each option and
+> rendered before its label and before the picked one's while closed. ADR 0013
+> §5 draws flags as `flag-icons` SVG images and rejects emoji, so a flag can't
+> travel as a glyph string. The options are `{ key, label, detail?, search? }[]`.
+
 Filtering is token-wise substring matching over `label`, `detail` and
 `search`. It ignores case and folds diacritics (`ode` finds Ødegaard, with `ø`,
 `æ`, `ß`, `ł` and `đ` folded by hand). Label-prefix matches come first, and
