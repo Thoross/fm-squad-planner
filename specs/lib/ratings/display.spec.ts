@@ -86,7 +86,9 @@ describe('half-star rounding', () => {
   })
 
   it('leaves half steps alone', () => {
-    for (const step of [0, 0.5, 1, 2.5, 5]) expect(roundToHalf(step)).toBe(step)
+    for (const step of [0, 0.5, 1, 2.5, 5]) {
+      expect(roundToHalf(step)).toBe(step)
+    }
   })
 })
 

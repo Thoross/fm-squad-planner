@@ -80,14 +80,18 @@ const noIndexeddbOutsideLocalStore = {
       return allow.some((entry) => (entry.endsWith('/') ? file.startsWith(entry) : file === entry))
     }
 
-    if (allowed()) return {}
+    if (allowed()) {
+      return {}
+    }
 
     const globalHolders = new Set(['window', 'self', 'globalThis'])
 
     return {
       /** @param {import('estree').Identifier & { parent: any }} node */
       Identifier(node) {
-        if (node.name !== 'indexedDB') return
+        if (node.name !== 'indexedDB') {
+          return
+        }
         const parent = node.parent
         // `x.indexedDB` and `{ indexedDB: … }` name a property, not the global.
         if (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) {
@@ -98,7 +102,9 @@ const noIndexeddbOutsideLocalStore = {
         }
         // In `{ indexedDB } = source` the binding is judged by its source,
         // in ObjectPattern below.
-        if (parent.type === 'Property' && parent.parent?.type === 'ObjectPattern') return
+        if (parent.type === 'Property' && parent.parent?.type === 'ObjectPattern') {
+          return
+        }
         context.report({ node, message })
       },
       /** @param {import('estree').ObjectPattern & { parent: any }} node */
@@ -112,7 +118,9 @@ const noIndexeddbOutsideLocalStore = {
             : parent.type === 'AssignmentExpression' && parent.left === node
               ? parent.right
               : null
-        if (source?.type !== 'Identifier' || !globalHolders.has(source.name)) return
+        if (source?.type !== 'Identifier' || !globalHolders.has(source.name)) {
+          return
+        }
         for (const property of node.properties) {
           if (
             property.type === 'Property' &&

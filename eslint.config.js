@@ -52,6 +52,9 @@ export default defineConfig(
   {
     // Override or add rule settings here, such as:
     // 'svelte/button-has-type': 'error'
-    rules: {},
+    rules: {
+      // eslint-config-prettier turns this off, but 'all' never conflicts with Prettier.
+      curly: ['error', 'all'],
+    },
   },
 )

@@ -24,7 +24,9 @@ export function openDatabase(factory: IDBFactory, name: string): Promise<IDBData
       const db = request.result
       // Only a fresh database upgrades while DB_VERSION is 1. A later layout
       // change adds its own steps here, keyed on the event's `oldVersion`.
-      for (const store of STORES) db.createObjectStore(store)
+      for (const store of STORES) {
+        db.createObjectStore(store)
+      }
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -61,8 +63,11 @@ export function transact<T>(
     let finished: { value: T } | undefined
     let failure: { error: unknown } | undefined
     tx.oncomplete = () => {
-      if (finished) resolve(finished.value)
-      else reject(new Error('the transaction committed before its work finished'))
+      if (finished) {
+        resolve(finished.value)
+      } else {
+        reject(new Error('the transaction committed before its work finished'))
+      }
     }
     tx.onabort = () => reject(failure ? failure.error : tx.error)
     work(tx).then(

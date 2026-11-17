@@ -60,8 +60,11 @@ describe('no-server-only-files', () => {
         'guardrails/no-server-only-files',
       ])
     } finally {
-      if (before === undefined) delete process.env.TEST
-      else process.env.TEST = before
+      if (before === undefined) {
+        delete process.env.TEST
+      } else {
+        process.env.TEST = before
+      }
     }
   })
 })

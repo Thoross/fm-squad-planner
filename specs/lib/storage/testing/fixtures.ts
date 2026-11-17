@@ -48,7 +48,9 @@ export function newSave(): SaveBundle {
     ],
     players: [playerInput(clubId, 'Alan Able'), playerInput(clubId, 'Bob Baker')],
   })
-  if (!result.ok) throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
+  if (!result.ok) {
+    throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
+  }
   return result.value
 }
 
@@ -62,12 +64,16 @@ const SET_BY_THE_STORE = new Set(['version', 'created_at', 'updated_at'])
  */
 export function fullSave(): SaveBundle {
   let text = JSON.stringify(schemaV1.document)
-  for (const old of new Set(text.match(UUID))) text = text.replaceAll(old, id())
+  for (const old of new Set(text.match(UUID))) {
+    text = text.replaceAll(old, id())
+  }
   const input: unknown = JSON.parse(text, (key, value: unknown) =>
     SET_BY_THE_STORE.has(key) ? undefined : value,
   )
   const result = validateSave(input)
-  if (!result.ok) throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
+  if (!result.ok) {
+    throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
+  }
   return result.value
 }
 

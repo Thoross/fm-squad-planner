@@ -15,7 +15,9 @@ async function withSave(makeStore: MakeStore): Promise<{ store: SaveStore; loade
   const store = await makeStore()
   const doc: SaveBundle = newSave()
   const created = await store.createSave(doc, id())
-  if (created.outcome !== 'applied') throw new Error(`createSave: ${created.outcome}`)
+  if (created.outcome !== 'applied') {
+    throw new Error(`createSave: ${created.outcome}`)
+  }
   return { store, loaded: await store.loadSave(doc.save.id) }
 }
 
@@ -47,7 +49,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         const result = await store.createSave(doc, id())
 
         expect(result.outcome).toBe('applied')
-        if (result.outcome !== 'applied') return
+        if (result.outcome !== 'applied') {
+          return
+        }
         expect(result.versions).toHaveLength(23)
         expect(result.versions.every((v) => v.version === 1)).toBe(true)
         const { document } = await store.loadSave(doc.save.id)
@@ -76,7 +80,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         const result = await store.createSave(broken, id())
 
         expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') return
+        if (result.outcome !== 'invalid') {
+          return
+        }
         expect(result.rejections.some((r) => r.rule === 'missing_parent')).toBe(true)
         expect(await store.listSaves()).toEqual([])
       })
@@ -100,7 +106,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         const again = await store.createSave(doc, id())
 
         expect(again.outcome).toBe('conflict')
-        if (again.outcome !== 'conflict') return
+        if (again.outcome !== 'conflict') {
+          return
+        }
         expect(again.rows).toEqual([
           expect.objectContaining({ reason: 'stale', entity: 'save', id: doc.save.id }),
         ])
@@ -315,7 +323,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(result.outcome).toBe('conflict')
-        if (result.outcome !== 'conflict') return
+        if (result.outcome !== 'conflict') {
+          return
+        }
         expect(result.rows.map((r) => r.id).sort()).toEqual([first.id, second.id].sort())
       })
     })
@@ -338,7 +348,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') return
+        if (result.outcome !== 'invalid') {
+          return
+        }
         expect(result.rejections[0]).toMatchObject({ entity: 'player', rule: 'shape' })
         expect(await store.isCurrent(saveId, loaded.revision)).toBe(true)
       })
@@ -354,7 +366,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') return
+        if (result.outcome !== 'invalid') {
+          return
+        }
         expect(result.rejections).toContainEqual(
           expect.objectContaining({ entity: 'player', id: orphan.id, rule: 'missing_parent' }),
         )
@@ -583,7 +597,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') return
+        if (result.outcome !== 'invalid') {
+          return
+        }
         expect(result.rejections).toContainEqual(
           expect.objectContaining({ entity: 'snapshot', rule: 'missing_parent' }),
         )
@@ -608,7 +624,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') return
+        if (result.outcome !== 'invalid') {
+          return
+        }
         expect(result.rejections).toContainEqual(expect.objectContaining({ entity: 'snapshot' }))
         expect(await store.getSnapshot(saveId)).not.toBeNull()
       })
@@ -699,7 +717,9 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
             snapshot: snapshotFor(theClub, next),
           }),
         )
-        if (taken.outcome !== 'applied') throw new Error('setup failed')
+        if (taken.outcome !== 'applied') {
+          throw new Error('setup failed')
+        }
 
         const result = await store.deleteSave(saveId, taken.revision)
 

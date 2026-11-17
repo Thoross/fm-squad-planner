@@ -42,12 +42,16 @@ export function migrate(input: unknown, chain: MigrationChain = MIGRATIONS): Mig
       `stored schema_version ${from} is newer than this build's ${chain.current}`,
     )
   }
-  if (from === chain.current) return { migrated: false, stored: input as StoredSave }
+  if (from === chain.current) {
+    return { migrated: false, stored: input as StoredSave }
+  }
 
   let doc: unknown = structuredClone(input)
   for (let version = from; version < chain.current; version++) {
     const step = chain.steps[version]
-    if (step === undefined) throw new Error(`no migration from schema_version ${version}`)
+    if (step === undefined) {
+      throw new Error(`no migration from schema_version ${version}`)
+    }
     doc = step(doc)
     if (schemaVersionOf(doc) !== version + 1) {
       throw new Error(`migration from schema_version ${version} did not produce ${version + 1}`)

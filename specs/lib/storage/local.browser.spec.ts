@@ -42,7 +42,9 @@ async function kindOf(promise: Promise<unknown>): Promise<StorageErrorKind | 're
     await promise
     return 'resolved'
   } catch (error) {
-    if (isStorageError(error)) return error.kind
+    if (isStorageError(error)) {
+      return error.kind
+    }
     throw error
   }
 }
@@ -294,7 +296,9 @@ describe('the local store: quota exceeded', () => {
       saveId,
       batch([{ op: 'create', entity: 'season', row: next }], { snapshot }),
     )
-    if (taken.outcome !== 'applied') throw new Error('setup failed')
+    if (taken.outcome !== 'applied') {
+      throw new Error('setup failed')
+    }
     const player = loaded.document.players[0]
     const edit = batch([
       { op: 'update', entity: 'player', row: { ...player, age: 40, version: 1 } },

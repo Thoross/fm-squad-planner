@@ -96,7 +96,9 @@ export function applyBatchToBundle(
     }
     const key = `${write.entity}:${write.row.id}`
     const version = versionOf.get(key)
-    if (version === undefined) throw new Error(`no version for ${key}`)
+    if (version === undefined) {
+      throw new Error(`no version for ${key}`)
+    }
     const stamps =
       write.op === 'create' ? { created_at: now, updated_at: now } : { updated_at: now }
     const row = { ...structuredClone(write.row), ...stamps, version } as Row
@@ -106,8 +108,11 @@ export function applyBatchToBundle(
     } else {
       const rows = draft[COLLECTION[write.entity]]
       const at = rows.findIndex((r) => r.id === row.id)
-      if (at === -1) rows.push(row)
-      else rows[at] = row
+      if (at === -1) {
+        rows.push(row)
+      } else {
+        rows[at] = row
+      }
     }
 
     if (write.entity === 'player' && write.positions !== undefined) {
@@ -127,7 +132,9 @@ function deleteRow(
   now: string,
 ): void {
   const collection = COLLECTION[entity]
-  if (!draft[collection].some((r) => r.id === id)) return
+  if (!draft[collection].some((r) => r.id === id)) {
+    return
+  }
   draft[collection] = draft[collection].filter((r) => r.id !== id)
   if (entity === 'player') {
     draft.player_positions = draft.player_positions.filter((p) => p.player_id !== id)
@@ -138,7 +145,9 @@ function deleteRow(
     const rows: Row[] =
       pointerCollection === 'save' ? [draft.save as unknown as Row] : draft[pointerCollection]
     for (const row of rows) {
-      if (row[field] !== id) continue
+      if (row[field] !== id) {
+        continue
+      }
       row[field] = null
       row.version += 1
       row.updated_at = now

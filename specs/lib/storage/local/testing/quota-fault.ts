@@ -21,9 +21,13 @@ export function quotaFault(real: IDBFactory = indexedDB): QuotaFault {
   const nextFailure = (store: string): string | undefined => {
     const queue = failing.get(store) ?? []
     const head = queue[0]
-    if (head === undefined) return undefined
+    if (head === undefined) {
+      return undefined
+    }
     head.left -= 1
-    if (head.left <= 0) queue.shift()
+    if (head.left <= 0) {
+      queue.shift()
+    }
     return head.name
   }
 
@@ -31,7 +35,9 @@ export function quotaFault(real: IDBFactory = indexedDB): QuotaFault {
     wrap(store, {
       put: (...args: Parameters<IDBObjectStore['put']>) => {
         const name = nextFailure(store.name)
-        if (name !== undefined) throw new DOMException(`The write failed: ${name}.`, name)
+        if (name !== undefined) {
+          throw new DOMException(`The write failed: ${name}.`, name)
+        }
         return store.put(...args)
       },
     })
@@ -50,7 +56,9 @@ export function quotaFault(real: IDBFactory = indexedDB): QuotaFault {
       const request = real.open(name, version)
       return new Proxy(request, {
         get(target, key) {
-          if (key === 'result') return wrapDatabase(target.result)
+          if (key === 'result') {
+            return wrapDatabase(target.result)
+          }
           const value = Reflect.get(target, key, target)
           return typeof value === 'function' ? value.bind(target) : value
         },
@@ -73,7 +81,9 @@ export function quotaFault(real: IDBFactory = indexedDB): QuotaFault {
 function wrap<T extends object>(target: T, overrides: Record<string, unknown>): T {
   return new Proxy(target, {
     get(real, key) {
-      if (typeof key === 'string' && key in overrides) return overrides[key]
+      if (typeof key === 'string' && key in overrides) {
+        return overrides[key]
+      }
       const value = Reflect.get(real, key, real)
       return typeof value === 'function' ? value.bind(real) : value
     },

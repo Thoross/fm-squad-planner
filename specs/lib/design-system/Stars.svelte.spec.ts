@@ -26,9 +26,15 @@ function drawn(theme: Theme): Drawn[] {
 
   return [...document.querySelectorAll('svg path')].map((path) => {
     const { fill, stroke } = getComputedStyle(path)
-    if (fill === gold) return 'gold'
-    if (fill === grey) return 'grey'
-    if (fill === 'none' && stroke === hollow) return 'hollow'
+    if (fill === gold) {
+      return 'gold'
+    }
+    if (fill === grey) {
+      return 'grey'
+    }
+    if (fill === 'none' && stroke === hollow) {
+      return 'hollow'
+    }
     throw new Error(`Unexpected paint: fill ${fill}, stroke ${stroke}`)
   })
 }

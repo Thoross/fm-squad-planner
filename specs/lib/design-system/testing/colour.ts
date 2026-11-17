@@ -26,8 +26,12 @@ function luminance(colour: string): number {
 
 function channels(colour: string): number[] {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(colour)
-  if (hex) return hex.slice(1).map((h) => parseInt(h, 16))
+  if (hex) {
+    return hex.slice(1).map((h) => parseInt(h, 16))
+  }
   const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(colour)
-  if (rgb) return rgb.slice(1).map(Number)
+  if (rgb) {
+    return rgb.slice(1).map(Number)
+  }
   throw new Error(`Not a colour: ${colour}`)
 }

@@ -67,7 +67,9 @@ export async function openLocalStore(options: LocalStoreOptions = {}): Promise<L
   const name = options.name ?? LOCAL_DB_NAME
   const chain = options.migrations ?? MIGRATIONS
   const factory = options.indexedDB ?? globalThis.indexedDB
-  if (factory === undefined) throw new StorageError('unavailable', 'IndexedDB is not available')
+  if (factory === undefined) {
+    throw new StorageError('unavailable', 'IndexedDB is not available')
+  }
   let db: IDBDatabase
   try {
     db = await openDatabase(factory, name)
@@ -117,7 +119,9 @@ class Local implements LocalStore {
       const stored = await withQuotaRelief(this.db, (keepBackup) =>
         transact(this.db, ['saves', 'backups'], 'readwrite', async (tx) => {
           const record = (await request(tx.objectStore('saves').get(saveId))) as unknown
-          if (record === undefined) throw new StorageError('unavailable', `no local save ${saveId}`)
+          if (record === undefined) {
+            throw new StorageError('unavailable', `no local save ${saveId}`)
+          }
           return this.migrateInTransaction(tx, saveId, record, keepBackup)
         }),
       )
@@ -128,7 +132,9 @@ class Local implements LocalStore {
   createSave(document: SaveBundle, batchId: string): Promise<BatchResult> {
     return guard(async () => {
       const checked = validateSave(document)
-      if (!checked.ok) return invalid(batchId, checked.rejections)
+      if (!checked.ok) {
+        return invalid(batchId, checked.rejections)
+      }
       const now = new Date().toISOString()
       const { bundle, versions } = stampForCreate(checked.value, now)
       const saveId = bundle.save.id
@@ -140,7 +146,9 @@ class Local implements LocalStore {
           if (existing !== undefined) {
             const stored = this.readStored(existing)
             const replay = replayOf(stored, batchId)
-            if (replay) return replay
+            if (replay) {
+              return replay
+            }
             return {
               outcome: 'conflict',
               batch_id: batchId,
@@ -203,7 +211,9 @@ class Local implements LocalStore {
           }
           const pending = (await request(meta.get(META_KEYS.pendingUpload))) as
             { save_id?: unknown } | undefined
-          if (pending?.save_id === saveId) meta.delete(META_KEYS.pendingUpload)
+          if (pending?.save_id === saveId) {
+            meta.delete(META_KEYS.pendingUpload)
+          }
           return { outcome: 'deleted' }
         },
       ),
@@ -223,7 +233,9 @@ class Local implements LocalStore {
       const record = await transact(this.db, ['saves'], 'readonly', (tx) =>
         request(tx.objectStore('saves').get(saveId)),
       )
-      if (record === undefined) return false
+      if (record === undefined) {
+        return false
+      }
       return this.readStored(record).revision === revision
     })
   }
@@ -231,7 +243,9 @@ class Local implements LocalStore {
   applyBatch(saveId: string, input: Batch): Promise<BatchResult> {
     return guard(async () => {
       const parsed = validateBatch(input)
-      if (!parsed.ok) return invalid(input.batch_id, parsed.rejections)
+      if (!parsed.ok) {
+        return invalid(input.batch_id, parsed.rejections)
+      }
       const batch = parsed.value
       const now = new Date().toISOString()
 
@@ -251,7 +265,9 @@ class Local implements LocalStore {
           const stored = await this.migrateInTransaction(tx, saveId, record, keepBackup)
 
           const replay = replayOf(stored, batch.batch_id)
-          if (replay) return replay
+          if (replay) {
+            return replay
+          }
 
           const check = checkBatchVersions(batch, bundleLookup(stored.document))
           if (!check.ok) {
@@ -269,7 +285,9 @@ class Local implements LocalStore {
             ...validateSaveAfterBatch(batch, after),
             ...mootSnapshotRejections(batch, existing),
           ]
-          if (rejections.length > 0) return invalid(batch.batch_id, rejections)
+          if (rejections.length > 0) {
+            return invalid(batch.batch_id, rejections)
+          }
 
           const result: BatchResult = {
             outcome: 'applied',
@@ -287,8 +305,12 @@ class Local implements LocalStore {
             }),
           }
           saves.put(next, saveId)
-          if (batch.snapshot !== undefined) snapshots.put(batch.snapshot, saveId)
-          if (batch.consume_snapshot === true) snapshots.delete(saveId)
+          if (batch.snapshot !== undefined) {
+            snapshots.put(batch.snapshot, saveId)
+          }
+          if (batch.consume_snapshot === true) {
+            snapshots.delete(saveId)
+          }
           return result
         }),
       )
@@ -327,7 +349,9 @@ class Local implements LocalStore {
     const outcome = migrate(record, this.chain)
     if (outcome.migrated) {
       tx.objectStore('saves').put(outcome.stored, saveId)
-      if (keepBackup) await request(tx.objectStore('backups').put(record, saveId))
+      if (keepBackup) {
+        await request(tx.objectStore('backups').put(record, saveId))
+      }
     }
     return outcome.stored
   }
@@ -355,14 +379,18 @@ function remember(applied: readonly AppliedBatch[], entry: AppliedBatch): Applie
  * this and call the package's rule once a release carries it.
  */
 function mootSnapshotRejections(batch: Batch, snapshot: Snapshot | null): Rejection[] {
-  if (snapshot === null || batch.consume_snapshot === true) return []
+  if (snapshot === null || batch.consume_snapshot === true) {
+    return []
+  }
   const deletesIt = batch.writes.some(
     (write) =>
       write.op === 'delete' &&
       ((write.entity === 'club' && write.id === snapshot.club_id) ||
         (write.entity === 'season' && write.id === snapshot.created_season_id)),
   )
-  if (!deletesIt) return []
+  if (!deletesIt) {
+    return []
+  }
   return [
     {
       entity: 'snapshot',
@@ -422,8 +450,12 @@ async function withQuotaRelief<T>(
   try {
     return await attempt(true)
   } catch (error) {
-    if (!isQuotaError(error)) throw error
-    if (!(await dropBackups(db))) throw storageFull(error)
+    if (!isQuotaError(error)) {
+      throw error
+    }
+    if (!(await dropBackups(db))) {
+      throw storageFull(error)
+    }
     try {
       return await attempt(false)
     } catch (retryError) {
@@ -441,7 +473,9 @@ function dropBackups(db: IDBDatabase): Promise<boolean> {
   return transact(db, ['backups'], 'readwrite', async (tx) => {
     const backups = tx.objectStore('backups')
     const count = await request(backups.count())
-    if (count === 0) return false
+    if (count === 0) {
+      return false
+    }
     await request(backups.clear())
     return true
   })
@@ -452,8 +486,12 @@ async function guard<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation()
   } catch (error) {
-    if (isStorageError(error)) throw error
-    if (isQuotaError(error)) throw storageFull(error)
+    if (isStorageError(error)) {
+      throw error
+    }
+    if (isQuotaError(error)) {
+      throw storageFull(error)
+    }
     throw new StorageError('unavailable', 'local storage failed', { cause: error })
   }
 }
