@@ -83,6 +83,16 @@ what the storage interface calls it).
   the queue and waits on one batch, never optimistically. Only the starting
   eleven is placed on a depth chart, from the import-only `selected_slot`
   (`docs/adr/0014-import-pipeline.md`).
+- **Positions.** Edited on the pitch grid,
+  `design-system/PositionsGrid.svelte`: one Tab stop, full size in the player
+  editor and compact in the import review. A set is kept in catalogue order.
+  The grid allows the empty set, and the caller refuses it at save. The pure
+  rules are in `src/lib/positions/pitch.ts`: moves, toggles, and type-ahead
+  in catalogue order, so `d` lands on `DC`. Wherever a set is summarised it
+  is `formatPositions` in `src/lib/positions/notation.ts`, written in FM's
+  notation over base positions. Same-sided prefixes merge across a prefix
+  the set doesn't cover (`D/M (C)`), never across `GK` or `DM`
+  (`docs/adr/0015-positions-control.md`).
 
 ## Client-only terms
 
