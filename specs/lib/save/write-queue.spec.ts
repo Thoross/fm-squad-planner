@@ -1,0 +1,435 @@
+// The write queue over a store the test answers by hand (ADR 0002 §4): one
+// batch in flight, built at dispatch time, held after `unavailable`, and a
+// reload after anything that loses the change.
+import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  WriteQueue,
+  applyEdits,
+  checkEdits,
+  rowIn,
+  type Edit,
+  type QueueHost,
+} from '#lib/save/write-queue.ts'
+import { newSave, player } from '../storage/testing/fixtures'
+import { appliedFor, flush, scriptedStore } from './testing/scripted-store'
+
+/** `save` as a store hands it back: every row at version 1. */
+function stored(save: SaveBundle): SaveBundle {
+  const stamp = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
+  return {
+    ...save,
+    save: { ...save.save, version: 1 },
+    clubs: stamp(save.clubs),
+    seasons: stamp(save.seasons),
+    players: stamp(save.players),
+  }
+}
+
+/** The queue with a host that keeps the save as the active save would. */
+function harness(doc: SaveBundle = stored(newSave())) {
+  const store = scriptedStore()
+  const state = { doc, revision: 0, statuses: [] as string[] }
+  const host = {
+    document: () => structuredClone(state.doc),
+    revision: () => state.revision,
+    stamp: vi.fn((versions, revision) => {
+      for (const { entity, id, version } of versions) {
+        const row = rowIn(state.doc, entity, id) as { version?: number } | undefined
+        if (row !== undefined) {
+          row.version = version
+        }
+      }
+      state.revision = revision
+    }),
+    reload: vi.fn(() => Promise.resolve()),
+    outdated: vi.fn(),
+    status: (status) => state.statuses.push(status),
+  } satisfies QueueHost
+  const queue = new WriteQueue(store, doc.save.id, host)
+  const act = (edits: Edit[]) => {
+    const before = structuredClone(state.doc)
+    state.doc = applyEdits(before, edits)
+    queue.enqueue(before, edits)
+  }
+  return { store, state, host, queue, act, clubId: doc.clubs[0].id }
+}
+
+describe('the write queue', () => {
+  it('sends a user action as one batch, built when it is sent', async () => {
+    const { store, act, clubId, queue } = harness()
+    const added = player(clubId, 'Cole Carter')
+
+    act([{ op: 'create', entity: 'player', row: added, positions: ['ST'] }])
+
+    expect(store.sent).toHaveLength(1)
+    expect(store.sent[0].batch.writes).toEqual([
+      { op: 'create', entity: 'player', row: added, positions: ['ST'] },
+    ])
+    expect(queue.busy).toBe(true)
+  })
+
+  it('keeps one batch in flight, and edits made meanwhile join the next', async () => {
+    const { store, act, clubId, state } = harness()
+    const first = player(clubId, 'First')
+    const second = player(clubId, 'Second')
+    const third = player(clubId, 'Third')
+
+    act([{ op: 'create', entity: 'player', row: first }])
+    act([{ op: 'create', entity: 'player', row: second }])
+    act([{ op: 'create', entity: 'player', row: third }])
+    expect(store.sent).toHaveLength(1)
+
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent).toHaveLength(2)
+    expect(store.sent[1].batch.writes.map((w) => w.op === 'create' && w.row.id)).toEqual([
+      second.id,
+      third.id,
+    ])
+    expect(state.statuses).toEqual(['saving', 'saving'])
+  })
+
+  it('carries the version the previous result returned', async () => {
+    const { store, act, clubId, state } = harness()
+    const added = player(clubId, 'Dan Dean')
+
+    act([{ op: 'create', entity: 'player', row: added }])
+    act([{ op: 'update', entity: 'player', row: { ...added, age: 30 } }])
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'update', entity: 'player', row: { ...added, age: 30, version: 1 } },
+    ])
+    expect(state.doc.players.find((p) => p.id === added.id)?.version).toBe(1)
+  })
+
+  it('folds later edits to a queued row into its one write', async () => {
+    const { store, act, clubId, state } = harness()
+    const blocker = player(clubId, 'Blocker')
+    const added = player(clubId, 'Eli Ernst')
+    const [existing] = state.doc.players
+
+    act([{ op: 'create', entity: 'player', row: blocker }])
+    act([{ op: 'create', entity: 'player', row: added, positions: ['GK'] }])
+    act([{ op: 'update', entity: 'player', row: { ...added, age: 19 } }])
+    act([{ op: 'update', entity: 'player', row: { ...added, age: 20 }, positions: ['DC'] }])
+    act([{ op: 'update', entity: 'player', row: { ...existing, age: 31 } }])
+    act([{ op: 'update', entity: 'player', row: { ...existing, age: 32 } }])
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'create', entity: 'player', row: { ...added, age: 20 }, positions: ['DC'] },
+      { op: 'update', entity: 'player', row: { ...existing, age: 32, version: 1 } },
+    ])
+  })
+
+  it('sends nothing for a row created and deleted before it was sent', async () => {
+    const { store, act, clubId, queue } = harness()
+    const added = player(clubId, 'Gone Soon')
+
+    act([
+      { op: 'create', entity: 'player', row: added },
+      { op: 'delete', entity: 'player', id: added.id },
+    ])
+
+    expect(store.sent).toHaveLength(0)
+    await expect(queue.settled()).resolves.toBeUndefined()
+    expect(queue.busy).toBe(false)
+  })
+
+  it('deletes a stored row at the version it had, after its queued update', async () => {
+    const { store, act, clubId, state } = harness()
+    const blocker = player(clubId, 'Blocker')
+    const [existing] = state.doc.players
+
+    act([{ op: 'create', entity: 'player', row: blocker }])
+    act([{ op: 'update', entity: 'player', row: { ...existing, age: 40 } }])
+    act([{ op: 'delete', entity: 'player', id: existing.id }])
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'delete', entity: 'player', id: existing.id, version: 1 },
+    ])
+  })
+
+  it('learns the version of a row deleted while its create was in flight', async () => {
+    const { store, act, clubId } = harness()
+    const added = player(clubId, 'In Flight')
+
+    act([{ op: 'create', entity: 'player', row: added }])
+    act([{ op: 'delete', entity: 'player', id: added.id }])
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'delete', entity: 'player', id: added.id, version: 1 },
+    ])
+  })
+
+  it('drops a delete whose create never applied', async () => {
+    const { store, act, clubId, queue } = harness()
+    const added = player(clubId, 'Never Stored')
+
+    act([{ op: 'create', entity: 'player', row: added }])
+    act([{ op: 'delete', entity: 'player', id: added.id }])
+    store.sent[0].resolve({ ...appliedFor(store.sent[0].batch, 1), versions: [] })
+    await flush()
+
+    expect(store.sent).toHaveLength(1)
+    await queue.settled()
+  })
+
+  it("leaves a queued row out once a delete's cascade took it", async () => {
+    const { store, act, state } = harness()
+    const club = state.doc.clubs[0]
+    const [existing] = state.doc.players
+
+    act([{ op: 'update', entity: 'save', row: { ...state.doc.save, manager_name: 'Busy' } }])
+    act([{ op: 'update', entity: 'player', row: { ...existing, age: 33 } }])
+    act([{ op: 'delete', entity: 'club', id: club.id }])
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'delete', entity: 'club', id: club.id, version: 1 },
+    ])
+  })
+
+  describe('once a batch applies', () => {
+    it('stamps the new versions and revision', async () => {
+      const { store, act, clubId, host, state } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      const result = appliedFor(store.sent[0].batch, 1)
+
+      store.sent[0].resolve(result)
+      await flush()
+
+      expect(host.stamp).toHaveBeenCalledWith(result.versions, 1)
+      expect(host.reload).not.toHaveBeenCalled()
+      expect(state.statuses.at(-1)).toBe('idle')
+    })
+
+    it('reloads once idle when another tab wrote in between', async () => {
+      const { store, act, clubId, host } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+      store.sent[0].resolve(appliedFor(store.sent[0].batch, 5))
+      await flush()
+
+      expect(host.reload).toHaveBeenCalledWith('stale')
+    })
+
+    it("reloads once idle after a delete, whose cascade bumped versions it doesn't name", async () => {
+      const { store, act, state, host } = harness()
+      act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
+
+      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+      await flush()
+
+      expect(host.reload).toHaveBeenCalledWith('stale')
+    })
+  })
+
+  it.each(['conflict', 'invalid'] as const)(
+    'drops what is queued and reloads after %s',
+    async (outcome) => {
+      const { store, act, clubId, host, queue } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      const { batch } = store.sent[0]
+
+      store.sent[0].resolve(
+        outcome === 'conflict'
+          ? { outcome, batch_id: batch.batch_id, revision: 3, rows: [] }
+          : { outcome, batch_id: batch.batch_id, rejections: [] },
+      )
+      await flush()
+
+      expect(host.reload).toHaveBeenCalledWith(outcome)
+      expect(store.sent).toHaveLength(1)
+      expect(queue.busy).toBe(false)
+    },
+  )
+
+  it('drops what is queued and reloads when storage is full', async () => {
+    const { store, act, clubId, host, queue } = harness()
+    act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+    store.sent[0].reject(new StorageError('full', 'full'))
+    await flush()
+
+    expect(host.reload).toHaveBeenCalledWith('full')
+    expect(queue.busy).toBe(false)
+  })
+
+  describe('after unavailable', () => {
+    it('holds: nothing behind the batch is sent until it is', async () => {
+      const { store, act, clubId, state, queue } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+      store.sent[0].reject(new StorageError('unavailable', 'down'))
+      await flush()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+      expect(store.sent).toHaveLength(1)
+      expect(state.statuses.at(-1)).toBe('held')
+      expect(queue.busy).toBe(true)
+      await expect(queue.settled()).resolves.toBeUndefined()
+    })
+
+    it('does nothing on retry when nothing is held', () => {
+      const { store, queue } = harness()
+
+      queue.retry()
+
+      expect(store.sent).toHaveLength(0)
+    })
+
+    it('resends the held batch, then what queued behind it', async () => {
+      const { store, act, clubId, queue } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      store.sent[0].reject(new StorageError('unavailable', 'down'))
+      await flush()
+      const later = player(clubId, 'Later')
+      act([{ op: 'create', entity: 'player', row: later }])
+
+      queue.retry()
+      expect(store.sent[1].batch).toBe(store.sent[0].batch)
+      store.sent[1].resolve(appliedFor(store.sent[1].batch, 1))
+      await flush()
+
+      expect(store.sent[2].batch.writes).toEqual([{ op: 'create', entity: 'player', row: later }])
+    })
+
+    it('holds after any other failure too', async () => {
+      const { store, act, clubId, state } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+      store.sent[0].reject(new Error('a bug'))
+      await flush()
+
+      expect(state.statuses.at(-1)).toBe('held')
+    })
+  })
+
+  it('holds and reports outdated, dropping nothing', async () => {
+    const { store, act, clubId, host, state } = harness()
+    act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+    store.sent[0].reject(new StorageError('outdated', 'newer'))
+    await flush()
+
+    expect(host.outdated).toHaveBeenCalled()
+    expect(host.reload).not.toHaveBeenCalled()
+    expect(state.statuses.at(-1)).toBe('held')
+  })
+
+  it('settles at once when there is nothing to do, and after the last write otherwise', async () => {
+    const { store, act, clubId, queue } = harness()
+    await expect(queue.settled()).resolves.toBeUndefined()
+
+    act([{ op: 'create', entity: 'player', row: player(clubId) }])
+    let settled = false
+    void queue.settled().then(() => (settled = true))
+    await flush()
+    expect(settled).toBe(false)
+
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+    expect(settled).toBe(true)
+  })
+})
+
+describe('applyEdits', () => {
+  it('applies edits without stamping, keeping the version a row was loaded with', () => {
+    const save = stored(newSave())
+    const [existing] = save.players
+    const added = player(save.clubs[0].id, 'New')
+
+    const after = applyEdits(save, [
+      { op: 'update', entity: 'save', row: { ...save.save, manager_name: 'Renamed' } },
+      { op: 'update', entity: 'player', row: { ...existing, age: 25, version: 99 } as never },
+      { op: 'create', entity: 'player', row: added, positions: ['AMC'] },
+      { op: 'update', entity: 'player', row: { ...added, age: 18 } },
+    ])
+
+    expect(after.save).toEqual({ ...save.save, manager_name: 'Renamed' })
+    expect(after.players.find((p) => p.id === existing.id)).toEqual({ ...existing, age: 25 })
+    expect(after.players.find((p) => p.id === added.id)).toEqual({ ...added, age: 18 })
+    expect(after.player_positions).toEqual([{ player_id: added.id, slot_code: 'AMC' }])
+    expect(save.save.manager_name).toBe('Test Manager')
+  })
+
+  it("deletes with the cascades, leaving the pointer row's version alone", () => {
+    const save = stored(newSave())
+
+    const after = applyEdits(save, [{ op: 'delete', entity: 'season', id: save.seasons[0].id }])
+
+    expect(after.seasons).toEqual([])
+    expect(after.clubs[0]).toEqual({ ...save.clubs[0], active_season_id: null })
+  })
+})
+
+describe('checkEdits', () => {
+  it('passes a valid action', () => {
+    const save = stored(newSave())
+    const added = player(save.clubs[0].id)
+
+    expect(
+      checkEdits(save, [
+        { op: 'create', entity: 'player', row: added },
+        { op: 'update', entity: 'player', row: { ...save.players[0], age: 22 } },
+        { op: 'delete', entity: 'player', id: save.players[1].id },
+      ]),
+    ).toEqual([])
+  })
+
+  it('refuses what the batch alone breaks (Group A)', () => {
+    const save = stored(newSave())
+
+    const rejections = checkEdits(save, [
+      { op: 'update', entity: 'player', row: { ...save.players[0], age: 3 } },
+    ])
+
+    expect(rejections).not.toEqual([])
+  })
+
+  it('refuses what the save as it would be breaks (Group B)', () => {
+    const save = stored(newSave())
+    const stray = player(crypto.randomUUID(), 'Stray')
+
+    expect(checkEdits(save, [{ op: 'create', entity: 'player', row: stray }])).not.toEqual([])
+  })
+
+  it('treats an edit to a row not yet stored as its create, and skips its delete', () => {
+    const save = newSave()
+    const [unstored] = save.players
+
+    expect(
+      checkEdits(save, [
+        { op: 'update', entity: 'player', row: { ...unstored, age: 21 } },
+        { op: 'delete', entity: 'player', id: save.players[1].id },
+      ]),
+    ).toEqual([])
+  })
+})
+
+it('passes deleting a row not yet stored, which writes nothing', () => {
+  const save = newSave()
+
+  expect(checkEdits(save, [{ op: 'delete', entity: 'player', id: save.players[0].id }])).toEqual([])
+})
+
+describe('rowIn', () => {
+  it('finds the save only by its own id', () => {
+    const save = newSave()
+
+    expect(rowIn(save, 'save', save.save.id)).toBe(save.save)
+    expect(rowIn(save, 'save', crypto.randomUUID())).toBeUndefined()
+  })
+})

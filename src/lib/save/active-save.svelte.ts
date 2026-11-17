@@ -1,0 +1,334 @@
+// The active save (ADR 0009 §2): one instance, exported once and never
+// reassigned. It holds the loaded save in `$state`, and owns the mode, the
+// selector, the write queue, optimistic edits, reloads and the `isCurrent`
+// checks. Routes load nothing: every screen is a view of `current`.
+import {
+  isStorageError,
+  type LoadedSave,
+  type Rejection,
+  type Revision,
+  type SaveBundle,
+  type SaveStore,
+  type StorageErrorKind,
+  type WrittenVersion,
+} from '@thoross/fm-squad-planner-shared'
+import { selectStore, type Selection } from '#lib/storage/selector.ts'
+import {
+  WriteQueue,
+  applyEdits,
+  checkEdits,
+  rowIn,
+  type Edit,
+  type QueueStatus,
+  type ReloadReason,
+} from './write-queue'
+
+/**
+ * The shell's states (ADR 0009 §8). `checking` is account mode's, from
+ * ticket 32. `outdated` is a blocking overlay that can come from any state.
+ */
+export type ShellStatus = 'booting' | 'blocked' | 'checking' | 'empty' | 'ready' | 'outdated'
+
+/** Why the last change was not saved, until the user dismisses it. */
+export type NotSaved = Exclude<ReloadReason, 'stale'>
+
+/**
+ * `reloading` refuses an edit made while the save is being reloaded: it would
+ * apply to the copy about to be replaced (ADR 0009 Consequences).
+ */
+export type EditResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
+  | { readonly ok: false; readonly reason: 'reloading' }
+
+export type CreateResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
+  | { readonly ok: false; readonly reason: 'conflict' | StorageErrorKind }
+
+export interface ActiveSaveOptions {
+  readonly select?: () => Promise<Selection>
+}
+
+export class ActiveSave {
+  status: ShellStatus = $state('booting')
+  current: LoadedSave | null = $state(null)
+  /** What the queue is doing, for the header's saving indicator. */
+  saving: QueueStatus = $state('idle')
+  notSaved: NotSaved | null = $state(null)
+  /** A reload is replacing `current`; edits wait until it is done. */
+  reloading = $state(false)
+
+  readonly activeClub = $derived.by(() => {
+    const doc = this.current?.document
+    return doc?.clubs.find((club) => club.id === doc.save.active_club_id) ?? null
+  })
+
+  readonly activeSeason = $derived.by(() => {
+    const club = this.activeClub
+    return this.current?.document.seasons.find((s) => s.id === club?.active_season_id) ?? null
+  })
+
+  readonly activeFormation = $derived.by(() => {
+    const club = this.activeClub
+    return this.current?.document.formations.find((f) => f.id === club?.active_formation_id) ?? null
+  })
+
+  mode: Selection['mode'] | null = null
+  #store: SaveStore | null = null
+  #queue: WriteQueue | null = null
+  #booted: Promise<void> | null = null
+  readonly #select: () => Promise<Selection>
+
+  constructor(options: ActiveSaveOptions = {}) {
+    this.#select = options.select ?? (() => selectStore())
+  }
+
+  /** Open storage and load the save, once (ADR 0009 §8). */
+  boot(): Promise<void> {
+    this.#booted ??= this.#boot()
+    return this.#booted
+  }
+
+  async #boot(): Promise<void> {
+    let selection: Selection
+    try {
+      selection = await this.#select()
+    } catch (error) {
+      this.#fail(error)
+      return
+    }
+    this.mode = selection.mode
+    this.#store = selection.store
+    if (selection.saveId === null) {
+      this.status = 'empty'
+      return
+    }
+    try {
+      this.#adopt(await this.#storeSet.loadSave(selection.saveId))
+    } catch (error) {
+      this.#fail(error)
+    }
+  }
+
+  /**
+   * Replace `current` with the stored save. Nothing is queued by now, and
+   * edits are refused until it is done, so none is lost to the swap.
+   */
+  async #reopen(saveId: string): Promise<void> {
+    this.reloading = true
+    try {
+      this.#adopt(await this.#storeSet.loadSave(saveId))
+    } catch (error) {
+      await this.#recover(saveId, error)
+    } finally {
+      this.reloading = false
+    }
+  }
+
+  /**
+   * A reload failed. Storage opened at boot, so this is not the blocking
+   * screen's case (ADR 0003 §5). Most often another tab deleted or replaced
+   * the save (ADR 0009 §11): go where boot would go now.
+   */
+  async #recover(saveId: string, error: unknown): Promise<void> {
+    if (isStorageError(error) && error.kind === 'outdated') {
+      this.status = 'outdated'
+      return
+    }
+    let saves
+    try {
+      saves = await this.#storeSet.listSaves()
+    } catch {
+      // Nothing can be told: keep the copy, and the next write or focus check
+      // tries the store again.
+      return
+    }
+    if (saves.length === 0) {
+      this.current = null
+      this.#queue = null
+      this.status = 'empty'
+      return
+    }
+    const other = saves.find((save) => save.id !== saveId)
+    if (other === undefined) {
+      // The save is still there but would not load: keep the copy.
+      return
+    }
+    try {
+      this.#adopt(await this.#storeSet.loadSave(other.id))
+    } catch {
+      // As above: keep the copy.
+    }
+  }
+
+  #adopt(loaded: LoadedSave): void {
+    const store = this.#storeSet
+    this.current = loaded
+    this.#queue = new WriteQueue(store, loaded.document.save.id, {
+      document: () => this.#plain(),
+      revision: () => this.#loaded.revision,
+      stamp: (versions, revision) => this.#stamp(versions, revision),
+      reload: (reason) => this.#reload(reason),
+      outdated: () => (this.status = 'outdated'),
+      status: (status) => (this.saving = status),
+    })
+    this.status = 'ready'
+  }
+
+  #fail(error: unknown): void {
+    this.status = isStorageError(error) && error.kind === 'outdated' ? 'outdated' : 'blocked'
+  }
+
+  /**
+   * First-run setup: the save, its club and its season in one `createSave`,
+   * then load it (ADR 0009 §7).
+   */
+  async createSave(bundle: SaveBundle): Promise<CreateResult> {
+    await this.boot()
+    if (this.#store === null) {
+      return { ok: false, reason: this.status === 'outdated' ? 'outdated' : 'unavailable' }
+    }
+    const store = this.#store
+    try {
+      const result = await store.createSave(bundle, crypto.randomUUID())
+      if (result.outcome === 'invalid') {
+        return { ok: false, reason: 'invalid', rejections: result.rejections }
+      }
+      if (result.outcome === 'conflict') {
+        return { ok: false, reason: 'conflict' }
+      }
+      this.#adopt(await store.loadSave(bundle.save.id))
+      return { ok: true }
+    } catch (error) {
+      if (isStorageError(error)) {
+        return { ok: false, reason: error.kind }
+      }
+      throw error
+    }
+  }
+
+  /**
+   * One user action: validated, applied to `current` at once, then queued
+   * (ADR 0002 §4). An invalid action changes nothing.
+   */
+  edit(edits: readonly Edit[]): EditResult {
+    const queue = this.#requireQueue()
+    if (this.reloading) {
+      return { ok: false, reason: 'reloading' }
+    }
+    const before = this.#plain()
+    const rejections = checkEdits(before, edits)
+    if (rejections.length > 0) {
+      return { ok: false, reason: 'invalid', rejections }
+    }
+    this.#loaded.document = applyEdits(before, edits)
+    this.notSaved = null
+    queue.enqueue(before, edits)
+    return { ok: true }
+  }
+
+  /** Resend a batch held after `unavailable`. */
+  retry(): void {
+    this.#queue?.retry()
+  }
+
+  /** Resolves once queued writes are stored, refused or held. */
+  settled(): Promise<void> {
+    return this.#queue?.settled() ?? Promise.resolve()
+  }
+
+  dismissNotSaved(): void {
+    this.notSaved = null
+  }
+
+  /**
+   * The cheap staleness check on focus and visibility (ADR 0003 §10). With
+   * writes queued, the queue converges through `conflict` instead.
+   */
+  async checkCurrent(): Promise<void> {
+    if (this.status !== 'ready' || this.reloading || this.#queueSet.busy) {
+      return
+    }
+    const current = this.#loaded
+    const saveId = current.document.save.id
+    try {
+      if (await this.#storeSet.isCurrent(saveId, current.revision)) {
+        return
+      }
+    } catch {
+      // A failed check proves nothing; the next focus asks again.
+      return
+    }
+    if (!this.#queueSet.busy) {
+      await this.#reopen(saveId)
+    }
+  }
+
+  /** Check on `focus` and `visibilitychange`. Returns the cleanup. */
+  watch(win: Window = window): () => void {
+    const check = () => {
+      if (win.document.visibilityState === 'visible') {
+        void this.checkCurrent()
+      }
+    }
+    win.addEventListener('focus', check)
+    win.document.addEventListener('visibilitychange', check)
+    return () => {
+      win.removeEventListener('focus', check)
+      win.document.removeEventListener('visibilitychange', check)
+    }
+  }
+
+  async #reload(reason: ReloadReason): Promise<void> {
+    if (reason !== 'stale') {
+      this.notSaved = reason
+    }
+    await this.#reopen(this.#loaded.document.save.id)
+  }
+
+  #stamp(versions: readonly WrittenVersion[], revision: Revision): void {
+    const current = this.#loaded
+    for (const { entity, id, version } of versions) {
+      const row = rowIn(current.document, entity, id) as { version?: number } | undefined
+      if (row !== undefined) {
+        row.version = version
+      }
+    }
+    current.revision = revision
+  }
+
+  /** A JSON-plain copy of the in-memory save (ADR 0002 §6). */
+  #plain(): SaveBundle {
+    return $state.snapshot(this.#loaded.document) as SaveBundle
+  }
+
+  /** Set before the first load and never cleared. */
+  get #storeSet(): SaveStore {
+    return this.#store as SaveStore
+  }
+
+  /** Set with `current`; only read while a save is ready. */
+  get #queueSet(): WriteQueue {
+    return this.#queue as WriteQueue
+  }
+
+  /** Only read while a save is loaded. */
+  get #loaded(): LoadedSave {
+    return this.current as LoadedSave
+  }
+
+  #requireQueue(): WriteQueue {
+    if (this.#queue === null) {
+      throw new Error('no save is loaded')
+    }
+    return this.#queue
+  }
+}
+
+export function createActiveSave(options?: ActiveSaveOptions): ActiveSave {
+  return new ActiveSave(options)
+}
+
+/** The one active save. */
+export const activeSave = createActiveSave()

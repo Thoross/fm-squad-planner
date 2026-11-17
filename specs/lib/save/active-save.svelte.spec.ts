@@ -1,0 +1,537 @@
+// The active save over the real local store in Chromium, with a scripted
+// store for the failures IndexedDB can't be made to produce on demand.
+import {
+  StorageError,
+  type LoadedSave,
+  type SaveBundle,
+  type SaveSummary,
+} from '@thoross/fm-squad-planner-shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ActiveSave, createActiveSave } from '#lib/save/active-save.svelte.ts'
+import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
+import { selectStore } from '#lib/storage/selector.ts'
+import { fullSave, id, newSave, player } from '../storage/testing/fixtures'
+import { appliedFor, flush, scriptedStore, type ScriptedStore } from './testing/scripted-store'
+
+const opened: LocalStore[] = []
+
+afterEach(() => {
+  for (const store of opened.splice(0)) {
+    store.close()
+  }
+})
+
+/** An active save over a database of its own, or over `name` to share one like a second tab. */
+function onLocal(name = `fmsp-active-${id()}`): { save: ActiveSave; name: string } {
+  const save = createActiveSave({
+    select: () =>
+      selectStore(async () => {
+        const store = await openLocalStore({ name })
+        opened.push(store)
+        return store
+      }),
+  })
+  return { save, name }
+}
+
+/** An active save that has created `bundle` and loaded it. */
+async function created(bundle: SaveBundle = newSave(), name?: string) {
+  const local = onLocal(name)
+  expect(await local.save.createSave(bundle)).toEqual({ ok: true })
+  return { ...local, bundle }
+}
+
+/** An active save over a scripted store, already holding `bundle` at revision 0. */
+async function onScripted(bundle: SaveBundle = stamped(newSave())) {
+  const store: ScriptedStore = scriptedStore()
+  const loaded: LoadedSave = { revision: 0, document: bundle }
+  vi.mocked(store.loadSave).mockImplementation(() => Promise.resolve(structuredClone(loaded)))
+  const save = createActiveSave({
+    select: () => Promise.resolve({ mode: 'local', store, saveId: bundle.save.id }),
+  })
+  await save.boot()
+  return { save, store, bundle }
+}
+
+function stamped(save: SaveBundle): SaveBundle {
+  return {
+    ...save,
+    save: { ...save.save, version: 1 },
+    clubs: save.clubs.map((c) => ({ ...c, version: 1 })),
+    seasons: save.seasons.map((s) => ({ ...s, version: 1 })),
+    players: save.players.map((p) => ({ ...p, version: 1 })),
+  }
+}
+
+describe('booting', () => {
+  it('goes to empty with no save', async () => {
+    const { save } = onLocal()
+
+    await save.boot()
+
+    expect(save.status).toBe('empty')
+    expect(save.mode).toBe('local')
+    expect(save.current).toBeNull()
+  })
+
+  it('boots once however often it is asked', async () => {
+    const select = vi.fn(() => Promise.reject(new StorageError('unavailable', 'blocked')))
+    const save = createActiveSave({ select })
+
+    await Promise.all([save.boot(), save.boot()])
+
+    expect(select).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the stored save, deriving the active club, season and formation', async () => {
+    const bundle = fullSave()
+    const { name } = await created(bundle)
+    const { save } = onLocal(name)
+
+    await save.boot()
+
+    expect(save.status).toBe('ready')
+    expect(save.current?.document.save.id).toBe(bundle.save.id)
+    expect(save.activeClub?.id).toBe(bundle.clubs[0].id)
+    expect(save.activeSeason?.id).toBe(bundle.clubs[0].active_season_id)
+    expect(save.activeFormation?.id).toBe(bundle.clubs[0].active_formation_id)
+  })
+
+  it('derives nothing before a save is loaded', () => {
+    const { save } = onLocal()
+
+    expect([save.activeClub, save.activeSeason, save.activeFormation]).toEqual([null, null, null])
+  })
+
+  it.each([
+    ['unavailable', 'blocked'],
+    ['outdated', 'outdated'],
+  ] as const)('reads %s storage as %s', async (kind, status) => {
+    const save = createActiveSave({ select: () => Promise.reject(new StorageError(kind, kind)) })
+
+    await save.boot()
+
+    expect(save.status).toBe(status)
+  })
+
+  it('reads a save newer than the code as outdated', async () => {
+    const store = scriptedStore()
+    vi.mocked(store.loadSave).mockRejectedValue(new StorageError('outdated', 'newer'))
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: id() }),
+    })
+
+    await save.boot()
+
+    expect(save.status).toBe('outdated')
+  })
+
+  it('selects over the app database by default', async () => {
+    const save = createActiveSave()
+
+    await save.boot()
+
+    expect(save.mode).toBe('local')
+  })
+})
+
+describe('createSave', () => {
+  it('stores the save and loads it', async () => {
+    const { save, bundle } = await created()
+
+    expect(save.status).toBe('ready')
+    expect(save.current).toMatchObject({ revision: 0, document: { save: { id: bundle.save.id } } })
+    expect(save.activeClub?.name).toBe('Test United')
+  })
+
+  it('passes on what the store refuses', async () => {
+    const { save } = onLocal()
+    const bundle = newSave()
+
+    const result = await save.createSave({ ...bundle, save: { ...bundle.save, manager_name: '' } })
+
+    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(save.status).toBe('empty')
+  })
+
+  it('reports a conflict when the save already exists', async () => {
+    const { save, bundle } = await created()
+
+    await expect(save.createSave(bundle)).resolves.toEqual({ ok: false, reason: 'conflict' })
+  })
+
+  it('reports a storage failure by its kind', async () => {
+    const store = scriptedStore()
+    vi.mocked(store.createSave).mockRejectedValue(new StorageError('full', 'full'))
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: null }),
+    })
+
+    await expect(save.createSave(newSave())).resolves.toEqual({ ok: false, reason: 'full' })
+  })
+
+  it('lets a bug through', async () => {
+    const store = scriptedStore()
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: null }),
+    })
+
+    await expect(save.createSave(newSave())).rejects.toThrow('not scripted')
+  })
+
+  it.each([
+    ['unavailable', 'unavailable'],
+    ['outdated', 'outdated'],
+  ] as const)('reports %s when storage never opened', async (kind, reason) => {
+    const save = createActiveSave({ select: () => Promise.reject(new StorageError(kind, kind)) })
+
+    await expect(save.createSave(newSave())).resolves.toEqual({ ok: false, reason })
+  })
+})
+
+describe('edit', () => {
+  it('needs a loaded save', () => {
+    const { save } = onLocal()
+
+    expect(() => save.edit([])).toThrow('no save is loaded')
+  })
+
+  it('applies at once, then stores the change', async () => {
+    const { save, bundle, name } = await created()
+    const added = player(bundle.clubs[0].id, 'Optimistic')
+
+    expect(save.edit([{ op: 'create', entity: 'player', row: added }])).toEqual({ ok: true })
+    expect(save.current?.document.players.map((p) => p.name)).toContain('Optimistic')
+
+    await save.settled()
+    expect(save.saving).toBe('idle')
+    expect(save.current?.revision).toBe(1)
+    expect(save.current?.document.players.find((p) => p.id === added.id)?.version).toBe(1)
+
+    const reopened = onLocal(name).save
+    await reopened.boot()
+    expect(reopened.current?.document.players.map((p) => p.name)).toContain('Optimistic')
+  })
+
+  it('refuses an invalid action and changes nothing', async () => {
+    const { save, bundle } = await created()
+    const before = $state.snapshot(save.current)
+
+    const result = save.edit([
+      { op: 'update', entity: 'player', row: { ...bundle.players[0], age: 3 } },
+    ])
+
+    expect(result.ok).toBe(false)
+    expect($state.snapshot(save.current)).toEqual(before)
+  })
+
+  it('reloads after a conflict and says the change was not saved', async () => {
+    const { bundle, name } = await created()
+    const tabA = onLocal(name).save
+    const tabB = onLocal(name).save
+    await Promise.all([tabA.boot(), tabB.boot()])
+    const target = $state.snapshot(tabA.current?.document.players[0])
+
+    tabA.edit([{ op: 'update', entity: 'player', row: { ...target!, name: 'From A' } }])
+    await tabA.settled()
+    tabB.edit([{ op: 'update', entity: 'player', row: { ...target!, name: 'From B' } }])
+    await tabB.settled()
+
+    expect(tabB.notSaved).toBe('conflict')
+    expect(tabB.current?.document.players.find((p) => p.id === bundle.players[0].id)?.name).toBe(
+      'From A',
+    )
+
+    tabB.dismissNotSaved()
+    expect(tabB.notSaved).toBeNull()
+  })
+
+  it('clears the not-saved notice on the next edit', async () => {
+    const { save, store, bundle } = await onScripted()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    store.sent[0].reject(new StorageError('full', 'full'))
+    await save.settled()
+    expect(save.notSaved).toBe('full')
+
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+
+    expect(save.notSaved).toBeNull()
+  })
+
+  it('holds after unavailable and resends on retry', async () => {
+    const { save, store, bundle } = await onScripted()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    expect(save.saving).toBe('saving')
+
+    store.sent[0].reject(new StorageError('unavailable', 'down'))
+    await save.settled()
+    expect(save.saving).toBe('held')
+
+    save.retry()
+    store.sent[1].resolve(appliedFor(store.sent[1].batch, 1))
+    await flush()
+    await save.settled()
+    expect(save.saving).toBe('idle')
+    expect(store.sent[1].batch).toBe(store.sent[0].batch)
+  })
+
+  it('shows the outdated overlay when a write meets a newer save', async () => {
+    const { save, store, bundle } = await onScripted()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+
+    store.sent[0].reject(new StorageError('outdated', 'newer'))
+    await save.settled()
+
+    expect(save.status).toBe('outdated')
+  })
+
+  it('reloads quietly when the store moved on underneath', async () => {
+    const { save, store, bundle } = await onScripted()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 7))
+    await flush()
+    await save.settled()
+
+    expect(store.loadSave).toHaveBeenCalledTimes(2)
+    expect(save.notSaved).toBeNull()
+  })
+
+  it('stamps nothing for a row deleted while its create was in flight', async () => {
+    const { save, store, bundle } = await onScripted()
+    const added = player(bundle.clubs[0].id, 'Short Lived')
+    save.edit([{ op: 'create', entity: 'player', row: added }])
+    save.edit([{ op: 'delete', entity: 'player', id: added.id }])
+
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await flush()
+
+    expect(save.current?.document.players.some((p) => p.id === added.id)).toBe(false)
+    expect(store.sent[1].batch.writes).toEqual([
+      { op: 'delete', entity: 'player', id: added.id, version: 1 },
+    ])
+  })
+
+  it('does nothing on retry or settle before a save is loaded', async () => {
+    const { save } = onLocal()
+
+    save.retry()
+
+    await expect(save.settled()).resolves.toBeUndefined()
+  })
+})
+
+describe('checkCurrent', () => {
+  it('asks nothing before a save is ready', async () => {
+    const store = scriptedStore()
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: null }),
+    })
+    await save.boot()
+
+    await save.checkCurrent()
+
+    expect(store.isCurrent).not.toHaveBeenCalled()
+  })
+
+  it('keeps a current save', async () => {
+    const { save, store } = await onScripted()
+    vi.mocked(store.isCurrent).mockResolvedValue(true)
+
+    await save.checkCurrent()
+
+    expect(store.loadSave).toHaveBeenCalledTimes(1)
+  })
+
+  it('reloads a save another tab changed', async () => {
+    const { bundle, name } = await created()
+    const tabA = onLocal(name).save
+    const tabB = onLocal(name).save
+    await Promise.all([tabA.boot(), tabB.boot()])
+
+    tabA.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id, 'Elsewhere') }])
+    await tabA.settled()
+    await tabB.checkCurrent()
+
+    expect(tabB.current?.document.players.map((p) => p.name)).toContain('Elsewhere')
+  })
+
+  it('leaves the queue to converge when writes are queued', async () => {
+    const { save, store, bundle } = await onScripted()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+
+    await save.checkCurrent()
+
+    expect(store.isCurrent).not.toHaveBeenCalled()
+  })
+
+  it('proves nothing when the check fails', async () => {
+    const { save, store } = await onScripted()
+    vi.mocked(store.isCurrent).mockRejectedValue(new StorageError('unavailable', 'down'))
+
+    await save.checkCurrent()
+
+    expect(save.status).toBe('ready')
+    expect(store.loadSave).toHaveBeenCalledTimes(1)
+  })
+
+  it("doesn't reload over an edit made while it asked", async () => {
+    const { save, store, bundle } = await onScripted()
+    let answer!: (current: boolean) => void
+    vi.mocked(store.isCurrent).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+    const checking = save.checkCurrent()
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    answer(false)
+    await checking
+
+    expect(store.loadSave).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a reload', () => {
+  const summary = (saveId: string): SaveSummary => ({
+    id: saveId,
+    manager_name: 'M',
+    save_type: 'single_club',
+    game_label: 'FM26',
+    is_active: true,
+  })
+
+  /** Edit, then answer the batch with a conflict, so the queue reloads. */
+  async function conflicted(
+    load: (saveId: string) => Promise<LoadedSave>,
+    listed: () => Promise<SaveSummary[]> = () => Promise.reject(new Error('not listed')),
+    seen: (saveId: string) => void = () => {},
+  ) {
+    const scripted = await onScripted()
+    const { save, store, bundle } = scripted
+    seen(bundle.save.id)
+    vi.mocked(store.loadSave).mockImplementation(load)
+    vi.mocked(store.listSaves).mockImplementation(listed)
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    const { batch } = store.sent[0]
+    store.sent[0].resolve({ outcome: 'conflict', batch_id: batch.batch_id, revision: 4, rows: [] })
+    await flush()
+    return scripted
+  }
+
+  it('refuses edits and focus checks until the stored save is back', async () => {
+    let answer!: (loaded: LoadedSave) => void
+    const { save, store, bundle } = await conflicted(
+      () => new Promise((resolve) => (answer = resolve)),
+    )
+    expect(save.reloading).toBe(true)
+
+    const result = save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    await save.checkCurrent()
+
+    expect(result).toEqual({ ok: false, reason: 'reloading' })
+    expect(store.isCurrent).not.toHaveBeenCalled()
+    answer({ revision: 4, document: bundle })
+    await save.settled()
+    expect(save.reloading).toBe(false)
+    expect(save.current?.revision).toBe(4)
+    expect(store.sent).toHaveLength(1)
+  })
+
+  it('shows the outdated overlay when the stored save is newer than the code', async () => {
+    const { save } = await conflicted(() => Promise.reject(new StorageError('outdated', 'newer')))
+    await save.settled()
+
+    expect(save.status).toBe('outdated')
+  })
+
+  it('goes to setup when another tab deleted the save', async () => {
+    const { save } = await conflicted(
+      () => Promise.reject(new StorageError('unavailable', 'gone')),
+      () => Promise.resolve([]),
+    )
+    await save.settled()
+
+    expect(save.status).toBe('empty')
+    expect(save.current).toBeNull()
+  })
+
+  it('opens the save another tab replaced it with', async () => {
+    const replacement = stamped(newSave())
+    const { save, bundle } = await conflicted(
+      (saveId) =>
+        saveId === replacement.save.id
+          ? Promise.resolve({ revision: 0, document: replacement })
+          : Promise.reject(new StorageError('unavailable', 'gone')),
+      () => Promise.resolve([summary(replacement.save.id)]),
+    )
+    await save.settled()
+
+    expect(save.status).toBe('ready')
+    expect(save.current?.document.save.id).toBe(replacement.save.id)
+    expect(save.current?.document.save.id).not.toBe(bundle.save.id)
+  })
+
+  it.each([
+    ['the saves cannot be listed', 'list'],
+    ['the save is still there', 'same'],
+    ['the other save will not load either', 'other'],
+  ] as const)('keeps the copy when %s', async (_case, kind) => {
+    let savedId = ''
+    const { save, bundle } = await conflicted(
+      () => Promise.reject(new StorageError('unavailable', 'down')),
+      () =>
+        kind === 'list'
+          ? Promise.reject(new StorageError('unavailable', 'down'))
+          : Promise.resolve([summary(kind === 'same' ? savedId : crypto.randomUUID())]),
+      (id) => (savedId = id),
+    )
+    await save.settled()
+
+    expect(save.status).toBe('ready')
+    expect(save.current?.document.save.id).toBe(bundle.save.id)
+    expect(save.reloading).toBe(false)
+  })
+})
+
+describe('watch', () => {
+  function fakeWindow(visibilityState: DocumentVisibilityState) {
+    const doc = Object.assign(new EventTarget(), { visibilityState })
+    return Object.assign(new EventTarget(), { document: doc }) as unknown as Window
+  }
+
+  it('checks on focus and on visibility while visible, until cleaned up', async () => {
+    const { save } = await onScripted()
+    const check = vi.spyOn(save, 'checkCurrent').mockResolvedValue()
+    const win = fakeWindow('visible')
+
+    const stop = save.watch(win)
+    win.dispatchEvent(new Event('focus'))
+    win.document.dispatchEvent(new Event('visibilitychange'))
+    expect(check).toHaveBeenCalledTimes(2)
+
+    stop()
+    win.dispatchEvent(new Event('focus'))
+    win.document.dispatchEvent(new Event('visibilitychange'))
+    expect(check).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not check while hidden', async () => {
+    const { save } = await onScripted()
+    const check = vi.spyOn(save, 'checkCurrent').mockResolvedValue()
+    const win = fakeWindow('hidden')
+
+    save.watch(win)
+    win.document.dispatchEvent(new Event('visibilitychange'))
+
+    expect(check).not.toHaveBeenCalled()
+  })
+
+  it('watches the real window by default', async () => {
+    const { save } = await onScripted()
+    const check = vi.spyOn(save, 'checkCurrent').mockResolvedValue()
+
+    const stop = save.watch()
+    window.dispatchEvent(new Event('focus'))
+    stop()
+
+    expect(check).toHaveBeenCalledTimes(1)
+  })
+})

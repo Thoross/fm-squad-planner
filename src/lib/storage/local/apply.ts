@@ -9,7 +9,7 @@ import type {
 } from '@thoross/fm-squad-planner-shared'
 
 /** Where each entity's rows live in a `SaveBundle`. */
-const COLLECTION = {
+export const COLLECTION = {
   club: 'clubs',
   season: 'seasons',
   player: 'players',
@@ -125,11 +125,28 @@ export function applyBatchToBundle(
   return draft as unknown as SaveBundle
 }
 
+/**
+ * The save with one row deleted and the cascades the server's foreign keys
+ * would run, for the state layer's optimistic copy. Unlike a stored delete it
+ * stamps nothing: a nulled pointer's new version is the authority's to set,
+ * and the optimistic copy reloads to learn it.
+ */
+export function deleteFromBundle(
+  bundle: SaveBundle,
+  entity: Exclude<BatchEntity, 'save'>,
+  id: string,
+): SaveBundle {
+  const draft = structuredClone(bundle) as unknown as Draft
+  deleteRow(draft, entity, id, null)
+  return draft as unknown as SaveBundle
+}
+
+/** `now` is null for an optimistic delete, which leaves versions and stamps alone. */
 function deleteRow(
   draft: Draft,
   entity: Exclude<BatchEntity, 'save'>,
   id: string,
-  now: string,
+  now: string | null,
 ): void {
   const collection = COLLECTION[entity]
   if (!draft[collection].some((r) => r.id === id)) {
@@ -149,8 +166,10 @@ function deleteRow(
         continue
       }
       row[field] = null
-      row.version += 1
-      row.updated_at = now
+      if (now !== null) {
+        row.version += 1
+        row.updated_at = now
+      }
     }
   }
   for (const [childCollection, field] of children) {

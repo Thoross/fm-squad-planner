@@ -1,0 +1,65 @@
+import { page } from 'vitest/browser'
+import { createRawSnippet } from 'svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { goto } from '$app/navigation'
+import { activeSave } from '#lib/save/active-save.svelte.ts'
+import Layout from '../../../src/routes/(app)/+layout.svelte'
+import { newSave } from '../../lib/storage/testing/fixtures'
+
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('../testing/mock-active-save')).mockActiveSave(importOriginal),
+)
+vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/squad') } }))
+
+const children = createRawSnippet(() => ({ render: () => '<p>The screen</p>' }))
+
+afterEach(() => {
+  activeSave.status = 'booting'
+  activeSave.current = null
+  vi.mocked(goto).mockClear()
+})
+
+describe('the shell layout', () => {
+  it('waits while the save opens', async () => {
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Opening your save…')
+    expect(page.getByText('The screen').query()).toBeNull()
+  })
+
+  it('renders the screen under the header once ready', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('banner')).toBeVisible()
+    await expect.element(page.getByRole('main')).toHaveTextContent('The screen')
+    await expect
+      .element(page.getByRole('link', { name: 'Squad' }))
+      .toHaveAttribute('aria-current', 'page')
+  })
+
+  it('keeps the screen under the overlay when the save turns out outdated', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'outdated'
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('main')).toHaveTextContent('The screen')
+  })
+
+  it('waits under the overlay when the save was outdated at boot', async () => {
+    activeSave.status = 'outdated'
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Opening your save…')
+  })
+
+  it('sends a visitor with no save to setup', async () => {
+    render(Layout, { children, params: {}, data: {} })
+    activeSave.status = 'empty'
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/new', { replaceState: true }))
+  })
+})
