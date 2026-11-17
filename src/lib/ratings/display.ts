@@ -17,7 +17,13 @@ export function roundToHalf(value: number): number {
   return Math.floor(value * 2 + 0.5) / 2
 }
 
-const shownFigure = (stored: number) => String(displayedStars(stored))
+/**
+ * `3.5`: a star figure with no scale, as drawn. One end of a potential ability
+ * reads this way on its own slider.
+ */
+export function starFigure(stored: number): string {
+  return String(displayedStars(stored))
+}
 
 const SCALE_MARK: Record<CurrentAbilityScale, string> = { first_team: 'FT', youth: 'Y' }
 const SCALE_NAME: Record<CurrentAbilityScale, string> = {
@@ -27,26 +33,24 @@ const SCALE_NAME: Record<CurrentAbilityScale, string> = {
 
 /** `3.5 Y`, `4 FT`. The rating's accessible name, shown on hover and focus. */
 export function currentAbilityText(stars: number, scale: CurrentAbilityScale): string {
-  return `${shownFigure(stars)} ${SCALE_MARK[scale]}`
+  return `${starFigure(stars)} ${SCALE_MARK[scale]}`
 }
 
 /** `2–4.5`, or `3.5` when the potential ability is fixed. */
 export function potentialAbilityText(floor: number, ceiling: number): string {
-  return isFixed(floor, ceiling)
-    ? shownFigure(floor)
-    : `${shownFigure(floor)}–${shownFigure(ceiling)}`
+  return isFixed(floor, ceiling) ? starFigure(floor) : `${starFigure(floor)}–${starFigure(ceiling)}`
 }
 
 /** `Current ability 3.5 of 5 stars, youth scale`. */
 export function currentAbilityLabel(stars: number, scale: CurrentAbilityScale): string {
-  return `Current ability ${shownFigure(stars)} of 5 stars, ${SCALE_NAME[scale]}`
+  return `Current ability ${starFigure(stars)} of 5 stars, ${SCALE_NAME[scale]}`
 }
 
 /** `Potential 2 to 4.5 of 5 stars`, or `Potential 3 of 5 stars` when fixed. */
 export function potentialAbilityLabel(floor: number, ceiling: number): string {
   return isFixed(floor, ceiling)
-    ? `Potential ${shownFigure(floor)} of 5 stars`
-    : `Potential ${shownFigure(floor)} to ${shownFigure(ceiling)} of 5 stars`
+    ? `Potential ${starFigure(floor)} of 5 stars`
+    : `Potential ${starFigure(floor)} to ${starFigure(ceiling)} of 5 stars`
 }
 
 // Judged on the drawn values, so 0–0.5 reads as fixed, as it is drawn.

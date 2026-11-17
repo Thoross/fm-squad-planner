@@ -8,6 +8,7 @@ import {
   potentialAbilityHalves,
   ratingDisplay,
   roundToHalf,
+  starFigure,
 } from '#lib/ratings/display.ts'
 
 describe('the current ability text form', () => {
@@ -22,6 +23,13 @@ describe('the current ability text form', () => {
 
   it('writes a stored 0 as 0.5, the value FM draws', () => {
     expect(currentAbilityText(0, 'first_team')).toBe('0.5 FT')
+  })
+})
+
+describe('a star figure', () => {
+  it('writes the stars with no scale, as drawn', () => {
+    expect(starFigure(4.5)).toBe('4.5')
+    expect(starFigure(0)).toBe('0.5')
   })
 })
 

@@ -173,13 +173,22 @@ These change ADR 0006 §3 for every slider, in the create form as well as here:
 
 1. **No text beside the stars.** The slider's `aria-valuetext` still carries
    ticket 03's text form (`3.5 FT`, `2–4.5`). Text forms stay where text is the
-   medium: the diff, the comparison table and the summaries.
+   medium: the diff, the comparison table and the summaries. **Amended
+   2026-11-16 (client ticket 06):** each potential slider reads only its own
+   end, so *Potential floor* reads `2` and *Potential ceiling* reads `4.5`, while
+   both still draw the whole range. A screen-reader user hears what each key
+   changed, and the two sliders no longer sound alike.
 2. **The potential ceiling shows only when it differs from the floor.** A fixed
    potential is one slider labelled *Potential*, with **+ Add a ceiling**. That
    opens the ceiling half a star above the floor and focuses it. With a range,
    the sliders are *Potential floor* and *Potential ceiling*, and a **×** beside
    the ceiling makes the potential fixed again. ADR 0006's "the ceiling moves
-   with the floor" is unchanged.
+   with the floor" is unchanged. **Amended 2026-11-16 (client ticket 06):**
+   - The range stays open while focus is inside the field, and collapses to
+     *Potential* only once focus leaves with the ceiling level with the floor.
+     A slider in use is never swapped out from under the keyboard or pointer.
+   - **+ Add a ceiling** is hidden at a 5-star floor, since no ceiling can sit
+     above it. **×** there sends focus to the *Potential* slider instead.
 3. **Headroom and an empty star must be told apart.** The grey that fills
    potential headroom and the outline of an empty star must contrast in both
    themes. In the prototype's dark theme they were one colour, and a 3.5–4.5

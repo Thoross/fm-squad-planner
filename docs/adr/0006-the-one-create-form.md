@@ -81,15 +81,23 @@ rating's short text form.
 | Key | Effect |
 |---|---|
 | ← / ↓, → / ↑ | half a star down / up (from empty, → sets the minimum) |
-| PageDown / PageUp | a whole star |
+| PageDown / PageUp | a whole star (from empty, PageUp sets 1) |
 | Home / End | the minimum / 5 |
-| a digit `0`–`5` | that whole number |
+| a digit `0`–`5` | that whole number (`0` sets half a star) |
 | that digit, then `5` or `.` within 800 ms | adds the half (`3` `5` → 3.5) |
 | press and drag across the stars | the value follows the pointer, in half stars, until release |
 | a click on a half star | sets the value there |
 
 - `aria-valuetext` is ticket 03's text form (`3.5 FT`, `2–4.5`), and is
   `not set` when empty.
+- **Amended 2026-11-16 (client ticket 06):** the minimum is half a star, so
+  `0` and Home set 0.5 and a slider never stores 0. A stored 0 is already drawn
+  and read as half a star (story 32), so a step from 0.5 to 0 would change
+  nothing a reader sees; a stored 0 from elsewhere stays valid data. Empty sits
+  half a star below the minimum, which is why PageUp from empty sets 1 and
+  ← / PageDown from empty stay empty. **A set rating is not cleared from the
+  slider**: ← stops at the minimum, and no key empties it. Abandoning the draft
+  is the way back to an unset rating.
 - **The half-star keystroke is taught on focus.** A muted line under the
   focused slider reads `← → half a star · 3 then 5 = 3.5`. It is hidden
   otherwise and is `aria-hidden`, because the valuetext already carries the
