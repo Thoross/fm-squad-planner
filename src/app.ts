@@ -8,7 +8,9 @@ import { logger as defaultLogger, requestLogger, type Logger } from './logger/in
 import { createPager } from './logger/pager.js'
 import probe from './services/probe/index.js'
 import { bareNotFound } from './utils/notFound.js'
-import type { ApiEnv } from './http/env.js'
+import type { AuthedEnv } from './http/env.js'
+import { createVerifier } from './auth/verifier.js'
+import { createSaves } from './services/saves/index.js'
 
 // Builds the app without starting a listener. src/index.ts serves it, and tests
 // call app.request() on it directly.
@@ -22,13 +24,16 @@ export function createApp(
   db: Db,
   config: AppConfig,
   log: Logger = defaultLogger,
-  mountApiRoutes?: (api: Hono<ApiEnv>) => void,
+  mountApiRoutes?: (api: Hono<AuthedEnv>) => void,
   now: () => Date = () => new Date(),
 ): Hono {
   const app = new Hono()
 
   // Per-instance state: one pager and one quota reporter for the app's life.
   const reportNeonQuota = createNeonQuotaReporter(createPager(log, now), now)
+  // One token verifier, and so one JWKS cache, for the instance (ADR 0015 §3).
+  // Without auth config it is undefined and every bearer is refused.
+  const verifier = config.auth && createVerifier(config.auth, now)
 
   app.onError(errorHandler(log, reportNeonQuota))
   app.notFound((c) => bareNotFound(c, true))
@@ -45,7 +50,8 @@ export function createApp(
   app.route('/v1/wake', createWakeGroup(db, log, config, reportNeonQuota))
   app.route('/v1/identity-events', createIdentityEventsGroup(config))
 
-  const api = createApiGroup(config)
+  const api = createApiGroup(config, db, verifier)
+  api.route('/saves', createSaves(db))
   mountApiRoutes?.(api)
   app.route('/v1', api)
 

@@ -7,7 +7,7 @@ import type { Logger } from '../logger/index.js'
 // The client switches on `kind` and never on the message.
 export const errorEnvelope = (
   c: Context,
-  status: 426 | 500 | 503,
+  status: 401 | 426 | 500 | 503,
   kind: StorageErrorKind,
   message: string,
 ) => c.json({ error: { kind, message } }, status)

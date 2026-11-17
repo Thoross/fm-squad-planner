@@ -1,14 +1,20 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterAll, describe, it, expect, vi } from 'vitest'
 import type { Hono } from 'hono'
 import { createApp } from '@/app.ts'
 import { createLogger } from '@/logger/index.ts'
 import type { Db } from '@/db/client.ts'
 import { defaultConfig } from '../fixtures/defaultConfig.ts'
-import type { ApiEnv } from '@/http/env.ts'
+import type { AuthedEnv } from '@/http/env.ts'
+import { startTestIssuer, testConfig } from '../fixtures/testIssuer.ts'
 
 // The pipeline's observable behaviour, through app.request() only. Wake is the
-// real unauthenticated route; the API group gets a stub route that the test
-// mounts, since no real API route exists yet.
+// real unauthenticated route; the API group gets stub routes that the test
+// mounts behind its real stack. The bearer step passes on a token from a local
+// test issuer; specs/http/auth.test.ts covers that step itself.
+
+const issuer = await startTestIssuer()
+afterAll(() => issuer.close())
+const bearer = { Authorization: `Bearer ${await issuer.sign()}` }
 
 const CURRENT = 'current-origin-secret'
 const PREVIOUS = 'previous-origin-secret'
@@ -19,10 +25,12 @@ const config = {
   ...defaultConfig,
   originSecrets: { current: CURRENT, previous: PREVIOUS },
   allowedOrigins: [LISTED],
+  auth: testConfig(issuer),
 }
 
 const fakeDb = {
   withUser: vi.fn(),
+  resolveUser: async () => '00000000-0000-4000-8000-000000000001',
   withAnonymous: async (fn: (tx: { query: () => Promise<unknown> }) => Promise<unknown>) =>
     fn({ query: async () => ({ rows: [] }) }),
   close: vi.fn(),
@@ -32,7 +40,7 @@ const quiet = createLogger(() => {})
 
 // The stub API route. It echoes the client IP the origin check trusted, so a
 // test can see whether CF-Connecting-IP was accepted.
-const stubRoutes = (api: Hono<ApiEnv>) => {
+const stubRoutes = (api: Hono<AuthedEnv>) => {
   api.get('/stub', (c) => c.json({ ok: true, ip: c.get('clientIp') ?? null }))
   api.get('/boom', () => {
     throw new Error('secret internal detail')
@@ -56,7 +64,7 @@ describe('origin check', () => {
 
   it('answers a bare 404 to the API group with a wrong secret', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders('nope'), ...wire() },
+      headers: { ...originHeaders('nope'), ...bearer, ...wire() },
     })
     expect(res.status).toBe(404)
     expect(await res.text()).toBe('')
@@ -84,7 +92,7 @@ describe('origin check', () => {
 
   it('trusts CF-Connecting-IP once the check has passed', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders(), ...wire(), 'CF-Connecting-IP': '203.0.113.7' },
+      headers: { ...originHeaders(), ...bearer, ...wire(), 'CF-Connecting-IP': '203.0.113.7' },
     })
     expect(await res.json()).toMatchObject({ ip: '203.0.113.7' })
   })
@@ -163,25 +171,31 @@ describe('FMSP-Wire check', () => {
   })
 
   it('answers 426 outdated for a wire older than min_supported', async () => {
-    const res = await app().request('/v1/stub', { headers: { ...originHeaders(), ...wire(2) } })
+    const res = await app().request('/v1/stub', {
+      headers: { ...originHeaders(), ...bearer, ...wire(2) },
+    })
     expect(res.status).toBe(426)
     expect(await res.json()).toMatchObject({ error: { kind: 'outdated' } })
   })
 
   it('answers 426 outdated for a header that is not an integer', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders(), ...wire('three') },
+      headers: { ...originHeaders(), ...bearer, ...wire('three') },
     })
     expect(res.status).toBe(426)
   })
 
   it('lets through the current wire version', async () => {
-    const res = await app().request('/v1/stub', { headers: { ...originHeaders(), ...wire(3) } })
+    const res = await app().request('/v1/stub', {
+      headers: { ...originHeaders(), ...bearer, ...wire(3) },
+    })
     expect(res.status).toBe(200)
   })
 
   it('answers 503 unavailable for a wire newer than the API', async () => {
-    const res = await app().request('/v1/stub', { headers: { ...originHeaders(), ...wire(4) } })
+    const res = await app().request('/v1/stub', {
+      headers: { ...originHeaders(), ...bearer, ...wire(4) },
+    })
     expect(res.status).toBe(503)
     expect(await res.json()).toMatchObject({ error: { kind: 'unavailable' } })
   })
@@ -194,7 +208,9 @@ describe('FMSP-Wire check', () => {
 
 describe('error envelope and caching', () => {
   it('maps an unexpected error to a detail-free 500 envelope', async () => {
-    const res = await app().request('/v1/boom', { headers: { ...originHeaders(), ...wire() } })
+    const res = await app().request('/v1/boom', {
+      headers: { ...originHeaders(), ...bearer, ...wire() },
+    })
     expect(res.status).toBe(500)
     const body = await res.text()
     expect(JSON.parse(body)).toEqual({
@@ -208,9 +224,9 @@ describe('error envelope and caching', () => {
       await app().request('/healthz'),
       await app().request('/v1/wake'),
       await app().request('/v1/wake', { headers: originHeaders() }),
-      await app().request('/v1/stub', { headers: { ...originHeaders(), ...wire(2) } }),
-      await app().request('/v1/stub', { headers: { ...originHeaders(), ...wire() } }),
-      await app().request('/v1/boom', { headers: { ...originHeaders(), ...wire() } }),
+      await app().request('/v1/stub', { headers: { ...originHeaders(), ...bearer, ...wire(2) } }),
+      await app().request('/v1/stub', { headers: { ...originHeaders(), ...bearer, ...wire() } }),
+      await app().request('/v1/boom', { headers: { ...originHeaders(), ...bearer, ...wire() } }),
     ]
     for (const res of responses) {
       expect(res.headers.get('cache-control'), `${res.status}`).toBe('no-store')
@@ -249,7 +265,7 @@ describe('unconfigured pipeline fails closed', () => {
 
   it('answers every API call with a bare 404 when no origin secret is set', async () => {
     const res = await unconfigured.request('/v1/stub', {
-      headers: { ...originHeaders(), ...wire() },
+      headers: { ...originHeaders(), ...bearer, ...wire() },
     })
     expect(res.status).toBe(404)
     expect(await res.text()).toBe('')

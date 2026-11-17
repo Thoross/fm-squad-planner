@@ -1,15 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import type { Hono } from 'hono'
 import { createApp } from '@/app.ts'
 import type { Db } from '@/db/client.ts'
-import type { ApiEnv } from '@/http/env.ts'
-import { defaultConfig as config } from '../fixtures/defaultConfig.ts'
+import type { AuthedEnv } from '@/http/env.ts'
+import { defaultConfig } from '../fixtures/defaultConfig.ts'
+import { startTestIssuer, testConfig } from '../fixtures/testIssuer.ts'
 import { computeQuotaError, transferQuotaError, unnamedQuotaError } from '../fixtures/neonQuota.ts'
 import { captureLog } from '../fixtures/captureLog.ts'
 import { movableClock } from '../fixtures/clock.ts'
 
 // ADR 0025 §4 through the whole app: a suspended Neon refuses every connection,
 // and the API answers the ordinary unavailable state.
+
+// The bearer step resolves the user first, so a suspended Neon is met there,
+// before the route's own query. Tokens come from a local test issuer and never
+// expire, since the tests move the app's clock.
+const issuer = await startTestIssuer()
+afterAll(() => issuer.close())
+const config = { ...defaultConfig, auth: testConfig(issuer) }
+const token = await issuer.sign({ exp: Math.floor(Date.parse('2100-01-01') / 1000) })
 
 // A Db whose every connection fails the way a suspended Neon refuses one.
 const suspendedDb = (error: () => Error = computeQuotaError): Db => ({
@@ -19,15 +28,22 @@ const suspendedDb = (error: () => Error = computeQuotaError): Db => ({
   withAnonymous: async () => {
     throw error()
   },
+  resolveUser: async () => {
+    throw error()
+  },
   close: async () => {},
 })
 
-// A stub API route that touches the database, as every real one will.
-const stubRoutes = (db: Db) => (api: Hono<ApiEnv>) => {
+// A stub API route that touches the database, as every real one does.
+const stubRoutes = (db: Db) => (api: Hono<AuthedEnv>) => {
   api.get('/stub', async (c) => c.json(await db.withAnonymous(async () => ({ ok: true }))))
 }
 
-const api = { 'X-Origin-Auth': 'current-origin-secret', 'FMSP-Wire': '3' }
+const api = {
+  'X-Origin-Auth': 'current-origin-secret',
+  'FMSP-Wire': '3',
+  Authorization: `Bearer ${token}`,
+}
 
 function setup(error?: () => Error) {
   const time = movableClock('2026-11-15T12:00:00Z')

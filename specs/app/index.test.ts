@@ -5,7 +5,12 @@ import type { Db } from '@/db/client.ts'
 import { defaultConfig as config } from '../fixtures/defaultConfig.ts'
 
 // The app needs a database handle for /v1/wake. These tests never query it.
-const db = { withUser: vi.fn(), withAnonymous: vi.fn(), close: vi.fn() } as unknown as Db
+const db = {
+  withUser: vi.fn(),
+  withAnonymous: vi.fn(),
+  resolveUser: vi.fn(),
+  close: vi.fn(),
+} as unknown as Db
 
 const { createDb } = vi.hoisted(() => ({ createDb: vi.fn() }))
 vi.mock('@/db/client.ts', () => ({ createDb }))

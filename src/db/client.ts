@@ -25,6 +25,10 @@ export interface Db {
   // matches nothing. Used for the startup check and the wake query, which read
   // no user data.
   withAnonymous<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
+  // A verified token's subject to its users.id, creating the mirror row on first
+  // sight (ADR 0014). Null for a subject in the deletion outbox. Runs in its own
+  // short transaction, before the request's withUser (ADR 0016 §4).
+  resolveUser(subject: string): Promise<string | null>
   close(): Promise<void>
 }
 
@@ -68,6 +72,12 @@ export const createDb = (connectionString: string): Db => {
       return run(userId, fn)
     },
     withAnonymous: (fn) => run(undefined, fn),
+    resolveUser: async (subject) => {
+      const { rows } = await run(undefined, (tx) =>
+        tx.query<{ id: string | null }>('select resolve_user($1) as id', [subject]),
+      )
+      return rows[0]!.id
+    },
     close: () => pool.end(),
   }
 }

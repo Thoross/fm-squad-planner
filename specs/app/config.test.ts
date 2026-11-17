@@ -1,14 +1,28 @@
 import { describe, it, expect } from 'vitest'
 import { missingAppConfig, readAppConfig } from '@/http/config.ts'
 
-const base = { ORIGIN_SECRET: 'current', ALLOWED_ORIGINS: 'https://example.test' }
+const auth = {
+  AUTH_ISSUER: 'https://auth.example.test',
+  AUTH_AUDIENCE: 'https://api.example.test',
+  AUTH_JWKS_URL: 'https://auth.example.test/.well-known/jwks',
+}
+const base = { ORIGIN_SECRET: 'current', ALLOWED_ORIGINS: 'https://example.test', ...auth }
 
 describe('readAppConfig', () => {
-  it('reads the current secret and the allowed origins', () => {
+  it('reads the current secret, the allowed origins and the auth values', () => {
     expect(readAppConfig(base)).toEqual({
       originSecrets: { current: 'current', previous: undefined },
       allowedOrigins: ['https://example.test'],
+      auth: {
+        issuer: 'https://auth.example.test',
+        audience: 'https://api.example.test',
+        jwksUrl: 'https://auth.example.test/.well-known/jwks',
+      },
     })
+  })
+
+  it.each(Object.keys(auth))('leaves auth unset when %s is missing', (name) => {
+    expect(readAppConfig({ ...base, [name]: '' }).auth).toBeUndefined()
   })
 
   it('reads the previous secret for a rotation', () => {
@@ -28,22 +42,28 @@ describe('readAppConfig', () => {
     expect(readAppConfig({})).toEqual({
       originSecrets: { current: undefined, previous: undefined },
       allowedOrigins: [],
+      auth: undefined,
     })
   })
 })
 
 describe('missingAppConfig', () => {
-  it('names nothing when both values are set', () => {
+  it('names nothing when every value is set', () => {
     expect(missingAppConfig(base)).toEqual([])
   })
 
   it('names the origin secret when it is absent', () => {
-    expect(missingAppConfig({ ALLOWED_ORIGINS: 'https://example.test' })).toEqual(['ORIGIN_SECRET'])
+    expect(missingAppConfig({ ...base, ORIGIN_SECRET: undefined })).toEqual(['ORIGIN_SECRET'])
   })
 
   it('names the allowlist when it is blank', () => {
-    expect(missingAppConfig({ ORIGIN_SECRET: 'x', ALLOWED_ORIGINS: ' , ' })).toEqual([
-      'ALLOWED_ORIGINS',
+    expect(missingAppConfig({ ...base, ALLOWED_ORIGINS: ' , ' })).toEqual(['ALLOWED_ORIGINS'])
+  })
+
+  it('names each auth value that is absent', () => {
+    expect(missingAppConfig({ ...base, AUTH_ISSUER: '', AUTH_JWKS_URL: undefined })).toEqual([
+      'AUTH_ISSUER',
+      'AUTH_JWKS_URL',
     ])
   })
 })

@@ -3,8 +3,11 @@
 // so the app takes it as an argument and tests can supply their own.
 //
 // A missing value does not stop the boot. It fails closed at request time: with
-// no origin secret every API call gets a bare 404, and with no allowed origins
-// no browser gets CORS headers. src/index.ts logs what is missing.
+// no origin secret every API call gets a bare 404, with no allowed origins no
+// browser gets CORS headers, and with any auth value missing every bearer gets
+// 401. src/index.ts logs what is missing.
+
+import type { AuthConfig } from '../auth/verifier.js'
 
 export type OriginSecrets = {
   // The secret Cloudflare's Worker sends in X-Origin-Auth (ADR 0013). Unset
@@ -19,6 +22,18 @@ export type AppConfig = {
   // Exact origins that may call the API from a browser (ADR 0015 §5). Empty
   // means no origin gets CORS headers.
   readonly allowedOrigins: readonly string[]
+  // The one issuer, audience and JWKS this environment's tokens are checked
+  // against (ADR 0015 §3). A test or the client's conformance CI points these
+  // at a local issuer. Undefined unless all three are set.
+  readonly auth?: AuthConfig
+}
+
+const AUTH_VARIABLES = ['AUTH_ISSUER', 'AUTH_AUDIENCE', 'AUTH_JWKS_URL'] as const
+
+const readAuth = (env: NodeJS.ProcessEnv): AuthConfig | undefined => {
+  const { AUTH_ISSUER: issuer, AUTH_AUDIENCE: audience, AUTH_JWKS_URL: jwksUrl } = env
+  if (!issuer || !audience || !jwksUrl) return undefined
+  return { issuer, audience, jwksUrl }
 }
 
 const readAllowedOrigins = (env: NodeJS.ProcessEnv): string[] =>
@@ -35,6 +50,7 @@ export function readAppConfig(env: NodeJS.ProcessEnv): AppConfig {
       previous: env.ORIGIN_SECRET_PREVIOUS || undefined,
     },
     allowedOrigins: readAllowedOrigins(env),
+    auth: readAuth(env),
   }
 }
 
@@ -43,5 +59,6 @@ export function missingAppConfig(env: NodeJS.ProcessEnv): string[] {
   const missing: string[] = []
   if (!env.ORIGIN_SECRET) missing.push('ORIGIN_SECRET')
   if (readAllowedOrigins(env).length === 0) missing.push('ALLOWED_ORIGINS')
+  for (const name of AUTH_VARIABLES) if (!env[name]) missing.push(name)
   return missing
 }

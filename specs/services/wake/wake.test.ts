@@ -13,6 +13,9 @@ const fakeDb = (behaviour: 'ok' | 'fail'): Db => ({
     if (behaviour === 'fail') throw new Error('connection refused')
     return fn({ query: async () => ({ rows: [{ '?column?': 1 }] }) as never })
   },
+  resolveUser: async () => {
+    throw new Error('not used')
+  },
   close: async () => {},
 })
 

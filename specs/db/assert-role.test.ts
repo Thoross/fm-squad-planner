@@ -66,6 +66,9 @@ const dbReturning = (rows: unknown[]): Db => ({
     throw new Error('not used')
   },
   withAnonymous: async (fn) => fn({ query: async () => ({ rows }) as never }),
+  resolveUser: async () => {
+    throw new Error('not used')
+  },
   close: async () => {},
 })
 
