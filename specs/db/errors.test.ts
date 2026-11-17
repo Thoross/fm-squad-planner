@@ -1,6 +1,6 @@
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isForeignKeyViolation } from '@/db/errors.ts'
+import { isForeignKeyViolation, isPrimaryKeyViolation } from '@/db/errors.ts'
 import { failure } from '../fixtures/failure.ts'
 
 describe('isForeignKeyViolation', () => {
@@ -17,6 +17,28 @@ describe('isForeignKeyViolation', () => {
     expect(isForeignKeyViolation(new Error('no code'))).toBe(false)
     expect(isForeignKeyViolation({ code: '23503' })).toBe(false)
     expect(isForeignKeyViolation(undefined)).toBe(false)
+  })
+})
+
+describe('isPrimaryKeyViolation', () => {
+  const unique = (constraint: unknown) =>
+    Object.assign(new Error('dup'), { code: '23505', constraint })
+
+  it('is true for a unique_violation (23505) on a primary key', () => {
+    expect(isPrimaryKeyViolation(unique('players_pkey'))).toBe(true)
+  })
+
+  it('is false for another unique constraint, another SQLSTATE, or a non-error', () => {
+    expect(isPrimaryKeyViolation(unique('formation_positions_formation_id_slot_code_key'))).toBe(
+      false,
+    )
+    expect(isPrimaryKeyViolation(unique(undefined))).toBe(false)
+    expect(
+      isPrimaryKeyViolation(
+        Object.assign(new Error('fk'), { code: '23503', constraint: 'x_pkey' }),
+      ),
+    ).toBe(false)
+    expect(isPrimaryKeyViolation({ code: '23505', constraint: 'x_pkey' })).toBe(false)
   })
 })
 
@@ -49,6 +71,12 @@ describe.skipIf(!url)('isForeignKeyViolation against Postgres', () => {
     const error = await queryFailure('insert into fk_child_noaction values (99)')
     expect(error).toMatchObject({ code: '23503' })
     expect(isForeignKeyViolation(error)).toBe(true)
+  })
+
+  it('classifies a primary-key collision by its constraint name', async () => {
+    const error = await queryFailure('insert into fk_parent values (1)')
+    expect(error).toMatchObject({ code: '23505', constraint: 'fk_parent_pkey' })
+    expect(isPrimaryKeyViolation(error)).toBe(true)
   })
 
   it('classifies a RESTRICT delete, raised as 23001', async () => {

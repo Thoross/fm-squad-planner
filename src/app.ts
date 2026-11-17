@@ -11,6 +11,7 @@ import { bareNotFound } from './utils/notFound.js'
 import type { AuthedEnv } from './http/env.js'
 import { createVerifier } from './auth/verifier.js'
 import { createSaves } from './services/saves/index.js'
+import { createActiveSave } from './services/active-save/index.js'
 
 // Builds the app without starting a listener. src/index.ts serves it, and tests
 // call app.request() on it directly.
@@ -52,6 +53,7 @@ export function createApp(
 
   const api = createApiGroup(config, db, verifier)
   api.route('/saves', createSaves(db))
+  api.route('/active-save', createActiveSave(db))
   mountApiRoutes?.(api)
   app.route('/v1', api)
 

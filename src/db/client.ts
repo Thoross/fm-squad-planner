@@ -6,8 +6,7 @@
 // only per-user state is transaction-local: set_config(..., true) below.
 
 import pg from 'pg'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { isUuid } from '../utils/uuid.js'
 
 // The only object a query runs through. It exposes query and nothing else, so
 // no caller can reach the underlying client or take a second connection.
@@ -68,7 +67,7 @@ export const createDb = (connectionString: string): Db => {
 
   return {
     withUser: async (userId, fn) => {
-      if (!UUID.test(userId)) throw new TypeError('withUser needs a UUID user id')
+      if (!isUuid(userId)) throw new TypeError('withUser needs a UUID user id')
       return run(userId, fn)
     },
     withAnonymous: (fn) => run(undefined, fn),

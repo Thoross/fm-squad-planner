@@ -280,3 +280,9 @@ In order, each step answering before the next runs:
   §7's path gains per-account count limits after the session and before the
   body limit, and byte budgets for `applied_batches` and full-save reads inside
   the transaction.
+- **ADR 0032 (malformed requests, and validation after the claim)**: §2's table
+  gains `malformed` → `422`, error envelope, for a body that is not a JSON
+  object or has no usable `batch_id` or `save_id`. §7's step 5 keeps only that
+  shape check. Groups A and B move into step 7, after the claim and before the
+  writes, so a reused key is always `key_reused` and a landed request always
+  replays its stored response.
