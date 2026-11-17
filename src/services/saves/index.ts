@@ -1,10 +1,12 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
 import { errorEnvelope, malformed, saveNotFound } from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
 import { isUuid } from '../../utils/uuid.js'
+import { applyBatch } from './batch.js'
+import type { WriteOutcome } from './outcome.js'
 import { createSave } from './create.js'
 import { loadDocument } from './document.js'
 import { readRevision } from './revision.js'
@@ -21,6 +23,31 @@ const isCurrent = (header: string | undefined, revision: number): boolean =>
     const value = tag.trim()
     return value === '*' || value.replace(/^W\//, '') === `"${revision}"`
   })
+
+// A write's body, read only as far as its batch key: an object with a UUID
+// batch_id (ADR 0032 §1). Everything else is judged inside the transaction.
+const keyedBody = async (
+  c: Context<AuthedEnv>,
+): Promise<{ batchId: string; body: Record<string, unknown> } | Response> => {
+  const body = await jsonBody(c)
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return malformed(c, 'expected a JSON object')
+  }
+  const { batch_id: batchId } = body as Record<string, unknown>
+  if (!isUuid(batchId)) return malformed(c, 'batch_id must be a UUID')
+  return { batchId, body: body as Record<string, unknown> }
+}
+
+const respond = (c: Context<AuthedEnv>, outcome: WriteOutcome): Response => {
+  switch (outcome.kind) {
+    case 'key_reused':
+      return errorEnvelope(c, 422, 'key_reused', 'batch_id was used for a different request')
+    case 'not_found':
+      return saveNotFound(c)
+    case 'result':
+      return c.json(outcome.result, outcome.status)
+  }
+}
 
 export const createSaves = (db: Db) => {
   const saves = new Hono<AuthedEnv>()
@@ -42,18 +69,19 @@ export const createSaves = (db: Db) => {
   // createSave: {batch_id, document} → BatchResult. Only the envelope is read
   // here; the document is hashed and validated inside the transaction.
   saves.post('/', async (c) => {
-    const body = await jsonBody(c)
-    if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-      return malformed(c, 'expected a JSON object')
-    }
-    const { batch_id: batchId, document } = body as Record<string, unknown>
-    if (!isUuid(batchId)) return malformed(c, 'batch_id must be a UUID')
+    const keyed = await keyedBody(c)
+    if (keyed instanceof Response) return keyed
+    return respond(c, await createSave(db, c.get('userId'), keyed.batchId, keyed.body['document']))
+  })
 
-    const outcome = await createSave(db, c.get('userId'), batchId, document)
-    if (outcome.kind === 'key_reused') {
-      return errorEnvelope(c, 422, 'key_reused', 'batch_id was used for a different request')
-    }
-    return c.json(outcome.result, outcome.status)
+  // applyBatch: Batch → BatchResult. A save id that is not a UUID is a save
+  // the caller does not hold.
+  saves.post('/:id/batches', async (c) => {
+    const saveId = c.req.param('id')
+    if (!isUuid(saveId)) return saveNotFound(c)
+    const keyed = await keyedBody(c)
+    if (keyed instanceof Response) return keyed
+    return respond(c, await applyBatch(db, c.get('userId'), saveId, keyed.batchId, keyed.body))
   })
 
   // loadSave and isCurrent. Hono answers HEAD from the GET route; the method
@@ -68,7 +96,7 @@ export const createSaves = (db: Db) => {
     const read = await db.withUser(c.get('userId'), async (tx) => {
       // A GET shares the revision row, so the document matches the ETag it is
       // sent with.
-      const revision = await readRevision(tx, saveId, { share: !head })
+      const revision = await readRevision(tx, saveId, head ? undefined : 'share')
       if (revision === undefined) return undefined
       const clientIsCurrent = isCurrent(ifNoneMatch, revision)
       if (head || clientIsCurrent) return { revision, clientIsCurrent, document: undefined }

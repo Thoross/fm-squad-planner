@@ -1,6 +1,6 @@
 // A save document's mapping onto the tables: which table holds each
-// collection, in what order a whole document is inserted, and how it is read
-// back as one LoadedSave.
+// collection, in what order a whole document or a batch is written, and how it
+// is read back as one LoadedSave.
 //
 // The shared package's entities carry no user_id, and the squad tables hold a
 // club_id the entity does not (ADR 0002 pins every row to its club). Both are
@@ -9,6 +9,8 @@
 import {
   ENTITY_SCHEMAS,
   loadedSaveSchema,
+  type Batch,
+  type BatchWrite,
   type BatchEntity,
   type EntityName,
   type LoadedSave,
@@ -44,7 +46,9 @@ interface TableSpec {
   rowsIn: (doc: SaveBundle) => Row[]
   // The row as inserted: the user, and the club where the entity lacks it.
   stamp: (row: Row, userId: string, clubs: ClubLookup) => Row
-  columns: string
+  columns: string[]
+  // The rows of save $1, as a WHERE clause over the table as t.
+  whereInSave: string
   // What the insert returns: id and version, or nothing for player_positions,
   // which has neither (it is set membership).
   returning: string
@@ -66,9 +70,10 @@ const saveTable = (): TableSpec => ({
   key: 'save',
   rowsIn: (doc) => [doc.save as Row],
   stamp: (row, userId) => ({ ...row, user_id: userId }),
-  columns: [...clientFields('save'), 'user_id'].join(', '),
+  columns: [...clientFields('save'), 'user_id'],
   returning: 'returning id, version',
   versioned: true,
+  whereInSave: 't.id = $1',
   load: '(select to_jsonb(t) from saves t where t.id = $1)',
 })
 
@@ -104,7 +109,8 @@ const collectionTable = ({
   stamp: clubOf
     ? (row, userId, clubs) => ({ ...row, user_id: userId, club_id: clubOf(row, clubs) })
     : (row, userId) => ({ ...row, user_id: userId }),
-  columns: [...clientFields(entity), 'user_id', ...(clubOf ? ['club_id'] : [])].join(', '),
+  columns: [...clientFields(entity), 'user_id', ...(clubOf ? ['club_id'] : [])],
+  whereInSave: where,
   returning: unversioned ? '' : 'returning id, version',
   versioned: !unversioned,
   load: `coalesce((select jsonb_agg(to_jsonb(t) order by ${orderBy})
@@ -178,6 +184,31 @@ const clubLookup = (doc: SaveBundle): ClubLookup => {
   }
 }
 
+// Inserts rows into one table for the user and returns each versioned row's
+// version as the database set it.
+const insertRows = async (
+  tx: Tx,
+  spec: TableSpec,
+  rows: readonly Row[],
+  userId: string,
+  clubs: ClubLookup,
+): Promise<WrittenVersion[]> => {
+  if (rows.length === 0) return []
+  const columns = spec.columns.join(', ')
+  const payload = rows.map((row) => spec.stamp(row, userId, clubs))
+  const { rows: written } = await tx.query<{ id: string; version: string }>(
+    `insert into ${spec.table} (${columns})
+     select ${columns} from jsonb_populate_recordset(null::${spec.table}, $1::jsonb)
+     ${spec.returning}`,
+    [JSON.stringify(payload)],
+  )
+  return written.map(({ id, version }) => ({
+    entity: spec.entity as BatchEntity,
+    id,
+    version: Number(version),
+  }))
+}
+
 // Inserts a whole, validated document for the user, parent-first, and returns
 // each versioned row's version as the database set it. The caller has deferred
 // the pointer constraints, so the save and its clubs land with their pointers
@@ -190,29 +221,93 @@ export const insertDocument = async (
   const clubs = clubLookup(doc)
   const versions: WrittenVersion[] = []
   for (const spec of TABLES) {
-    const rows = spec.rowsIn(doc)
-    if (rows.length === 0) continue
-    const payload = rows.map((row) => spec.stamp(row, userId, clubs))
-    const { rows: written } = await tx.query<{ id: string; version: string }>(
-      `insert into ${spec.table} (${spec.columns})
-       select ${spec.columns} from jsonb_populate_recordset(null::${spec.table}, $1::jsonb)
-       ${spec.returning}`,
-      [JSON.stringify(payload)],
-    )
-    for (const { id, version } of written) {
-      versions.push({ entity: spec.entity as BatchEntity, id, version: Number(version) })
-    }
+    versions.push(...(await insertRows(tx, spec, spec.rowsIn(doc), userId, clubs)))
   }
   return versions
 }
 
-// The caller's own rows among the document's ids, each tagged stale with its
-// current row: a create that meets an existing row (ADR 0006's table). Row-
-// level security hides every other user's rows, so those are not found here.
-export const ownExistingRows = async (tx: Tx, doc: SaveBundle): Promise<StaleRow[]> => {
+const TABLE_OF = new Map(TABLES.map((spec) => [spec.entity, spec]))
+const PLAYER_POSITIONS = TABLE_OF.get('player_position')!
+
+// Writes a checked, validated batch to save $saveId. `after` is the save as the
+// batch leaves it, which already passed Group B; it gives each written row its
+// club. The caller has deferred every deferrable constraint (migrations 0006
+// and 0007), so the order inside one table cannot trip a unique.
+//
+// Creates and updates go parent-first, then a written player's position set is
+// replaced wholesale, then deletes go child-first. A delete is scoped to the
+// save, so a row of another save is never touched; the version check has
+// already confirmed every update's row is in it.
+export const writeBatch = async (
+  tx: Tx,
+  userId: string,
+  saveId: string,
+  batch: Batch,
+  after: SaveBundle,
+): Promise<void> => {
+  const clubs = clubLookup(after)
+  const writesOf = <O extends BatchWrite['op']>(op: O, entity: EntityName) =>
+    batch.writes.filter(
+      (w): w is Extract<BatchWrite, { op: O }> => w.op === op && w.entity === entity,
+    )
+  const rowsOf = (spec: TableSpec, op: 'create' | 'update'): Row[] =>
+    writesOf(op, spec.entity).map((w) => w.row as Row)
+
+  for (const spec of TABLES) {
+    await insertRows(tx, spec, rowsOf(spec, 'create'), userId, clubs)
+    const updates = rowsOf(spec, 'update')
+    if (updates.length === 0) continue
+    const columns = spec.columns.join(', ')
+    await tx.query(
+      `update ${spec.table} t set (${columns}) = (${spec.columns.map((c) => `r.${c}`).join(', ')})
+         from jsonb_populate_recordset(null::${spec.table}, $1::jsonb) r
+        where t.id = r.id`,
+      [JSON.stringify(updates.map((row) => spec.stamp(row, userId, clubs)))],
+    )
+  }
+
+  const positioned = [...writesOf('create', 'player'), ...writesOf('update', 'player')].flatMap(
+    (w) => (w.positions === undefined ? [] : [{ id: w.row.id, positions: w.positions }]),
+  )
+  if (positioned.length > 0) {
+    await tx.query('delete from player_positions where player_id = any($1::uuid[])', [
+      positioned.map((p) => p.id),
+    ])
+    const rows = positioned.flatMap((p) =>
+      p.positions.map((slot_code) => ({ player_id: p.id, slot_code })),
+    )
+    await insertRows(tx, PLAYER_POSITIONS, rows, userId, clubs)
+  }
+
+  for (const spec of [...TABLES].reverse()) {
+    const ids = writesOf('delete', spec.entity).map((w) => w.id)
+    if (ids.length === 0) continue
+    await tx.query(
+      `delete from ${spec.table} t where t.id = any($2::uuid[]) and ${spec.whereInSave}`,
+      [saveId, ids],
+    )
+  }
+}
+
+export interface RowRef {
+  entity: BatchEntity
+  id: string
+}
+
+// The rows a create names: every versioned row of a document.
+export const documentRefs = (doc: SaveBundle): RowRef[] =>
+  VERSIONED.flatMap((spec) =>
+    spec.rowsIn(doc).map((row) => ({ entity: spec.entity, id: asId(row.id) })),
+  )
+
+// The caller's own rows among `refs`, each tagged stale with its current row:
+// a create that meets an existing row (ADR 0006's table), in any of the
+// caller's saves. Row-level security hides every other user's rows, so those
+// are not found here.
+export const ownRowsAmong = async (tx: Tx, refs: readonly RowRef[]): Promise<StaleRow[]> => {
   const stale: StaleRow[] = []
   for (const spec of VERSIONED) {
-    const ids = spec.rowsIn(doc).map((row) => asId(row.id))
+    const ids = refs.filter((ref) => ref.entity === spec.entity).map((ref) => ref.id)
     if (ids.length === 0) continue
     const { rows } = await tx.query<{ id: string; row: unknown }>(
       `select t.id, to_jsonb(t) as row from ${spec.table} t where t.id = any($1::uuid[]) order by t.id`,

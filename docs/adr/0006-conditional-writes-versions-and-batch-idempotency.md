@@ -223,3 +223,10 @@ row would go stale after each of its own writes.
   tables remain without either column.
 - **ADR 0001.** `save_revisions` is added as a one-to-one child of `saves`,
   following the composite `(id, user_id)` FK pattern.
+
+## Amended by
+
+- **ADR 0033 (applyBatch judges the end state before any SQL)**: foreign-key
+  violations are no longer mapped to `gone`. A create under a parent deleted
+  elsewhere fails Group B as `missing_parent`, `422`, as the local store answers
+  it. A create on the caller's own row in another save is `stale`.

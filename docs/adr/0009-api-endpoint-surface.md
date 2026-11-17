@@ -286,3 +286,7 @@ In order, each step answering before the next runs:
   shape check. Groups A and B move into step 7, after the claim and before the
   writes, so a reused key is always `key_reused` and a landed request always
   replays its stored response.
+- **ADR 0033 (applyBatch judges the end state before any SQL)**: §7's step 6
+  ownership check moves inside the transaction, after the claim, so a reused
+  key on a missing save is `key_reused`. Group B runs on the end state computed
+  in memory, before the writes, as the local store runs it.
