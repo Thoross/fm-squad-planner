@@ -66,4 +66,10 @@ describe('the shell header', () => {
     await page.getByRole('button', { name: 'Retry' }).click()
     expect(retry).toHaveBeenCalled()
   })
+
+  it('offers the theme switch', async () => {
+    render(AppHeader, { save: loaded(), pathname: '/' })
+
+    await expect.element(page.getByRole('group', { name: 'Theme' })).toBeVisible()
+  })
 })

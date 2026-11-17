@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-svelte'
 import { goto } from '$app/navigation'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Page from '../../../src/routes/new/+page.svelte'
+import { newSave } from '../../lib/storage/testing/fixtures'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../testing/mock-active-save')).mockActiveSave(importOriginal),
@@ -13,9 +14,11 @@ vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 
 const field = (name: string) => page.getByLabelText(name, { exact: true })
+const game = (label: string) => page.getByRole('radio', { name: label, exact: true })
 
 afterEach(() => {
   activeSave.status = 'booting'
+  activeSave.current = null
   vi.restoreAllMocks()
   vi.mocked(goto).mockClear()
 })
@@ -33,33 +36,36 @@ describe('the setup form', () => {
       .element(page.getByRole('heading', { level: 1 }))
       .toHaveTextContent('Set up your save')
     await expect.element(page.getByRole('radio', { name: 'Single club' })).toBeChecked()
-    await expect.element(field('Game')).toHaveValue('FM26')
+    await expect.element(game('FM26')).toBeChecked()
     await expect.element(field('Season')).toHaveValue('2025/26')
     await expect.element(field('Starts')).toHaveValue('2025-07-01')
     await expect.element(field('Ends')).toHaveValue('2026-06-30')
     await expect.element(field('Took charge')).toHaveValue('2025-07-01')
   })
 
-  it('switches between the save types', async () => {
+  it('switches between the save types, and offers each game', async () => {
     render(Page)
 
     await page.getByRole('radio', { name: 'Journeyman' }).click()
     await page.getByRole('radio', { name: 'Single club' }).click()
 
     await expect.element(page.getByRole('radio', { name: 'Single club' })).toBeChecked()
-    const game = field('Game').element() as HTMLSelectElement
-    expect([...game.options].map((option) => option.label)).toEqual(['FM26', 'FM27'])
+    const games = page.getByRole('group', { name: 'Game' }).getByRole('radio')
+    expect(games.elements().map((radio) => (radio as HTMLInputElement).value)).toEqual([
+      'FM26',
+      'FM27',
+    ])
   })
 
   it('moves the season and the tenure with the game until they are edited', async () => {
     render(Page)
 
-    await field('Game').selectOptions('FM27')
+    await game('FM27').click()
     await expect.element(field('Season')).toHaveValue('2026/27')
     await expect.element(field('Took charge')).toHaveValue('2026-07-01')
 
     await field('Season').fill('26-27')
-    await field('Game').selectOptions('FM26')
+    await game('FM26').click()
     await expect.element(field('Season')).toHaveValue('26-27')
     await expect.element(field('Starts')).toHaveValue('2026-07-01')
   })
@@ -68,7 +74,7 @@ describe('the setup form', () => {
     render(Page)
 
     await field('Ends').fill('2026-05-31')
-    await field('Game').selectOptions('FM27')
+    await game('FM27').click()
 
     await expect.element(field('Ends')).toHaveValue('2026-05-31')
   })
@@ -81,7 +87,7 @@ describe('the setup form', () => {
 
     await field('Took charge').fill('2025-09-15')
     await field('Starts').fill('2025-07-15')
-    await field('Game').selectOptions('FM27')
+    await game('FM27').click()
     await expect.element(field('Took charge')).toHaveValue('2025-09-15')
   })
 
@@ -137,6 +143,16 @@ describe('the setup form', () => {
     expect(goto).not.toHaveBeenCalled()
   })
 
+  it('says it is creating the save while the store works', async () => {
+    vi.spyOn(activeSave, 'createSave').mockReturnValue(new Promise(() => {}))
+    render(Page)
+    await fillRequired()
+
+    await page.getByRole('button', { name: 'Start planning' }).click()
+
+    await expect.element(page.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+  })
+
   it('says when the save could not be created', async () => {
     vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: false, reason: 'unavailable' })
     render(Page)
@@ -148,10 +164,12 @@ describe('the setup form', () => {
   })
 
   it('points at the save this browser already holds instead of making another', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     render(Page)
 
     await expect.element(page.getByText('This browser already holds a save.')).toBeVisible()
+    await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/')
     expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()
   })

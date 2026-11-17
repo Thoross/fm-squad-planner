@@ -15,6 +15,9 @@
   --surface: #f2f2d3;
   --surface-2: #e4e5c8;
   --border: #bfc2ab;
+  /* The palette's lavender, for the edges of controls and raised cards. Plain
+     dividers stay `--border`. */
+  --border-strong: #a7a5c6;
   --text: #1b264f;
   --text-muted: #8c1c13;
   /* The accent is maroon in light and lavender in dark. It must never read as
@@ -24,6 +27,12 @@
   --chrome-bg: #1b264f;
   --chrome-text: #fdfcdc;
   --selected: #edddc0;
+  /* A card raised off the page: `--raised` on `--canvas`, lifted by
+     `--shadow-raised`. Light raises the cream; dark raises the lighter navy,
+     so the card always reads as nearer than the page behind it. */
+  --canvas: #f2f2d3;
+  --raised: #fdfcdc;
+  --shadow-raised: 0 8px 24px rgb(27 38 79 / 0.12);
 
   /* Star gold and grey are FM's, not palette colours. The hollow outline must
      contrast with headroom grey (ADR 0016 §7.3), so it is a pale lavender
@@ -39,13 +48,17 @@
     --surface: #242f55;
     --surface-2: #2f395c;
     --border: #3b4557;
+    --border-strong: #a7a5c6;
     --text: #fdfcdc;
-    --text-muted: #b0b49f;
+    --text-muted: #cdd0bc;
     --accent: #a7a5c6;
-    --error: #f0625f;
+    --error: #f47774;
     --chrome-bg: #121933;
     --chrome-text: #fdfcdc;
-    --selected: #3e466d;
+    --selected: #141c3d;
+    --canvas: #1b264f;
+    --raised: #242f55;
+    --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
     --star-gold: #e3b341;
     --star-grey: #9aa2ac;
     --star-hollow: #55608a;
@@ -57,13 +70,17 @@
   --surface: #242f55;
   --surface-2: #2f395c;
   --border: #3b4557;
+  --border-strong: #a7a5c6;
   --text: #fdfcdc;
-  --text-muted: #b0b49f;
+  --text-muted: #cdd0bc;
   --accent: #a7a5c6;
-  --error: #f0625f;
+  --error: #f47774;
   --chrome-bg: #121933;
   --chrome-text: #fdfcdc;
-  --selected: #3e466d;
+  --selected: #141c3d;
+  --canvas: #1b264f;
+  --raised: #242f55;
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
   --star-gold: #e3b341;
   --star-grey: #9aa2ac;
   --star-hollow: #55608a;

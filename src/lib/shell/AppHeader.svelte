@@ -1,9 +1,10 @@
 <!-- The shell header (ADR 0009 §12): a context line that always names the club
-     and the active season, screen navigation, and the save/account menu. The
-     club switcher, season actions and account button come with their tickets
-     (21, 20 and 30). -->
+     and the active season, screen navigation, the theme switch (spec story
+     172), and the save/account menu. The club switcher, season actions and
+     account button come with their tickets (21, 20 and 30). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
+  import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 
   let { save, pathname }: { save: ActiveSave; pathname: string } = $props()
@@ -44,6 +45,7 @@
       <button type="button" onclick={() => save.retry()}>Retry</button>
     </p>
   {/if}
+  <div class="theme-switch"><ThemeSwitch /></div>
   <button type="button" class="menu-button" popovertarget="save-menu">Save menu</button>
   <div id="save-menu" popover class="menu">
     <ul>
@@ -80,7 +82,7 @@
     border: 1px solid currentColor;
     border-radius: var(--radius-sm);
   }
-  .menu-button {
+  .theme-switch {
     margin-left: auto;
   }
   /* Under the menu button, at the header's right edge. */

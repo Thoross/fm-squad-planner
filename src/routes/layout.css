@@ -2,14 +2,18 @@
 @import '../lib/design-system/tokens.css';
 
 /* Type and radii are theme values, so `text-sm` and `--text-sm` are one thing.
-   A system sans stack, 14px body for the dense squad view, and the scale
+   Domine for headings, National Park for body text and Nova Mono for
+   monospace, served from the Fontsource packages that +layout.svelte imports,
+   with system fallbacks. 14px body for the dense squad view, and the scale
    10/12/13/14/16/20/24/32. Tailwind's own sizes and radii are reset, so the
    scale is closed. `static` emits every value, used or not. */
 @theme static {
   --text-*: initial;
   --radius-*: initial;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-heading: 'Domine Variable', Georgia, serif;
+  --font-sans:
+    'National Park Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Nova Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --text-2xs: 10px;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -28,6 +32,14 @@
     color: var(--text);
     font-family: var(--font-sans);
     font-size: var(--text-base);
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
   }
   /* Body links are always underlined, in both themes. In light the muted text
      is the accent's maroon, so the underline, not the colour, marks a link. */

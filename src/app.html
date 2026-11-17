@@ -4,6 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="text-scale" content="scale" />
+    <!-- The kept theme override (lib/design-system/theme.ts), applied before
+         the first paint so a reload never flashes the OS theme. -->
+    <script>
+      try {
+        var kept = localStorage.getItem('theme')
+        if (kept === 'light' || kept === 'dark') document.documentElement.dataset.theme = kept
+      } catch (e) {}
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">

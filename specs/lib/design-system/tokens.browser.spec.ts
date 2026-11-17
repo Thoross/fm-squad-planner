@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import '#lib/design-system/tokens.css'
-import { contrast, tokenIn } from './testing/colour.ts'
+import { contrast, luminance, tokenIn } from './testing/colour.ts'
 
 type Theme = 'light' | 'dark'
 const THEMES: Theme[] = ['light', 'dark']
@@ -22,7 +22,7 @@ const EXPECTED: Record<Theme, Record<string, string>> = {
   dark: {
     '--bg': '#1b264f',
     '--text': '#fdfcdc',
-    '--text-muted': '#b0b49f',
+    '--text-muted': '#cdd0bc',
     '--accent': '#a7a5c6',
     '--star-gold': '#e3b341',
     '--star-grey': '#9aa2ac',
@@ -54,6 +54,30 @@ describe('the colour tokens', () => {
     expect(
       contrast(tokenIn(theme, '--star-grey'), tokenIn(theme, '--star-hollow')),
     ).toBeGreaterThanOrEqual(1.75)
+  })
+
+  // A raised card reads as nearer than the page only if it is the lighter of
+  // the two, in both themes.
+  it.each(THEMES)('raise a card lighter than the canvas in %s', (theme) => {
+    expect(luminance(tokenIn(theme, '--raised'))).toBeGreaterThan(
+      luminance(tokenIn(theme, '--canvas')),
+    )
+    for (const token of ['--text', '--text-muted', '--accent', '--error']) {
+      expect(
+        contrast(tokenIn(theme, token), tokenIn(theme, '--raised')),
+        token,
+      ).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  // A selected card sinks: darker than the raised card it sits among, with
+  // its text still readable.
+  it.each(THEMES)('sink a selected card below the raised one in %s', (theme) => {
+    const selected = tokenIn(theme, '--selected')
+    expect(luminance(selected)).toBeLessThan(luminance(tokenIn(theme, '--raised')))
+    for (const token of ['--text', '--text-muted']) {
+      expect(contrast(tokenIn(theme, token), selected), token).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('lets a region force a theme inside the other one', () => {

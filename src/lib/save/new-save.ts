@@ -28,6 +28,12 @@ export const SAVE_TYPE_LABELS: Record<SaveType, string> = {
   journeyman: 'Journeyman',
 }
 
+/** What each save type means, shown under its label in setup. */
+export const SAVE_TYPE_HINTS: Record<SaveType, string> = {
+  single_club: 'One club for the whole save. Club switching stays hidden.',
+  journeyman: 'You will move between clubs. Each keeps its own squad and transfer plans.',
+}
+
 /**
  * An English-style season for the game's first year: FM26 opens in 2025/26,
  * running 1 July to 30 June.
