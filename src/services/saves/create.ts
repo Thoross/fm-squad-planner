@@ -15,6 +15,7 @@ import type { Db, Tx } from '../../db/client.js'
 import { isPrimaryKeyViolation } from '../../db/errors.js'
 import { canonicalJson } from '../../utils/canonicalJson.js'
 import { insertDocument, ownExistingRows } from './document.js'
+import { readRevision } from './revision.js'
 
 export type CreateOutcome =
   { kind: 'result'; status: 201 | 409 | 422; result: BatchResult } | { kind: 'key_reused' }
@@ -76,19 +77,9 @@ const claimKey = async (
     : { kind: 'key_reused' }
 }
 
-// The save's revision. A conflict on child rows of a save that does not exist
-// yet reports 0, the revision every save starts at (ADR 0006).
-const currentRevision = async (tx: Tx, saveId: string): Promise<number> => {
-  const { rows } = await tx.query<{ revision: string }>(
-    'select revision from save_revisions where save_id = $1',
-    [saveId],
-  )
-  return rows.length === 0 ? 0 : Number(rows[0]!.revision)
-}
-
-// An id held by another user. The answer says nothing about that row, not even
-// which id it was (ADR 0006, Consequences).
-const foreignIds = (batchId: string): CreateOutcome => ({
+// The refusal when an id is held by another user. It says nothing about that
+// row, not even which id it was (ADR 0006, Consequences).
+const heldByAnotherUser = (batchId: string): CreateOutcome => ({
   kind: 'result',
   status: 422,
   result: {
@@ -111,32 +102,34 @@ export const createSave = async (
       const replay = await claimKey(tx, userId, batchId, hash)
       if (replay) return replay
 
-      const checked = validateSave(body)
-      if (!checked.ok) {
+      const validated = validateSave(body)
+      if (!validated.ok) {
         throw new Refused({
           kind: 'result',
           status: 422,
-          result: { outcome: 'invalid', batch_id: batchId, rejections: checked.rejections },
+          result: { outcome: 'invalid', batch_id: batchId, rejections: validated.rejections },
         })
       }
-      const document = checked.value
+      const document = validated.value
 
       // The caller's own rows. When the save root is among them, an earlier
       // attempt of this upload landed and its key has gone, and the save row
       // alone answers (ADR 0010 §3), as the local store answers. Otherwise each
       // own row met is reported, which only a buggy client can cause.
-      const met = await ownExistingRows(tx, document)
-      const root = met.filter((row) => row.entity === 'save')
-      const stale = root.length > 0 ? root : met
-      if (stale.length > 0) {
+      const ownRows = await ownExistingRows(tx, document)
+      const saveRow = ownRows.filter((row) => row.entity === 'save')
+      const conflicting = saveRow.length > 0 ? saveRow : ownRows
+      if (conflicting.length > 0) {
         throw new Refused({
           kind: 'result',
           status: 409,
           result: {
             outcome: 'conflict',
             batch_id: batchId,
-            revision: await currentRevision(tx, document.save.id),
-            rows: stale,
+            // Child rows of a save that does not exist yet report 0, the
+            // revision every save starts at (ADR 0006).
+            revision: (await readRevision(tx, document.save.id, { share: false })) ?? 0,
+            rows: conflicting,
           },
         })
       }
@@ -146,7 +139,7 @@ export const createSave = async (
       try {
         versions = await insertDocument(tx, userId, document)
       } catch (error) {
-        if (isPrimaryKeyViolation(error)) throw new Refused(foreignIds(batchId))
+        if (isPrimaryKeyViolation(error)) throw new Refused(heldByAnotherUser(batchId))
         throw error
       }
       await tx.query('insert into save_revisions (save_id, user_id, revision) values ($1, $2, 0)', [

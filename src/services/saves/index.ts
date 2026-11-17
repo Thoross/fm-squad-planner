@@ -7,6 +7,7 @@ import { jsonBody } from '../../http/jsonBody.js'
 import { isUuid } from '../../utils/uuid.js'
 import { createSave } from './create.js'
 import { loadDocument } from './document.js'
+import { readRevision } from './revision.js'
 
 // The save routes (ADR 0009 §1). They are mounted in the API group, so the
 // bearer step has run and c.get('userId') is the caller. Every query runs in
@@ -64,26 +65,22 @@ export const createSaves = (db: Db) => {
     const head = c.req.method === 'HEAD'
     const ifNoneMatch = c.req.header('If-None-Match')
 
-    const found = await db.withUser(c.get('userId'), async (tx) => {
-      // FOR SHARE holds off a concurrent batch's revision bump until the load
-      // is read, so the document matches the ETag it is sent with.
-      const { rows } = await tx.query<{ revision: string }>(
-        `select revision from save_revisions where save_id = $1${head ? '' : ' for share'}`,
-        [saveId],
-      )
-      if (rows.length === 0) return undefined
-      const revision = Number(rows[0]!.revision)
-      const current = isCurrent(ifNoneMatch, revision)
-      if (head || current) return { revision, current, loaded: undefined }
-      return { revision, current, loaded: await loadDocument(tx, saveId, revision) }
+    const read = await db.withUser(c.get('userId'), async (tx) => {
+      // A GET shares the revision row, so the document matches the ETag it is
+      // sent with.
+      const revision = await readRevision(tx, saveId, { share: !head })
+      if (revision === undefined) return undefined
+      const clientIsCurrent = isCurrent(ifNoneMatch, revision)
+      if (head || clientIsCurrent) return { revision, clientIsCurrent, document: undefined }
+      return { revision, clientIsCurrent, document: await loadDocument(tx, saveId, revision) }
     })
 
-    if (found === undefined) return saveNotFound(c)
-    c.header('ETag', `"${found.revision}"`)
-    if (found.loaded === undefined) {
-      return c.body(null, found.current ? 304 : 200)
+    if (read === undefined) return saveNotFound(c)
+    c.header('ETag', `"${read.revision}"`)
+    if (read.document === undefined) {
+      return c.body(null, read.clientIsCurrent ? 304 : 200)
     }
-    return c.json(found.loaded)
+    return c.json(read.document)
   })
 
   return saves
