@@ -11,6 +11,8 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore')
 
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
+  // The shadcn-svelte agent skill, vendored as installed (skills-lock.json).
+  { ignores: ['.claude/skills/'] },
   js.configs.recommended,
   ts.configs.recommended,
   svelte.configs.recommended,
@@ -56,5 +58,11 @@ export default defineConfig(
       // eslint-config-prettier turns this off, but 'all' never conflicts with Prettier.
       curly: ['error', 'all'],
     },
+  },
+  {
+    // The shadcn-svelte primitives (ADR 0027). Button renders `<a {href}>` for
+    // whatever href its caller passes, and callers resolve their own.
+    files: ['src/lib/components/ui/**'],
+    rules: { 'svelte/no-navigation-without-resolve': 'off' },
   },
 )

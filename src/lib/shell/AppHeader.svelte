@@ -5,6 +5,8 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
+  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 
   let { save, pathname }: { save: ActiveSave; pathname: string } = $props()
@@ -42,15 +44,28 @@
   {:else if save.saving === 'held'}
     <p class="saving" role="status">
       Not saved yet.
-      <button type="button" onclick={() => save.retry()}>Retry</button>
+      <Button variant="outline" size="sm" onclick={() => save.retry()}>Retry</Button>
     </p>
   {/if}
-  <div class="theme-switch"><ThemeSwitch /></div>
-  <button type="button" class="menu-button" popovertarget="save-menu">Save menu</button>
-  <div id="save-menu" popover class="menu">
-    <ul>
-      <li><a href={resolve('/(app)/settings')}>Save settings</a></li>
-    </ul>
+  <!-- The chrome is navy in both themes, so its controls draw as dark. -->
+  <div class="controls" data-theme="dark">
+    <ThemeSwitch />
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger>
+        {#snippet child({ props })}
+          <Button variant="outline" size="sm" {...props}>Save menu</Button>
+        {/snippet}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end">
+        <DropdownMenu.Group>
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a href={resolve('/(app)/settings')} {...props}>Save settings</a>
+            {/snippet}
+          </DropdownMenu.Item>
+        </DropdownMenu.Group>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   </div>
 </header>
 
@@ -77,28 +92,10 @@
   [aria-current='page'] {
     font-weight: 600;
   }
-  .header button {
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid currentColor;
-    border-radius: var(--radius-sm);
-  }
-  .theme-switch {
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     margin-left: auto;
-  }
-  /* Under the menu button, at the header's right edge. */
-  .menu {
-    position: fixed;
-    inset: auto;
-    top: var(--space-7);
-    right: var(--space-4);
-    margin: 0;
-    padding: var(--space-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface);
-    color: var(--text);
-  }
-  .menu a {
-    color: var(--accent);
   }
 </style>

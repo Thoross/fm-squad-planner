@@ -1,6 +1,8 @@
 <!-- After a conflict, a refusal or a full store, the change is gone and the
      save has been reloaded (ADR 0002 §4). Says so until dismissed. -->
 <script lang="ts">
+  import * as Alert from '#lib/components/ui/alert/index.ts'
+  import { Button } from '#lib/components/ui/button/index.ts'
   import type { ActiveSave, NotSaved } from '#lib/save/active-save.svelte.ts'
 
   let { save }: { save: ActiveSave } = $props()
@@ -14,19 +16,10 @@
 
 {#if save.notSaved !== null}
   {@const message = `Your last change wasn't saved: ${why[save.notSaved]}. The save has been reloaded.`}
-  <div class="notice" role="alert">
-    <p>{message}</p>
-    <button type="button" onclick={() => save.dismissNotSaved()}>Dismiss</button>
-  </div>
+  <Alert.Root variant="destructive" class="rounded-none border-x-0 border-t-0">
+    <Alert.Description>{message}</Alert.Description>
+    <Alert.Action>
+      <Button variant="outline" size="sm" onclick={() => save.dismissNotSaved()}>Dismiss</Button>
+    </Alert.Action>
+  </Alert.Root>
 {/if}
-
-<style>
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--error);
-    color: var(--error);
-  }
-</style>

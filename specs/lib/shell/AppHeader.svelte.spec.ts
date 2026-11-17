@@ -47,7 +47,7 @@ describe('the shell header', () => {
     await page.getByRole('button', { name: 'Save menu' }).click()
 
     await expect
-      .element(page.getByRole('link', { name: 'Save settings' }))
+      .element(page.getByRole('menuitem', { name: 'Save settings' }))
       .toHaveAttribute('href', '/settings')
   })
 

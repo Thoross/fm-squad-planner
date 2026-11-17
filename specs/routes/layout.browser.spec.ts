@@ -28,12 +28,13 @@ describe('the type and radius scales', () => {
     expect(root().getPropertyValue('--text-3xl')).toBe('')
   })
 
-  it('has the radii 3 and 6 and nothing else', () => {
-    expect([
-      root().getPropertyValue('--radius-sm'),
-      root().getPropertyValue('--radius-md'),
-    ]).toEqual(['3px', '6px'])
-    expect(root().getPropertyValue('--radius-lg')).toBe('')
+  // lg and xl are the shadcn-svelte primitives' control and card radii
+  // (ADR 0027).
+  it('has the radii 3, 6, 6 and 8 and nothing else', () => {
+    expect(
+      ['sm', 'md', 'lg', 'xl'].map((size) => root().getPropertyValue(`--radius-${size}`)),
+    ).toEqual(['3px', '6px', '6px', '8px'])
+    expect(root().getPropertyValue('--radius-2xl')).toBe('')
   })
 })
 

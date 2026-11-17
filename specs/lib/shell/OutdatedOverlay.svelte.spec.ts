@@ -7,9 +7,9 @@ describe('the outdated overlay', () => {
   it('blocks the page until a full reload', async () => {
     render(OutdatedOverlay)
 
-    const dialog = page.getByRole('dialog', { name: 'A newer version is open' })
+    const dialog = page.getByRole('alertdialog', { name: 'A newer version is open' })
     await expect.element(dialog).toBeVisible()
-    expect(document.querySelector('dialog')?.matches(':modal')).toBe(true)
+    await expect.element(dialog).toHaveAttribute('aria-modal', 'true')
 
     const reload = page.getByRole('link', { name: 'Reload' })
     await expect.element(reload).toHaveAttribute('href', location.href)
@@ -21,6 +21,6 @@ describe('the outdated overlay', () => {
 
     await userEvent.keyboard('{Escape}')
 
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
   })
 })

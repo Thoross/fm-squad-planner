@@ -33,6 +33,16 @@ describe('the theme switch', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('dark')
   })
 
+  it('keeps the theme when the picked one is pressed again', async () => {
+    render(ThemeSwitch)
+
+    await option('Dark').click()
+    await option('Dark').click()
+
+    await expect.element(option('Dark')).toBeChecked()
+    expect(applied()).toBe('dark')
+  })
+
   it('goes back to the system, forgetting the override', async () => {
     localStorage.setItem(THEME_KEY, 'light')
     document.documentElement.dataset.theme = 'light'

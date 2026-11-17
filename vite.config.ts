@@ -11,6 +11,10 @@ export default defineConfig({
     // unconditionally: it costs nothing when the package is installed
     // normally, and `mise run link` would not work without it.
     exclude: ['@thoross/fm-squad-planner-shared'],
+    // The shadcn-svelte primitives' dependencies (ADR 0027), pre-bundled up
+    // front: found mid-run, Vite reloads the browser-mode test page and a spec
+    // file times out.
+    include: ['bits-ui', 'tailwind-variants', 'cn'],
   },
   plugins: [
     tailwindcss(),
@@ -32,7 +36,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],
-      exclude: ['src/**/*.d.ts'],
+      // The shadcn-svelte primitives are vendored and tested upstream (ADR 0027).
+      exclude: ['src/**/*.d.ts', 'src/lib/components/ui/**'],
       thresholds: { 100: true },
     },
     projects: [

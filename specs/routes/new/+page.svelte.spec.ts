@@ -14,6 +14,13 @@ vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 
 const field = (name: string) => page.getByLabelText(name, { exact: true })
+// The date fields are pickers (ADR 0027): open one, then press a day in the
+// month it opens on. A day's name is its full date, as in "Tuesday 1 July 2025".
+async function pickDate(name: string, date: string) {
+  await field(name).click()
+  await page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) }).click()
+}
+
 const game = (label: string) => page.getByRole('radio', { name: label, exact: true })
 
 afterEach(() => {
@@ -38,9 +45,9 @@ describe('the setup form', () => {
     await expect.element(page.getByRole('radio', { name: 'Single club' })).toBeChecked()
     await expect.element(game('FM26')).toBeChecked()
     await expect.element(field('Season')).toHaveValue('2025/26')
-    await expect.element(field('Starts')).toHaveValue('2025-07-01')
-    await expect.element(field('Ends')).toHaveValue('2026-06-30')
-    await expect.element(field('Took charge')).toHaveValue('2025-07-01')
+    await expect.element(field('Starts')).toHaveTextContent('1 Jul 2025')
+    await expect.element(field('Ends')).toHaveTextContent('30 Jun 2026')
+    await expect.element(field('Took charge')).toHaveTextContent('1 Jul 2025')
   })
 
   it('switches between the save types, and offers each game', async () => {
@@ -51,10 +58,7 @@ describe('the setup form', () => {
 
     await expect.element(page.getByRole('radio', { name: 'Single club' })).toBeChecked()
     const games = page.getByRole('group', { name: 'Game' }).getByRole('radio')
-    expect(games.elements().map((radio) => (radio as HTMLInputElement).value)).toEqual([
-      'FM26',
-      'FM27',
-    ])
+    expect(games.elements().map((radio) => radio.textContent.trim())).toEqual(['FM26', 'FM27'])
   })
 
   it('moves the season and the tenure with the game until they are edited', async () => {
@@ -62,33 +66,42 @@ describe('the setup form', () => {
 
     await game('FM27').click()
     await expect.element(field('Season')).toHaveValue('2026/27')
-    await expect.element(field('Took charge')).toHaveValue('2026-07-01')
+    await expect.element(field('Took charge')).toHaveTextContent('1 Jul 2026')
 
     await field('Season').fill('26-27')
     await game('FM26').click()
     await expect.element(field('Season')).toHaveValue('26-27')
-    await expect.element(field('Starts')).toHaveValue('2026-07-01')
+    await expect.element(field('Starts')).toHaveTextContent('1 Jul 2026')
+  })
+
+  it('keeps the game when the picked one is pressed again', async () => {
+    render(Page)
+
+    await game('FM26').click()
+
+    await expect.element(game('FM26')).toBeChecked()
+    await expect.element(field('Season')).toHaveValue('2025/26')
   })
 
   it('keeps an edited season end when the game changes', async () => {
     render(Page)
 
-    await field('Ends').fill('2026-05-31')
+    await pickDate('Ends', '15 June 2026')
     await game('FM27').click()
 
-    await expect.element(field('Ends')).toHaveValue('2026-05-31')
+    await expect.element(field('Ends')).toHaveTextContent('15 Jun 2026')
   })
 
   it('moves the tenure with the season start until the tenure is edited', async () => {
     render(Page)
 
-    await field('Starts').fill('2025-08-01')
-    await expect.element(field('Took charge')).toHaveValue('2025-08-01')
+    await pickDate('Starts', '15 July 2025')
+    await expect.element(field('Took charge')).toHaveTextContent('15 Jul 2025')
 
-    await field('Took charge').fill('2025-09-15')
-    await field('Starts').fill('2025-07-15')
+    await pickDate('Took charge', '20 July 2025')
+    await pickDate('Starts', '10 July 2025')
     await game('FM27').click()
-    await expect.element(field('Took charge')).toHaveValue('2025-09-15')
+    await expect.element(field('Took charge')).toHaveTextContent('20 Jul 2025')
   })
 
   it("lists what the save's checks refuse, and creates nothing", async () => {
@@ -168,7 +181,7 @@ describe('the setup form', () => {
     activeSave.status = 'ready'
     render(Page)
 
-    await expect.element(page.getByText('This browser already holds a save.')).toBeVisible()
+    await expect.element(page.getByText('Load an existing save')).toBeVisible()
     await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/')
     expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()

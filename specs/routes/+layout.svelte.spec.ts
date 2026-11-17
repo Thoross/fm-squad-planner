@@ -58,7 +58,7 @@ describe('the root layout', () => {
     activeSave.status = 'outdated'
 
     await expect
-      .element(page.getByRole('dialog', { name: 'A newer version is open' }))
+      .element(page.getByRole('alertdialog', { name: 'A newer version is open' }))
       .toBeVisible()
   })
 })

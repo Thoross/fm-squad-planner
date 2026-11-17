@@ -7,6 +7,7 @@
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import AppHeader from '#lib/shell/AppHeader.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
+  import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
@@ -27,13 +28,22 @@
     {@render children()}
   </main>
 {:else}
-  <p class="loading" role="status">Opening your save…</p>
+  <p class="loading" role="status">
+    <Spinner aria-hidden="true" />
+    Opening your save…
+  </p>
 {/if}
 
 <style>
   .screen,
   .loading {
     padding: var(--space-4);
+  }
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
   }
   .screen {
     display: grid;

@@ -1,0 +1,50 @@
+// The date picker: a labelled button over an ISO date that opens a calendar.
+import { page, userEvent } from 'vitest/browser'
+import { describe, expect, it } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import Harness from './testing/DatePickerHarness.svelte'
+
+const trigger = () => page.getByLabelText('When', { exact: true })
+const bound = () => page.getByRole('status')
+const calendar = () => page.getByRole('grid')
+// A day button's name is its full date, as in "Tuesday 1 July 2025".
+const day = (date: string) => page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) })
+
+describe('the date picker', () => {
+  it('shows the date, labelled and described', async () => {
+    render(Harness)
+
+    await expect.element(trigger()).toHaveTextContent('1 Jul 2025')
+    await expect.element(trigger()).toHaveAccessibleName('When')
+    await expect.element(trigger()).toHaveAccessibleDescription('1 Jul 2025 A hint')
+  })
+
+  it('picks a day from the calendar and closes', async () => {
+    render(Harness)
+
+    await trigger().click()
+    await day('15 July 2025').click()
+
+    await expect.element(bound()).toHaveTextContent('2025-07-15')
+    await expect.element(trigger()).toHaveTextContent('15 Jul 2025')
+    await expect.element(calendar()).not.toBeInTheDocument()
+  })
+
+  it('keeps the date when the picked day is pressed again', async () => {
+    render(Harness)
+
+    await trigger().click()
+    await day('1 July 2025').click()
+
+    await expect.element(bound()).toHaveTextContent('2025-07-01')
+  })
+
+  it('opens by keyboard', async () => {
+    render(Harness)
+
+    ;(trigger().element() as HTMLElement).focus()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(calendar()).toBeVisible()
+  })
+})

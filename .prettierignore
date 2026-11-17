@@ -12,3 +12,6 @@ bun.lockb
 # reflows prose, which churns docs owned by other efforts and by the wayfinder
 # maps. Formatting is not this repo's business here.
 /docs/
+
+# The shadcn-svelte agent skill, vendored as installed (skills-lock.json).
+.claude/skills/
