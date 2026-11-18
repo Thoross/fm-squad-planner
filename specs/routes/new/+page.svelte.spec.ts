@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { goto } from '$app/navigation'
+import { takeGridOnArrival } from '#lib/shell/arrival.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Page from '../../../src/routes/new/+page.svelte'
 import { newSave } from '../../lib/storage/testing/fixtures'
@@ -115,7 +116,7 @@ describe('the setup form', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('creates the save in one go and lands on the squad', async () => {
+  it('creates the save in one go and goes to import by default', async () => {
     const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
     render(Page)
     await fillRequired()
@@ -123,11 +124,55 @@ describe('the setup form', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/squad'))
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/import'))
     const [bundle] = create.mock.calls[0]
     expect(bundle.save).toMatchObject({ manager_name: 'Pep Ferguson', save_type: 'journeyman' })
     expect(bundle.clubs[0]).toMatchObject({ name: 'Leyton Orient', tenure_start: '2025-07-01' })
     expect(bundle.seasons[0]).toMatchObject({ label: '2025/26' })
+    expect(bundle.formations).toEqual([])
+  })
+
+  it('asks how the squad will start, importing from FM unless told otherwise', async () => {
+    render(Page)
+
+    await expect
+      .element(page.getByRole('group', { name: 'How will you start the squad?' }))
+      .toBeVisible()
+    await expect.element(page.getByRole('radio', { name: 'Import from FM' })).toBeChecked()
+    expect(page.getByRole('combobox', { name: 'Formation' }).query()).toBeNull()
+  })
+
+  it('writes the picked preset with the save when built by hand, and lands on the depth chart', async () => {
+    const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
+    render(Page)
+    await fillRequired()
+    await page.getByRole('radio', { name: 'Build it by hand' }).click()
+    await expect.element(page.getByRole('combobox', { name: 'Formation' })).toHaveValue('4-4-2')
+    await page.getByRole('combobox', { name: 'Formation' }).click()
+    await userEvent.keyboard('{Control>}a{/Control}4-2-3-1{Enter}')
+
+    await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'))
+    const [bundle] = create.mock.calls[0]
+    expect(bundle.formations).toMatchObject([{ name: '4-2-3-1' }])
+    expect(bundle.clubs[0].active_formation_id).toBe(bundle.formations[0].id)
+    expect(takeGridOnArrival()).toBe(false)
+  })
+
+  it('opens the grid dialog on the depth chart for a custom shape', async () => {
+    const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
+    render(Page)
+    await fillRequired()
+    await page.getByRole('radio', { name: 'Build it by hand' }).click()
+    await page.getByRole('combobox', { name: 'Formation' }).click()
+    await userEvent.keyboard('{Control>}a{/Control}Custom{Enter}')
+
+    await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'))
+    expect(create.mock.calls[0][0].formations).toEqual([])
+    expect(takeGridOnArrival()).toBe(true)
   })
 
   it('lists what the store refuses', async () => {

@@ -1,5 +1,8 @@
-<!-- First-run setup (ADR 0009 §7): one form, one `createSave`, then the empty
-     squad. Public: it renders whatever the shell's state. The season follows
+<!-- First-run setup (ADR 0009 §7, amended by ADR 0019 §6): one form, one
+     `createSave`. It asks how the squad will start: *Import from FM* creates no
+     formation and goes to `/import`; *Build it by hand* writes the picked
+     preset with the save and lands on the depth chart, where *Custom…* opens
+     the grid dialog. Public: it renders whatever the shell's state. The season follows
      the game label, and the tenure the season start, until edited. The look is
      the sectioned card picked from the prototype/save-setup branch, built from
      the shadcn-svelte primitives (ADR 0027): one card under a navy masthead,
@@ -16,11 +19,16 @@
   import * as Field from '#lib/components/ui/field/index.ts'
   import { Input } from '#lib/components/ui/input/index.ts'
   import DatePicker from '#lib/design-system/DatePicker.svelte'
+  import Select from '#lib/design-system/Select.svelte'
+  import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
   import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts'
   import {
+    CUSTOM_FORMATION,
+    FORMATION_OPTIONS,
     SAVE_TYPE_CHOICES,
+    SQUAD_START_CHOICES,
     buildNewSave,
     defaultFields,
     defaultSeason,
@@ -88,7 +96,14 @@
     const created = await activeSave.createSave(built.value)
     saving = false
     if (created.ok) {
-      await goto(resolve('/(app)/squad'))
+      if (fields.squad_start === 'import') {
+        await goto(resolve('/(app)/import'))
+        return
+      }
+      if (fields.formation === CUSTOM_FORMATION) {
+        openGridOnArrival()
+      }
+      await goto(resolve('/(app)'))
       return
     }
     problems =
@@ -260,6 +275,54 @@
                     Defaults to the season start. Change it if you joined mid-season.
                   </Field.Description>
                 </Field.Field>
+              </Field.Group>
+            </Field.Set>
+
+            <Field.Set>
+              <Field.Legend class="section"><span class="num">4</span> Squad</Field.Legend>
+              <Field.Group>
+                <Field.Set>
+                  <Field.Legend variant="label">How will you start the squad?</Field.Legend>
+                  <RadioGroup.Root
+                    name="squad_start"
+                    bind:value={fields.squad_start}
+                    class="grid gap-2 sm:grid-cols-2"
+                  >
+                    {#each SQUAD_START_CHOICES as choice (choice.key)}
+                      <Field.Label {...{ for: `squad-start-${choice.key}` }}>
+                        <Field.Field orientation="horizontal">
+                          <Field.Content>
+                            <Field.Title {...{ id: `squad-start-${choice.key}-label` }}>
+                              {choice.label}
+                            </Field.Title>
+                            <Field.Description {...{ id: `squad-start-${choice.key}-hint` }}>
+                              {choice.hint}
+                            </Field.Description>
+                          </Field.Content>
+                          <RadioGroup.Item
+                            {...{
+                              value: choice.key,
+                              id: `squad-start-${choice.key}`,
+                              'aria-labelledby': `squad-start-${choice.key}-label`,
+                              'aria-describedby': `squad-start-${choice.key}-hint`,
+                            }}
+                          />
+                        </Field.Field>
+                      </Field.Label>
+                    {/each}
+                  </RadioGroup.Root>
+                </Field.Set>
+                {#if fields.squad_start === 'by_hand'}
+                  <Field.Field class="sm:max-w-64">
+                    <Select
+                      id="formation"
+                      label="Formation"
+                      options={FORMATION_OPTIONS}
+                      required
+                      bind:value={() => fields.formation, (key) => (fields.formation = key!)}
+                    />
+                  </Field.Field>
+                {/if}
               </Field.Group>
             </Field.Set>
           </Field.Group>

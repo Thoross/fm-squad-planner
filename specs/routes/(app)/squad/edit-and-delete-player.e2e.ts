@@ -7,6 +7,8 @@ async function withAPlayer(page: Page, name: string) {
   await page.getByLabel('Journeyman').check()
   await page.getByLabel('Club name').fill('Leyton Orient')
   await page.getByRole('button', { name: 'Start planning' }).click()
+  await expect(page).toHaveURL(/\/import$/)
+  await page.getByRole('link', { name: 'Squad' }).click()
   await expect(page).toHaveURL(/\/squad$/)
 
   await page.getByRole('button', { name: 'Add player' }).click()

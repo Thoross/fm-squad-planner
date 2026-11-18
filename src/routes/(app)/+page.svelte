@@ -1,2 +1,249 @@
-<!-- The depth chart. Formations and slots are tickets 11 and 12. -->
-<h1>Depth chart</h1>
+<!-- The depth chart (ADR 0019 §§6–9). The active club's formations are tabs in
+     tab order, and the selected tab is the active formation: switching tab
+     moves `active_formation_id`. "+" at the end opens the grid dialog, and
+     saving appends the new tab, opens it and makes it active. The open tab can
+     be renamed, moved left or right, and deleted behind a confirm that names
+     who leaves its chart. A club with no formation is asked to pick a shape:
+     a preset, or *Custom…* for the grid dialog. The chart itself, slots and
+     ranks, is ticket 12's; the panel lists the formation's positions. -->
+<script lang="ts">
+  import PlusIcon from '@lucide/svelte/icons/plus'
+  import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+  import { tick } from 'svelte'
+  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
+  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as Dialog from '#lib/components/ui/dialog/index.ts'
+  import * as Empty from '#lib/components/ui/empty/index.ts'
+  import { Input } from '#lib/components/ui/input/index.ts'
+  import { Label } from '#lib/components/ui/label/index.ts'
+  import FormationDialog from '#lib/formations/FormationDialog.svelte'
+  import { takeGridOnArrival } from '#lib/shell/arrival.ts'
+  import {
+    addFormation,
+    deleteFormation,
+    formationsOf,
+    positionsOf,
+    moveFormation,
+    renameFormation,
+    switchFormation,
+    whoLeavesTheChart,
+  } from '#lib/formations/edits.ts'
+  import { PRESETS } from '#lib/formations/presets.ts'
+  import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
+  import type { Edit } from '#lib/save/write-queue.ts'
+
+  // The screen renders only over a ready save, whose active club exists.
+  const save = $derived(activeSave.current!.document)
+  const club = $derived(activeSave.activeClub!)
+  const tabs = $derived(formationsOf(save, club.id))
+  const open = $derived(activeSave.activeFormation)
+
+  let creating = $state(takeGridOnArrival())
+  let renaming = $state(false)
+  let newName = $state('')
+  let deleting = $state(false)
+  /** Why the last edit from this screen was not made. */
+  let refusal = $state('')
+  let cancel: HTMLButtonElement | null = $state(null)
+
+  const why = (result: Exclude<EditResult, { ok: true }>) =>
+    result.reason === 'reloading'
+      ? 'The save is reloading. Try again in a moment.'
+      : result.rejections.map((r) => r.message).join(' ')
+
+  function run(edits: readonly Edit[]): EditResult {
+    const result = activeSave.edit(edits)
+    refusal = result.ok ? '' : why(result)
+    return result
+  }
+
+  const create = (name: string, slots: readonly SlotCode[]) =>
+    activeSave.edit(addFormation(save, club, name, slots))
+
+  async function select(id: string) {
+    if (id !== open?.id) {
+      run(switchFormation(club, id))
+    }
+    await tick()
+    document.getElementById(`formation-tab-${id}`)?.focus()
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    const at = tabs.findIndex((f) => f.id === open?.id)
+    const to = {
+      ArrowLeft: Math.max(at - 1, 0),
+      ArrowRight: Math.min(at + 1, tabs.length - 1),
+      Home: 0,
+      End: tabs.length - 1,
+    }[event.key]
+    if (to === undefined) {
+      return
+    }
+    event.preventDefault()
+    void select(tabs[to].id)
+  }
+
+  function startRename() {
+    newName = open!.name
+    renaming = true
+  }
+
+  function rename(event: SubmitEvent) {
+    event.preventDefault()
+    if (newName.trim() !== '' && run(renameFormation(open!, newName)).ok) {
+      renaming = false
+    }
+  }
+
+  function remove() {
+    if (run(deleteFormation(save, open!.id)).ok) {
+      deleting = false
+    }
+  }
+
+  /** What the delete confirm says happens to the chart's players. */
+  const leaving = $derived(open === null ? '' : whoLeavesTheChart(save, open.id))
+</script>
+
+<h1 class="text-2xl font-bold">Depth chart</h1>
+
+{#if refusal}
+  <p class="text-sm text-destructive" role="alert">{refusal}</p>
+{/if}
+
+{#if tabs.length === 0}
+  <Empty.Root class="border border-dashed">
+    <Empty.Header>
+      <Empty.Title>Pick a shape</Empty.Title>
+      <Empty.Description>
+        {`${club.name} has no formation yet. Start from a preset, or pick eleven positions yourself.`}
+      </Empty.Description>
+    </Empty.Header>
+    <Empty.Content>
+      <div role="group" aria-label="Presets" class="flex flex-wrap justify-center gap-1.5">
+        {#each PRESETS as preset (preset.name)}
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={() => run(addFormation(save, club, preset.name, preset.slots))}
+          >
+            {preset.name}
+          </Button>
+        {/each}
+        <Button size="sm" onclick={() => (creating = true)}>Custom…</Button>
+      </div>
+    </Empty.Content>
+  </Empty.Root>
+{:else}
+  <div class="flex flex-wrap items-end gap-1 border-b border-border">
+    <div
+      role="tablist"
+      aria-label="Formations"
+      class="flex flex-wrap gap-1"
+      tabindex="-1"
+      {onkeydown}
+    >
+      {#each tabs as formation (formation.id)}
+        {@const selected = formation.id === open?.id}
+        <button
+          type="button"
+          role="tab"
+          id={`formation-tab-${formation.id}`}
+          aria-selected={selected}
+          aria-controls={selected ? 'formation-panel' : undefined}
+          tabindex={selected || (open === null && formation === tabs[0]) ? 0 : -1}
+          class="-mb-px cursor-pointer rounded-t-md border border-transparent px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground aria-selected:border-border aria-selected:border-b-(--bg) aria-selected:bg-(--bg) aria-selected:text-foreground"
+          onclick={() => select(formation.id)}
+        >
+          {formation.name}
+        </button>
+      {/each}
+    </div>
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="New formation"
+      onclick={() => (creating = true)}
+    >
+      <PlusIcon />
+    </Button>
+  </div>
+
+  {#if open}
+    {@const positions = positionsOf(save, open.id)}
+    <div
+      id="formation-panel"
+      role="tabpanel"
+      aria-labelledby={`formation-tab-${open.id}`}
+      class="grid gap-3 pt-2"
+    >
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onclick={startRename}>Rename…</Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={tabs[0].id === open.id}
+          onclick={() => run(moveFormation(save, open.id, -1))}>Move left</Button
+        >
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={tabs.at(-1)!.id === open.id}
+          onclick={() => run(moveFormation(save, open.id, 1))}>Move right</Button
+        >
+        <Button variant="destructive" size="sm" onclick={() => ((refusal = ''), (deleting = true))}>
+          Delete…
+        </Button>
+      </div>
+      <ol aria-label="Positions" class="flex flex-wrap gap-1.5">
+        {#each positions as position (position.id)}
+          <li class="rounded-sm border border-border px-2 py-0.5 font-mono text-xs">
+            {position.slot_code}
+          </li>
+        {/each}
+      </ol>
+    </div>
+  {:else}
+    <p class="pt-2 text-sm text-muted-foreground">Pick a tab to make it the active formation.</p>
+  {/if}
+{/if}
+
+<FormationDialog bind:open={creating} onsave={create} />
+
+<Dialog.Root bind:open={renaming}>
+  <Dialog.Content class="sm:max-w-sm">
+    <Dialog.Header>
+      <Dialog.Title>Rename formation</Dialog.Title>
+    </Dialog.Header>
+    <form onsubmit={rename} novalidate class="grid gap-4">
+      <div class="grid gap-1.5">
+        <Label for="rename-formation">Name</Label>
+        <Input id="rename-formation" autocomplete="off" bind:value={newName} />
+      </div>
+      <Dialog.Footer>
+        <Button type="submit" disabled={newName.trim() === ''}>Rename</Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
+
+<AlertDialog.Root bind:open={deleting}>
+  <!-- Opens on Cancel, so a stray Enter keeps the formation. -->
+  <AlertDialog.Content
+    onOpenAutoFocus={(event) => {
+      event.preventDefault()
+      cancel?.focus()
+    }}
+  >
+    <AlertDialog.Header>
+      <AlertDialog.Title>{`Delete ${open?.name}?`}</AlertDialog.Title>
+      <AlertDialog.Description>{`${leaving} This can’t be undone.`}</AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel bind:ref={cancel}>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action variant="destructive" onclick={remove}
+        >Delete formation</AlertDialog.Action
+      >
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { SAVE_TYPES } from '@thoross/fm-squad-planner-shared'
 import {
+  CUSTOM_FORMATION,
+  FORMATION_OPTIONS,
+  SQUAD_START_CHOICES,
   SAVE_TYPE_CHOICES,
   SAVE_TYPE_LABELS,
   buildNewSave,
@@ -19,6 +22,8 @@ describe('the setup defaults', () => {
       season_start: '2025-07-01',
       season_end: '2026-06-30',
       tenure_start: '2025-07-01',
+      squad_start: 'import',
+      formation: '4-4-2',
     })
   })
 
@@ -48,6 +53,20 @@ it('offers each save type as a choice, keyed by type, with its label and hint', 
       hint: 'You will move between clubs. Each keeps its own squad and transfer plans.',
     },
   ])
+})
+
+it('asks how the squad will start: import first, the default, then by hand', () => {
+  expect(SQUAD_START_CHOICES.map((choice) => choice.label)).toEqual([
+    'Import from FM',
+    'Build it by hand',
+  ])
+  expect(defaultFields().squad_start).toBe(SQUAD_START_CHOICES[0].key)
+})
+
+it('offers the ten presets and then Custom… as formations', () => {
+  expect(FORMATION_OPTIONS).toHaveLength(11)
+  expect(FORMATION_OPTIONS[0]).toEqual({ key: '4-4-2', label: '4-4-2' })
+  expect(FORMATION_OPTIONS.at(-1)).toEqual({ key: CUSTOM_FORMATION, label: 'Custom…' })
 })
 
 describe('buildNewSave', () => {
@@ -82,6 +101,61 @@ describe('buildNewSave', () => {
       { label: '2025/26', start_date: '2025-07-01', end_date: '2026-06-30' },
     ])
     expect(bundle?.players).toEqual([])
+    expect(bundle?.formations).toEqual([])
+    expect(bundle?.clubs[0].active_formation_id).toBeNull()
+  })
+
+  it('writes no formation for a squad imported from FM, whatever the formation field says', () => {
+    const result = buildNewSave(
+      { ...defaultFields(), manager_name: 'A', club_name: 'B', formation: '4-2-3-1' },
+      ids(),
+    )
+
+    expect(result.ok && result.value.formations).toEqual([])
+  })
+
+  it('writes the chosen preset, active, for a squad built by hand', () => {
+    const result = buildNewSave(
+      {
+        ...defaultFields(),
+        manager_name: 'A',
+        club_name: 'B',
+        squad_start: 'by_hand',
+        formation: '4-2-3-1',
+      },
+      ids(),
+    )
+
+    expect(result.ok).toBe(true)
+    const bundle = result.ok ? result.value : undefined
+    expect(bundle?.formations).toMatchObject([
+      {
+        id: '00000000-0000-4000-8000-000000000004',
+        club_id: '00000000-0000-4000-8000-000000000002',
+        name: '4-2-3-1',
+        sort_order: 0,
+      },
+    ])
+    expect(bundle?.clubs[0].active_formation_id).toBe('00000000-0000-4000-8000-000000000004')
+    expect(bundle?.formation_positions.map((p) => p.slot_code)).toEqual(
+      'GK DL DCL DCR DR DML DMR AML AMC AMR ST'.split(' '),
+    )
+  })
+
+  it('writes no formation when building by hand from a custom shape', () => {
+    const result = buildNewSave(
+      {
+        ...defaultFields(),
+        manager_name: 'A',
+        club_name: 'B',
+        squad_start: 'by_hand',
+        formation: CUSTOM_FORMATION,
+      },
+      ids(),
+    )
+
+    expect(result.ok && result.value.formations).toEqual([])
+    expect(result.ok && result.value.clubs[0].active_formation_id).toBeNull()
   })
 
   it('mints fresh ids by default', () => {

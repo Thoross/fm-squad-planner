@@ -1,10 +1,436 @@
-import { page } from 'vitest/browser'
-import { expect, it } from 'vitest'
+// The depth chart's formation tabs (ADR 0019 §§6–9) over the one active save,
+// booted on a scripted store so every edit goes through the real queue.
+import { page, userEvent } from 'vitest/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import '../../../src/routes/layout.css'
+import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
+import { activeSave } from '#lib/save/active-save.svelte.ts'
+import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
+import { openGridOnArrival } from '#lib/shell/arrival.ts'
+import { addFormation } from '#lib/formations/edits.ts'
+import { PRESETS } from '#lib/formations/presets.ts'
 import Page from '../../../src/routes/(app)/+page.svelte'
+import { appliedFor, type ScriptedStore } from '../../lib/save/testing/scripted-store'
+import { named } from '../../lib/players/testing/named.ts'
 
-it('names the screen', async () => {
-  render(Page)
+const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof ActiveSaveModule>()
+  const { scriptedStore } = await import('../../lib/save/testing/scripted-store')
+  const { newSave } = await import('../../lib/storage/testing/fixtures')
+  const store = scriptedStore()
+  shared.store = store
+  const bundle = newSave()
+  vi.mocked(store.loadSave).mockImplementation(() =>
+    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
+  )
+  return {
+    ...actual,
+    activeSave: actual.createActiveSave({
+      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
+    }),
+  }
+})
 
-  await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Depth chart')
+const { store } = shared
+const doc = () => activeSave.current!.document
+const club = () => activeSave.activeClub!
+
+/** Store whatever the queue sent, each batch one revision on. */
+const drain = () =>
+  vi.waitFor(() => {
+    for (const sent of store.sent.splice(0)) {
+      sent.resolve(appliedFor(sent.batch, activeSave.current!.revision + 1))
+    }
+    expect(activeSave.saving).toBe('idle')
+  })
+
+beforeEach(async () => {
+  await activeSave.boot()
+  // The store holds what the screen shows: a delete reloads the save, and
+  // should find the delete made.
+  vi.mocked(store.loadSave).mockImplementation(() =>
+    Promise.resolve(JSON.parse(JSON.stringify(activeSave.current))),
+  )
+  const document = doc()
+  document.formations = []
+  document.formation_positions = []
+  document.depth_slots = []
+  document.clubs[0].active_formation_id = null
+})
+afterEach(async () => {
+  activeSave.reloading = false
+  vi.restoreAllMocks()
+  await drain()
+})
+
+/** Give the club these presets as formations, the first active, through the queue. */
+async function given(...names: string[]) {
+  for (const name of names) {
+    const preset = PRESETS.find((p) => p.name === name)!
+    expect(activeSave.edit(addFormation(doc(), club(), name, preset.slots)).ok).toBe(true)
+  }
+  if (names.length > 0) {
+    const first = doc().formations.find((f) => f.name === names[0])!
+    activeSave.edit([
+      { op: 'update', entity: 'club', row: { ...club(), active_formation_id: first.id } },
+    ])
+  }
+  await drain()
+}
+
+const tab = (name: string) => named('tab', name)
+const tabNames = () =>
+  page
+    .getByRole('tab')
+    .elements()
+    .map((el) => el.textContent.trim())
+const activeName = () => activeSave.activeFormation?.name
+const gridDialog = () => page.getByRole('dialog', { name: 'New formation' })
+
+describe('a club with no formation', () => {
+  it('asks for a shape: the ten presets and Custom…', async () => {
+    render(Page)
+
+    await expect.element(page.getByText('Pick a shape')).toBeVisible()
+    const choices = page.getByRole('group', { name: 'Presets' }).getByRole('button')
+    expect(choices.elements().map((el) => el.textContent.trim())).toEqual([
+      ...PRESETS.map((p) => p.name),
+      'Custom…',
+    ])
+    expect(page.getByRole('tab').elements()).toEqual([])
+  })
+
+  it('makes a picked preset its first, active formation', async () => {
+    render(Page)
+
+    await named('button', '4-2-3-1').click()
+
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('aria-selected', 'true')
+    expect(activeName()).toBe('4-2-3-1')
+    expect(
+      page
+        .getByRole('list', { name: 'Positions' })
+        .getByRole('listitem')
+        .elements()
+        .map((li) => li.textContent.trim()),
+    ).toEqual('GK DL DCL DCR DR DML DMR AML AMC AMR ST'.split(' '))
+    expect(store.sent).toHaveLength(1)
+  })
+
+  it('opens the grid dialog from Custom…', async () => {
+    render(Page)
+
+    await named('button', 'Custom…').click()
+    await expect.element(gridDialog()).toBeVisible()
+    await gridDialog().getByRole('button', { name: '3-4-3' }).click()
+    await named('button', 'Save formation').click()
+
+    await expect.element(tab('3-4-3')).toHaveAttribute('aria-selected', 'true')
+    expect(activeName()).toBe('3-4-3')
+  })
+
+  it('opens the grid dialog on arrival when setup asked for it, once', async () => {
+    openGridOnArrival()
+    const first = await render(Page)
+    await expect.element(gridDialog()).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await first.unmount()
+
+    render(Page)
+    await expect.element(page.getByText('Pick a shape')).toBeVisible()
+    await expect.element(gridDialog()).not.toBeInTheDocument()
+  })
+})
+
+describe('the formation tabs', () => {
+  it('lists the formations in tab order with the active one open', async () => {
+    await given('4-4-2', '4-2-3-1')
+    render(Page)
+
+    expect(tabNames()).toEqual(['4-4-2', '4-2-3-1'])
+    await expect.element(tab('4-4-2')).toHaveAttribute('aria-selected', 'true')
+    await expect.element(tab('4-4-2')).toHaveAttribute('tabindex', '0')
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('tabindex', '-1')
+    await expect.element(page.getByRole('tabpanel')).toBeVisible()
+  })
+
+  it('moves the active formation when a tab is picked', async () => {
+    await given('4-4-2', '4-2-3-1')
+    render(Page)
+
+    await tab('4-2-3-1').click()
+
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('aria-selected', 'true')
+    expect(activeName()).toBe('4-2-3-1')
+    await expect.element(tab('4-2-3-1')).toHaveFocus()
+    // Picking the open tab again writes nothing.
+    await drain()
+    await tab('4-2-3-1').click()
+    expect(store.sent).toEqual([])
+  })
+
+  it('moves between tabs with the arrow keys, Home and End', async () => {
+    await given('4-4-2', '4-2-3-1', '3-4-3')
+    render(Page)
+    await tab('4-4-2').click()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(tab('4-2-3-1')).toHaveFocus()
+    expect(activeName()).toBe('4-2-3-1')
+    await userEvent.keyboard('{End}')
+    await expect.element(tab('3-4-3')).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(activeName()).toBe('3-4-3')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(activeName()).toBe('4-2-3-1')
+    await userEvent.keyboard('{Home}')
+    expect(activeName()).toBe('4-4-2')
+    await userEvent.keyboard('{ArrowLeft}')
+    await userEvent.keyboard('x')
+    expect(activeName()).toBe('4-4-2')
+  })
+
+  it('offers the first tab when none is active', async () => {
+    await given('4-4-2', '4-2-3-1')
+    activeSave.edit([
+      { op: 'update', entity: 'club', row: { ...club(), active_formation_id: null } },
+    ])
+    render(Page)
+
+    await expect
+      .element(page.getByText('Pick a tab to make it the active formation.'))
+      .toBeVisible()
+    await expect.element(tab('4-4-2')).toHaveAttribute('tabindex', '0')
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('appends a formation from "+", opens it and makes it active', async () => {
+    await given('4-4-2')
+    render(Page)
+
+    await named('button', 'New formation').click()
+    await gridDialog().getByRole('button', { name: '5-3-2 (wing-backs)' }).click()
+    await page.getByLabelText('Name', { exact: true }).fill('Back five')
+    await named('button', 'Save formation').click()
+
+    expect(tabNames()).toEqual(['4-4-2', 'Back five'])
+    await expect.element(tab('Back five')).toHaveAttribute('aria-selected', 'true')
+    expect(activeName()).toBe('Back five')
+  })
+
+  it('allows the same shape twice', async () => {
+    await given('4-4-2', '4-4-2')
+    render(Page)
+
+    expect(tabNames()).toEqual(['4-4-2', '4-4-2'])
+  })
+})
+
+describe('editing a tab', () => {
+  it('renames the open tab', async () => {
+    await given('4-4-2')
+    render(Page)
+
+    await named('button', 'Rename…').click()
+    const name = page.getByLabelText('Name', { exact: true })
+    await expect.element(name).toHaveValue('4-4-2')
+    await name.fill('  ')
+    await expect.element(named('button', 'Rename')).toBeDisabled()
+    await name.fill('Plan A')
+    await named('button', 'Rename').click()
+
+    await expect.element(tab('Plan A')).toBeVisible()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes the rename with nothing changed on Esc', async () => {
+    await given('4-4-2')
+    render(Page)
+    await named('button', 'Rename…').click()
+    await page.getByLabelText('Name', { exact: true }).fill('Plan A')
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    expect(tabNames()).toEqual(['4-4-2'])
+  })
+
+  it('ignores Enter on a blank name', async () => {
+    await given('4-4-2')
+    render(Page)
+    await named('button', 'Rename…').click()
+    await page.getByLabelText('Name', { exact: true }).fill(' ')
+
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    expect(store.sent).toEqual([])
+  })
+
+  it('moves the open tab left and right, never past an end', async () => {
+    await given('4-4-2', '4-2-3-1')
+    render(Page)
+
+    await expect.element(named('button', 'Move left')).toBeDisabled()
+    await named('button', 'Move right').click()
+    expect(tabNames()).toEqual(['4-2-3-1', '4-4-2'])
+    await expect.element(named('button', 'Move right')).toBeDisabled()
+    await named('button', 'Move left').click()
+    expect(tabNames()).toEqual(['4-4-2', '4-2-3-1'])
+  })
+
+  it("says why an edit wasn't made", async () => {
+    await given('4-4-2', '4-2-3-1')
+    render(Page)
+
+    activeSave.reloading = true
+    await tab('4-2-3-1').click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The save is reloading. Try again in a moment.')
+
+    activeSave.reloading = false
+    vi.spyOn(activeSave, 'edit').mockReturnValueOnce({
+      ok: false,
+      reason: 'invalid',
+      rejections: [
+        {
+          entity: 'formation',
+          id: null,
+          label: null,
+          index: null,
+          rule: 'shape',
+          path: [],
+          message: 'The store said no.',
+        },
+      ],
+    })
+    await named('button', 'Rename…').click()
+    await named('button', 'Rename').click()
+    await expect.element(page.getByRole('alert').first()).toHaveTextContent('The store said no.')
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+  })
+})
+
+describe('deleting a formation', () => {
+  /** Put the club's first two players on the open formation's chart. */
+  function fillChart() {
+    const formation = activeSave.activeFormation!
+    const [alan, bob] = doc().players
+    const at = (code: string) =>
+      doc().formation_positions.find(
+        (p) => p.formation_id === formation.id && p.slot_code === code,
+      )!
+    activeSave.edit(
+      [
+        [at('GK'), alan, 1],
+        [at('DL'), alan, 1],
+        [at('ST'), bob, 1],
+      ].map(([position, player, rank]) => ({
+        op: 'create' as const,
+        entity: 'depth_slot' as const,
+        row: ENTITY_SCHEMAS.depth_slot.parse({
+          id: crypto.randomUUID(),
+          formation_position_id: (position as { id: string }).id,
+          player_id: (player as { id: string }).id,
+          rank,
+        }),
+      })),
+    )
+  }
+
+  it('names who leaves the chart, and makes the first remaining tab active', async () => {
+    await given('4-4-2', '4-2-3-1', '3-4-3')
+    activeSave.edit([
+      {
+        op: 'update',
+        entity: 'club',
+        row: { ...club(), active_formation_id: doc().formations[1].id },
+      },
+    ])
+    fillChart()
+    render(Page)
+
+    await named('button', 'Delete…').click()
+    const confirm = page.getByRole('alertdialog')
+    await expect.element(confirm).toHaveAccessibleName('Delete 4-2-3-1?')
+    await expect
+      .element(confirm)
+      .toHaveAccessibleDescription(
+        'Alan Able and Bob Baker leave the chart, and stay in the squad. This can’t be undone.',
+      )
+    await expect.element(named('button', 'Cancel')).toHaveFocus()
+    await named('button', 'Delete formation').click()
+
+    expect(tabNames()).toEqual(['4-4-2', '3-4-3'])
+    expect(activeName()).toBe('4-4-2')
+    expect(doc().depth_slots).toEqual([])
+  })
+
+  it('names one player in the singular', async () => {
+    await given('4-4-2')
+    const formation = activeSave.activeFormation!
+    const gk = doc().formation_positions.find(
+      (p) => p.formation_id === formation.id && p.slot_code === 'GK',
+    )!
+    activeSave.edit([
+      {
+        op: 'create',
+        entity: 'depth_slot',
+        row: ENTITY_SCHEMAS.depth_slot.parse({
+          id: crypto.randomUUID(),
+          formation_position_id: gk.id,
+          player_id: doc().players[0].id,
+          rank: 1,
+        }),
+      },
+    ])
+    render(Page)
+
+    await named('button', 'Delete…').click()
+    await expect
+      .element(page.getByRole('alertdialog'))
+      .toHaveAccessibleDescription(
+        'Alan Able leaves the chart, and stays in the squad. This can’t be undone.',
+      )
+  })
+
+  it('returns to the empty state after the last formation', async () => {
+    await given('4-4-2')
+    render(Page)
+
+    await named('button', 'Delete…').click()
+    await expect
+      .element(page.getByRole('alertdialog'))
+      .toHaveAccessibleDescription('Nobody is on its chart. This can’t be undone.')
+    await named('button', 'Delete formation').click()
+
+    await expect.element(page.getByText('Pick a shape')).toBeVisible()
+    expect(club().active_formation_id).toBeNull()
+  })
+
+  it('keeps the formation on Cancel', async () => {
+    await given('4-4-2')
+    render(Page)
+    await named('button', 'Delete…').click()
+
+    await named('button', 'Cancel').click()
+
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+    expect(tabNames()).toEqual(['4-4-2'])
+  })
+
+  it('keeps the confirm open when the delete is refused', async () => {
+    await given('4-4-2')
+    render(Page)
+    await named('button', 'Delete…').click()
+
+    activeSave.reloading = true
+    await named('button', 'Delete formation').click()
+
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
+    expect(tabNames()).toEqual(['4-4-2'])
+  })
 })

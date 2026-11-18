@@ -1,5 +1,6 @@
 // First-run setup (ADR 0009 §7): what `/new` asks for, its defaults, and the
-// save, club and season it builds for one `createSave`.
+// save, club and season it builds for one `createSave`. A squad built by hand
+// gets its preset formation in the same write (ADR 0019 §6).
 import {
   SAVE_TYPES,
   validateSave,
@@ -8,6 +9,8 @@ import {
   type SaveType,
   type ValidationResult,
 } from '@thoross/fm-squad-planner-shared'
+import { PRESETS } from '#lib/formations/presets.ts'
+import { positionsFor } from '#lib/formations/shape.ts'
 
 export interface SeasonFields {
   season_label: string
@@ -15,12 +18,41 @@ export interface SeasonFields {
   season_end: string
 }
 
+/** How the squad will start (ADR 0019 §6): imported from FM, or built by hand. */
+export type SquadStart = 'import' | 'by_hand'
+
+/** The Formation field's choice that is no preset: the grid dialog, on the depth chart. */
+export const CUSTOM_FORMATION = 'custom'
+
+/** The squad-start question's two answers, keyed for the choice cards. */
+export const SQUAD_START_CHOICES: readonly { key: SquadStart; label: string; hint: string }[] = [
+  {
+    key: 'import',
+    label: 'Import from FM',
+    hint: 'Bring your squad in from Football Manager. Its formation comes with it.',
+  },
+  {
+    key: 'by_hand',
+    label: 'Build it by hand',
+    hint: 'Pick a formation now and add players yourself.',
+  },
+]
+
+/** The Formation field's options: the ten presets, then *Custom…*. */
+export const FORMATION_OPTIONS = [
+  ...PRESETS.map((preset) => ({ key: preset.name, label: preset.name })),
+  { key: CUSTOM_FORMATION, label: 'Custom…' },
+]
+
 export interface NewSaveFields extends SeasonFields {
   manager_name: string
   save_type: SaveType
   game_label: GameLabel
   club_name: string
   tenure_start: string
+  squad_start: SquadStart
+  /** A preset's name, or `CUSTOM_FORMATION`. Only read when building by hand. */
+  formation: string
 }
 
 /** How setup names each save type. Keyed by the shared vocabulary, so a new type fails to compile here. */
@@ -65,11 +97,14 @@ export function defaultFields(): NewSaveFields {
     club_name: '',
     ...season,
     tenure_start: season.season_start,
+    squad_start: 'import',
+    formation: PRESETS[0].name,
   }
 }
 
 /**
- * The save, its first club and its first season, with the pointers set.
+ * The save, its first club and its first season, with the pointers set, and
+ * for a squad built by hand from a preset, that formation, made active.
  * Validated by the shared package, so the form shows its messages. The league,
  * limits and wage budget are left for season settings.
  */
@@ -80,6 +115,10 @@ export function buildNewSave(
   const saveId = mint()
   const clubId = mint()
   const seasonId = mint()
+  const preset =
+    fields.squad_start === 'by_hand' ? PRESETS.find((p) => p.name === fields.formation) : undefined
+  const formation =
+    preset === undefined ? null : { id: mint(), club_id: clubId, name: preset.name, sort_order: 0 }
   return validateSave({
     save: {
       id: saveId,
@@ -95,6 +134,7 @@ export function buildNewSave(
         name: fields.club_name.trim(),
         tenure_start: fields.tenure_start,
         active_season_id: seasonId,
+        active_formation_id: formation?.id ?? null,
       },
     ],
     seasons: [
@@ -106,5 +146,7 @@ export function buildNewSave(
         end_date: fields.season_end,
       },
     ],
+    formations: formation === null ? [] : [formation],
+    formation_positions: formation === null ? [] : positionsFor(formation.id, preset!.slots, mint),
   })
 }
