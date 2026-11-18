@@ -57,6 +57,15 @@ it('names the screen', async () => {
   await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Save settings')
 })
 
+it('shows the active season’s settings beneath the save’s', async () => {
+  render(Page)
+
+  await expect
+    .element(page.getByRole('heading', { level: 2, name: 'Season settings' }))
+    .toBeVisible()
+  await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2026/27')
+})
+
 it('shows only the heading while no save is loaded', async () => {
   const loaded = activeSave.current
   activeSave.current = null

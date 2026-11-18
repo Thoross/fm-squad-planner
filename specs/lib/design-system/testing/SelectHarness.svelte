@@ -18,12 +18,14 @@
     value = null,
     required = false,
     withCreate = false,
+    hideLabel = false,
     events,
   }: {
     options: SelectOption[]
     value?: string | null
     required?: boolean
     withCreate?: boolean
+    hideLabel?: boolean
     events: SelectEvents
   } = $props()
 
@@ -45,6 +47,7 @@
       label="Player"
       {options}
       {required}
+      {hideLabel}
       bind:value={() => picked, (key) => (events.changes.push(key), (picked = key))}
       create={withCreate ? (typed) => events.created.push(typed) : undefined}
     >

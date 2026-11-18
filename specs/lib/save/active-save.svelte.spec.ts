@@ -100,7 +100,43 @@ describe('booting', () => {
   it('derives nothing before a save is loaded', () => {
     const { save } = onLocal()
 
-    expect([save.activeClub, save.activeSeason, save.activeFormation]).toEqual([null, null, null])
+    expect([save.activeClub, save.activeSeason, save.activeFormation, save.registration]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it("measures the active club's players against the active season, as they change", async () => {
+    const bundle = stamped(newSave())
+    const club = bundle.clubs[0]!
+    const other = { ...club, id: id(), name: 'Other Club', active_season_id: null }
+    const elsewhere = { ...player(other.id, 'At Another Club'), version: 1 }
+    const { save } = await onScripted({
+      ...bundle,
+      clubs: [...bundle.clubs, other],
+      seasons: bundle.seasons.map((s) => ({ ...s, squad_max: 2 })),
+      players: [...bundle.players, elsewhere],
+    })
+
+    expect(save.registration?.registered).toEqual(bundle.players.map((p) => p.id))
+    expect(save.registration?.squad).toMatchObject({ count: 2, limit: 2, status: 'at' })
+
+    const added = save.edit([{ op: 'create', entity: 'player', row: player(club.id, 'Third') }])
+    expect(added).toEqual({ ok: true })
+    expect(save.registration?.squad).toMatchObject({ count: 3, status: 'over' })
+  })
+
+  it('measures nothing when the active club has no active season', async () => {
+    const bundle = stamped(newSave())
+    const { save } = await onScripted({
+      ...bundle,
+      clubs: bundle.clubs.map((c) => ({ ...c, active_season_id: null })),
+    })
+
+    expect(save.activeClub).not.toBeNull()
+    expect(save.registration).toBeNull()
   })
 
   it.each([

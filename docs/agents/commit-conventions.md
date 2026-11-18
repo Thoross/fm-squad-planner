@@ -43,7 +43,7 @@ vocabulary — extend it rather than inventing synonyms:
 
 `storage`, `local-storage`, `api-client`, `auth`, `save`, `squad`,
 `depth-chart`, `import`, `transfer`, `roles`, `design-system`, `select`,
-`routing`, `deps`, `ci`, `docs`.
+`routing`, `registration`, `deps`, `ci`, `docs`.
 
 `storage` means the storage interface itself; `local-storage` and `api-client`
 mean its two implementations.

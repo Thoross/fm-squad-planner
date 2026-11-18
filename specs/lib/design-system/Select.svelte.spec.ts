@@ -44,6 +44,13 @@ const highlighted = () => {
 const expectHighlighted = (text: string) => expect.poll(highlighted).toContain(text)
 
 describe('as an ARIA 1.2 combobox', () => {
+  it('keeps its name when its label is hidden, for a select in a list row', async () => {
+    await render(Harness, { props: { options: squad, events, hideLabel: true } })
+
+    await expect.element(box()).toBeInTheDocument()
+    await expect.element(page.getByText('Player', { exact: true })).toHaveClass('sr-only')
+  })
+
   it('is an input with a list popup, closed until used', async () => {
     await focused()
     await expect.element(box()).toHaveAttribute('aria-autocomplete', 'list')

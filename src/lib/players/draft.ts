@@ -44,7 +44,7 @@ export type Entry = 'add' | 'sign' | 'edit'
  * *Counts as foreign* as stored: a select, since a checkbox can't say unknown
  * (ADR 0021 §5). The keys are what the select hands back.
  */
-const COUNTS_AS_FOREIGN_STORED = { yes: true, no: false, unknown: null } as const
+export const COUNTS_AS_FOREIGN_STORED = { yes: true, no: false, unknown: null } as const
 
 export type CountsAsForeign = keyof typeof COUNTS_AS_FOREIGN_STORED
 
@@ -206,6 +206,9 @@ const COUNTS_AS_FOREIGN_LABELS: Record<CountsAsForeign, string> = {
 }
 
 const COUNTS_AS_FOREIGN_KEYS = Object.keys(COUNTS_AS_FOREIGN_STORED) as CountsAsForeign[]
+
+/** *Yes / No / Unknown*, here and wherever an unknown is answered in place (ADR 0024 §4). */
+export const COUNTS_AS_FOREIGN_OPTIONS = optionsOf(COUNTS_AS_FOREIGN_KEYS, COUNTS_AS_FOREIGN_LABELS)
 
 export const CONTRACT_TYPE_OPTIONS = optionsOf(CONTRACT_TYPES, CONTRACT_TYPE_LABELS)
 
@@ -392,7 +395,7 @@ export const CHOICES: readonly Choice[] = [
     field: 'counts_as_foreign',
     key: 'countsAsForeign',
     label: 'Counts as foreign',
-    options: fixed(optionsOf(COUNTS_AS_FOREIGN_KEYS, COUNTS_AS_FOREIGN_LABELS)),
+    options: fixed(COUNTS_AS_FOREIGN_OPTIONS),
     required: true,
   },
 ]

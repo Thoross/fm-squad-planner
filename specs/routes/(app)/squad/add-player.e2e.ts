@@ -43,6 +43,8 @@ test('a player added by keyboard is listed and survives a reload', async ({ page
   await expect(row.getByRole('img', { name: 'England' })).toBeVisible()
   await expect(row).toContainText('D (C)')
 
+  // Reloading mid-write would load the save from before the change.
+  await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
   await expect(page.getByRole('row').filter({ hasText: 'Marc Guéhi' })).toContainText('D (C)')
 })

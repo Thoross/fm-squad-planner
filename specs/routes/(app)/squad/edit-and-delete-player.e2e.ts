@@ -38,6 +38,8 @@ test('an edited player keeps the change after a reload', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('row').filter({ hasText: 'Marc Guéhi' })).toContainText('25')
 
+  // Reloading mid-write would load the save from before the change.
+  await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
   await page.getByRole('button', { name: 'Marc Guéhi' }).click()
   await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toHaveValue('25')
@@ -57,6 +59,8 @@ test('a deleted player is gone after a reload', async ({ page }) => {
 
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByText('No players yet.')).toBeVisible()
+  // Reloading mid-write would load the save from before the change.
+  await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
   await expect(page.getByText('No players yet.')).toBeVisible()
 })

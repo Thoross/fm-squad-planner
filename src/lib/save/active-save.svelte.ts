@@ -12,6 +12,7 @@ import {
   type StorageErrorKind,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
+import { registration, type Registration } from '#lib/registration/registration.ts'
 import { selectStore, type Selection } from '#lib/storage/selector.ts'
 import {
   WriteQueue,
@@ -72,6 +73,20 @@ export class ActiveSave {
   readonly activeFormation = $derived.by(() => {
     const club = this.activeClub
     return this.current?.document.formations.find((f) => f.id === club?.active_formation_id) ?? null
+  })
+
+  /**
+   * The registration counter over the active club's players and the active
+   * season (ADR 0021 §3), or `null` with nothing to measure against.
+   */
+  readonly registration = $derived.by((): Registration | null => {
+    const club = this.activeClub
+    const season = this.activeSeason
+    if (club === null || season === null) {
+      return null
+    }
+    const players = this.current!.document.players.filter((p) => p.club_id === club.id)
+    return registration(players, season)
   })
 
   mode: Selection['mode'] | null = null

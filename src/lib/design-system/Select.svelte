@@ -19,6 +19,7 @@
     options,
     value = $bindable(null),
     required = false,
+    hideLabel = false,
     placeholder = '',
     create,
     lead,
@@ -33,6 +34,8 @@
     value?: string | null
     /** A required select has no clear button. */
     required?: boolean
+    /** Keep the label for screen readers only, where a row already names what is picked. */
+    hideLabel?: boolean
     placeholder?: string
     /** The player variant: adds the trailing Create row, which Enter or a click runs with the typed text. */
     create?: (typed: string) => void
@@ -224,7 +227,7 @@
 </script>
 
 <div class="relative grid gap-2" data-slot="select">
-  <Label for={id}>{label}</Label>
+  <Label for={id} class={hideLabel ? 'sr-only' : undefined}>{label}</Label>
   <div
     class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
   >

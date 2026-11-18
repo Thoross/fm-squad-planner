@@ -136,3 +136,9 @@ what the storage interface calls it).
   drawn as half-step stars with the exact figure in the text form
   (`avg 3.3 · 18 players`). The output holds ids and counts only
   (`docs/adr/0018-squad-statistics.md`).
+- **Registration counter.** One pure `registration(players, season)` in
+  `src/lib/registration/`, held as a `$derived` on `activeSave` over the
+  active club and the active season only; `null` when the club has no active
+  season. Season settings in `/settings` render it beside the limits and
+  toggles; a past season shows no counts (`docs/adr/0021-registration-counter.md`,
+  `docs/adr/0024-registration-counter-placement.md`).

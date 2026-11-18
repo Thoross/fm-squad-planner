@@ -39,6 +39,10 @@ uses a `bits-ui` combobox.
 > from shadcn-svelte too; *Add player* is the first of each. A contract expiry
 > is picked with the DatePicker like any other date, which now also takes no
 > date (`null`, shown as *Pick a date*) for an optional one.
+>
+> **Amended 2026-11-17 (client ticket 17):** checkboxes come from
+> shadcn-svelte too; season settings' five *who counts* toggles are the
+> first (its role is in §6).
 
 ### 2. Where it lives and how it's imported
 
@@ -109,6 +113,9 @@ overwrite these files. Re-apply this list afterwards.
 - The save menu's entries are `menuitem`s.
 - The outdated overlay is an `alertdialog` with `aria-modal`. It ignores
   Escape and outside clicks, as ADR 0003 §4 requires.
+
+- A checkbox is a `role="checkbox"` button with `aria-checked`, not a
+  native input (amended 2026-11-17, client ticket 17).
 
 Specs query by these roles.
 
