@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
+import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 import { newDraft } from '#lib/players/draft.ts'
 import Harness, { type FormEvents } from './testing/FormHarness.svelte'
 import { named } from './testing/named.ts'
@@ -99,7 +100,7 @@ describe('the sections', () => {
 })
 
 describe('the Tab run', () => {
-  it('is 10 stops from Age to Save, with the contract section folded', async () => {
+  it('is 12 stops from Age to Save, with the last two sections folded', async () => {
     setUp()
     await expect.element(age()).toHaveFocus()
     const stops = [focused()]
@@ -116,8 +117,10 @@ describe('the Tab run', () => {
       'Potential',
       'Positions',
       'GK, Goalkeeper',
+      'Best position',
       // Its text carries the summary, which is its description, not its name.
       expect.stringMatching(/^Contract & registration/),
+      'Status & notes',
       'Save player',
     ])
   })
@@ -129,7 +132,14 @@ describe('the Tab run', () => {
     await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
     await userEvent.tab()
     await expect.element(expiry()).toHaveFocus()
-    for (const name of ['Wage', 'Contract type', 'Playing time', 'Ownership']) {
+    for (const name of [
+      'Wage',
+      'Transfer value from',
+      'Transfer value to',
+      'Contract type',
+      'Playing time',
+      'Ownership',
+    ]) {
       await userEvent.tab()
       expect(focused()).toBe(name)
     }
@@ -436,5 +446,201 @@ describe('playing time', () => {
     await userEvent.click(age())
     await userEvent.keyboard('{Enter}')
     expect(events.saved[0]?.player.playing_time).toBe('impact_sub')
+  })
+})
+
+describe('best position', () => {
+  const best = () => named('combobox', 'Best position')
+  const options = () =>
+    page
+      .getByRole('option')
+      .elements()
+      .map((option) => option.textContent?.trim())
+
+  it('offers the base positions the grid covers, and is cleared when it stops covering one', async () => {
+    const events = setUp()
+    await fillRequired()
+    named('gridcell', 'DM, Defensive Midfield').element().focus()
+    await userEvent.keyboard(' ')
+    await userEvent.click(best())
+    expect(options()).toEqual(['DC', 'DM'])
+    await userEvent.keyboard('dm{Enter}')
+    await expect.element(best()).toHaveValue('DM')
+
+    named('gridcell', 'DM, Defensive Midfield').element().focus()
+    await userEvent.keyboard(' ')
+    await expect.element(best()).toHaveValue('')
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved[0]?.player.best_position).toBeNull()
+  })
+
+  it('is saved as the player’s best position', async () => {
+    const events = setUp()
+    await fillRequired()
+    await userEvent.click(best())
+    await userEvent.keyboard('dc{Enter}')
+    age().element().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved[0]?.player.best_position).toBe('DC')
+  })
+})
+
+describe('current ability above potential', () => {
+  it('is refused under Current ability, which takes focus', async () => {
+    const events = setUp()
+    await fillRequired()
+    named('slider', 'Current ability').element().focus()
+    await userEvent.keyboard('{End}')
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved).toEqual([])
+    const current = named('slider', 'Current ability')
+    await expect.element(current).toHaveFocus()
+    await expect
+      .element(current)
+      .toHaveAccessibleDescription(
+        "Current ability can't be higher than potential — 5★ against 4★.",
+      )
+  })
+
+  it('is allowed on the youth scale', async () => {
+    const events = setUp()
+    await fillRequired()
+    named('slider', 'Current ability').element().focus()
+    await userEvent.keyboard('{End}')
+    await userEvent.click(page.getByRole('checkbox', { name: 'Youth scale' }))
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved[0]?.player).toMatchObject({
+      current_ability_stars: 5,
+      current_ability_scale: 'youth',
+    })
+  })
+})
+
+describe('the edit entry', () => {
+  const stored = ENTITY_SCHEMAS.player.parse({
+    id: '3d0f4f8e-8a0e-4d8e-9a43-2b8f6f1d9a01',
+    club_id: '7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10',
+    name: 'Jordan Pickford',
+    age: 32,
+    best_position: 'GK',
+    best_role: 'SK',
+    current_ability_stars: 4,
+    current_ability_scale: 'first_team',
+    potential_floor: 4,
+    potential_ceiling: 4.5,
+    availability: 'injured',
+    availability_note: 'Back in two weeks',
+    transfer_value_low: 20000000,
+    transfer_value_high: 30000000,
+    hierarchy: 'team_leader',
+    notes: 'Penalty saver',
+    created_at: '2026-11-14T12:00:00.000Z',
+  })
+  const editing = () => setUp({ entry: 'edit', player: { player: stored, positions: ['GK'] } })
+  const name = () => page.getByRole('textbox', { name: 'Name' })
+
+  it('opens on Name with every field the player has, every section open', async () => {
+    editing()
+    await expect.element(name()).toHaveFocus()
+    await expect.element(name()).toHaveValue('Jordan Pickford')
+    await expect.element(age()).toHaveValue(32)
+    await expect
+      .element(named('slider', 'Current ability'))
+      .toHaveAttribute('aria-valuetext', '4 FT')
+    await expect
+      .element(named('gridcell', 'GK, Goalkeeper'))
+      .toHaveAttribute('aria-selected', 'true')
+    await expect.element(named('combobox', 'Best position')).toHaveValue('GK')
+    for (const section of ['Details', 'Ratings', 'Positions', 'Status & notes']) {
+      await expect.element(named('button', section)).toHaveAttribute('aria-expanded', 'true')
+    }
+    await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
+    await expect
+      .element(page.getByRole('spinbutton', { name: 'Transfer value from' }))
+      .toHaveValue(20000000)
+    await expect
+      .element(page.getByRole('spinbutton', { name: 'Transfer value to' }))
+      .toHaveValue(30000000)
+    await expect.element(page.getByRole('textbox', { name: 'Best role' })).toHaveValue('SK')
+    await expect.element(named('combobox', 'Hierarchy')).toHaveValue('Team leader')
+    await expect.element(named('combobox', 'Availability')).toHaveValue('Injured')
+    await expect
+      .element(page.getByRole('textbox', { name: 'Availability note' }))
+      .toHaveValue('Back in two weeks')
+    await expect.element(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Penalty saver')
+  })
+
+  it('saves under the same id with one Save, and no add-another', async () => {
+    const events = editing()
+    expect(named('button', 'Save and add another player').query()).toBeNull()
+    await userEvent.click(named('combobox', 'Availability'))
+    await userEvent.keyboard('available{Enter}')
+    await userEvent.click(named('combobox', 'Hierarchy'))
+    await userEvent.keyboard('highly{Enter}')
+    await userEvent.click(named('button', 'Save changes'))
+    expect(events.saved).toEqual([
+      {
+        player: expect.objectContaining({
+          id: stored.id,
+          club_id: stored.club_id,
+          created_at: stored.created_at,
+          availability: 'available',
+          hierarchy: 'highly_influential',
+          best_position: 'GK',
+          notes: 'Penalty saver',
+        }),
+        positions: ['GK'],
+        another: false,
+      },
+    ])
+  })
+
+  it('saves the typed transfer value, best role and availability note', async () => {
+    const events = editing()
+    await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value from' }), '15000000')
+    await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value to' }), '25000000')
+    await userEvent.fill(page.getByRole('textbox', { name: 'Best role' }), 'GK')
+    await userEvent.fill(page.getByRole('textbox', { name: 'Availability note' }), 'Fit again')
+    await userEvent.click(named('button', 'Save changes'))
+    expect(events.saved[0]?.player).toMatchObject({
+      transfer_value_low: 15000000,
+      transfer_value_high: 25000000,
+      best_role: 'GK',
+      availability_note: 'Fit again',
+    })
+  })
+
+  it('takes a new line in the notes, never a save', async () => {
+    const events = editing()
+    await userEvent.click(page.getByRole('textbox', { name: 'Notes' }))
+    await userEvent.keyboard('{End}{Enter}Sell in January')
+    expect(events.saved).toEqual([])
+    await expect
+      .element(page.getByRole('textbox', { name: 'Notes' }))
+      .toHaveValue('Penalty saver\nSell in January')
+  })
+
+  it('shows stored side slots on their base, and saves the bases', async () => {
+    const events = setUp({
+      entry: 'edit',
+      player: {
+        player: { ...stored, best_position: 'DC', playing_time: null },
+        positions: ['DCR', 'DCL'],
+      },
+    })
+    const dc = named('gridcell', 'DC, Centre-Back')
+    await expect.element(dc).toHaveAttribute('aria-selected', 'true')
+    // Removable like any other code: off, then back on.
+    dc.element().focus()
+    await userEvent.keyboard(' ')
+    await expect.element(dc).toHaveAttribute('aria-selected', 'false')
+    await userEvent.keyboard(' {Enter}')
+    expect(events.saved[0]?.positions).toEqual(['DC'])
+  })
+
+  it('goes back on Esc', async () => {
+    const events = editing()
+    await userEvent.keyboard('{Escape}')
+    expect(events.backs).toBe(1)
   })
 })

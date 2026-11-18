@@ -7,7 +7,7 @@ import {
   CONTRACT_TYPE_OPTIONS,
   choose,
   sectionOf,
-  PLAYING_TIME_OPTIONS,
+  bestPositionOptions,
   buildPlayer,
   contractSummary,
   fieldOf,
@@ -15,8 +15,12 @@ import {
   isDirty,
   keyIn,
   newDraft,
+  playingTimeOptions,
+  setBestPosition,
+  setPositions,
   type PlayerDraft,
 } from '#lib/players/draft.ts'
+import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 
 const ids = { id: crypto.randomUUID(), club_id: crypto.randomUUID() }
 
@@ -91,11 +95,13 @@ describe('the options', () => {
     ])
   })
 
-  it('offer the outfield playing times, since the form sets no best position', () => {
-    const keys = PLAYING_TIME_OPTIONS.map((o) => o.key)
-    expect(keys).toContain('impact_sub')
-    expect(keys).not.toContain('cup_goalkeeper')
-    expect(PLAYING_TIME_OPTIONS[0]).toEqual({ key: 'star_player', label: 'Star Player' })
+  it('offer the outfield playing times without a best position, and the keeper’s for GK', () => {
+    const outfield = playingTimeOptions(null).map((o) => o.key)
+    expect(outfield).toContain('impact_sub')
+    expect(outfield).not.toContain('cup_goalkeeper')
+    expect(playingTimeOptions(null)[0]).toEqual({ key: 'star_player', label: 'Star Player' })
+    expect(playingTimeOptions('GK').map((o) => o.key)).toContain('cup_goalkeeper')
+    expect(playingTimeOptions('GK').map((o) => o.key)).not.toContain('impact_sub')
   })
 
   it('hand back a vocabulary value typed, or none', () => {
@@ -119,8 +125,214 @@ describe('the choices', () => {
   })
 })
 
+describe('best position', () => {
+  it('offers the base positions the set covers, once each, in pitch order', () => {
+    expect(bestPositionOptions(['MCR', 'DCL', 'DC', 'DCR', 'GK']).map((o) => o.key)).toEqual([
+      'GK',
+      'DC',
+      'MC',
+    ])
+    expect(bestPositionOptions([])).toEqual([])
+  })
+
+  it('is cleared when the set stops covering it, and kept while it still does', () => {
+    const draft = filled({ positions: ['DC', 'DCR', 'DM'], bestPosition: 'DC' })
+    setPositions(draft, ['DCR', 'DM'])
+    expect(draft.bestPosition).toBe('DC')
+    setPositions(draft, ['DM'])
+    expect(draft).toMatchObject({ positions: ['DM'], bestPosition: null })
+  })
+
+  it('takes only a base position the set covers', () => {
+    const draft = filled({ positions: ['DC', 'DM'] })
+    setBestPosition(draft, 'DM')
+    expect(draft.bestPosition).toBe('DM')
+    setBestPosition(draft, 'ST')
+    expect(draft.bestPosition).toBeNull()
+  })
+
+  it('drops a playing time the new best position cannot have', () => {
+    const draft = filled({ positions: ['GK', 'DC'], playingTime: 'impact_sub' })
+    setBestPosition(draft, 'DC')
+    expect(draft.playingTime).toBe('impact_sub')
+    setBestPosition(draft, 'GK')
+    expect(draft.playingTime).toBeNull()
+  })
+
+  it('is stored as the package’s best_position', () => {
+    expect(buildPlayer(filled({ bestPosition: 'DC' }), ids)).toMatchObject({
+      player: { best_position: 'DC' },
+    })
+  })
+})
+
+describe('a draft of a stored player', () => {
+  const stored = ENTITY_SCHEMAS.player.parse({
+    ...ids,
+    name: 'Jordan Pickford',
+    age: 32,
+    nationality: 'GB-ENG',
+    best_position: 'GK',
+    best_role: 'SK',
+    current_ability_stars: 4,
+    current_ability_scale: 'first_team',
+    potential_floor: 4,
+    potential_ceiling: 4.5,
+    contract_expiry: '2027-06-30',
+    contract_type: 'full_time',
+    playing_time: 'cup_goalkeeper',
+    ownership: 'owned',
+    homegrown_status: 'trained_in_country',
+    counts_as_foreign: false,
+    availability: 'injured',
+    availability_note: 'Back in two weeks',
+    transfer_value_low: 20000000,
+    transfer_value_high: 30000000,
+    wage_amount: 5200000,
+    wage_period: 'per_annum',
+    hierarchy: 'team_leader',
+    notes: 'Penalty saver',
+    version: 3,
+    created_at: '2026-11-14T12:00:00.000Z',
+    updated_at: '2026-11-15T12:00:00.000Z',
+  })
+
+  it('opens with every field the player has', () => {
+    expect(newDraft({ player: { player: stored, positions: ['GK'] } })).toEqual({
+      name: 'Jordan Pickford',
+      age: 32,
+      nationality: 'GB-ENG',
+      currentAbility: 4,
+      scale: 'first_team',
+      potentialFloor: 4,
+      potentialCeiling: 4.5,
+      positions: ['GK'],
+      bestPosition: 'GK',
+      contractExpiry: '2027-06-30',
+      wage: 5200000,
+      wagePeriod: 'per_annum',
+      transferValueLow: 20000000,
+      transferValueHigh: 30000000,
+      contractType: 'full_time',
+      playingTime: 'cup_goalkeeper',
+      ownership: 'owned',
+      homegrown: 'trained_in_country',
+      countsAsForeign: 'no',
+      bestRole: 'SK',
+      hierarchy: 'team_leader',
+      availability: 'injured',
+      availabilityNote: 'Back in two weeks',
+      notes: 'Penalty saver',
+    })
+  })
+
+  it('opens a fixed potential with no ceiling, as the sliders hold it', () => {
+    const fixed = { ...stored, potential_ceiling: 4 }
+    expect(newDraft({ player: { player: fixed, positions: ['GK'] } }).potentialCeiling).toBeNull()
+  })
+
+  it('opens counts as foreign as the select’s key', () => {
+    const opened = (counts_as_foreign: boolean | null) =>
+      newDraft({ player: { player: { ...stored, counts_as_foreign }, positions: ['GK'] } })
+        .countsAsForeign
+    expect([opened(true), opened(false), opened(null)]).toEqual(['yes', 'no', 'unknown'])
+  })
+
+  it('folds a stored side-slot best position into its base', () => {
+    const side = { ...stored, best_position: 'DCR', playing_time: null }
+    expect(newDraft({ player: { player: side, positions: ['DCR'] } }).bestPosition).toBe('DC')
+  })
+
+  it('opens a stored set of side slots as the bases they cover, as the grid shows them', () => {
+    const side = { ...stored, best_position: 'DC', playing_time: null }
+    const positions = ['DCR', 'DML', 'DCL', 'DMR', 'WBR'] as const
+    expect(newDraft({ player: { player: side, positions } }).positions).toEqual(['DC', 'WBR', 'DM'])
+  })
+
+  it('is clean until something changes', () => {
+    const prefill = { player: { player: stored, positions: ['GK'] as const } }
+    expect(isDirty(newDraft(prefill), prefill)).toBe(false)
+    expect(isDirty({ ...newDraft(prefill), notes: '' }, prefill)).toBe(true)
+  })
+
+  it('builds back into the same player, keeping its id, club, creation and wage period', () => {
+    const draft = newDraft({ player: { player: stored, positions: ['GK'] } })
+    const built = buildPlayer(draft, stored)
+    // The store sets the version and the update stamp; the rest comes back as it was.
+    const unchanged: Partial<typeof stored> = { ...stored }
+    delete unchanged.version
+    delete unchanged.updated_at
+    expect(built).toEqual({ ok: true, player: unchanged, positions: ['GK'] })
+  })
+})
+
+describe('the new fields', () => {
+  it('store a blank best role, availability note and notes as unset', () => {
+    expect(
+      buildPlayer(filled({ bestRole: ' ', availabilityNote: '', notes: '  ' }), ids),
+    ).toMatchObject({ player: { best_role: null, availability_note: null, notes: null } })
+  })
+
+  it('store availability, hierarchy and the trimmed texts', () => {
+    expect(
+      buildPlayer(
+        filled({
+          availability: 'long_term_absent',
+          availabilityNote: ' ACL ',
+          hierarchy: 'influential',
+          bestRole: ' BPD ',
+          notes: 'Sell in January',
+        }),
+        ids,
+      ),
+    ).toMatchObject({
+      player: {
+        availability: 'long_term_absent',
+        availability_note: 'ACL',
+        hierarchy: 'influential',
+        best_role: 'BPD',
+        notes: 'Sell in January',
+      },
+    })
+  })
+
+  it('take one transfer value as both ends of the range', () => {
+    expect(buildPlayer(filled({ transferValueLow: 5000000 }), ids)).toMatchObject({
+      player: { transfer_value_low: 5000000, transfer_value_high: 5000000 },
+    })
+    expect(buildPlayer(filled({ transferValueHigh: 7000000 }), ids)).toMatchObject({
+      player: { transfer_value_low: 7000000, transfer_value_high: 7000000 },
+    })
+    expect(rejected(filled({ transferValueLow: 9000000, transferValueHigh: 7000000 }))).toEqual([
+      ['transfer_value_high', 'A transfer value cannot have a high below its low.'],
+    ])
+  })
+})
+
+describe('current ability above potential', () => {
+  it('is refused on the first-team scale, in the package’s words', () => {
+    expect(
+      rejected(filled({ currentAbility: 4.5, potentialFloor: 3, potentialCeiling: 4 })),
+    ).toEqual([
+      [
+        'current_ability_stars',
+        "Current ability can't be higher than potential — 4.5★ against 4★.",
+      ],
+    ])
+  })
+
+  it('is allowed on the youth scale', () => {
+    expect(
+      buildPlayer(filled({ currentAbility: 4.5, scale: 'youth', potentialFloor: 3 }), ids).ok,
+    ).toBe(true)
+  })
+})
+
 describe('the sections', () => {
   it('hold each field, and nothing holds the form', () => {
+    expect(sectionOf('best_position')).toBe('positions')
+    expect(sectionOf('transfer_value')).toBe('contract')
+    expect(sectionOf('notes')).toBe('status')
     expect(sectionOf('age')).toBe('details')
     expect(sectionOf('potential')).toBe('ratings')
     expect(sectionOf('counts_as_foreign')).toBe('contract')
@@ -219,6 +431,8 @@ describe('the field a rejection belongs to', () => {
     expect(fieldOf(['potential_ceiling'])).toBe('potential')
     expect(fieldOf(['current_ability_scale'])).toBe('current_ability')
     expect(fieldOf(['wage_period'])).toBe('wage')
+    expect(fieldOf(['transfer_value_high'])).toBe('transfer_value')
+    expect(fieldOf(['best_position'])).toBe('best_position')
     expect(fieldOf(['homegrown_status'])).toBe('homegrown_status')
     expect(fieldOf([])).toBe('form')
     expect(fieldOf(['version'])).toBe('form')

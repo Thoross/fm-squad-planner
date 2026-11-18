@@ -215,6 +215,39 @@ Name behind Shift+Tab.
 >   passes the club's id and two callbacks: one that stores the player and
 >   says which save was pressed, and one for Esc.
 
+> **Amended 2026-11-17 (client ticket 10).** The form is also the player
+> editor. These changes replace the parts of §1, §7 and the ticket 09
+> amendment above that they contradict.
+>
+> - **A third entry, `edit`.** Its prefill is the stored player and their
+>   positions, and it saves under that player's id, club and creation stamp
+>   as one update. It opens every section, lands on Name, and has one
+>   *Save changes* button in place of the two saves. Esc closes the editor
+>   with nothing saved: there is no search to go back to, and §5's kept
+>   draft is dropped when the modal closes anyway. A stored wage keeps the
+>   period FM reported it in; a stored fixed potential opens with no
+>   ceiling; a side-slot best position opens as its base (ADR 0015 §5).
+>   Stored side slots open as their bases too, since the form's grid shows
+>   only the 14 and an imported `DCR` would otherwise have no cell to see or
+>   remove. Saving stores the bases, which read the same in FM's notation
+>   (ADR 0015 §6).
+> - **Every player field is in the form, in both entries.** *Positions* gains
+>   *Best position* under the grid: the one select over the bases the set
+>   covers, cleared when the set stops covering it (ADR 0015 §5). *Contract &
+>   registration* gains a transfer value range after the wage; one end alone
+>   is stored as both. A fifth section, *Status & notes*, folded in the add
+>   and sign entries, holds best role, hierarchy, availability, its note and
+>   notes. Playing time offers the goalkeeper's list when the best position
+>   is `GK`, and a choice the new best position can't have is dropped.
+> - **The Tab run** on a fresh add form is now **12 stops**: the ticket 09 run
+>   with *Best position* after the grid and the *Status & notes* header after
+>   *Contract & registration*.
+> - **Delete is not the form's.** The editor dialog puts *Delete player…*
+>   below the form, outside it, so no Enter reaches it. Its confirm opens on
+>   Cancel and names every depth slot the player fills (`4-4-2 DCR #1`), or
+>   says there are none. Confirming deletes those slots, pulls the players
+>   ranked below them up a rank, and deletes the player, in one batch.
+
 ## Consequences
 
 - **The sign entry is not a fork**, but it does have one extra field. Anything

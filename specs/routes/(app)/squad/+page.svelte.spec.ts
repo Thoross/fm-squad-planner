@@ -6,7 +6,8 @@ import { activeSave } from '#lib/save/active-save.svelte.ts'
 import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/squad/+page.svelte'
 import { appliedFor, type ScriptedStore } from '../../../lib/save/testing/scripted-store'
-import { player } from '../../../lib/storage/testing/fixtures'
+import type { Player } from '@thoross/fm-squad-planner-shared'
+import { fullSave, player } from '../../../lib/storage/testing/fixtures'
 import { named } from '../../../lib/players/testing/named.ts'
 
 // The one active save, over a scripted store that loads a fixture save of two
@@ -227,5 +228,234 @@ describe('adding a player', () => {
 
     await create('Jarrad')
     await expect.element(age()).toHaveValue(null)
+  })
+})
+
+/** A stored player put straight into the loaded save, as a load would give them. */
+function stored(name: string, change: Partial<Player> = {}): Player {
+  const doc = activeSave.current!.document
+  const row = { ...player(doc.save.active_club_id!, name), version: 1, ...change }
+  doc.players = [...doc.players, row]
+  doc.player_positions = [...doc.player_positions, { player_id: row.id, slot_code: 'GK' }]
+  return row
+}
+
+/** The fixture's 4-4-2, moved into the active club, with `slotted` first choice at `codes`. */
+function inAFormation(slotted: Player, codes: readonly string[] = ['GK']): void {
+  const doc = activeSave.current!.document
+  const full = fullSave()
+  const formation = { ...full.formations[0]!, club_id: doc.save.active_club_id!, version: 1 }
+  const positions = full.formation_positions.map((fp) => ({ ...fp, version: 1 }))
+  doc.formations = [...doc.formations, formation]
+  doc.formation_positions = [...doc.formation_positions, ...positions]
+  doc.depth_slots = [
+    ...doc.depth_slots,
+    ...codes.map((code) => ({
+      id: crypto.randomUUID(),
+      formation_position_id: positions.find((fp) => fp.slot_code === code)!.id,
+      player_id: slotted.id,
+      rank: 1,
+      version: 1,
+    })),
+  ]
+}
+
+const editor = (name: string) => page.getByRole('dialog', { name: `Edit ${name}` })
+const confirm = (name: string) => page.getByRole('alertdialog', { name: `Delete ${name}?` })
+
+describe('editing a player', () => {
+  it('opens the player from the squad list, and saves the change in place', async () => {
+    const jordan = stored('Jordan Pickford')
+    render(Page)
+    await userEvent.click(named('button', 'Jordan Pickford'))
+    const name = page.getByRole('textbox', { name: 'Name' })
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveValue('Jordan Pickford')
+
+    await userEvent.fill(age(), '33')
+    await userEvent.click(named('button', 'Save changes'))
+
+    await expect.element(editor('Jordan Pickford')).not.toBeInTheDocument()
+    const row = page.getByRole('row').filter({ hasText: 'Jordan Pickford' })
+    await expect.element(row.getByRole('cell').nth(0)).toHaveTextContent('33')
+    expect(store.sent.at(-1)?.batch.writes).toEqual([
+      expect.objectContaining({
+        op: 'update',
+        entity: 'player',
+        row: expect.objectContaining({ id: jordan.id, age: 33, version: 1 }),
+        positions: ['GK'],
+      }),
+    ])
+  })
+
+  it('closes from its × without saving', async () => {
+    stored('Cross Leaves')
+    render(Page)
+    await userEvent.click(named('button', 'Cross Leaves'))
+    await userEvent.fill(age(), '30')
+    await userEvent.click(named('button', 'Close'))
+    await expect.element(editor('Cross Leaves')).not.toBeInTheDocument()
+    const row = page.getByRole('row').filter({ hasText: 'Cross Leaves' })
+    await expect.element(row.getByRole('cell').nth(0)).toHaveTextContent('24')
+  })
+
+  it('stays open when the save refuses the change', async () => {
+    stored('Reload Kept')
+    render(Page)
+    await userEvent.click(named('button', 'Reload Kept'))
+    activeSave.reloading = true
+    await userEvent.click(named('button', 'Save changes'))
+    activeSave.reloading = false
+    await expect
+      .element(page.getByText('The save is reloading. Save again in a moment.'))
+      .toBeVisible()
+    await expect.element(editor('Reload Kept')).toBeVisible()
+  })
+
+  it('closes on Esc without saving', async () => {
+    stored('Esc Leaves')
+    render(Page)
+    await userEvent.click(named('button', 'Esc Leaves'))
+    await userEvent.fill(age(), '30')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(editor('Esc Leaves')).not.toBeInTheDocument()
+    const row = page.getByRole('row').filter({ hasText: 'Esc Leaves' })
+    await expect.element(row.getByRole('cell').nth(0)).toHaveTextContent('24')
+  })
+
+  it('refuses a first-team current ability above potential with the package’s message', async () => {
+    stored('Too Good')
+    render(Page)
+    await userEvent.click(named('button', 'Too Good'))
+    named('slider', 'Current ability').element().focus()
+    await userEvent.keyboard('{End}{Enter}')
+    await expect
+      .element(page.getByText("Current ability can't be higher than potential — 5★ against 4★."))
+      .toBeVisible()
+    await expect.element(editor('Too Good')).toBeVisible()
+  })
+})
+
+describe('deleting a player', () => {
+  it('is its own action, whose confirm says when they are in no depth slot', async () => {
+    stored('Not Slotted')
+    render(Page)
+    await userEvent.click(named('button', 'Not Slotted'))
+    await userEvent.click(named('button', 'Delete player…'))
+
+    await expect.element(confirm('Not Slotted')).toBeVisible()
+    await expect
+      .element(confirm('Not Slotted'))
+      .toHaveAccessibleDescription('Not Slotted is in no depth slots. This can’t be undone.')
+    await expect.element(named('button', 'Cancel')).toHaveFocus()
+    await userEvent.click(named('button', 'Cancel'))
+    await expect.element(confirm('Not Slotted')).not.toBeInTheDocument()
+    await expect.element(editor('Not Slotted')).toBeVisible()
+    await expect.element(page.getByRole('rowheader', { name: 'Not Slotted' })).toBeVisible()
+  })
+
+  it('names the depth slots they fill, and deletes those slots in the same batch', async () => {
+    const gone = stored('Slotted Keeper')
+    inAFormation(gone)
+    const slot = activeSave.current!.document.depth_slots.find((s) => s.player_id === gone.id)!
+    render(Page)
+    await userEvent.click(named('button', 'Slotted Keeper'))
+    await userEvent.click(named('button', 'Delete player…'))
+
+    await expect
+      .element(confirm('Slotted Keeper'))
+      .toHaveAccessibleDescription(
+        'Slotted Keeper is also taken out of 1 depth slot: 4-4-2 GK #1. This can’t be undone.',
+      )
+    await userEvent.click(named('button', 'Delete player'))
+
+    await expect.element(confirm('Slotted Keeper')).not.toBeInTheDocument()
+    await expect.element(editor('Slotted Keeper')).not.toBeInTheDocument()
+    expect(page.getByRole('rowheader', { name: 'Slotted Keeper' }).query()).toBeNull()
+    expect(store.sent.at(-1)?.batch.writes).toEqual([
+      { op: 'delete', entity: 'depth_slot', id: slot.id, version: 1 },
+      { op: 'delete', entity: 'player', id: gone.id, version: 1 },
+    ])
+    expect(activeSave.current!.document.depth_slots).toEqual([])
+  })
+})
+
+describe('the delete confirm', () => {
+  it('counts and names every depth slot the player fills', async () => {
+    const twice = stored('Two Slots')
+    inAFormation(twice, ['GK', 'DR'])
+    render(Page)
+    await userEvent.click(named('button', 'Two Slots'))
+    await userEvent.click(named('button', 'Delete player…'))
+    await expect
+      .element(confirm('Two Slots'))
+      .toHaveAccessibleDescription(
+        'Two Slots is also taken out of 2 depth slots: 4-4-2 GK #1, 4-4-2 DR #1. This can’t be undone.',
+      )
+    await userEvent.click(named('button', 'Cancel'))
+    const doc = activeSave.current!.document
+    doc.depth_slots = doc.depth_slots.filter((slot) => slot.player_id !== twice.id)
+  })
+})
+
+describe('a delete the save refuses', () => {
+  it('keeps the confirm open, saying the save is reloading', async () => {
+    stored('Reload Refused')
+    render(Page)
+    await userEvent.click(named('button', 'Reload Refused'))
+    await userEvent.click(named('button', 'Delete player…'))
+    activeSave.reloading = true
+    await userEvent.click(named('button', 'Delete player'))
+    activeSave.reloading = false
+
+    await expect
+      .element(confirm('Reload Refused').getByRole('alert'))
+      .toHaveTextContent('The save is reloading. Delete again in a moment.')
+    await expect.element(page.getByRole('rowheader', { name: 'Reload Refused' })).toBeVisible()
+  })
+
+  it('shows the package’s reasons in the confirm', async () => {
+    const keeper = stored('Gap Below')
+    const behind = stored('Ranked Third')
+    inAFormation(keeper)
+    // A slot ranked with a gap above it: any change to this save is refused.
+    const doc = activeSave.current!.document
+    const gk = doc.depth_slots.find((slot) => slot.player_id === keeper.id)!
+    doc.depth_slots = [
+      ...doc.depth_slots,
+      { ...gk, id: crypto.randomUUID(), player_id: behind.id, rank: 3 },
+    ]
+    render(Page)
+    await userEvent.click(named('button', 'Gap Below'))
+    await userEvent.click(named('button', 'Delete player…'))
+    await userEvent.click(named('button', 'Delete player'))
+
+    await expect.element(confirm('Gap Below').getByRole('alert')).not.toBeEmptyDOMElement()
+    await expect.element(page.getByRole('rowheader', { name: 'Gap Below' })).toBeVisible()
+    doc.depth_slots = []
+  })
+})
+
+describe('sorting by current ability', () => {
+  it('groups first-team above youth, strongest first in each', async () => {
+    const players = activeSave.current!.document.players
+    activeSave.current!.document.players = []
+    stored('Youth Star', { current_ability_stars: 4.5, current_ability_scale: 'youth' })
+    stored('First Team Low', { current_ability_stars: 2, potential_floor: 2 })
+    stored('Youth Low', { current_ability_stars: 1, current_ability_scale: 'youth' })
+    stored('First Team High', { current_ability_stars: 4 })
+    render(Page)
+
+    const sort = named('button', 'Current ability')
+    const header = page.getByRole('columnheader', { name: 'Current ability' })
+    await expect.element(header).not.toHaveAttribute('aria-sort')
+    await userEvent.click(sort)
+    await expect.element(header).toHaveAttribute('aria-sort', 'descending')
+    expect(rowNames()).toEqual(['First Team High', 'First Team Low', 'Youth Star', 'Youth Low'])
+
+    await userEvent.click(sort)
+    await expect.element(header).not.toHaveAttribute('aria-sort')
+    expect(rowNames()).toEqual(['Youth Star', 'First Team Low', 'Youth Low', 'First Team High'])
+    activeSave.current!.document.players = players
   })
 })
