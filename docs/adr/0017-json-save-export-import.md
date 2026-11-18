@@ -91,6 +91,15 @@ chain, or a translation layer, for no gain.
    worded by its `reason` (`save_count` at 3 saves, or `bytes`).
 6. `createSave`.
 
+> **Amended 2026-11-18 (client ticket 29):** the import is also offered above
+> the setup form (`/new`, ADR 0009 §7), not only in `/settings`. A browser with no save lands on setup, and `/settings` needs a loaded save.
+> That browser may be a fresh one, or one where a replace deleted the old save
+> but could not store the new one. Without the import on setup, neither could
+> take in an exported file without first making a throwaway save. Steps 1–4
+> and 6 are unchanged. Step 5's replace-confirm runs only when a save is held.
+> With none, the import goes straight to `createSave`. After setup's own
+> *Start a new save instead* confirm, it does not ask a second time.
+
 ### 5. "Export everything" makes one file per save
 
 - Before account deletion (server ADR 0018), the client loop writes **one file
@@ -114,7 +123,7 @@ downloads.
   deleted.
 - Export and import are plain `.ts` (serialise, parse, migrate, rewrite ids)
   and never import Svelte; the screen that drives them sits in `/settings`
-  (ADR 0009).
+  (ADR 0009). *Amended 2026-11-18: import is also on setup; see §4.*
 - **The design note is amended** in the same session: the *Account lifecycle*
   export paragraph and the "JSON export covers one save" designer's call,
   which also had ADR 0009's local-mode replace stale.
