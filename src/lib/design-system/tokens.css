@@ -40,6 +40,15 @@
   --star-gold: #b07d00;
   --star-grey: #8a939e;
   --star-hollow: #c4c3da;
+
+  /* The formation field view's bands (ADR 0007, client ticket 12): keeper,
+     defence, midfield and attack. Each position group is its band's colour in
+     its own shape, so colour is never the only cue. Graphics, so 3:1 against
+     the page at least. */
+  --band-keeper: #9a6700;
+  --band-defence: #1f5fa8;
+  --band-midfield: #2e7d32;
+  --band-attack: #b3261e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -62,6 +71,10 @@
     --star-gold: #e3b341;
     --star-grey: #9aa2ac;
     --star-hollow: #55608a;
+    --band-keeper: #e3b341;
+    --band-defence: #7fb2ff;
+    --band-midfield: #7bc47f;
+    --band-attack: #ff8a80;
   }
 }
 
@@ -84,6 +97,10 @@
   --star-gold: #e3b341;
   --star-grey: #9aa2ac;
   --star-hollow: #55608a;
+  --band-keeper: #e3b341;
+  --band-defence: #7fb2ff;
+  --band-midfield: #7bc47f;
+  --band-attack: #ff8a80;
 }
 
 :root {

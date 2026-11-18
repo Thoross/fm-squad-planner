@@ -15,7 +15,7 @@ import { positionsFor } from './shape.ts'
  * A row as an update writes it. An update goes on the version the queue
  * holds, not the row's own, so the version is dropped.
  */
-function bare<T extends { version?: number }>(row: T): Omit<T, 'version'> {
+export function bare<T extends { version?: number }>(row: T): Omit<T, 'version'> {
   const copy = { ...row }
   delete copy.version
   return copy

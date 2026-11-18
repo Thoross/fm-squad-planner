@@ -63,6 +63,10 @@ describe('a new draft', () => {
     expect(newDraft({}).name).toBe('')
   })
 
+  it('opens a prefilled slot as its base position, as the depth chart’s Create passes it', () => {
+    expect(newDraft({ name: 'Ben White', positions: ['DCR'] }).positions).toEqual(['DC'])
+  })
+
   it('summarises the block as its defaults read', () => {
     expect(contractSummary(newDraft({}))).toBe('Full-time · Owned · Not homegrown')
     expect(

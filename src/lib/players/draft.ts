@@ -85,9 +85,14 @@ export interface PlayerDraft {
   notes: string
 }
 
-/** What the caller opens the form with: a typed name, or the player being edited. */
+/**
+ * What the caller opens the form with: a typed name, or the player being
+ * edited. The depth chart's Create also passes the slot's position, which
+ * opens as its base (ADR 0007 §1).
+ */
 export interface Prefill {
   readonly name?: string
+  readonly positions?: readonly SlotCode[]
   readonly player?: PlayerWithPositions
 }
 
@@ -103,7 +108,7 @@ export function newDraft(prefill: Prefill): PlayerDraft {
     scale: 'first_team',
     potentialFloor: null,
     potentialCeiling: null,
-    positions: [],
+    positions: basesOf(prefill.positions ?? []),
     bestPosition: null,
     contractExpiry: null,
     wage: null,

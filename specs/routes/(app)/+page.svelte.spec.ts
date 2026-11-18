@@ -111,10 +111,10 @@ describe('a club with no formation', () => {
     expect(activeName()).toBe('4-2-3-1')
     expect(
       page
-        .getByRole('list', { name: 'Positions' })
-        .getByRole('listitem')
+        .getByRole('grid', { name: 'Depth chart' })
+        .getByRole('rowheader')
         .elements()
-        .map((li) => li.textContent.trim()),
+        .map((cell) => cell.textContent.trim()),
     ).toEqual('GK DL DCL DCR DR DML DMR AML AMC AMR ST'.split(' '))
     expect(store.sent).toHaveLength(1)
   })
@@ -432,5 +432,177 @@ describe('deleting a formation', () => {
 
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
     expect(tabNames()).toEqual(['4-4-2'])
+  })
+})
+
+describe('the depth chart', () => {
+  const cell = (name: string) => named('gridcell', name)
+  const announced = () => page.getByTestId('announcer')
+  const idOf = (name: string) => doc().players.find((p) => p.name === name)!.id
+  const slotsAt = (code: string) => {
+    const position = doc().formation_positions.find(
+      (fp) => fp.slot_code === code && fp.formation_id === club().active_formation_id,
+    )!
+    return doc()
+      .depth_slots.filter((s) => s.formation_position_id === position.id)
+      .sort((a, b) => a.rank - b.rank)
+      .map((s) => doc().players.find((p) => p.id === s.player_id)!.name)
+  }
+
+  /** A 4-2-3-1 open, Alan Able a natural AMC and Bob Baker a natural ST. */
+  async function chart() {
+    activeSave.edit([
+      {
+        op: 'update',
+        entity: 'player',
+        row: { ...doc().players[0] },
+        positions: ['AMC'],
+      },
+      {
+        op: 'update',
+        entity: 'player',
+        row: { ...doc().players[1], best_role: 'Poacher' },
+        positions: ['ST'],
+      },
+    ])
+    await given('4-2-3-1')
+    render(Page)
+    await expect.element(page.getByRole('grid', { name: 'Depth chart' })).toBeVisible()
+  }
+
+  const focus = (name: string) => (cell(name).element() as HTMLElement).focus()
+
+  it('fills a slot from the slot side: Enter, then pick from Who plays AMC #1?', async () => {
+    await chart()
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}')
+    const picker = page.getByRole('dialog', { name: 'Who plays AMC #1?' })
+    await expect.element(picker).toBeVisible()
+    const options = picker.getByRole('option').elements()
+    expect(options.map((o) => o.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+      'Alan Able unassigned',
+      'Bob Baker out of position · unassigned',
+    ])
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
+    await expect.element(cell('AMC #1, Alan Able, 3 first team')).toHaveFocus()
+  })
+
+  it('fills a slot from the player side: Place <name> at…, natural first', async () => {
+    await chart()
+    focus('ST #1, empty')
+    const row = named('option', 'Bob Baker, unassigned')
+    ;(row.element() as HTMLElement).focus()
+    await userEvent.keyboard('{Enter}')
+    const picker = page.getByRole('dialog', { name: 'Place Bob Baker at…' })
+    await expect.element(picker).toBeVisible()
+    expect(picker.getByRole('option').elements()[0].textContent).toContain('ST #1')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at ST #1.')
+    expect(slotsAt('ST')).toEqual(['Bob Baker'])
+    await expect.element(named('option', 'Bob Baker, ST #1')).toHaveFocus()
+    // The best role pre-filled the striker's in-possession role.
+    focus('ST #1, Bob Baker, 3 first team')
+    await expect
+      .element(page.getByRole('combobox', { name: 'In-possession role' }))
+      .toHaveValue('Poacher')
+  })
+
+  it('inserts, reorders with Alt+arrows and takes out with Delete, announcing each', async () => {
+    await chart()
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}{Enter}')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    focus('AMC #1, Alan Able, 3 first team')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect
+      .element(announced())
+      .toHaveTextContent('Bob Baker placed at AMC #1. Alan Able moved down one.')
+    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
+
+    focus('AMC #2, Alan Able, 3 first team')
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+    await expect.element(announced()).toHaveTextContent('Alan Able now AMC #1, Bob Baker #2.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
+
+    focus('AMC #1, Alan Able, 3 first team')
+    await userEvent.keyboard('{Delete}')
+    await expect
+      .element(announced())
+      .toHaveTextContent(
+        'Alan Able taken out of AMC #1. Bob Baker moved up one. Now unassigned — still in the squad.',
+      )
+    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
+    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
+  })
+
+  it('says a player placed on their own slot was already there, writing nothing', async () => {
+    await chart()
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}{Enter}')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    await drain()
+    focus('AMC #1, Alan Able, 3 first team')
+    await userEvent.keyboard('{Enter}{Enter}')
+    await expect.element(announced()).toHaveTextContent('Alan Able was already at AMC #1.')
+    expect(store.sent).toHaveLength(0)
+  })
+
+  it('announces nothing for a refused operation, and says why', async () => {
+    await chart()
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}{Enter}')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    activeSave.reloading = true
+    focus('AMC #1, Alan Able, 3 first team')
+    await userEvent.keyboard('{Delete}')
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The save is reloading. Try again in a moment.')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
+  })
+
+  it('sets the focused position’s roles and depth', async () => {
+    await chart()
+    focus('AMR #1, empty')
+    await expect.element(page.getByRole('heading', { name: /AMR/ })).toBeVisible()
+    await userEvent.click(page.getByRole('combobox', { name: 'Out-of-possession role' }))
+    await userEvent.keyboard('{Enter}')
+    await vi.waitFor(() =>
+      expect(
+        doc().formation_positions.find(
+          (fp) => fp.slot_code === 'AMR' && fp.formation_id === club().active_formation_id,
+        )!.out_of_possession_role,
+      ).toBe('Inside Outlet Winger'),
+    )
+    await userEvent.click(page.getByRole('button', { name: 'More slots' }))
+    await expect.element(cell('AMR #3, empty')).toBeVisible()
+    await expect.element(announced()).toHaveTextContent('AMR now has 3 slots.')
+  })
+
+  it('creates a missed player straight into the slot', async () => {
+    await chart()
+    focus('DCL #1, empty')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('Gabriel')
+    await userEvent.click(page.getByRole('option', { name: /Create "Gabriel"/ }))
+    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
+    await userEvent.keyboard('27')
+    await userEvent.click(page.getByRole('slider', { name: /Current ability/ }))
+    await userEvent.keyboard('4')
+    await userEvent.click(page.getByRole('slider', { name: /Potential/ }).first())
+    await userEvent.keyboard('4{Enter}')
+
+    await expect.element(announced()).toHaveTextContent('Gabriel placed at DCL #1.')
+    expect(slotsAt('DCL')).toEqual(['Gabriel'])
+    expect(doc().player_positions.filter((p) => p.player_id === idOf('Gabriel'))).toEqual([
+      { player_id: idOf('Gabriel'), slot_code: 'DC' },
+    ])
+    await expect.element(cell('DCL #1, Gabriel, 4 first team')).toHaveFocus()
   })
 })

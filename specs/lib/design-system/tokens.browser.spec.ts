@@ -80,6 +80,18 @@ describe('the colour tokens', () => {
     }
   })
 
+  // The field view's bands are graphics (WCAG 1.4.11), each its own colour.
+  it.each(THEMES)('draw the four field-view bands apart, at 3:1 or better, in %s', (theme) => {
+    const bands = ['keeper', 'defence', 'midfield', 'attack'].map((b) =>
+      tokenIn(theme, `--band-${b}`),
+    )
+    expect(new Set(bands).size).toBe(4)
+    for (const band of bands) {
+      expect(contrast(band, tokenIn(theme, '--bg')), band).toBeGreaterThanOrEqual(3)
+      expect(contrast(band, tokenIn(theme, '--surface')), band).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('lets a region force a theme inside the other one', () => {
     const outer = document.createElement('div')
     outer.dataset.theme = 'light'

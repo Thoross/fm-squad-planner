@@ -4,8 +4,11 @@
      saving appends the new tab, opens it and makes it active. The open tab can
      be renamed, moved left or right, and deleted behind a confirm that names
      who leaves its chart. A club with no formation is asked to pick a shape:
-     a preset, or *Custom…* for the grid dialog. The chart itself, slots and
-     ranks, is ticket 12's; the panel lists the formation's positions. -->
+     a preset, or *Custom…* for the grid dialog. The open tab's panel holds
+     the depth chart (ADR 0007): the grid and the squad list, the two Tab stops
+     a keyboard user fills it from, the picker either one opens, the roles and
+     depth of the position under the cursor, and the field view. One polite
+     live region says what each operation did. -->
 <script lang="ts">
   import PlusIcon from '@lucide/svelte/icons/plus'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
@@ -17,6 +20,23 @@
   import { Input } from '#lib/components/ui/input/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
   import FormationDialog from '#lib/formations/FormationDialog.svelte'
+  import DepthChart from '#lib/depth-chart/DepthChart.svelte'
+  import FormationField from '#lib/depth-chart/FormationField.svelte'
+  import PickerDialog from '#lib/depth-chart/PickerDialog.svelte'
+  import PositionSettings from '#lib/depth-chart/PositionSettings.svelte'
+  import SquadList from '#lib/depth-chart/SquadList.svelte'
+  import { cellId, squadRowId, type Cursor } from '#lib/depth-chart/grid.ts'
+  import {
+    changeDepth,
+    place,
+    takeOutOfSlot,
+    reorder,
+    setRole,
+    type ChartAction,
+  } from '#lib/depth-chart/operations.ts'
+  import { playerOptions, slotOf, slotOptions } from '#lib/depth-chart/pickers.ts'
+  import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { applyEdits } from '#lib/save/write-queue.ts'
   import { takeGridOnArrival } from '#lib/shell/arrival.ts'
   import {
     addFormation,
@@ -101,6 +121,86 @@
     }
   }
 
+  /** The chart's roving cell and the squad list's roving row. */
+  let cursor: Cursor = $state({ row: 0, col: 0 })
+  let squadCurrent: string | null = $state(null)
+  /** What the one live region last said. */
+  let announcement = $state('')
+
+  type Picker =
+    | { readonly kind: 'slot'; readonly positionId: string; readonly rank: number }
+    | { readonly kind: 'player'; readonly playerId: string }
+  let picker: Picker | null = $state(null)
+  let picking = $state(false)
+
+  /** Say it, even when it is what was said last. */
+  async function announce(text: string) {
+    announcement = ''
+    await tick()
+    announcement = text
+  }
+
+  /** One chart operation: one edit, then its sentence. */
+  function act({ edits, announcement: text }: ChartAction): EditResult {
+    const result = edits.length === 0 ? ({ ok: true } as const) : run(edits)
+    if (result.ok) {
+      void announce(text)
+    }
+    return result
+  }
+
+  const openSlot = (positionId: string, rank: number) => {
+    picker = { kind: 'slot', positionId, rank }
+    picking = true
+  }
+
+  const openPlayer = (playerId: string) => {
+    picker = { kind: 'player', playerId }
+    picking = true
+  }
+
+  /** The picker's words and options, from whichever side opened it. */
+  const pickerView = $derived.by(() => {
+    if (picker === null || open === null) {
+      return null
+    }
+    if (picker.kind === 'slot') {
+      const { positionId, rank } = picker
+      const code = positionsOf(save, open.id).find((p) => p.id === positionId)!.slot_code
+      return {
+        title: `Who plays ${code} #${rank}?`,
+        label: 'Player',
+        options: playerOptions(save, open.id, positionId),
+        returnFocus: cellId(positionId, rank),
+        onpick: (playerId: string) => act(place(save, open.id, positionId, playerId, rank)),
+        create: {
+          slotCode: code,
+          clubId: club.id,
+          onsave: ({ player, positions }: PlayerWithPositions) => {
+            const created: Edit = { op: 'create', entity: 'player', row: player, positions }
+            // The save is reactive state, which only a snapshot can be copied from.
+            const withPlayer = applyEdits($state.snapshot(save), [created])
+            const placed = place(withPlayer, open.id, positionId, player.id, rank)
+            return act({ ...placed, edits: [created, ...placed.edits] })
+          },
+        },
+      }
+    }
+    const { playerId } = picker
+    const name = save.players.find((p) => p.id === playerId)!.name
+    return {
+      title: `Place ${name} at…`,
+      label: 'Slot',
+      options: slotOptions(save, open.id, playerId),
+      returnFocus: squadRowId(playerId),
+      onpick: (key: string) => {
+        const { positionId, rank } = slotOf(key)
+        act(place(save, open.id, positionId, playerId, rank))
+      },
+      create: undefined,
+    }
+  })
+
   /** What the delete confirm says happens to the chart's players. */
   const leaving = $derived(open === null ? '' : whoLeavesTheChart(save, open.id))
 </script>
@@ -171,6 +271,7 @@
 
   {#if open}
     {@const positions = positionsOf(save, open.id)}
+    {@const focused = positions[Math.min(cursor.row, positions.length - 1)]}
     <div
       id="formation-panel"
       role="tabpanel"
@@ -195,17 +296,48 @@
           Delete…
         </Button>
       </div>
-      <ol aria-label="Positions" class="flex flex-wrap gap-1.5">
-        {#each positions as position (position.id)}
-          <li class="rounded-sm border border-border px-2 py-0.5 font-mono text-xs">
-            {position.slot_code}
-          </li>
-        {/each}
-      </ol>
+      <div class="grid gap-4 lg:grid-cols-[auto_minmax(14rem,18rem)]">
+        <div class="grid content-start gap-3">
+          <DepthChart
+            {save}
+            formationId={open.id}
+            bind:cursor
+            onopen={openSlot}
+            onreorder={(positionId, playerId, by) =>
+              act(reorder(save, open.id, positionId, playerId, by))}
+            onremove={(positionId, playerId) =>
+              act(takeOutOfSlot(save, open.id, positionId, playerId))}
+          />
+          <!-- The roles and depth of the position under the chart's cursor. -->
+          <PositionSettings
+            position={focused}
+            onrole={(kind, key) => run(setRole(save, focused.id, kind, key))}
+            ondepth={(depth) => act(changeDepth(save, open.id, focused.id, depth))}
+          />
+        </div>
+        <div class="grid content-start gap-3">
+          <SquadList {save} formationId={open.id} bind:current={squadCurrent} onopen={openPlayer} />
+          <FormationField {save} formationId={open.id} />
+        </div>
+      </div>
     </div>
   {:else}
     <p class="pt-2 text-sm text-muted-foreground">Pick a tab to make it the active formation.</p>
   {/if}
+{/if}
+
+<p class="sr-only" role="status" aria-live="polite" data-testid="announcer">{announcement}</p>
+
+{#if pickerView}
+  <PickerDialog
+    bind:open={picking}
+    title={pickerView.title}
+    label={pickerView.label}
+    options={pickerView.options}
+    onpick={pickerView.onpick}
+    returnFocus={pickerView.returnFocus}
+    create={pickerView.create}
+  />
 {/if}
 
 <FormationDialog bind:open={creating} onsave={create} />
