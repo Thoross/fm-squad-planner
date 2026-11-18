@@ -27,6 +27,7 @@ const game = (label: string) => page.getByRole('radio', { name: label, exact: tr
 afterEach(() => {
   activeSave.status = 'booting'
   activeSave.current = null
+  activeSave.replaceFailed = null
   vi.restoreAllMocks()
   vi.mocked(goto).mockClear()
 })
@@ -230,5 +231,80 @@ describe('the setup form', () => {
     await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/')
     expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()
+  })
+
+  it('starts a new save in place of the held one, once the replace is confirmed', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    const replace = vi.spyOn(activeSave, 'replaceSave').mockResolvedValue({ ok: true })
+    const create = vi.spyOn(activeSave, 'createSave')
+    render(Page)
+
+    await page.getByRole('button', { name: 'Start a new save instead' }).click()
+    await expect.element(page.getByRole('heading', { name: 'Replace your save?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Start a new save' }).click()
+    await fillRequired()
+    await page.getByRole('button', { name: 'Start planning' }).click()
+
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/import'))
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ save: expect.objectContaining({ manager_name: 'Pep Ferguson' }) }),
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('keeps the held save when the replace is cancelled', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    render(Page)
+
+    await page.getByRole('button', { name: 'Start a new save instead' }).click()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    await expect.element(page.getByText('Load an existing save')).toBeVisible()
+    expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()
+  })
+
+  it.each([
+    ['full', 'This browser’s storage is full.'],
+    ['unavailable', 'Storing it failed.'],
+  ] as const)(
+    'says the old save is gone when a replace could not store the new one (%s)',
+    async (reason, why) => {
+      activeSave.status = 'empty'
+      activeSave.replaceFailed = reason
+      render(Page)
+
+      const alert = page.getByRole('alert')
+      await expect.element(alert).toBeVisible()
+      expect(alert.element().textContent).toContain(
+        'Your old save was deleted, but the new one wasn’t stored.',
+      )
+      expect(alert.element().textContent).toContain(
+        `${why} If you were importing a file, the file is unchanged. Import it again, or set up a save below.`,
+      )
+    },
+  )
+
+  it('says nothing of a replace when none failed', async () => {
+    render(Page)
+
+    await expect.element(field('Manager name')).toBeVisible()
+    expect(page.getByRole('alert').query()).toBeNull()
+  })
+
+  it('offers to import a save file instead of setting one up', async () => {
+    render(Page)
+
+    await expect.element(page.getByLabelText('Import a save')).toBeVisible()
+  })
+
+  it('offers no import while it points at the held save', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    render(Page)
+
+    await expect.element(page.getByText('Load an existing save')).toBeVisible()
+    expect(page.getByLabelText('Import a save').query()).toBeNull()
   })
 })

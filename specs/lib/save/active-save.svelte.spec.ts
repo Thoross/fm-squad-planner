@@ -225,6 +225,236 @@ describe('createSave', () => {
   })
 })
 
+describe('replaceSave', () => {
+  it('deletes the one save, then creates and loads the new one', async () => {
+    const { save, bundle, name } = await created()
+    const replacement = newSave()
+
+    await expect(save.replaceSave(replacement)).resolves.toEqual({ ok: true })
+
+    expect(save.status).toBe('ready')
+    expect(save.current?.document.save.id).toBe(replacement.save.id)
+    const store = await openLocalStore({ name })
+    opened.push(store)
+    expect((await store.listSaves()).map((s) => s.id)).toEqual([replacement.save.id])
+    await expect(store.loadSave(bundle.save.id)).rejects.toThrow()
+  })
+
+  it('waits for queued writes, then deletes at the revision they reached', async () => {
+    const { save, store, bundle } = await onScripted()
+    vi.mocked(store.deleteSave).mockResolvedValue({ outcome: 'deleted' })
+    vi.mocked(store.createSave).mockResolvedValue({
+      outcome: 'applied',
+      batch_id: 'b',
+      revision: 0,
+      versions: [],
+    })
+    save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+
+    const replacing = save.replaceSave(newSave())
+    await flush()
+    expect(store.deleteSave).not.toHaveBeenCalled()
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await replacing
+
+    expect(store.deleteSave).toHaveBeenCalledWith(bundle.save.id, 1)
+  })
+
+  it('refuses edits while it replaces', async () => {
+    const { save, store, bundle } = await onScripted()
+    vi.mocked(store.deleteSave).mockReturnValue(new Promise(() => {}))
+
+    void save.replaceSave(newSave())
+    await flush()
+
+    expect(
+      save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }]),
+    ).toEqual({ ok: false, reason: 'reloading' })
+  })
+
+  it('replaces nothing when another tab changed the save first', async () => {
+    const { save, store, bundle } = await onScripted()
+    vi.mocked(store.deleteSave).mockResolvedValue({ outcome: 'conflict', revision: 3 })
+
+    await expect(save.replaceSave(newSave())).resolves.toEqual({ ok: false, reason: 'conflict' })
+
+    expect(store.createSave).not.toHaveBeenCalled()
+    expect(save.current?.document.save.id).toBe(bundle.save.id)
+    expect(save.reloading).toBe(false)
+  })
+
+  it('reports a failed delete by its kind and keeps the save', async () => {
+    const { save, store, bundle } = await onScripted()
+    vi.mocked(store.deleteSave).mockRejectedValue(new StorageError('unavailable', 'down'))
+
+    await expect(save.replaceSave(newSave())).resolves.toEqual({ ok: false, reason: 'unavailable' })
+
+    expect(save.current?.document.save.id).toBe(bundle.save.id)
+  })
+
+  it('lets a bug in the delete through', async () => {
+    const { save } = await onScripted()
+
+    await expect(save.replaceSave(newSave())).rejects.toThrow('not scripted')
+    expect(save.reloading).toBe(false)
+  })
+
+  it('goes to setup when the delete went through but the create did not', async () => {
+    const { save, store } = await onScripted()
+    vi.mocked(store.deleteSave).mockResolvedValue({ outcome: 'deleted' })
+    vi.mocked(store.createSave).mockRejectedValue(new StorageError('full', 'full'))
+
+    await expect(save.replaceSave(newSave())).resolves.toEqual({ ok: false, reason: 'full' })
+
+    expect(save.status).toBe('empty')
+    expect(save.current).toBeNull()
+    expect(save.replaceFailed).toBe('full')
+  })
+
+  it('forgets a failed replace once a save is created', async () => {
+    const { save, store } = await onScripted()
+    vi.mocked(store.deleteSave).mockResolvedValue({ outcome: 'deleted' })
+    vi.mocked(store.createSave).mockRejectedValueOnce(new StorageError('full', 'full'))
+    await save.replaceSave(newSave())
+    vi.mocked(store.createSave).mockImplementation((_doc, batchId) =>
+      Promise.resolve({ outcome: 'applied', batch_id: batchId, revision: 0, versions: [] }),
+    )
+
+    await expect(save.createSave(newSave())).resolves.toEqual({ ok: true })
+
+    expect(save.replaceFailed).toBeNull()
+  })
+
+  it('records no failed replace when nothing was deleted', async () => {
+    const { save, store } = await onScripted()
+    vi.mocked(store.deleteSave).mockResolvedValue({ outcome: 'conflict', revision: 3 })
+
+    await save.replaceSave(newSave())
+
+    expect(save.replaceFailed).toBeNull()
+  })
+
+  it('just creates when no save is loaded', async () => {
+    const { save } = onLocal()
+    const bundle = newSave()
+
+    await expect(save.replaceSave(bundle)).resolves.toEqual({ ok: true })
+
+    expect(save.current?.document.save.id).toBe(bundle.save.id)
+  })
+})
+
+describe('toFile', () => {
+  it('exports the loaded save as it stands, without what the store set', async () => {
+    const { save, bundle } = await created()
+    const now = new Date(2026, 10, 18)
+
+    const file = save.toFile(now)
+
+    expect(file.name).toBe('Test Manager — FM26 — 2026-11-18.fmsp.json')
+    expect(JSON.parse(file.contents).save).toEqual(bundle)
+  })
+
+  it('stamps the file with the time by default', async () => {
+    const { save } = await created()
+
+    expect(Date.parse(JSON.parse(save.toFile().contents).exported_at)).toBeLessThanOrEqual(
+      Date.now(),
+    )
+  })
+
+  it('needs a loaded save', () => {
+    expect(() => onLocal().save.toFile()).toThrow('no save is loaded')
+  })
+})
+
+describe('persistence', () => {
+  /** A browser that answers `persisted` and `persist` as told. */
+  function storage(persisted: boolean | Error, persist: boolean | Error = false) {
+    const answer = (value: boolean | Error) =>
+      vi.fn(() => (value instanceof Error ? Promise.reject(value) : Promise.resolve(value)))
+    return { persisted: answer(persisted), persist: answer(persist) }
+  }
+
+  async function editedWith(browser: ReturnType<typeof storage> | null) {
+    const bundle = stamped(newSave())
+    const store = scriptedStore()
+    vi.mocked(store.loadSave).mockResolvedValue({ revision: 0, document: bundle })
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: bundle.save.id }),
+      storage: browser,
+    })
+    await save.boot()
+    const edit = () =>
+      save.edit([{ op: 'create', entity: 'player', row: player(bundle.clubs[0].id) }])
+    return { save, edit }
+  }
+
+  it('asks for nothing before the first edit', async () => {
+    const browser = storage(false)
+    const { save } = await editedWith(browser)
+
+    expect(browser.persisted).not.toHaveBeenCalled()
+    expect(save.backupNudge).toBe(false)
+  })
+
+  it('asks once, after the first edit, and nudges when refused', async () => {
+    const browser = storage(false, false)
+    const { save, edit } = await editedWith(browser)
+
+    edit()
+    edit()
+    await vi.waitFor(() => expect(save.backupNudge).toBe(true))
+
+    expect(browser.persist).toHaveBeenCalledTimes(1)
+    save.dismissBackupNudge()
+    expect(save.backupNudge).toBe(false)
+  })
+
+  it('does not nudge when persistence is granted', async () => {
+    const browser = storage(false, true)
+    const { save, edit } = await editedWith(browser)
+
+    edit()
+    await vi.waitFor(() => expect(browser.persist).toHaveBeenCalled())
+    await flush()
+
+    expect(save.backupNudge).toBe(false)
+  })
+
+  it('does not ask again when the save already persists', async () => {
+    const browser = storage(true)
+    const { save, edit } = await editedWith(browser)
+
+    edit()
+    await vi.waitFor(() => expect(browser.persisted).toHaveBeenCalled())
+    await flush()
+
+    expect(browser.persist).not.toHaveBeenCalled()
+    expect(save.backupNudge).toBe(false)
+  })
+
+  it('proves nothing when the browser fails to answer', async () => {
+    const browser = storage(new Error('no'))
+    const { save, edit } = await editedWith(browser)
+
+    edit()
+    await vi.waitFor(() => expect(browser.persisted).toHaveBeenCalled())
+    await flush()
+
+    expect(save.backupNudge).toBe(false)
+  })
+
+  it('does nothing in a browser with no storage manager', async () => {
+    const { save, edit } = await editedWith(null)
+
+    expect(edit()).toEqual({ ok: true })
+    await flush()
+
+    expect(save.backupNudge).toBe(false)
+  })
+})
+
 describe('edit', () => {
   it('needs a loaded save', () => {
     const { save } = onLocal()

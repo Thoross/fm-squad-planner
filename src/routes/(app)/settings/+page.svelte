@@ -1,7 +1,7 @@
 <!-- Save settings: the save type, editable both ways (ADR 0009 §6), and the
      game label, each through the one select (ADR 0005). A change is one edit
      to the save row. Season settings, with the registration counter beside
-     them, follow (ADR 0024 §1). -->
+     them, follow (ADR 0024 §1), then the save as a file (ADR 0017). -->
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
@@ -9,6 +9,7 @@
   import * as Field from '#lib/components/ui/field/index.ts'
   import Select from '#lib/design-system/Select.svelte'
   import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
+  import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
   import { SAVE_TYPE_CHOICES, SAVE_TYPE_HINTS } from '#lib/save/new-save.ts'
 
   const games = GAME_LABELS.map((game) => ({ key: game, label: game }))
@@ -52,3 +53,7 @@
 {/if}
 
 <SeasonSettings />
+
+{#if save}
+  <SaveFileSettings />
+{/if}

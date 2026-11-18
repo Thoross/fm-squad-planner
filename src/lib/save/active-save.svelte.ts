@@ -13,6 +13,7 @@ import {
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
 import { registration, type Registration } from '#lib/registration/registration.ts'
+import { exportSave, type SaveFile } from './save-file'
 import { selectStore, type Selection } from '#lib/storage/selector.ts'
 import {
   WriteQueue,
@@ -47,8 +48,19 @@ export type CreateResult =
   | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
   | { readonly ok: false; readonly reason: 'conflict' | StorageErrorKind }
 
+/** The part of the browser's `StorageManager` that asks for persistent storage. */
+export interface PersistentStorage {
+  persisted(): Promise<boolean>
+  persist(): Promise<boolean>
+}
+
+/** Why a replace lost the old save without storing the new one. */
+export type ReplaceFailure = Extract<CreateResult, { ok: false }>['reason']
+
 export interface ActiveSaveOptions {
   readonly select?: () => Promise<Selection>
+  /** `navigator.storage` by default; `null` where the browser has none. */
+  readonly storage?: PersistentStorage | null
 }
 
 export class ActiveSave {
@@ -57,8 +69,19 @@ export class ActiveSave {
   /** What the queue is doing, for the header's saving indicator. */
   saving: QueueStatus = $state('idle')
   notSaved: NotSaved | null = $state(null)
-  /** A reload is replacing `current`; edits wait until it is done. */
+  /** A reload or a replace is swapping `current`; edits wait until it is done. */
   reloading = $state(false)
+  /**
+   * The browser refused persistent storage, so it may clear the save: the
+   * shell nudges the user to export a backup (ADR 0003 §7).
+   */
+  backupNudge = $state(false)
+  /**
+   * A replace deleted the old save but could not store the new one, and why.
+   * Setup says so, since that is where the empty shell goes next. Cleared
+   * when a save is loaded.
+   */
+  replaceFailed: ReplaceFailure | null = $state(null)
 
   readonly activeClub = $derived.by(() => {
     const doc = this.current?.document
@@ -94,9 +117,12 @@ export class ActiveSave {
   #queue: WriteQueue | null = null
   #booted: Promise<void> | null = null
   readonly #select: () => Promise<Selection>
+  readonly #storage: PersistentStorage | null | undefined
+  #persistenceAsked = false
 
   constructor(options: ActiveSaveOptions = {}) {
     this.#select = options.select ?? (() => selectStore())
+    this.#storage = options.storage !== undefined ? options.storage : navigator.storage
   }
 
   /** Open storage and load the save, once (ADR 0009 §8). */
@@ -180,6 +206,7 @@ export class ActiveSave {
   #adopt(loaded: LoadedSave): void {
     const store = this.#storeSet
     this.current = loaded
+    this.replaceFailed = null
     this.#queue = new WriteQueue(store, loaded.document.save.id, {
       document: () => this.#plain(),
       revision: () => this.#loaded.revision,
@@ -224,6 +251,55 @@ export class ActiveSave {
   }
 
   /**
+   * Local mode holds one save, so a new or imported save replaces it
+   * (ADR 0009 §10) once the user has confirmed. Queued writes land first; then
+   * the save and its snapshot are deleted at the revision they reached, and
+   * the new save is created. A save changed elsewhere in between is left as it
+   * is (`conflict`). Edits are refused until it is done.
+   */
+  async replaceSave(bundle: SaveBundle): Promise<CreateResult> {
+    await this.boot()
+    if (this.current === null) {
+      return this.createSave(bundle)
+    }
+    await this.settled()
+    this.reloading = true
+    try {
+      const loaded = this.#loaded
+      const deleted = await this.#storeSet.deleteSave(loaded.document.save.id, loaded.revision)
+      if (deleted.outcome === 'conflict') {
+        return { ok: false, reason: 'conflict' }
+      }
+    } catch (error) {
+      if (isStorageError(error)) {
+        return { ok: false, reason: error.kind }
+      }
+      throw error
+    } finally {
+      this.reloading = false
+    }
+    const created = await this.createSave(bundle)
+    if (!created.ok) {
+      // The old save is gone and the new one was not stored: start over.
+      this.replaceFailed = created.reason
+      this.current = null
+      this.#queue = null
+      this.status = 'empty'
+    }
+    return created
+  }
+
+  /** The loaded save as a JSON export file (ADR 0017), as it stands in memory. */
+  // A moment to stamp the file with, not state: nothing reacts to it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  toFile(now: Date = new Date()): SaveFile {
+    if (this.current === null) {
+      throw new Error('no save is loaded')
+    }
+    return exportSave(this.#plain(), now)
+  }
+
+  /**
    * One user action: validated, applied to `current` at once, then queued
    * (ADR 0002 §4). An invalid action changes nothing.
    */
@@ -240,7 +316,33 @@ export class ActiveSave {
     this.#loaded.document = applyEdits(before, edits)
     this.notSaved = null
     queue.enqueue(before, edits)
+    void this.#askPersistence()
     return { ok: true }
+  }
+
+  dismissBackupNudge(): void {
+    this.backupNudge = false
+  }
+
+  /**
+   * After meaningful work — the first edit since the save was opened — ask
+   * the browser to keep this site's storage (ADR 0003 §7). Never at creation:
+   * Firefox answers with a permission prompt. Account saves live on the
+   * server, so account mode (ticket 32) should skip this.
+   */
+  async #askPersistence(): Promise<void> {
+    const storage = this.#storage
+    if (this.#persistenceAsked || storage == null) {
+      return
+    }
+    this.#persistenceAsked = true
+    try {
+      if (!(await storage.persisted())) {
+        this.backupNudge = !(await storage.persist())
+      }
+    } catch {
+      // An unanswered request proves nothing either way: no nudge.
+    }
   }
 
   /** Resend a batch held after `unavailable`. */

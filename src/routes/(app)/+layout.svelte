@@ -6,6 +6,7 @@
   import { page } from '$app/state'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import AppHeader from '#lib/shell/AppHeader.svelte'
+  import BackupNudge from '#lib/shell/BackupNudge.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
   import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import type { LayoutProps } from './$types'
@@ -24,6 +25,7 @@
 {#if activeSave.status === 'ready' || (activeSave.status === 'outdated' && activeSave.current !== null)}
   <AppHeader save={activeSave} pathname={page.url.pathname} />
   <NotSavedNotice save={activeSave} />
+  <BackupNudge save={activeSave} />
   <main class="screen">
     {@render children()}
   </main>

@@ -6,7 +6,8 @@
      the game label, and the tenure the season start, until edited. The look is
      the sectioned card picked from the prototype/save-setup branch, built from
      the shadcn-svelte primitives (ADR 0027): one card under a navy masthead,
-     in numbered sections, with the save type as choice cards. -->
+     in numbered sections, with the save type as choice cards. A JSON save
+     can be imported instead (ADR 0017), above the form. -->
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type Rejection } from '@thoross/fm-squad-planner-shared'
   import RightArrowIcon from '@lucide/svelte/icons/arrow-right'
@@ -19,6 +20,8 @@
   import * as Field from '#lib/components/ui/field/index.ts'
   import { Input } from '#lib/components/ui/input/index.ts'
   import DatePicker from '#lib/design-system/DatePicker.svelte'
+  import ImportSave from '#lib/save/ImportSave.svelte'
+  import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
   import Select from '#lib/design-system/Select.svelte'
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
@@ -39,6 +42,10 @@
   let tenureEdited = false
   let problems: readonly string[] = $state([])
   let saving = $state(false)
+  // Local mode keeps one save (ADR 0009 §10): with one held, the form shows
+  // only once the replace is confirmed, and creating replaces it.
+  let confirming = $state(false)
+  let replaceConfirmed = $state(false)
 
   // The save this browser already holds, named as the header names it.
   const held = $derived(
@@ -93,7 +100,9 @@
       return
     }
     saving = true
-    const created = await activeSave.createSave(built.value)
+    const created = replaceConfirmed
+      ? await activeSave.replaceSave(built.value)
+      : await activeSave.createSave(built.value)
     saving = false
     if (created.ok) {
       if (fields.squad_start === 'import') {
@@ -124,7 +133,7 @@
       <Card.Description>Name your manager, your club and your first season.</Card.Description>
     </Card.Header>
 
-    {#if activeSave.status === 'ready'}
+    {#if activeSave.status === 'ready' && !replaceConfirmed}
       <Card.Content>
         <p class="pb-3 text-sm text-muted-foreground">Load an existing save</p>
         <Alert.Root>
@@ -135,8 +144,33 @@
             </div>
           </Alert.Description>
         </Alert.Root>
+        <Button variant="link" class="mt-2 px-0" onclick={() => (confirming = true)}>
+          Start a new save instead
+        </Button>
       </Card.Content>
+      <ReplaceSaveDialog
+        save={activeSave}
+        bind:open={confirming}
+        action="Start a new save"
+        onconfirm={() => {
+          replaceConfirmed = true
+          return Promise.resolve(null)
+        }}
+      />
     {:else}
+      <Card.Content>
+        <Field.Group>
+          {#if activeSave.replaceFailed !== null}
+            <Alert.Root variant="destructive">
+              <Alert.Title>Your old save was deleted, but the new one wasn’t stored.</Alert.Title>
+              <Alert.Description>
+                {`${activeSave.replaceFailed === 'full' ? 'This browser’s storage is full.' : 'Storing it failed.'} If you were importing a file, the file is unchanged. Import it again, or set up a save below.`}
+              </Alert.Description>
+            </Alert.Root>
+          {/if}
+          <ImportSave confirmed={replaceConfirmed} />
+        </Field.Group>
+      </Card.Content>
       <form onsubmit={submit} novalidate class="contents">
         <Card.Content>
           <Field.Group>

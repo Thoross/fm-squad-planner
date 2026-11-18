@@ -46,18 +46,7 @@ export function migrate(input: unknown, chain: MigrationChain = MIGRATIONS): Mig
     return { migrated: false, stored: input as StoredSave }
   }
 
-  let doc: unknown = structuredClone(input)
-  for (let version = from; version < chain.current; version++) {
-    const step = chain.steps[version]
-    if (step === undefined) {
-      throw new Error(`no migration from schema_version ${version}`)
-    }
-    doc = step(doc)
-    if (schemaVersionOf(doc) !== version + 1) {
-      throw new Error(`migration from schema_version ${version} did not produce ${version + 1}`)
-    }
-  }
-
+  const doc = runSteps(input, from, chain)
   const checked = validateSave((doc as StoredSave).document)
   if (!checked.ok) {
     throw new Error(
@@ -65,6 +54,27 @@ export function migrate(input: unknown, chain: MigrationChain = MIGRATIONS): Mig
     )
   }
   return { migrated: true, stored: doc as StoredSave }
+}
+
+/**
+ * Run the chain's steps on a copy of `doc`, from `from` up to `chain.current`,
+ * and nothing else: no `outdated` check and no validation. JSON import
+ * (ADR 0017 §1) runs the same steps on its file, then validates once its ids
+ * are fresh.
+ */
+export function runSteps(doc: unknown, from: number, chain: MigrationChain = MIGRATIONS): unknown {
+  let next: unknown = structuredClone(doc)
+  for (let version = from; version < chain.current; version++) {
+    const step = chain.steps[version]
+    if (step === undefined) {
+      throw new Error(`no migration from schema_version ${version}`)
+    }
+    next = step(next)
+    if (schemaVersionOf(next) !== version + 1) {
+      throw new Error(`migration from schema_version ${version} did not produce ${version + 1}`)
+    }
+  }
+  return next
 }
 
 function schemaVersionOf(doc: unknown): number {

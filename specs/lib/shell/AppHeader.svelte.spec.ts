@@ -49,6 +49,9 @@ describe('the shell header', () => {
     await expect
       .element(page.getByRole('menuitem', { name: 'Save settings' }))
       .toHaveAttribute('href', '/settings')
+    await expect
+      .element(page.getByRole('menuitem', { name: 'New save' }))
+      .toHaveAttribute('href', '/new')
   })
 
   it('says when it is saving, and offers a retry when a change is held', async () => {

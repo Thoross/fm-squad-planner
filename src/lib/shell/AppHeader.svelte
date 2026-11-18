@@ -63,6 +63,11 @@
               <a href={resolve('/(app)/settings')} {...props}>Save settings</a>
             {/snippet}
           </DropdownMenu.Item>
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a href={resolve('/new')} {...props}>New save</a>
+            {/snippet}
+          </DropdownMenu.Item>
         </DropdownMenu.Group>
       </DropdownMenu.Content>
     </DropdownMenu.Root>

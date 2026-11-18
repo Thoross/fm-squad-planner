@@ -18,6 +18,7 @@ const children = createRawSnippet(() => ({ render: () => '<p>The screen</p>' }))
 afterEach(() => {
   activeSave.status = 'booting'
   activeSave.current = null
+  activeSave.backupNudge = false
   vi.mocked(goto).mockClear()
 })
 
@@ -39,6 +40,15 @@ describe('the shell layout', () => {
     await expect
       .element(page.getByRole('link', { name: 'Squad' }))
       .toHaveAttribute('aria-current', 'page')
+  })
+
+  it('nudges for a backup when the browser may clear the save', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    activeSave.backupNudge = true
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('alert', { name: 'Backup' })).toBeVisible()
   })
 
   it('keeps the screen under the overlay when the save turns out outdated', async () => {
