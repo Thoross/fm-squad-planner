@@ -36,6 +36,9 @@ a new team and rotating one API key.
 `mail.<domain>` is added to the existing Resend team. That uses 2 of the 3 free
 domain slots, leaving one spare.
 
+*Amended by ADR 0034*: `<domain>` (the apex), not `mail.<domain>`, takes the
+slot.
+
 **Move to Pro ($20/month, its own team) when any of these happens:**
 
 - Resend sends a pause, warning or enforcement notice to the team, about either

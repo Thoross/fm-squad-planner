@@ -36,7 +36,7 @@ name is chosen. Everything sits under it:
 | ---------------- | ------------------ | -------------------------- |
 | Client           | `<domain>` (apex)  | `staging.<domain>`         |
 | API              | `api.<domain>`     | `api.staging.<domain>`     |
-| Mail sender      | `mail.<domain>`    | `mail.staging.<domain>`, if any (*amended by ADR 0012*: `mail.<domain>`, test recipients only) |
+| Mail sender      | `mail.<domain>` (*amended by ADR 0034*: `<domain>`) | `mail.staging.<domain>`, if any (*amended by ADR 0012*: `mail.<domain>`, test recipients only) |
 
 `www.<domain>` redirects to the apex.
 
@@ -72,6 +72,10 @@ verified, staging sends only to Resend's test addresses.
 *Amended by ADR 0012*: no staging sender is verified. Staging sends from
 `mail.<domain>`, only to `@resend.dev` and `@<id>.resend.app`, and the API
 enforces that allowlist.
+
+*Amended by ADR 0034*: production mail sends from the apex, `<domain>`.
+Reputation is per domain, so it stays isolated from the unrelated project. A
+new mail stream gets its own sending subdomain instead.
 
 ## Alternatives rejected
 

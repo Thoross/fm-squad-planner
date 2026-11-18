@@ -67,7 +67,7 @@ fm-squad-planner-infra/
 
 | Root | Holds |
 |---|---|
-| `shared/` | enabled GCP APIs; the Artifact Registry repo and its cleanup policy (ADR 0024 §4); the `deployer` and `scheduler` service accounts; the app repos' WIF providers; the $1 alert budget; the Cloudflare zone and its non-Worker DNS (`www` redirect, Resend's `mail.` records, Kinde's `auth.` CNAMEs); the email notification channel (ADR 0026 §1) |
+| `shared/` | enabled GCP APIs; the Artifact Registry repo and its cleanup policy (ADR 0024 §4); the `deployer` and `scheduler` service accounts; the app repos' WIF providers; the $1 alert budget; the Cloudflare zone and its non-Worker DNS (`www` redirect, Resend's `send.` and `resend._domainkey.` records, imported (*ADR 0034*), Kinde's `auth.` CNAMEs); the email notification channel (ADR 0026 §1) |
 | `staging/`, `prod/` | that environment's API service and sweep job, its `api-*` and `sweep-*` service accounts and secret **containers** with IAM, its Scheduler job, its Neon project pinned at 0.25 CU, the API Worker shell and its custom domain, the client Worker shell and its custom domain, and its alert policies and (prod only) uptime check (ADR 0026 §2) |
 
 - **Each root has its own state.** An apply to staging cannot touch prod's

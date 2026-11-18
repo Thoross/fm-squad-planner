@@ -41,6 +41,8 @@ API's mail path, but Kinde's auth mail never passes through the API.
   from an address on `mail.<domain>`, as ADR 0014 says. The Resend key Kinde
   holds is a **sending-only key restricted to `mail.<domain>`**. It lives in
   Kinde's configuration, not in Secret Manager.
+  *Amended by ADR 0034*: the address and the key's restriction are on
+  `<domain>` (the apex), not `mail.<domain>`.
 - **Kinde's default email templates are kept.** Only the sender name and address
   are set. With no custom wording there is nothing to version, so nothing can
   drift between the dashboard and the repo. Revisit when the app moves to Kinde
