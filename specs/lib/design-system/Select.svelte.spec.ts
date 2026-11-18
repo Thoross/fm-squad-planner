@@ -176,6 +176,33 @@ describe('moving and picking', () => {
     await expect.element(options()).toHaveTextContent('Gabriel Jesus ST')
   })
 
+  it('leaves the picked label unhighlighted', async () => {
+    await focused()
+    await userEvent.keyboard('rice{Enter}')
+    const input = box().element() as HTMLInputElement
+    await expect.element(box()).toHaveValue('Declan Rice')
+    expect(input.selectionEnd! - input.selectionStart!).toBe(0)
+  })
+
+  it('opens a closed select on Space, with no filter, and takes Space between words when open', async () => {
+    await focused()
+    await userEvent.keyboard('rice{Enter} ')
+    await expect.element(box()).toHaveAttribute('aria-expanded', 'true')
+    await expect.element(box()).toHaveValue('')
+    await userEvent.keyboard('gabriel jesus')
+    await expect.element(options()).toHaveTextContent('Gabriel Jesus ST')
+  })
+
+  it.each(['{Control>}a{/Control}', '{Meta>}a{/Meta}', '{Alt>}a{/Alt}'])(
+    'leaves a closed select closed for a shortcut, %s',
+    async (shortcut) => {
+      await focused()
+      await userEvent.keyboard('rice{Enter}')
+      await userEvent.keyboard(shortcut)
+      await expect.element(box()).toHaveAttribute('aria-expanded', 'false')
+    },
+  )
+
   it('Enter with no match does nothing', async () => {
     await focused({ value: 'p4' })
     await userEvent.keyboard('zzz{Enter}')

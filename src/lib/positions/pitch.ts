@@ -2,17 +2,19 @@
 // component only wires events to it. A set of positions is an array of slot
 // codes in catalogue order, which is the order every function here returns.
 import {
+  BASE_POSITIONS,
   SLOT_CODES,
+  type BasePosition,
   positionGroupOf,
   slotCodesOf,
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 
-/**
- * The 24 slot codes as FM's tactics screen lays them out: attack at the top,
- * the left side on the left. `null` is a gap.
- */
-export const PITCH: readonly (readonly (SlotCode | null)[])[] = [
+/** Codes laid out in rows, attack at the top and the left side on the left. `null` is a gap. */
+export type Pitch = readonly (readonly (SlotCode | null)[])[]
+
+/** The 24 slot codes as FM's tactics screen lays them out. */
+export const PITCH: Pitch = [
   [null, 'STL', 'ST', 'STR', null],
   ['AML', 'AMCL', 'AMC', 'AMCR', 'AMR'],
   ['ML', 'MCL', 'MC', 'MCR', 'MR'],
@@ -20,6 +22,19 @@ export const PITCH: readonly (readonly (SlotCode | null)[])[] = [
   ['DL', 'DCL', 'DC', 'DCR', 'DR'],
   [null, null, 'GK', null, null],
 ]
+
+/**
+ * The 14 base positions in the same places, with the side-of-centre slots
+ * (`DCL`, `DCR`, `STL`, …) left as gaps. Those are slots a formation fills,
+ * so a player's positions are picked here (ADR 0015 §1, amended).
+ */
+export const BASE_PITCH: Pitch = PITCH.map((row) =>
+  row.map((code) => (code !== null && BASE_POSITIONS.includes(code as BasePosition) ? code : null)),
+)
+
+/** The codes a pitch shows, in catalogue order. */
+const codesOn = (pitch: Pitch): SlotCode[] =>
+  SLOT_CODES.filter((code) => pitch.some((row) => row.includes(code)))
 
 /** How long after a letter the next one extends the type-ahead (`a` `m` `r`). */
 export const TYPEAHEAD_WINDOW_MS = 800
@@ -33,18 +48,18 @@ const STEP: Record<Direction, readonly [number, number]> = {
   right: [0, 1],
 }
 
-function rowAndColumnOf(code: SlotCode): readonly [number, number] {
-  const row = PITCH.findIndex((cells) => cells.includes(code))
-  return [row, PITCH[row].indexOf(code)]
+function rowAndColumnOf(pitch: Pitch, code: SlotCode): readonly [number, number] {
+  const row = pitch.findIndex((cells) => cells.includes(code))
+  return [row, pitch[row].indexOf(code)]
 }
 
 /** The code `[row, col]` names, `undefined` off the pitch, `null` on a gap. */
-const codeAt = (row: number, col: number) => PITCH[row]?.[col]
+const codeAt = (pitch: Pitch, row: number, col: number) => pitch[row]?.[col]
 
 /** The cell nearest `col` in `row`, which always has one. */
-function nearestIn(row: number, col: number): SlotCode {
+function nearestIn(pitch: Pitch, row: number, col: number): SlotCode {
   for (let distance = 1; ; distance++) {
-    const code = codeAt(row, col - distance) ?? codeAt(row, col + distance)
+    const code = codeAt(pitch, row, col - distance) ?? codeAt(pitch, row, col + distance)
     if (code) {
       return code
     }
@@ -55,13 +70,13 @@ function nearestIn(row: number, col: number): SlotCode {
  * Where the cursor lands moving from `code`: past gaps along the row, onto the
  * nearest cell when ↑/↓ meets a gap, and nowhere new at an edge.
  */
-export function move(code: SlotCode, direction: Direction): SlotCode {
+export function move(code: SlotCode, direction: Direction, pitch: Pitch = PITCH): SlotCode {
   const [dRow, dCol] = STEP[direction]
-  let [row, col] = rowAndColumnOf(code)
+  let [row, col] = rowAndColumnOf(pitch, code)
   for (;;) {
     row += dRow
     col += dCol
-    const next = codeAt(row, col)
+    const next = codeAt(pitch, row, col)
     if (next === undefined) {
       return code
     }
@@ -69,7 +84,7 @@ export function move(code: SlotCode, direction: Direction): SlotCode {
       return next
     }
     if (dRow !== 0) {
-      return nearestIn(row, col)
+      return nearestIn(pitch, row, col)
     }
   }
 }
@@ -86,18 +101,26 @@ export function toggle(codes: readonly SlotCode[], code: SlotCode): SlotCode[] {
   return inCatalogueOrder(next)
 }
 
-/** The codes of `code`'s position group (`DCR` → `DC`, `DCR`, `DCL`); none for an unknown code. */
-function groupOf(code: SlotCode): readonly SlotCode[] {
+/**
+ * The codes of `code`'s position group that the pitch shows (`DCR` → `DC`,
+ * `DCR`, `DCL`); none for an unknown code.
+ */
+function groupOf(code: SlotCode, pitch: Pitch): readonly SlotCode[] {
   const group = positionGroupOf(code)
-  return group === undefined ? [] : slotCodesOf(group)
+  const shown = codesOn(pitch)
+  return group === undefined ? [] : slotCodesOf(group).filter((member) => shown.includes(member))
 }
 
 /**
  * The set with `code`'s whole group added, unless the whole group is already
  * in, when it is removed.
  */
-export function toggleGroup(codes: readonly SlotCode[], code: SlotCode): SlotCode[] {
-  const group = groupOf(code)
+export function toggleGroup(
+  codes: readonly SlotCode[],
+  code: SlotCode,
+  pitch: Pitch = PITCH,
+): SlotCode[] {
+  const group = groupOf(code, pitch)
   const next = new Set(codes)
   const all = group.every((member) => next.has(member))
   for (const member of group) {
@@ -111,15 +134,20 @@ export function toggleGroup(codes: readonly SlotCode[], code: SlotCode): SlotCod
 }
 
 /** The set after a toggle of `code`, or of its whole group (Shift+Space, Shift+click). */
-export const take = (codes: readonly SlotCode[], code: SlotCode, wholeGroup: boolean) =>
-  (wholeGroup ? toggleGroup : toggle)(codes, code)
+export const take = (
+  codes: readonly SlotCode[],
+  code: SlotCode,
+  wholeGroup: boolean,
+  pitch: Pitch = PITCH,
+) => (wholeGroup ? toggleGroup(codes, code, pitch) : toggle(codes, code))
 
 /**
- * Where the cursor sits as focus enters the grid: the first chosen code in
- * catalogue order (the order the set is kept in), or `GK` if none is chosen.
+ * Where the cursor sits as focus enters the grid: the first chosen code the
+ * pitch shows, in catalogue order (the order the set is kept in), or `GK` if
+ * none is chosen.
  */
-export const entryCode = (codes: readonly SlotCode[]): SlotCode =>
-  inCatalogueOrder(new Set(codes))[0] ?? 'GK'
+export const entryCode = (codes: readonly SlotCode[], pitch: Pitch = PITCH): SlotCode =>
+  codesOn(pitch).find((code) => codes.includes(code)) ?? 'GK'
 
 /** The letters typed so far, and when the last one was. */
 export type Typed = { text: string; at: number }
@@ -135,11 +163,13 @@ export function typeAhead(
   typed: Typed | null,
   letter: string,
   now: number,
+  pitch: Pitch = PITCH,
 ): { code: SlotCode | undefined; typed: Typed } {
   const continuing = typed !== null && now - typed.at < TYPEAHEAD_WINDOW_MS
   const text = (continuing ? typed.text : '') + letter.toUpperCase()
+  const shown = codesOn(pitch)
   const code =
-    SLOT_CODES.find((candidate) => candidate === text) ??
-    SLOT_CODES.find((candidate) => candidate.startsWith(text))
+    shown.find((candidate) => candidate === text) ??
+    shown.find((candidate) => candidate.startsWith(text))
   return { code, typed: { text, at: now } }
 }

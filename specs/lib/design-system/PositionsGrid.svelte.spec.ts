@@ -16,6 +16,7 @@ async function entered(
   props: {
     value?: SlotCode[]
     compact?: boolean
+    variant?: 'slot-codes' | 'base-positions'
     onsubmit?: () => void
     onescape?: () => void
   } = {},
@@ -284,5 +285,28 @@ describe('the sizes', () => {
       fullGrid.getBoundingClientRect().width,
     )
     full.unmount()
+  })
+})
+
+describe('the base variant', () => {
+  it("shows only the 14 base positions, for a player's own positions", async () => {
+    await entered({ variant: 'base-positions' })
+    expect(page.getByRole('gridcell', { name: /,/ }).elements()).toHaveLength(14)
+    expect(cell('DCL').query()).toBeNull()
+    expect(cell('STR').query()).toBeNull()
+  })
+
+  it('moves past the gaps where the side slots were, and picks by key and click', async () => {
+    await entered({ variant: 'base-positions' })
+    await expect.element(cell('GK')).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}{ArrowLeft}')
+    await expect.element(cell('DL')).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}{Shift>} {/Shift}')
+    await expect.element(cell('DC')).toHaveFocus()
+    await expectValue('DC')
+    await userEvent.keyboard('st ')
+    await expectValue('DC ST')
+    await userEvent.click(cell('MC'))
+    await expectValue('DC MC ST')
   })
 })

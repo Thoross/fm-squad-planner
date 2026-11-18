@@ -35,6 +35,11 @@ string, as in shadcn's date-picker example. **ADR 0005 stands**: the one select 
 and so is the positions control (ADR 0015). Nothing that needs Tab to commit
 uses a `bits-ui` combobox.
 
+> **Amended 2026-11-17 (client ticket 09):** dialogs and accordions come
+> from shadcn-svelte too; *Add player* is the first of each. A contract expiry
+> is picked with the DatePicker like any other date, which now also takes no
+> date (`null`, shown as *Pick a date*) for an optional one.
+
 ### 2. Where it lives and how it's imported
 
 - `components.json` at the root. Style `nova` (compact: 32px controls, small

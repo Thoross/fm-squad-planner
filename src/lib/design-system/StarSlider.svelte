@@ -12,6 +12,7 @@
     valueAtPointer,
     type PendingDigit,
   } from '#lib/ratings/slider.ts'
+  import type { ErrorState } from './error-state.ts'
   import StarRow from './StarRow.svelte'
   import { submitOnEnter } from './submit-on-enter.ts'
 
@@ -20,7 +21,9 @@
     value = $bindable(null),
     display,
     min = STAR_MIN,
-  }: {
+    'aria-invalid': invalid,
+    'aria-describedby': describedby,
+  }: ErrorState & {
     label: string
     /** `null` while the rating is not set. */
     value?: number | null
@@ -91,6 +94,8 @@
     role="slider"
     tabindex="0"
     aria-labelledby="{id}-label"
+    aria-invalid={invalid}
+    aria-describedby={describedby}
     aria-valuemin={min}
     aria-valuemax={STAR_MAX}
     aria-valuenow={value === null ? undefined : Math.max(value, min)}

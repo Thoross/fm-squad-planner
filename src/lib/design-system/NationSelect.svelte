@@ -15,13 +15,15 @@
 
 <script lang="ts">
   import Flag from './Flag.svelte'
+  import type { ErrorState } from './error-state.ts'
   import Select from './Select.svelte'
 
   let {
     id,
     label,
     value = $bindable(null),
-  }: {
+    ...errorState
+  }: ErrorState & {
     id: string
     label: string
     /** The picked nation's code. */
@@ -29,6 +31,6 @@
   } = $props()
 </script>
 
-<Select {id} {label} options={OPTIONS} bind:value>
+<Select {id} {label} options={OPTIONS} bind:value {...errorState}>
   {#snippet lead(option)}<Flag code={option.key} />{/snippet}
 </Select>

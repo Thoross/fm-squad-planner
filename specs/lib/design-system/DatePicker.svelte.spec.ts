@@ -30,6 +30,19 @@ describe('the date picker', () => {
     await expect.element(calendar()).not.toBeInTheDocument()
   })
 
+  it('starts with no date when given none, and takes the one picked', async () => {
+    render(Harness, { props: { initial: null } })
+
+    await expect.element(trigger()).toHaveTextContent('Pick a date')
+    await trigger().click()
+    await page
+      .getByRole('button', { name: /(^|\s)15 / })
+      .first()
+      .click()
+
+    await expect.poll(() => bound().element().textContent).toMatch(/^\d{4}-\d{2}-15$/)
+  })
+
   it('keeps the date when the picked day is pressed again', async () => {
     render(Harness)
 

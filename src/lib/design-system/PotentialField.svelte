@@ -7,12 +7,14 @@
   import { tick } from 'svelte'
   import { potentialAbilityHalves, starFigure } from '#lib/ratings/display.ts'
   import { STAR_MAX, ceilingOpenedAbove, isRange, withFloor } from '#lib/ratings/slider.ts'
+  import type { ErrorState } from './error-state.ts'
   import StarSlider from './StarSlider.svelte'
 
   let {
     floor = $bindable(null),
     ceiling = $bindable(null),
-  }: { floor?: number | null; ceiling?: number | null } = $props()
+    ...errorState
+  }: ErrorState & { floor?: number | null; ceiling?: number | null } = $props()
 
   const ceilingDiffers = $derived(isRange(floor, ceiling))
   // The range shows only while the ceiling differs from the floor (ADR 0016
@@ -77,6 +79,7 @@
   <StarSlider
     bind:this={floorSlider}
     label={ranged ? 'Potential floor' : 'Potential'}
+    {...errorState}
     bind:value={() => floor, setFloor}
     display={floorDisplay}
   />
@@ -86,6 +89,7 @@
       <StarSlider
         bind:this={ceilingSlider}
         label="Potential ceiling"
+        {...errorState}
         min={from}
         bind:value={() => ceiling, setCeiling}
         display={ceilingDisplay(from)}
@@ -103,10 +107,15 @@
 </div>
 
 <style>
+  /* The ceiling, or + Add a ceiling, sits to the right of the floor. */
   .potential {
-    display: grid;
-    justify-items: start;
-    gap: var(--space-1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-1) var(--space-4);
+  }
+  .add {
+    align-self: center;
   }
   .ceiling {
     display: flex;

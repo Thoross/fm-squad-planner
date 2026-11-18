@@ -74,6 +74,20 @@ cursor sits on the first chosen code, or on `GK` if none is chosen.
 The grid is **not** built on ADR 0005's select, and it doesn't change it. The
 select stays single-valued.
 
+> **Amended 2026-11-17 (client ticket 09):** the grid has a **base-positions
+> variant** (`variant="base-positions"`) that shows only the 14 base positions
+> (§5) in the same places, with the
+> side-of-centre slots (`DCL`, `DCR`, `DML`, `DMR`, `MCL`, `MCR`, `AMCL`,
+> `AMCR`, `STL`, `STR`) left as gaps. Those slots are where a formation puts a
+> player, so they matter on the formation screen, not in a player's own
+> positions. The create form uses the base variant, so a centre-back added
+> there is `DC` alone, not the three codes. Arrows skip the gaps, type-ahead
+> and Shift+Space reach only the codes shown, and the cursor enters on a
+> chosen code the grid shows, or `GK`. Whatever puts a player in a slot reads a
+> side slot through its base (`baseOf`). The 24-slot grid stays for the import
+> review (§2), in its compact size there, since a file's positions may name
+> side slots.
+
 ### 2. One control in both places; a fixed column in the review
 
 The editor shows the full-size grid with a muted line that teaches the keys.

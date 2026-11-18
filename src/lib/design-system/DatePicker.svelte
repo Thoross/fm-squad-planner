@@ -1,7 +1,8 @@
 <!-- A date field over an ISO date (`2025-07-01`): a button that shows the date
      and opens a calendar, as shadcn-svelte's date picker does (ADR 0027).
      Label it with a <label for={id}>. The label names the button, so the date
-     is read as part of its description, before any hint. -->
+     is read as part of its description, before any hint. An optional date
+     starts as `null` and shows "Pick a date" until one is picked. -->
 <script lang="ts">
   import {
     DateFormatter,
@@ -13,17 +14,23 @@
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Calendar } from '#lib/components/ui/calendar/index.ts'
   import * as Popover from '#lib/components/ui/popover/index.ts'
+  import { describedBy, type ErrorState } from './error-state.ts'
 
   let {
     id,
     value = $bindable(),
-    describedby,
-  }: { id: string; value: string; describedby?: string } = $props()
+    'aria-invalid': invalid,
+    'aria-describedby': hint,
+  }: ErrorState & {
+    id: string
+    /** The ISO date, or `null` while none is picked. */
+    value: string | null
+  } = $props()
 
   let open = $state(false)
 
   const formatter = new DateFormatter('en-GB', { dateStyle: 'medium' })
-  const date = $derived(parseDate(value))
+  const date = $derived(value === null ? undefined : parseDate(value))
 
   // Pressing the picked day again would clear it: keep the date instead.
   function pick(next: DateValue | undefined): void {
@@ -40,13 +47,18 @@
     {#snippet child({ props })}
       <Button
         variant="outline"
-        class="w-full justify-start font-mono font-normal"
         {...props}
+        class="w-full justify-start font-mono font-normal"
         {id}
-        aria-describedby={[`${id}-date`, describedby].filter(Boolean).join(' ')}
+        aria-invalid={invalid}
+        aria-describedby={describedBy(`${id}-date`, hint)}
       >
         <CalendarIcon data-icon="inline-start" />
-        <span {...{ id: `${id}-date` }}>{formatter.format(date.toDate(getLocalTimeZone()))}</span>
+        <span {...{ id: `${id}-date` }} class={[date === undefined && 'text-muted-foreground']}
+          >{date === undefined
+            ? 'Pick a date'
+            : formatter.format(date.toDate(getLocalTimeZone()))}</span
+        >
       </Button>
     {/snippet}
   </Popover.Trigger>

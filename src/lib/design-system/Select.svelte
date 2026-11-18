@@ -7,9 +7,10 @@
   import CheckIcon from '@lucide/svelte/icons/check'
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import XIcon from '@lucide/svelte/icons/x'
-  import { tick, type Snippet } from 'svelte'
+  import type { Snippet } from 'svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
+  import type { ErrorState } from './error-state.ts'
   import { filterOptions, fold, type SelectOption } from './select-filter.ts'
 
   let {
@@ -21,7 +22,9 @@
     placeholder = '',
     create,
     lead,
-  }: {
+    'aria-invalid': invalid,
+    'aria-describedby': describedby,
+  }: ErrorState & {
     /** The input's id. Rows' ids are built from it. */
     id: string
     label: string
@@ -140,9 +143,9 @@
       row.run(row.text)
       return
     }
+    // The picked label is left unselected, so it reads as a value, not as
+    // text about to be replaced.
     choose(row.option.key)
-    // Select the label it now shows, so typing on replaces it, as on focus.
-    void tick().then(() => input?.select())
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -188,6 +191,23 @@
           }
         }
         break
+      case ' ':
+        // Closed, Space opens the list as ↓ does; open, it is part of the
+        // filter, between words.
+        if (!open) {
+          event.preventDefault()
+          openList()
+        }
+        break
+      default:
+        // Closed, a typed character starts a new filter, so typing after a
+        // pick never appends to the picked label shown in the input.
+        if (!open && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.preventDefault()
+          open = true
+          text = event.key
+          highlight = 0
+        }
     }
   }
 
@@ -223,6 +243,8 @@
       aria-controls={listId}
       aria-activedescendant={activeId}
       aria-required={required}
+      aria-invalid={invalid}
+      aria-describedby={describedby}
       class="h-full w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm"
       placeholder={open ? (selected?.label ?? placeholder) : placeholder}
       value={open ? text : (selected?.label ?? '')}

@@ -7,11 +7,13 @@
   let {
     value = [],
     compact = false,
+    variant = 'slot-codes',
     onsubmit = () => {},
     onescape = () => {},
   }: {
     value?: SlotCode[]
     compact?: boolean
+    variant?: 'slot-codes' | 'base-positions'
     onsubmit?: () => void
     onescape?: () => void
   } = $props()
@@ -35,7 +37,7 @@
   }}
 >
   <button type="button">Before</button>
-  <PositionsGrid label="Positions" bind:value={current} {compact} bind:this={grid} />
+  <PositionsGrid label="Positions" bind:value={current} {compact} {variant} bind:this={grid} />
   <button type="button">After</button>
   <button type="button" onclick={() => grid.focus()}>Focus the grid</button>
   <output data-testid="value">{current.join(' ')}</output>

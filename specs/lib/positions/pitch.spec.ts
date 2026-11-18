@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SLOT_CODES } from '@thoross/fm-squad-planner-shared/catalogue'
+import { BASE_POSITIONS, SLOT_CODES } from '@thoross/fm-squad-planner-shared/catalogue'
 import {
+  BASE_PITCH,
   PITCH,
   TYPEAHEAD_WINDOW_MS,
   entryCode,
@@ -144,5 +145,38 @@ describe('typeAhead', () => {
 
   it('finds nothing for letters no code starts with', () => {
     expect(typeAhead(null, 'x', 0).code).toBeUndefined()
+  })
+})
+
+describe('the base pitch', () => {
+  it('shows the 14 base positions where the full pitch has them, the side slots as gaps', () => {
+    const codes = BASE_PITCH.flat().filter((code) => code !== null)
+    expect([...codes].sort()).toEqual([...BASE_POSITIONS].sort())
+    expect(BASE_PITCH[0]).toEqual([null, null, 'ST', null, null])
+    expect(BASE_PITCH[4]).toEqual(['DL', null, 'DC', null, 'DR'])
+  })
+
+  it('moves past the side-slot gaps', () => {
+    expect(move('DL', 'right', BASE_PITCH)).toBe('DC')
+    expect(move('AMC', 'up', BASE_PITCH)).toBe('ST')
+    expect(move('AML', 'up', BASE_PITCH)).toBe('ST')
+  })
+
+  it('takes only the group members it shows', () => {
+    expect(toggleGroup([], 'DC', BASE_PITCH)).toEqual(['DC'])
+    // A full-back's group is both sides, all of them base positions.
+    expect(take([], 'DL', true, BASE_PITCH)).toEqual(toggleGroup([], 'DL'))
+    expect(take([], 'DL', true, BASE_PITCH)).toHaveLength(2)
+  })
+
+  it('enters on a chosen code it shows, or GK', () => {
+    expect(entryCode(['DCR', 'MC'], BASE_PITCH)).toBe('MC')
+    expect(entryCode(['DCR'], BASE_PITCH)).toBe('GK')
+  })
+
+  it('types ahead only to codes it shows', () => {
+    expect(typeAhead(null, 's', 0, BASE_PITCH).code).toBe('ST')
+    expect(typeAhead({ text: 'D', at: 0 }, 'c', 1, BASE_PITCH).code).toBe('DC')
+    expect(typeAhead({ text: 'DC', at: 0 }, 'l', 1, BASE_PITCH).code).toBeUndefined()
   })
 })

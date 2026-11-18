@@ -4,18 +4,21 @@
 <script lang="ts">
   import type { CurrentAbilityScale } from '@thoross/fm-squad-planner-shared'
   import { ratingDisplay } from '#lib/ratings/display.ts'
+  import type { ErrorState } from './error-state.ts'
   import StarSlider from './StarSlider.svelte'
   import { submitOnEnter } from './submit-on-enter.ts'
 
   let {
     stars = $bindable(null),
     scale = $bindable('first_team'),
-  }: { stars?: number | null; scale?: CurrentAbilityScale } = $props()
+    ...errorState
+  }: ErrorState & { stars?: number | null; scale?: CurrentAbilityScale } = $props()
 </script>
 
 <div class="current-ability">
   <StarSlider
     label="Current ability"
+    {...errorState}
     bind:value={stars}
     display={(value) => ratingDisplay({ kind: 'current_ability', stars: value, scale })}
   />

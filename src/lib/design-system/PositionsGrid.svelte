@@ -3,10 +3,13 @@
      aria-selected means the code is in the set. Enter is not the grid's, so it
      is forwarded as a submit to the surrounding form, and Esc is left to
      propagate to a modal. The empty set is allowed here; the caller refuses
-     it at save (§3). -->
+     it at save (§3). The `base-positions` variant shows only the 14 base
+     positions, for a player's own positions (§1, amended). A grid can't be
+     aria-invalid, so an invalid one is marked for styling only. -->
 <script lang="ts">
   import { positionGroupOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
   import {
+    BASE_PITCH,
     PITCH,
     entryCode,
     move,
@@ -15,21 +18,32 @@
     type Direction,
     type Typed,
   } from '#lib/positions/pitch.ts'
+  import { describedBy, type ErrorState } from './error-state.ts'
   import { submitOnEnter } from './submit-on-enter.ts'
 
   let {
     label,
     value = $bindable([]),
     compact = false,
-  }: {
+    variant = 'slot-codes',
+    'aria-invalid': invalid,
+    'aria-describedby': describedby,
+  }: ErrorState & {
     label: string
     /** The chosen slot codes, in catalogue order. May be empty. */
     value?: SlotCode[]
     /** The small size, for a row of the import review (§2). */
     compact?: boolean
+    /**
+     * `slot-codes` shows the 24 slot codes. `base-positions` shows the 14 base
+     * positions, for a player's own positions; the side-of-centre slots are a
+     * formation's.
+     */
+    variant?: 'slot-codes' | 'base-positions'
   } = $props()
 
   const id = $props.id()
+  const pitch = $derived(variant === 'base-positions' ? BASE_PITCH : PITCH)
   const chosen = $derived(new Set(value))
   let grid: HTMLElement
   const cellElementOf = (code: SlotCode) =>
@@ -38,7 +52,7 @@
 
   /** The cursor while focus is in the grid; `null` once it leaves. */
   let cursor: SlotCode | null = $state(null)
-  const current = $derived(cursor ?? entryCode(value))
+  const current = $derived(cursor ?? entryCode(value, pitch))
   let typed: Typed | null = null
 
   /** Move focus into the grid, onto its cursor. */
@@ -64,13 +78,13 @@
     }
     if (event.key in ARROWS) {
       event.preventDefault()
-      goTo(move(current, ARROWS[event.key]))
+      goTo(move(current, ARROWS[event.key], pitch))
     } else if (event.key === ' ') {
       event.preventDefault()
-      value = take(value, current, event.shiftKey)
+      value = take(value, current, event.shiftKey, pitch)
     } else if (/^[a-z]$/i.test(event.key)) {
       event.preventDefault()
-      const jump = typeAhead(typed, event.key, Date.now())
+      const jump = typeAhead(typed, event.key, Date.now(), pitch)
       typed = jump.typed
       if (jump.code) {
         goTo(jump.code)
@@ -96,12 +110,13 @@
     aria-multiselectable="true"
     aria-labelledby={compact ? undefined : `${id}-label`}
     aria-label={compact ? label : undefined}
-    aria-describedby={compact ? undefined : `${id}-hint`}
+    aria-describedby={describedBy(compact ? undefined : `${id}-hint`, describedby)}
+    data-invalid={invalid}
     tabindex="-1"
     {onkeydown}
     {onfocusout}
   >
-    {#each PITCH as row, r (r)}
+    {#each pitch as row, r (r)}
       <div class="row" role="row">
         {#each row as code, c (c)}
           {#if code}
@@ -115,7 +130,7 @@
               aria-selected={chosen.has(code)}
               aria-label={nameOf(code)}
               onfocus={() => (cursor = code)}
-              onclick={(event) => (value = take(value, code, event.shiftKey))}
+              onclick={(event) => (value = take(value, code, event.shiftKey, pitch))}
             >
               {code}
             </div>
@@ -159,6 +174,9 @@
     border-radius: var(--radius-md);
     background: var(--surface-2);
 
+    &[data-invalid] {
+      border-color: var(--error);
+    }
     &:focus-within {
       outline: 2px solid var(--accent);
       outline-offset: 1px;

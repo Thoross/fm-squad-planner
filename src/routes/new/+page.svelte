@@ -253,7 +253,7 @@
                   <Field.Label for="tenure_start">Took charge</Field.Label>
                   <DatePicker
                     id="tenure_start"
-                    describedby="tenure-hint"
+                    aria-describedby="tenure-hint"
                     bind:value={() => fields.tenure_start, editTenure}
                   />
                   <Field.Description id="tenure-hint">

@@ -36,6 +36,8 @@ from it: variant B's star entry with variant A's block.
 
 ### 1. One component, two entry points
 
+> *Amended 2026-11-17: see the amendment after The resulting Tab run for what the form also takes.*
+
 A single `CreatePlayerForm` serves both entries. The caller passes a **prefill**
 and an **`entry`** (`'add'` or `'sign'`), and nothing else. The draft is held by
 the caller so that Esc can keep it (§5).
@@ -52,6 +54,8 @@ the caller so that Esc can keep it (§5).
 Every key behaves the same in both entries.
 
 ### 2. The collapsible block is a disclosure that Tab passes
+
+> *Amended 2026-11-17: the block is now an accordion section, its summary inside it, and the expiry is picked, not typed. See the amendment after The resulting Tab run.*
 
 The block is folded by default in the add entry. When folded it is **one Tab
 stop**: a disclosure button (`aria-expanded`) labelled *Contract &
@@ -119,6 +123,8 @@ rating's short text form.
 
 ### 4. Enter
 
+> *Amended 2026-11-17: Enter on a section header toggles it, and Enter on the expiry saves. See the amendment after The resulting Tab run.*
+
 - In an open select, Enter picks and never submits (ADR 0005, unchanged).
 - **On a closed select, Enter does nothing.** Without this, picking with Enter
   and pressing Enter again would submit a half-filled player, and the prototype
@@ -172,6 +178,42 @@ In the add entry with the block folded, Age → Nationality (+ its × once fille
 → Current ability → Youth scale → Potential floor → Potential ceiling → *Contract &
 registration* → Save. That is **8 stops**, measured in the prototype, plus
 Name behind Shift+Tab.
+
+> **Amended 2026-11-17 (client ticket 09).** These changes, made while
+> building the add entry, replace the parts of §1, §2, §4 and the Tab run above
+> that they contradict.
+>
+> - **Sections.** The form is an accordion of four sections, several open at
+>   once: *Details* (name, age, nationality), *Ratings*, *Positions*, and
+>   *Contract & registration*. All but the contract section start open; the
+>   sign entry opens that one too. The contract section is what §2's
+>   disclosure was, but its summary of the current choices is now a
+>   subheading inside it, above the expiry, so a folded section shows only its
+>   header. A refused save opens the section holding the first invalid field
+>   before focusing it, as §6 did for the block.
+> - **Fields.** Age and wage are number inputs, and wage is labelled *Wage*,
+>   still stored per week. The expiry is picked with the DatePicker (ADR 0027
+>   §1), not typed. In *Ratings*, Current ability, the potential floor and the
+>   potential ceiling sit on one line. Opened with no name, the form lands on
+>   Name (§7); a kept draft reopened with no name typed keeps its own.
+> - **Enter.** Each section header is a button, so Enter on it folds or
+>   unfolds that section, as §4 has Enter toggle the block's disclosure. Enter
+>   on the expiry's button saves, as it does from the sliders and checkbox;
+>   Space opens the calendar.
+> - **The Tab run.** Each header is a Tab stop. On a fresh form with the
+>   contract section folded, the run from Age is Age → Nationality → *Ratings*
+>   → Current ability → Youth scale → Potential → *Positions* → the grid →
+>   *Contract & registration* → Save: **10 stops**, with *Details* and Name
+>   behind Shift+Tab. Filling it adds stops, as the original count did: a
+>   picked nation's ×, and *+ Add a ceiling* once a potential is set.
+> - **Two saves.** Save shares its row with *Save and add another player*,
+>   the stop after it. *Save player*, and Enter from anywhere it saves, stores
+>   the player and closes the dialog. *Save and add another player* stores the
+>   player and opens a blank form in its place, on Name, with "<name> added."
+>   above it.
+> - **What the form takes.** Beside the prefill and `entry` (§1), the caller
+>   passes the club's id and two callbacks: one that stores the player and
+>   says which save was pressed, and one for Esc.
 
 ## Consequences
 

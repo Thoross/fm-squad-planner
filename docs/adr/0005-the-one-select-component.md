@@ -114,6 +114,11 @@ catalogue order is kept otherwise.
   modal does not close. Esc while closed propagates to the modal.
 - **Leaving by pointer (blur) is treated as Esc**, so nothing changes.
 - **Enter while open never submits the surrounding form.**
+- **A picked label is left unselected.** *Amended 2026-11-17 (client ticket
+  09):* a pick no longer selects the label it shows, so it reads as a value.
+  Typing into a closed select instead opens it on a fresh filter of what was
+  typed, so typing after a pick still never appends to the label. Space opens
+  it as ↓ does, and shortcuts (Ctrl, ⌘, Alt) leave it closed.
 
 ## Consequences
 
