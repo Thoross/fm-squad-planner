@@ -3,19 +3,31 @@
      flag and short name, their positions in FM's notation (ADR 0015 §6) and
      their stars as FM draws them. A player's name opens them in the editor,
      and the Current ability header sorts by it through the ratings module
-     (ADR 0012 §2): first team above youth, never interleaved. -->
+     (ADR 0012 §2): first team above youth, never interleaved. Each player
+     carries their registration tags beside their name (ADR 0024 §3), and an unknown foreign
+     status is answered in place through the one select, which gives way to
+     `F` or nothing once answered (§4). -->
 <script lang="ts">
+  import type { Player } from '@thoross/fm-squad-planner-shared'
   import { resolve } from '$app/paths'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import * as Empty from '#lib/components/ui/empty/index.ts'
   import Nation from '#lib/design-system/Nation.svelte'
+  import Select from '#lib/design-system/Select.svelte'
   import Stars from '#lib/design-system/Stars.svelte'
   import AddPlayerDialog from '#lib/players/AddPlayerDialog.svelte'
   import EditPlayerDialog from '#lib/players/EditPlayerDialog.svelte'
+  import {
+    COUNTS_AS_FOREIGN_OPTIONS,
+    COUNTS_AS_FOREIGN_STORED,
+    type CountsAsForeign,
+  } from '#lib/players/draft.ts'
   import { squadOf } from '#lib/players/squad.ts'
   import { formatPositions } from '#lib/positions/notation.ts'
   import { byCurrentAbility } from '#lib/ratings/compare.ts'
+  import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
+  import { playerTags } from '#lib/registration/tags.ts'
 
   const club = $derived(activeSave.activeClub)
   const squad = $derived(
@@ -29,6 +41,13 @@
   /** The id of the player open in the editor. */
   let editing: string | null = $state(null)
   const edited = $derived(squad.find((member) => member.player.id === editing) ?? null)
+  /** The registration counter, or `null` with no active season to measure against. */
+  const counted = $derived(activeSave.registration)
+
+  function answerForeign(player: Player, key: CountsAsForeign): void {
+    const counts_as_foreign = COUNTS_AS_FOREIGN_STORED[key]
+    activeSave.edit([{ op: 'update', entity: 'player', row: { ...player, counts_as_foreign } }])
+  }
 </script>
 
 <div class="mb-4 flex items-center justify-between gap-4">
@@ -73,14 +92,42 @@
     <tbody>
       {#each rows as { player, positions, nation } (player.id)}
         <tr class="border-t border-border">
-          <th scope="row" class="py-2 text-left font-medium">
-            <button
-              type="button"
-              class="cursor-pointer text-left hover:underline"
-              onclick={() => (editing = player.id)}
-            >
-              {player.name}
-            </button>
+          <!-- Named by the player alone: a screen reader repeats it in every cell. -->
+          <th
+            scope="row"
+            class="py-2 text-left font-medium"
+            aria-labelledby={`player-name-${player.id}`}
+          >
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <button
+                id={`player-name-${player.id}`}
+                type="button"
+                class="cursor-pointer text-left hover:underline"
+                onclick={() => (editing = player.id)}
+              >
+                {player.name}
+              </button>
+              {#if counted}
+                {@const tags = playerTags(counted, player)}
+                <div class="flex flex-wrap items-center gap-1 font-normal">
+                  {#if tags.some((tag) => tag.kind === 'foreign_unknown')}
+                    <div class="w-32">
+                      <Select
+                        id={`foreign-${player.id}`}
+                        label={`${player.name} counts as foreign`}
+                        hideLabel
+                        options={COUNTS_AS_FOREIGN_OPTIONS}
+                        required
+                        bind:value={
+                          () => 'unknown', (key) => answerForeign(player, key as CountsAsForeign)
+                        }
+                      />
+                    </div>
+                  {/if}
+                  <RegistrationTags tags={tags.filter((tag) => tag.kind !== 'foreign_unknown')} />
+                </div>
+              {/if}
+            </div>
           </th>
           <td class="py-2">{player.age}</td>
           <td class="py-2">

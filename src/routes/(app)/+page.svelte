@@ -12,7 +12,8 @@
      §8) and the field view. A mouse, pen
      or touch user can drag players between slots and from the squad list
      instead (ADR 0007 §2), to the same operations. One polite live region
-     says what each operation did, a drop included. -->
+     says what each operation did, a drop included. Players carry their
+     registration tags in both, read-only (ADR 0024 §§3–4). -->
 <script lang="ts">
   import PlusIcon from '@lucide/svelte/icons/plus'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
@@ -360,6 +361,7 @@
             {save}
             formationId={open.id}
             bind:cursor
+            registration={activeSave.registration}
             onopen={openSlot}
             onreorder={(positionId, playerId, by) =>
               act(reorder(save, open.id, positionId, playerId, by))}
@@ -374,7 +376,13 @@
           />
         </div>
         <div class="grid content-start gap-3">
-          <SquadList {save} formationId={open.id} bind:current={squadCurrent} onopen={openPlayer} />
+          <SquadList
+            {save}
+            formationId={open.id}
+            bind:current={squadCurrent}
+            registration={activeSave.registration}
+            onopen={openPlayer}
+          />
           <FormationField {save} formationId={open.id} />
           <!-- The open tab's findings, not only the active formation's (ADR 0012 §8). -->
           <DepthRiskFindings {save} formationId={open.id} />

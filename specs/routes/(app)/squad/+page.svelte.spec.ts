@@ -7,7 +7,7 @@ import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/squad/+page.svelte'
 import { appliedFor, type ScriptedStore } from '../../../lib/save/testing/scripted-store'
 import type { Player } from '@thoross/fm-squad-planner-shared'
-import { fullSave, player } from '../../../lib/storage/testing/fixtures'
+import { fullSave, newSave, player } from '../../../lib/storage/testing/fixtures'
 import { named } from '../../../lib/players/testing/named.ts'
 
 // The one active save, over a scripted store that loads a fixture save of two
@@ -51,7 +51,8 @@ const rowNames = () =>
   page
     .getByRole('rowheader')
     .elements()
-    .map((th) => th.textContent)
+    // The name's button: the cell also holds the player's registration tags.
+    .map((th) => th.querySelector('button')!.textContent.trim())
 
 /** Open the dialog and choose Create for `name`. */
 async function create(name: string) {
@@ -457,5 +458,110 @@ describe('sorting by current ability', () => {
     await expect.element(header).not.toHaveAttribute('aria-sort')
     expect(rowNames()).toEqual(['Youth Star', 'First Team Low', 'Youth Low', 'First Team High'])
     activeSave.current!.document.players = players
+  })
+})
+
+describe('registration tags', () => {
+  /** Every tag's meaning, which no rating's name shares. */
+  const TAG_MEANING = /^(Registered|Exempt|Counted)/
+  const doc = () => activeSave.current!.document
+  const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
+  const foreignSelect = (name: string) =>
+    page.getByRole('combobox', { name: `${name} counts as foreign` })
+  let kept: typeof activeSave.current
+
+  // A fresh, stored save of its own: earlier specs leave rows behind.
+  beforeEach(() => {
+    kept = activeSave.current
+    const fresh = newSave()
+    activeSave.current = {
+      revision: 0,
+      document: { ...fresh, players: fresh.players.map((row) => ({ ...row, version: 1 })) },
+    }
+  })
+  afterEach(() => {
+    activeSave.current = kept
+  })
+
+  it('shows each player’s tags, named by their meaning, and no F on an exempt player', async () => {
+    Object.assign(playerNamed('Alan Able'), { counts_as_foreign: true })
+    Object.assign(playerNamed('Bob Baker'), { age: 19, counts_as_foreign: true })
+    doc().seasons[0]!.counts_u21 = false
+    render(Page)
+
+    const alan = page.getByRole('row', { name: /Alan Able/ })
+    const bob = page.getByRole('row', { name: /Bob Baker/ })
+    await expect
+      .element(alan.getByRole('img', { name: 'Registered and counts as foreign' }))
+      .toHaveTextContent('F')
+    await expect
+      .element(bob.getByRole('img', { name: 'Exempt: under 21' }))
+      .toHaveAttribute('title', 'Exempt: under 21')
+    expect(bob.getByRole('img', { name: /foreign/ }).query()).toBeNull()
+    expect(alan.getByRole('combobox').query()).toBeNull()
+    expect(bob.getByRole('combobox').query()).toBeNull()
+  })
+
+  it('answers an unknown foreign status in place, then gives way to the tag', async () => {
+    Object.assign(playerNamed('Alan Able'), { counts_as_foreign: false })
+    render(Page)
+
+    const bob = page.getByRole('row', { name: /Bob Baker/ })
+    await expect.element(foreignSelect('Bob Baker')).toHaveValue('Unknown')
+    expect(bob.getByRole('img', { name: /foreign status is unknown/ }).query()).toBeNull()
+    expect(foreignSelect('Alan Able').query()).toBeNull()
+
+    await userEvent.click(foreignSelect('Bob Baker'))
+    await userEvent.keyboard('yes{Enter}')
+
+    await expect
+      .element(bob.getByRole('img', { name: 'Registered and counts as foreign' }))
+      .toBeVisible()
+    expect(foreignSelect('Bob Baker').query()).toBeNull()
+    expect(playerNamed('Bob Baker').counts_as_foreign).toBe(true)
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0]!.batch.writes).toEqual([
+      expect.objectContaining({
+        op: 'update',
+        entity: 'player',
+        row: expect.objectContaining({ name: 'Bob Baker', counts_as_foreign: true }),
+      }),
+    ])
+  })
+
+  it('shows no tags and no select without an active season to measure', async () => {
+    doc().clubs[0]!.active_season_id = null
+    render(Page)
+
+    const bob = page.getByRole('row', { name: /Bob Baker/ })
+    await expect.element(bob).toBeVisible()
+    expect(foreignSelect('Bob Baker').query()).toBeNull()
+    expect(bob.getByRole('img', { name: TAG_MEANING }).query()).toBeNull()
+  })
+
+  it('writes nothing when Unknown is picked again, and keeps the select', async () => {
+    Object.assign(playerNamed('Alan Able'), { counts_as_foreign: false })
+    render(Page)
+
+    await userEvent.click(foreignSelect('Bob Baker'))
+    await userEvent.keyboard('unk{Enter}')
+
+    await expect.element(foreignSelect('Bob Baker')).toHaveValue('Unknown')
+    expect(activeSave.saving).toBe('idle')
+    expect(store.sent).toHaveLength(0)
+  })
+
+  it('leaves nothing behind once an unknown is answered No', async () => {
+    Object.assign(playerNamed('Alan Able'), { counts_as_foreign: false })
+    render(Page)
+
+    await userEvent.click(foreignSelect('Bob Baker'))
+    await userEvent.keyboard('no{Enter}')
+
+    const bob = page.getByRole('row', { name: /Bob Baker/ })
+    await expect.element(bob).toBeVisible()
+    await vi.waitFor(() => expect(foreignSelect('Bob Baker').query()).toBeNull())
+    expect(bob.getByRole('img', { name: TAG_MEANING }).query()).toBeNull()
+    expect(playerNamed('Bob Baker').counts_as_foreign).toBe(false)
   })
 })

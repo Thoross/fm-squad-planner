@@ -449,19 +449,22 @@ describe('the depth chart', () => {
       .map((s) => doc().players.find((p) => p.id === s.player_id)!.name)
   }
 
-  /** A 4-2-3-1 open, Alan Able a natural AMC and Bob Baker a natural ST. */
+  /**
+   * A 4-2-3-1 open, Alan Able a natural AMC and Bob Baker a natural ST. Neither
+   * is foreign, so neither carries a registration tag.
+   */
   async function chart() {
     activeSave.edit([
       {
         op: 'update',
         entity: 'player',
-        row: { ...doc().players[0] },
+        row: { ...doc().players[0], counts_as_foreign: false },
         positions: ['AMC'],
       },
       {
         op: 'update',
         entity: 'player',
-        row: { ...doc().players[1], best_role: 'Poacher' },
+        row: { ...doc().players[1], best_role: 'Poacher', counts_as_foreign: false },
         positions: ['ST'],
       },
     ])
@@ -488,6 +491,23 @@ describe('the depth chart', () => {
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     expect(slotsAt('AMC')).toEqual(['Alan Able'])
     await expect.element(cell('AMC #1, Alan Able, 3 first team')).toHaveFocus()
+  })
+
+  it('shows each player’s registration tags in the chart and the squad list', async () => {
+    await chart()
+    activeSave.edit([
+      { op: 'update', entity: 'player', row: { ...doc().players[0], counts_as_foreign: null } },
+    ])
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Enter}')
+
+    const unknown = 'Registered, and foreign status is unknown'
+    const slot = cell('AMC #1, Alan Able, 3 first team, registered, and foreign status is unknown')
+    await expect.element(slot.getByRole('img', { name: unknown })).toHaveTextContent('F?')
+    const row = page.getByRole('option', { name: /^Alan Able/ })
+    await expect.element(row.getByRole('img', { name: unknown })).toBeVisible()
+    expect(page.getByRole('grid').getByRole('combobox').query()).toBeNull()
   })
 
   it('shows the open tab’s depth risk, as the chart changes', async () => {
@@ -750,7 +770,10 @@ describe('the depth chart', () => {
     expect(doc().player_positions.filter((p) => p.player_id === idOf('Gabriel'))).toEqual([
       { player_id: idOf('Gabriel'), slot_code: 'DC' },
     ])
-    await expect.element(cell('DCL #1, Gabriel, 4 first team')).toHaveFocus()
+    // A new player's foreign status is unknown until it is answered.
+    await expect
+      .element(cell('DCL #1, Gabriel, 4 first team, registered, and foreign status is unknown'))
+      .toHaveFocus()
   })
 })
 

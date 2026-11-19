@@ -8,6 +8,7 @@
   import AppHeader from '#lib/shell/AppHeader.svelte'
   import BackupNudge from '#lib/shell/BackupNudge.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
+  import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
   import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import type { LayoutProps } from './$types'
 
@@ -24,6 +25,8 @@
      root layout draws (ADR 0009 §8). -->
 {#if activeSave.status === 'ready' || (activeSave.status === 'outdated' && activeSave.current !== null)}
   <AppHeader save={activeSave} pathname={page.url.pathname} />
+  <!-- The registration row sits directly under the header (ADR 0024 §2). -->
+  <RegistrationRow registration={activeSave.registration} />
   <NotSavedNotice save={activeSave} />
   <BackupNudge save={activeSave} />
   <main class="screen">

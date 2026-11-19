@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import DepthChart from '#lib/depth-chart/DepthChart.svelte'
+import { registration } from '#lib/registration/registration.ts'
 import { chartSave, slotted } from './testing/chart-save'
 
 const squad = chartSave([
@@ -147,5 +148,81 @@ describe('the depth chart grid', () => {
     renderChart()
     await expect.element(page.getByRole('grid')).toBeVisible()
     expect(document.querySelectorAll('button')).toHaveLength(0)
+  })
+})
+
+describe('registration tags in the grid', () => {
+  // Raya is foreign, Havertz an exempt under-21, Nwaneri unknown in both age
+  // and foreign status, under a season whose under-21s don't count.
+  const tagged = chartSave([
+    ['David Raya', ['GK'], { age: 30, counts_as_foreign: true }],
+    ['Kai Havertz', ['AMC'], { age: 19, counts_as_foreign: true, current_ability_stars: 4 }],
+    ['Ethan Nwaneri', ['AMR'], { age: null, counts_as_foreign: null }],
+  ])
+  const filled = slotted(
+    slotted(tagged.save, tagged.at('GK').id, [tagged.idOf('David Raya')]),
+    tagged.at('AMC').id,
+    [tagged.idOf('Kai Havertz'), tagged.idOf('Ethan Nwaneri')],
+  )
+  const season = { ...filled.seasons[0]!, counts_u21: false }
+  const counted = registration(filled.players, season)
+
+  function renderTagged() {
+    render(DepthChart, {
+      save: filled,
+      formationId: tagged.formationId,
+      registration: counted,
+      onopen: vi.fn(),
+      onreorder: vi.fn(),
+      onremove: vi.fn(),
+    })
+  }
+
+  it('shows each player’s tags in their slot, titled by their meaning', async () => {
+    renderTagged()
+
+    const raya = page.getByRole('gridcell', { name: /^GK #1, David Raya/ })
+    await expect
+      .element(raya.getByRole('img', { name: 'Registered and counts as foreign' }))
+      .toHaveAttribute('title', 'Registered and counts as foreign')
+    const havertz = page.getByRole('gridcell', { name: /^AMC #1, Kai Havertz/ })
+    await expect
+      .element(havertz.getByRole('img', { name: 'Exempt: under 21' }))
+      .toHaveTextContent('U21')
+    expect(havertz.getByRole('img', { name: /foreign/ }).query()).toBeNull()
+    const nwaneri = page.getByRole('gridcell', { name: /^AMC #2, Ethan Nwaneri/ })
+    await expect
+      .element(nwaneri.getByRole('img', { name: /foreign status is unknown/ }))
+      .toHaveTextContent('F?')
+    await expect
+      .element(nwaneri.getByRole('img', { name: /age is unknown/ }))
+      .toHaveTextContent('age?')
+  })
+
+  it('reads the tags’ meanings as part of the slot’s name', async () => {
+    renderTagged()
+
+    await expect
+      .element(page.getByRole('gridcell', { name: /^GK #1, David Raya/ }))
+      .toHaveAccessibleName('GK #1, David Raya, 3 first team, registered and counts as foreign')
+  })
+
+  it('keeps the tags read-only, so the chart stays one Tab stop', async () => {
+    renderTagged()
+
+    const grid = page.getByRole('grid', { name: 'Depth chart' })
+    await expect.element(grid).toBeVisible()
+    expect(grid.getByRole('combobox').query()).toBeNull()
+    expect(grid.element().querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+    for (const tag of grid.getByRole('img').elements()) {
+      expect(tag.hasAttribute('tabindex')).toBe(false)
+    }
+  })
+
+  it('shows no tags without a registration to read', async () => {
+    renderChart()
+
+    await expect.element(page.getByRole('grid')).toBeVisible()
+    expect(page.getByRole('img').query()).toBeNull()
   })
 })

@@ -22,7 +22,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Start planning' }).click()
   await expect(page).toHaveURL(/\/$/)
-  await page.getByRole('link', { name: 'Squad' }).click()
+  await page.getByRole('link', { name: 'Squad', exact: true }).click()
 
   await page.getByRole('button', { name: 'Add player' }).click()
   await page.keyboard.type('Marc Guéhi')
@@ -73,7 +73,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await advance.getByRole('button', { name: 'Cancel' }).click()
   await expect(advance).toBeHidden()
 
-  await page.getByRole('link', { name: 'Squad' }).click()
+  await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(row).toContainText('25')
 
   await reload(page)
@@ -95,6 +95,6 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
   await expect(slot).toBeVisible()
   await expect(undo).toBeHidden()
-  await page.getByRole('link', { name: 'Squad' }).click()
+  await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(row).toContainText('24')
 })

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import SquadList from '#lib/depth-chart/SquadList.svelte'
+import { registration } from '#lib/registration/registration.ts'
 import { chartSave, slotted } from './testing/chart-save'
 
 const squad = chartSave([
@@ -86,5 +87,39 @@ describe('the squad list', () => {
     expect(getComputedStyle(grip).opacity).toBe('0')
     await userEvent.hover(row)
     await vi.waitFor(() => expect(getComputedStyle(grip).opacity).toBe('1'))
+  })
+})
+
+describe('registration tags in the squad list', () => {
+  const tagged = chartSave([
+    ['Kai Havertz', ['AMC'], { counts_as_foreign: true }],
+    ['Bukayo Saka', ['AMR'], { counts_as_foreign: null }],
+  ])
+  const counted = registration(tagged.save.players, tagged.save.seasons[0]!)
+
+  it('shows each row’s tags, read-only, and reads their meanings in the row’s name', async () => {
+    render(SquadList, {
+      save: tagged.save,
+      formationId: tagged.formationId,
+      registration: counted,
+      onopen: vi.fn(),
+    })
+
+    const saka = page.getByRole('option', { name: /^Bukayo Saka/ })
+    await expect.element(saka).toHaveAccessibleName(/registered, and foreign status is unknown$/)
+    await expect
+      .element(saka.getByRole('img', { name: 'Registered, and foreign status is unknown' }))
+      .toHaveAttribute('title', 'Registered, and foreign status is unknown')
+    const havertz = page.getByRole('option', { name: /^Kai Havertz/ })
+    await expect.element(havertz).toHaveAccessibleName(/registered and counts as foreign$/)
+    await expect.element(havertz.getByRole('img')).toHaveTextContent('F')
+    expect(page.getByRole('combobox').query()).toBeNull()
+  })
+
+  it('shows no tags without a registration to read', async () => {
+    await renderList()
+
+    await expect.element(page.getByRole('listbox')).toBeVisible()
+    expect(page.getByRole('img').query()).toBeNull()
   })
 })

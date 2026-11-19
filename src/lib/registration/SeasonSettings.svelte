@@ -25,6 +25,7 @@
   } from '#lib/players/draft.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { LIMITS, TOGGLES, exemptionText, liveCount, toggleText } from './season-fields.ts'
+  import { seasonSettingsRequests } from './season-settings-request.svelte.ts'
 
   const NUMBER_INPUT =
     'w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
@@ -70,6 +71,13 @@
     errors[field] =
       result.ok || result.reason !== 'invalid' ? [] : result.rejections.map((r) => r.message)
   }
+
+  // The registration row was followed: back to the active season.
+  $effect.pre(() => {
+    void seasonSettingsRequests.count
+    picked = null
+    errors = {}
+  })
 
   function pick(id: string): void {
     picked = id
@@ -124,7 +132,7 @@
 {/snippet}
 
 {#if season}
-  <section aria-labelledby="season-settings-title" class="mt-8">
+  <section id="season-settings" aria-labelledby="season-settings-title" class="mt-8">
     <h2 id="season-settings-title" class="mb-4 font-heading text-xl">Season settings</h2>
 
     <div class="mb-4 flex flex-wrap items-end gap-4">

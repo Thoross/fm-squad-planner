@@ -8,6 +8,7 @@ import '../../../src/routes/layout.css'
 import type { Player, Season } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
+import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
 import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
 import { appliedFor, type ScriptedStore } from '../save/testing/scripted-store'
 import { registrationSave } from './testing/club'
@@ -313,6 +314,28 @@ describe('the season picker', () => {
 
     await first.unmount()
     render(SeasonSettings)
+
+    await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2027/28')
+    expect(page.getByText(/a past season/).query()).toBeNull()
+  })
+
+  it('is where the registration row leads, and goes back to the active season when it is followed', async () => {
+    render(SeasonSettings)
+    render(RegistrationRow, { registration: activeSave.registration })
+    await userEvent.click(page.getByRole('combobox', { name: 'Season' }))
+    await userEvent.keyboard('2026{Enter}')
+    await expect.element(page.getByText(/a past season/)).toBeVisible()
+
+    const row = page.getByRole('link', { name: /^Registration/ })
+    const target = row.element().getAttribute('href')!.split('#')[1]!
+    expect(document.getElementById(target)).toBe(
+      page.getByRole('region', { name: 'Season settings' }).element(),
+    )
+    // Stay on the test page: only the row's own reaction is under test.
+    const stay = (event: Event) => event.preventDefault()
+    document.addEventListener('click', stay, { capture: true })
+    await userEvent.click(row)
+    document.removeEventListener('click', stay, { capture: true })
 
     await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2027/28')
     expect(page.getByText(/a past season/).query()).toBeNull()

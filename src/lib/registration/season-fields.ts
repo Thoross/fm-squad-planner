@@ -52,7 +52,7 @@ export const TOGGLES: readonly Toggle[] = EXEMPT_REASONS.map(([reason, field]) =
   label: TOGGLE_LABELS[reason],
 }))
 
-const STATUS_WORDS = {
+export const STATUS_WORDS = {
   ok: 'ok',
   at: 'at the limit',
   over: 'over',

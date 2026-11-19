@@ -9,7 +9,7 @@ test('a keyboard user reaches the squad statistics', async ({ page }) => {
   await page.getByLabel('Club name').fill('Leyton Orient')
   await page.getByRole('button', { name: 'Start planning' }).click()
   await expect(page).toHaveURL(/\/import$/)
-  await page.getByRole('link', { name: 'Squad' }).click()
+  await page.getByRole('link', { name: 'Squad', exact: true }).click()
 
   await page.getByRole('button', { name: 'Add player' }).click()
   await page.keyboard.type('Marc Guéhi')

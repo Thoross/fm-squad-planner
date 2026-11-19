@@ -3,29 +3,38 @@
      the chart*. ↑/↓ and Home/End move through both groups as one list, and
      Enter or a click opens *Place <name> at…*. Each row is named by where the
      player sits. Each row is a drag source, and the list a drop target that
-     takes a dragged slot's player out of it (§2). -->
+     takes a dragged slot's player out of it (§2). Each row carries the
+     player's registration tags (ADR 0024 §3), read-only, with their meanings
+     read as part of the row's name. -->
 <script lang="ts">
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
   import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
   import { tick } from 'svelte'
   import { dragKey, dropKey } from './drop.ts'
   import { squadGroupsOf, squadRowId, type SquadRow } from './grid.ts'
+  import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
+  import type { Registration } from '#lib/registration/registration.ts'
+  import { tagsFor, withTags } from '#lib/registration/tags.ts'
 
   let {
     save,
     formationId,
     current = $bindable(null),
+    registration = null,
     onopen,
   }: {
     save: SaveBundle
     formationId: string
     /** The roving row's player, kept by the page so focus can come back to it. */
     current?: string | null
+    /** The registration counter, for each player's tags; none without it. */
+    registration?: Registration | null
     onopen: (playerId: string) => void
   } = $props()
 
   const groups = $derived(squadGroupsOf(save, formationId))
   const rows = $derived([...groups.unassigned, ...groups.inChart])
+  const tagsOf = $derived(tagsFor(save, registration))
   const at = $derived(
     Math.max(
       0,
@@ -61,13 +70,14 @@
       {label}
     </div>
     {#each members as row (row.id)}
+      {@const tags = tagsOf(row.id)}
       <!-- Keys go to the listbox around it. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div
         role="option"
         id={squadRowId(row.id)}
         aria-selected={row === rows[at]}
-        aria-label={row.label}
+        aria-label={withTags(row.label, tags)}
         tabindex={row === rows[at] ? 0 : -1}
         data-drag={dragKey({ kind: 'player', playerId: row.id })}
         class="group flex cursor-grab touch-none items-center gap-1 rounded-md px-1 py-1 text-sm outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -83,6 +93,7 @@
           class="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100"
         />
         <span class="flex-1 truncate">{row.name}</span>
+        <RegistrationTags {tags} />
         <span class="shrink-0 font-mono text-xs text-muted-foreground" aria-hidden="true">
           {row.seats.join(', ')}
         </span>

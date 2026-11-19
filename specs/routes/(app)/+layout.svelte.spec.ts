@@ -42,6 +42,27 @@ describe('the shell layout', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
+  it('shows the registration row directly under the header', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    render(Layout, { children, params: {}, data: {} })
+
+    const row = page.getByRole('link', { name: /^Registration, opens season settings/ })
+    await expect.element(row).toBeVisible()
+    expect(page.getByRole('banner').element().nextElementSibling).toBe(row.element())
+  })
+
+  it('shows no registration row when the active club has no active season', async () => {
+    const bundle = newSave()
+    bundle.clubs[0]!.active_season_id = null
+    activeSave.current = { revision: 0, document: bundle }
+    activeSave.status = 'ready'
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('banner')).toBeVisible()
+    expect(page.getByRole('link', { name: /^Registration/ }).query()).toBeNull()
+  })
+
   it('nudges for a backup when the browser may clear the save', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
