@@ -456,3 +456,36 @@ describe('the live region', () => {
     await expect.poll(() => region()?.textContent).toBe('')
   })
 })
+
+describe('a disabled option', () => {
+  const withTaken: SelectOption[] = [
+    { key: 'dm', label: 'DM' },
+    { key: 'mcl', label: 'MCL', detail: 'taken by AMC', disabled: true },
+    { key: 'mcr', label: 'MCR' },
+  ]
+
+  async function openOn(value: string | null = null) {
+    await render(Harness, { props: { options: withTaken, events, value } })
+    await userEvent.click(before())
+    await userEvent.tab()
+    await userEvent.keyboard('{ArrowDown}')
+  }
+
+  it('is shown greyed and marked disabled', async () => {
+    await openOn()
+    const taken = page.getByRole('option', { name: /MCL/ })
+    await expect.element(taken).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(taken).toHaveTextContent('MCL taken by AMC')
+  })
+
+  it('is never picked by Enter, a click or Tab', async () => {
+    await openOn('dm')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(box()).toHaveAttribute('aria-expanded', 'true')
+    // A user's click is not refused: only the select can refuse it.
+    await userEvent.click(page.getByRole('option', { name: /MCL/ }), { force: true })
+    await userEvent.keyboard('{Tab}')
+    expect(events.changes).toEqual([])
+    await expect.element(value()).toHaveTextContent('dm')
+  })
+})

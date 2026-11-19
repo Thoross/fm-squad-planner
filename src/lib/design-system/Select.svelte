@@ -138,7 +138,7 @@
   /** Enter or a click: an option is chosen, the Create row is run. */
   function pick(index: number): void {
     const row = rows[index]
-    if (row === undefined) {
+    if (row === undefined || (row.kind === 'option' && row.option.disabled)) {
       return
     }
     close()
@@ -189,7 +189,7 @@
         if (open) {
           const row = rows[highlight]
           close()
-          if (row?.kind === 'option') {
+          if (row?.kind === 'option' && !row.option.disabled) {
             choose(row.option.key)
           }
         }
@@ -286,9 +286,11 @@
         id={row.id}
         role="option"
         aria-selected={index === highlight}
+        aria-disabled={row.kind === 'option' && row.option.disabled ? 'true' : undefined}
         class={[
           'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none aria-selected:bg-accent aria-selected:text-accent-foreground',
           row.kind === 'create' && 'mt-1 border-t border-border font-semibold text-(--accent)',
+          row.kind === 'option' && row.option.disabled && 'text-muted-foreground opacity-60',
         ]}
         onpointerdown={(event) => event.preventDefault()}
         onpointermove={() => (highlight = index)}

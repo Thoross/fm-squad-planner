@@ -164,7 +164,10 @@ many codes as it adds.
   is greyed out in the other rows.
 - **Pairings are pre-filled**: same position group first (`DM → DML`), then
   the nearest grid cell, same side first (`AML → ML`). Nothing moves until the
-  user confirms.
+  user confirms. *Clarified 2026-11-18 (client ticket 14):* same side only
+  breaks a tie between cells equally near, so distance outranks it. The
+  removed codes that have players are paired best fit first, and each added
+  code is taken once.
 - **A move carries the whole chart**: ranks 1..n in the same order, and the
   removed position's `depth`. **Roles carry over only when both codes share a
   position group.** Otherwise they are null, because the DDL restricts roles to

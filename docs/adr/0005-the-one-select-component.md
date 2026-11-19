@@ -83,6 +83,12 @@ pass:
 > §5 draws flags as `flag-icons` SVG images and rejects emoji, so a flag can't
 > travel as a glyph string. The options are `{ key, label, detail?, search? }[]`.
 
+> **Amended 2026-11-18 (client ticket 14):** an option may be `disabled`. It
+> is drawn greyed with `aria-disabled`, stays in the list and can be
+> highlighted, but Enter, a click and Tab never pick it. Change shape's Move
+> players step (ADR 0019 §8) needs this to grey out a code another row has
+> taken. The options are `{ key, label, detail?, search?, disabled? }[]`.
+
 Filtering is token-wise substring matching over `label`, `detail` and
 `search`. It ignores case and folds diacritics (`ode` finds Ødegaard, with `ø`,
 `æ`, `ß`, `ł` and `đ` folded by hand). Label-prefix matches come first, and

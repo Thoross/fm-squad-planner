@@ -3,7 +3,8 @@
      moves `active_formation_id`. "+" at the end opens the grid dialog, and
      saving appends the new tab, opens it and makes it active. The open tab can
      be renamed, moved left or right, and deleted behind a confirm that names
-     who leaves its chart. A club with no formation is asked to pick a shape:
+     who leaves its chart, and its shape changed in the grid dialog, players on
+     removed positions carried to added ones (ADR 0019 §8). A club with no formation is asked to pick a shape:
      a preset, or *Custom…* for the grid dialog. The open tab's panel holds
      the depth chart (ADR 0007): the grid and the squad list, the two Tab stops
      a keyboard user fills it from, the picker either one opens, the roles and
@@ -52,6 +53,7 @@
     switchFormation,
     whoLeavesTheChart,
   } from '#lib/formations/edits.ts'
+  import { changeShape, type Pairings } from '#lib/formations/change-shape.ts'
   import { PRESETS } from '#lib/formations/presets.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
@@ -63,6 +65,7 @@
   const open = $derived(activeSave.activeFormation)
 
   let creating = $state(takeGridOnArrival())
+  let reshaping = $state(false)
   let renaming = $state(false)
   let newName = $state('')
   let deleting = $state(false)
@@ -83,6 +86,16 @@
 
   const create = (name: string, slots: readonly SlotCode[]) =>
     activeSave.edit(addFormation(save, club, name, slots))
+
+  /** Change the open tab's shape, then say who went to Nobody. */
+  function reshape(slots: readonly SlotCode[], pairings: Pairings): EditResult {
+    const { edits, summary } = changeShape(save, open!.id, slots, pairings)
+    const result = run(edits)
+    if (result.ok) {
+      void announce(summary === '' ? `${open!.name} has its new shape.` : summary)
+    }
+    return result
+  }
 
   async function select(id: string) {
     if (id !== open?.id) {
@@ -321,6 +334,8 @@
     >
       <div class="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" onclick={startRename}>Rename…</Button>
+        <Button variant="outline" size="sm" onclick={() => (reshaping = true)}>Change shape…</Button
+        >
         <Button
           variant="outline"
           size="sm"
@@ -395,6 +410,10 @@
 {/if}
 
 <FormationDialog bind:open={creating} onsave={create} />
+
+{#if open}
+  <FormationDialog bind:open={reshaping} change={{ save, formationId: open.id, apply: reshape }} />
+{/if}
 
 <Dialog.Root bind:open={renaming}>
   <Dialog.Content class="sm:max-w-sm">

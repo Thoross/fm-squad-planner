@@ -10,6 +10,8 @@ export interface SelectOption {
   readonly detail?: string
   /** Extra terms that are searched but never shown. */
   readonly search?: string
+  /** Shown greyed and never picked, such as a code another row has taken. */
+  readonly disabled?: boolean
 }
 
 // Letters that Unicode does not decompose into a base and a mark.
