@@ -82,15 +82,56 @@ function tenHalves(halfAt: (reaches: number) => StarHalf): StarHalf[] {
   return Array.from({ length: 10 }, (_, i) => halfAt((i + 1) / 2))
 }
 
-/** A rating as one value: current ability with its scale, or a potential ability range. */
+/**
+ * An average to one decimal, rounded half up as it reads. The nudge keeps a
+ * mean such as 1.45, held as 1.4499…, from reading as 1.4.
+ */
+export function oneDecimal(value: number): string {
+  return (Math.round(value * 10 + 1e-9) / 10).toFixed(1)
+}
+
+/** `18 players`, `1 first-team player`: a count of players, described by `qualifiers`. */
+function playerCount(count: number, ...qualifiers: string[]): string {
+  return [count, ...qualifiers, count === 1 ? 'player' : 'players'].join(' ')
+}
+
+/** `avg 3.3 · 18 players`: an ability average's text form (ADR 0018 §3). */
+export function averageText(value: number, count: number): string {
+  return `avg ${oneDecimal(value)} · ${playerCount(count)}`
+}
+
+/** `Average 3.3 of 5 stars over 18 first-team players`. */
+export function averageLabel(value: number, count: number): string {
+  return `Average ${oneDecimal(value)} of 5 stars over ${playerCount(count, 'first-team')}`
+}
+
+/** `2 youth players, not averaged`: the count that stands beside the averages. */
+export function notAveragedText(youthCount: number): string {
+  return `${playerCount(youthCount, 'youth')}, not averaged`
+}
+
+/**
+ * A rating as one value: current ability with its scale, a potential ability
+ * range, or an ability average over `count` first-team players.
+ */
 export type Rating =
   | { kind: 'current_ability'; stars: number; scale: CurrentAbilityScale }
   | { kind: 'potential_ability'; floor: number; ceiling: number }
+  | { kind: 'average'; value: number; count: number }
 
 /** Everything a rating draws and says, in one place. */
 export type RatingDisplay = { halves: StarHalf[]; text: string; label: string }
 
 export function ratingDisplay(rating: Rating): RatingDisplay {
+  if (rating.kind === 'average') {
+    // Averages cover first-team players, so they draw gold, to the nearest half.
+    const { value, count } = rating
+    return {
+      halves: currentAbilityHalves(roundToHalf(value), 'first_team'),
+      text: averageText(value, count),
+      label: averageLabel(value, count),
+    }
+  }
   if (rating.kind === 'current_ability') {
     const { stars, scale } = rating
     return {

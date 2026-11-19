@@ -29,6 +29,7 @@ describe('the shell header', () => {
     expect(links.elements().map((a) => a.getAttribute('href'))).toEqual([
       '/',
       '/squad',
+      '/statistics',
       '/transfers',
       '/budget',
       '/import',

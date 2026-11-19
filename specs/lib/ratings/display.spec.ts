@@ -6,6 +6,10 @@ import {
   potentialAbilityText,
   currentAbilityHalves,
   potentialAbilityHalves,
+  averageLabel,
+  averageText,
+  notAveragedText,
+  oneDecimal,
   ratingDisplay,
   roundToHalf,
   starFigure,
@@ -138,5 +142,62 @@ describe('a rating as one value', () => {
     expect(shown.text).toBe('2–4.5')
     expect(shown.label).toBe('Potential 2 to 4.5 of 5 stars')
     expect(shown.halves.filter((h) => h === 'headroom')).toHaveLength(5)
+  })
+})
+
+describe("an average's text form", () => {
+  it('writes the exact figure to one decimal, and the players it covers', () => {
+    expect(averageText(10 / 3, 18)).toBe('avg 3.3 · 18 players')
+    expect(averageText(4, 2)).toBe('avg 4.0 · 2 players')
+  })
+
+  it('names one player in the singular', () => {
+    expect(averageText(2.5, 1)).toBe('avg 2.5 · 1 player')
+  })
+
+  it('rounds the figure half up, as it reads', () => {
+    expect(averageText(3.25, 4)).toBe('avg 3.3 · 4 players')
+    expect(averageText(1.45, 4)).toBe('avg 1.5 · 4 players')
+  })
+
+  it('counts the youth players beside the averages', () => {
+    expect(notAveragedText(1)).toBe('1 youth player, not averaged')
+    expect(notAveragedText(2)).toBe('2 youth players, not averaged')
+  })
+
+  it('writes any average to one decimal, rounding half up', () => {
+    expect(oneDecimal(18.45)).toBe('18.5')
+    expect(oneDecimal(56 / 3)).toBe('18.7')
+  })
+
+  it('writes a screen-reader label that says what the figure is out of', () => {
+    expect(averageLabel(10 / 3, 18)).toBe('Average 3.3 of 5 stars over 18 first-team players')
+    expect(averageLabel(2, 1)).toBe('Average 2.0 of 5 stars over 1 first-team player')
+  })
+})
+
+describe('an average drawn as stars', () => {
+  const halves = (value: number) =>
+    ratingDisplay({ kind: 'average', value, count: 3 }).halves.filter((h) => h === 'gold').length
+
+  it('fills gold to the nearest half star', () => {
+    expect(halves(3.2)).toBe(6)
+    expect(halves(3.3)).toBe(7)
+  })
+
+  it('rounds a tie up', () => {
+    expect(halves(3.25)).toBe(7)
+    expect(halves(3.75)).toBe(8)
+  })
+
+  it('draws an average of 0 as half a star, as a stored 0 draws', () => {
+    expect(halves(0)).toBe(1)
+  })
+
+  it('carries the text form and the label', () => {
+    expect(ratingDisplay({ kind: 'average', value: 10 / 3, count: 18 })).toMatchObject({
+      text: 'avg 3.3 · 18 players',
+      label: 'Average 3.3 of 5 stars over 18 first-team players',
+    })
   })
 })

@@ -1,7 +1,8 @@
 <!-- The shell header (ADR 0009 §12): a context line that always names the club
      and the active season, screen navigation, the theme switch (spec story
      172), and the save/account menu. The club switcher, season actions and
-     account button come with their tickets (21, 20 and 30). -->
+     account button come with their tickets (21, 20 and 30). Squad statistics
+     have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
   import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
@@ -14,6 +15,7 @@
   const screens = [
     { href: resolve('/(app)'), label: 'Depth chart' },
     { href: resolve('/(app)/squad'), label: 'Squad' },
+    { href: resolve('/(app)/statistics'), label: 'Statistics' },
     { href: resolve('/(app)/transfers'), label: 'Transfers' },
     { href: resolve('/(app)/budget'), label: 'Budget' },
     { href: resolve('/(app)/import'), label: 'Import' },

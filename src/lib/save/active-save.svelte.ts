@@ -14,6 +14,7 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
 import { registration, type Registration } from '#lib/registration/registration.ts'
+import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
 import { exportSave, type SaveFile } from './save-file'
 import { selectStore, type Selection } from '#lib/storage/selector.ts'
 import {
@@ -120,6 +121,15 @@ export class ActiveSave {
     }
     const players = this.current!.document.players.filter((p) => p.club_id === club.id)
     return registration(players, season)
+  })
+
+  /**
+   * The active club's squad statistics (ADR 0018 §1): one full recompute over
+   * the live document, or `null` with no club.
+   */
+  readonly squadStats = $derived.by((): SquadStats | null => {
+    const club = this.activeClub
+    return club === null ? null : squadStats(squadSlice(this.current!.document, club.id))
   })
 
   mode: Selection['mode'] | null = null

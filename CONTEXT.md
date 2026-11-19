@@ -72,6 +72,12 @@ what the storage interface calls it).
   findings and never touches storage or Svelte. The chart analyses the open tab,
   and summaries use the active formation. Both are a full recompute in
   `$derived` (`docs/adr/0012-depth-risk-module.md`).
+- **Squad statistics.** A pure function in `src/lib/squad-stats/`,
+  `squadStats(squadSlice(save, club_id))`, held as one `$derived` on
+  `activeSave` as `squadStats`. Ability averages come from `averageAbility` in
+  `ratings/`, and an average draws through `Stars` as the `average` rating
+  kind, so components never round. The screen is `/statistics`
+  (`docs/adr/0018-squad-statistics.md`).
 - **Current ability — comparison.** `src/lib/ratings/` is the only place that
   compares or sorts current ability. `compareCurrentAbility` refuses to compare
   across scales, and `byCurrentAbility` groups first-team above youth (ADR

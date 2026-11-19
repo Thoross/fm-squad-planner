@@ -36,7 +36,7 @@ route:
 
 | Kind | Routes | Renders when |
 | --- | --- | --- |
-| **Screen** | `/` (depth chart), `/squad`, `/transfers`, `/budget`, `/import`, `/settings` | shell is `ready` |
+| **Screen** | `/` (depth chart), `/squad`, `/statistics` (ADR 0018), `/transfers`, `/budget`, `/import`, `/settings` | shell is `ready` |
 | **Account** | `/saves` and account management | a session exists; otherwise redirect to sign-in |
 | **Public** | `/new`, sign-in, sign-up, the email-outcome landing pages | always |
 

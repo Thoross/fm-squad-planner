@@ -104,13 +104,37 @@ describe('booting', () => {
   it('derives nothing before a save is loaded', () => {
     const { save } = onLocal()
 
-    expect([save.activeClub, save.activeSeason, save.activeFormation, save.registration]).toEqual([
-      null,
-      null,
-      null,
-      null,
-    ])
+    expect([
+      save.activeClub,
+      save.activeSeason,
+      save.activeFormation,
+      save.registration,
+      save.squadStats,
+    ]).toEqual([null, null, null, null, null])
     expect(save.depthRisk).toEqual([])
+  })
+
+  it("describes the active club's squad, as it changes", async () => {
+    const bundle = stamped(newSave())
+    const club = bundle.clubs[0]!
+    const other = { ...club, id: id(), name: 'Other Club', active_season_id: null }
+    const elsewhere = { ...player(other.id, 'At Another Club'), version: 1 }
+    const { save } = await onScripted({
+      ...bundle,
+      clubs: [...bundle.clubs, other],
+      players: [...bundle.players, elsewhere],
+    })
+
+    expect(save.squadStats?.headcount.total).toBe(2)
+
+    const youngster = {
+      ...player(club.id, 'Third'),
+      age: 17,
+      current_ability_scale: 'youth' as const,
+    }
+    expect(save.edit([{ op: 'create', entity: 'player', row: youngster }])).toEqual({ ok: true })
+    expect(save.squadStats?.headcount).toMatchObject({ total: 3, youth: 1 })
+    expect(save.squadStats?.age.profile[0]).toEqual({ age: 17, first_team: 0, youth: 1 })
   })
 
   it("measures the active club's players against the active season, as they change", async () => {
