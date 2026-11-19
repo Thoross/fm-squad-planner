@@ -123,6 +123,12 @@ batch**.
 > start the squad?", as `/new` does (§7), and a hand-built club's preset
 > formation is written in the same batch.
 
+> **Amended 2026-11-19 (author, building client ticket 21):** take over also
+> ends the tenure at every club still in post. The form asks the day you left,
+> defaulting to the new tenure's start, and the same batch sets each such
+> club's `tenure_end`. Nothing else sets `tenure_end` yet, so this is how a club
+> becomes a past club (§5).
+
 ### 7. First run: one setup form at `/new`
 
 One form creates the save, its first club and its first season with a single
@@ -237,6 +243,11 @@ Every screen route has a header with:
    start, the current club first, with "Take over a new club…" at the end. In a
    single-club save the club name is plain text, and take over is in the save
    menu, behind the confirm step from section 6.
+
+   > **Amended 2026-11-19 (author, building client ticket 21):** "the current
+   > club first" means clubs still in post (open `tenure_end`) come first, then
+   > the rest by tenure start, newest first. The club being viewed shows as
+   > picked in the list.
 3. **The active club's season actions**: Advance Season, hidden for a past
    club, and when a snapshot exists the labelled "Undo Advance Season: Club A,
    2027/28" (ADR 0004).

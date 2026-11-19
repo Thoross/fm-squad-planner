@@ -1,16 +1,21 @@
 <!-- The shell header (ADR 0009 §12): a context line that always names the club
      and the active season, screen navigation, the theme switch (spec story
      172), the active club's season actions, and the save/account menu. Advance
-     Season is hidden for a past club; the labelled undo shows while the club's
-     snapshot exists (ADR 0004 §6). The club switcher and account button come
-     with their tickets (21 and 30). Squad statistics have their own screen
-     beside the squad (ADR 0018). -->
+     Season is hidden for a past club, which says when the manager left it
+     (§5); the labelled undo shows while the club's snapshot exists (ADR 0004
+     §6). A journeyman save has a club switcher ending in *Take over a new
+     club…*; a single-club save has take over in the save menu, behind the
+     dialog's confirm (§6). The account button comes with ticket 30. Squad
+     statistics have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
   import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
+  import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
+  import { leftText } from '#lib/clubs/take-over.ts'
+  import TakeOverDialog from '#lib/clubs/TakeOverDialog.svelte'
   import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
   import UndoAdvanceDialog from '#lib/season/UndoAdvanceDialog.svelte'
 
@@ -30,10 +35,60 @@
       .filter((part) => part !== undefined)
       .join(' · '),
   )
+
+  // The shell renders the header only over a loaded save.
+  const journeyman = $derived(save.current!.document.save.save_type === 'journeyman')
+  const clubs = $derived(clubsInOrder(save.current!.document))
+  const leftBanner = $derived(leftText(save.activeClub))
+  let takingOver = $state(false)
+  let switching = $state(false)
+  /** Why the last switch was not made, until the next one is. */
+  let switchRefused: string | null = $state(null)
+
+  function pickClub(clubId: string): void {
+    switching = false
+    if (clubId === save.activeClub?.id) {
+      return
+    }
+    const result = save.edit(switchClub(save.current!.document, clubId))
+    switchRefused = result.ok
+      ? null
+      : result.reason === 'invalid'
+        ? result.rejections.map((r) => r.message).join(' ')
+        : 'Your save is reloading. Switch club again in a moment.'
+  }
 </script>
 
 <header class="header">
   <p class="context">{context}</p>
+  {#if leftBanner}
+    <p class="left">{leftBanner}</p>
+  {/if}
+  {#if journeyman}
+    <div data-theme="dark">
+      <DropdownMenu.Root bind:open={switching}>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <Button variant="outline" size="sm" {...props}>Clubs</Button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="start">
+          <DropdownMenu.RadioGroup bind:value={() => save.activeClub?.id ?? '', pickClub}>
+            {#each clubs as club (club.id)}
+              <DropdownMenu.RadioItem value={club.id}>{club.name}</DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item onSelect={() => (takingOver = true)}>
+            Take over a new club…
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </div>
+    {#if switchRefused}
+      <p role="alert">{switchRefused}</p>
+    {/if}
+  {/if}
   <div class="season-actions" data-theme="dark">
     {#if save.activeClub && save.activeClub.tenure_end === null}
       <AdvanceSeasonDialog {save} />
@@ -80,11 +135,17 @@
               <a href={resolve('/new')} {...props}>New save</a>
             {/snippet}
           </DropdownMenu.Item>
+          {#if !journeyman}
+            <DropdownMenu.Item onSelect={() => (takingOver = true)}>
+              Take over a new club…
+            </DropdownMenu.Item>
+          {/if}
         </DropdownMenu.Group>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
   </div>
 </header>
+<TakeOverDialog {save} bind:open={takingOver} />
 
 <style>
   .header {
@@ -98,6 +159,9 @@
   }
   .context {
     font-weight: 600;
+  }
+  .left {
+    font-style: italic;
   }
   nav ul {
     display: flex;

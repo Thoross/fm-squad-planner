@@ -22,16 +22,14 @@
   import DatePicker from '#lib/design-system/DatePicker.svelte'
   import ImportSave from '#lib/save/ImportSave.svelte'
   import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
-  import Select from '#lib/design-system/Select.svelte'
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
   import { Spinner } from '#lib/components/ui/spinner/index.ts'
   import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts'
+  import SquadStartField from '#lib/save/SquadStartField.svelte'
   import {
     CUSTOM_FORMATION,
-    FORMATION_OPTIONS,
     SAVE_TYPE_CHOICES,
-    SQUAD_START_CHOICES,
     buildNewSave,
     defaultFields,
     defaultSeason,
@@ -314,50 +312,10 @@
 
             <Field.Set>
               <Field.Legend class="section"><span class="num">4</span> Squad</Field.Legend>
-              <Field.Group>
-                <Field.Set>
-                  <Field.Legend variant="label">How will you start the squad?</Field.Legend>
-                  <RadioGroup.Root
-                    name="squad_start"
-                    bind:value={fields.squad_start}
-                    class="grid gap-2 sm:grid-cols-2"
-                  >
-                    {#each SQUAD_START_CHOICES as choice (choice.key)}
-                      <Field.Label {...{ for: `squad-start-${choice.key}` }}>
-                        <Field.Field orientation="horizontal">
-                          <Field.Content>
-                            <Field.Title {...{ id: `squad-start-${choice.key}-label` }}>
-                              {choice.label}
-                            </Field.Title>
-                            <Field.Description {...{ id: `squad-start-${choice.key}-hint` }}>
-                              {choice.hint}
-                            </Field.Description>
-                          </Field.Content>
-                          <RadioGroup.Item
-                            {...{
-                              value: choice.key,
-                              id: `squad-start-${choice.key}`,
-                              'aria-labelledby': `squad-start-${choice.key}-label`,
-                              'aria-describedby': `squad-start-${choice.key}-hint`,
-                            }}
-                          />
-                        </Field.Field>
-                      </Field.Label>
-                    {/each}
-                  </RadioGroup.Root>
-                </Field.Set>
-                {#if fields.squad_start === 'by_hand'}
-                  <Field.Field class="sm:max-w-64">
-                    <Select
-                      id="formation"
-                      label="Formation"
-                      options={FORMATION_OPTIONS}
-                      required
-                      bind:value={() => fields.formation, (key) => (fields.formation = key!)}
-                    />
-                  </Field.Field>
-                {/if}
-              </Field.Group>
+              <SquadStartField
+                bind:squadStart={fields.squad_start}
+                bind:formation={fields.formation}
+              />
             </Field.Set>
           </Field.Group>
         </Card.Content>

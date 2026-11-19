@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import { ENTITY_SCHEMAS, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import AppHeader from '#lib/shell/AppHeader.svelte'
 import { newSave, season, snapshotFor } from '../storage/testing/fixtures'
 import { loaded } from './testing/loaded'
@@ -119,6 +120,189 @@ describe('the shell header', () => {
 
       save.snapshot = null
       await expect.element(undo).not.toBeInTheDocument()
+    })
+  })
+
+  describe('clubs', () => {
+    /** A journeyman save: the fixture's club, now left, then two more. */
+    function journeyman(): { bundle: SaveBundle; ids: Record<string, string> } {
+      const bundle = newSave()
+      bundle.save.save_type = 'journeyman'
+      bundle.clubs[0].tenure_end = '2027-01-12'
+      const ids: Record<string, string> = { 'Test United': bundle.clubs[0].id }
+      for (const [name, start, end] of [
+        ['Oldham', '2020-07-01', '2021-06-01'],
+        ['Now City', '2027-01-13', null],
+      ] as const) {
+        const club = ENTITY_SCHEMAS.club.parse({
+          id: crypto.randomUUID(),
+          save_id: bundle.save.id,
+          name,
+          tenure_start: start,
+          tenure_end: end,
+        })
+        bundle.clubs.push(club)
+        ids[name] = club.id
+      }
+      return { bundle, ids }
+    }
+
+    it('hides the club switcher in a single-club save, offering take over in the save menu', async () => {
+      render(AppHeader, { save: loaded(), pathname: '/' })
+
+      expect(page.getByRole('button', { name: 'Clubs' }).query()).toBeNull()
+      await page.getByRole('button', { name: 'Save menu' }).click()
+      await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
+
+      const dialog = page.getByRole('dialog', { name: 'Take over a new club' })
+      await expect.element(dialog.getByText(/makes it a journeyman save/)).toBeVisible()
+    })
+
+    it('lists a journeyman’s clubs, current first, then take over', async () => {
+      const { bundle, ids } = journeyman()
+      bundle.save.active_club_id = ids['Test United']
+      render(AppHeader, { save: loaded(bundle), pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+
+      const items = page.getByRole('menuitemradio')
+      expect(items.elements().map((item) => item.textContent?.trim())).toEqual([
+        'Now City',
+        'Test United',
+        'Oldham',
+      ])
+      await expect
+        .element(page.getByRole('menuitemradio', { name: 'Test United' }))
+        .toHaveAttribute('aria-checked', 'true')
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Take over a new club…' }))
+        .toBeVisible()
+    })
+
+    it('switches club as one edit to the save’s pointer, closing the menu', async () => {
+      const { bundle, ids } = journeyman()
+      const save = loaded(bundle)
+      const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: true })
+      render(AppHeader, { save, pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
+
+      await expect
+        .element(page.getByRole('menuitemradio', { name: 'Oldham' }))
+        .not.toBeInTheDocument()
+      expect(edit).toHaveBeenCalledTimes(1)
+      expect(edit.mock.calls[0][0]).toEqual([
+        { op: 'update', entity: 'save', row: { ...bundle.save, active_club_id: ids.Oldham } },
+      ])
+    })
+
+    it('says so when a switch is refused while the save reloads, until one goes through', async () => {
+      const { bundle } = journeyman()
+      const save = loaded(bundle)
+      const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: false, reason: 'reloading' })
+      render(AppHeader, { save, pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('Your save is reloading. Switch club again in a moment.')
+
+      edit.mockReturnValue({ ok: true })
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
+      await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('shows what the save refuses in a switch', async () => {
+      const { bundle } = journeyman()
+      const save = loaded(bundle)
+      vi.spyOn(save, 'edit').mockReturnValue({
+        ok: false,
+        reason: 'invalid',
+        rejections: [{ message: 'That club is not in this save.' } as never],
+      })
+      render(AppHeader, { save, pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('That club is not in this save.')
+    })
+
+    it('does nothing when the active club is picked again', async () => {
+      const { bundle, ids } = journeyman()
+      bundle.save.active_club_id = ids['Now City']
+      const save = loaded(bundle)
+      const edit = vi.spyOn(save, 'edit')
+      render(AppHeader, { save, pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitemradio', { name: 'Now City' }).click()
+
+      expect(edit).not.toHaveBeenCalled()
+    })
+
+    it('checks no club when none is active, and switches to the one picked', async () => {
+      const { bundle, ids } = journeyman()
+      bundle.save.active_club_id = null
+      const save = loaded(bundle)
+      const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: true })
+      render(AppHeader, { save, pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      expect(
+        page
+          .getByRole('menuitemradio')
+          .elements()
+          .map((item) => item.getAttribute('aria-checked')),
+      ).toEqual(['false', 'false', 'false'])
+      await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
+
+      expect(edit.mock.calls[0][0]).toEqual([
+        { op: 'update', entity: 'save', row: { ...bundle.save, active_club_id: ids.Oldham } },
+      ])
+    })
+
+    it('keeps take over out of a journeyman’s save menu', async () => {
+      render(AppHeader, { save: loaded(journeyman().bundle), pathname: '/' })
+
+      await page.getByRole('button', { name: 'Save menu' }).click()
+
+      await expect.element(page.getByRole('menuitem', { name: 'New save' })).toBeVisible()
+      expect(page.getByRole('menuitem', { name: 'Take over a new club…' }).query()).toBeNull()
+    })
+
+    it('opens take over from the switcher, with no confirm step, and closes it', async () => {
+      const { bundle } = journeyman()
+      render(AppHeader, { save: loaded(bundle), pathname: '/' })
+
+      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
+
+      const dialog = page.getByRole('dialog', { name: 'Take over a new club' })
+      await expect.element(dialog.getByLabelText('Club name')).toBeVisible()
+
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect.element(dialog).not.toBeInTheDocument()
+    })
+
+    it('says when the manager left the active club', async () => {
+      const bundle = newSave()
+      bundle.clubs[0].tenure_end = '2027-01-12'
+      render(AppHeader, { save: loaded(bundle), pathname: '/' })
+
+      await expect.element(page.getByText('You left Test United on 12 Jan 2027')).toBeVisible()
+    })
+
+    it('shows no banner while the manager is in post', async () => {
+      render(AppHeader, { save: loaded(), pathname: '/' })
+
+      await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
+      expect(page.getByText(/You left/).query()).toBeNull()
     })
   })
 })
