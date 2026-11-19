@@ -585,6 +585,139 @@ describe('the depth chart', () => {
     await expect.element(announced()).toHaveTextContent('AMR now has 3 slots.')
   })
 
+  /** An element's centre, in client coordinates. */
+  function centre(element: Element) {
+    const box = element.getBoundingClientRect()
+    return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }
+  }
+
+  const pointer = (type: string, on: EventTarget, at: object) =>
+    on.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 1,
+        isPrimary: true,
+        button: 0,
+        ...at,
+      }),
+    )
+
+  /** Press on `from` and move onto `to` (or just off `from`), not yet dropping. */
+  async function carry(from: Element, to: Element | null) {
+    const start = centre(from)
+    pointer('pointerdown', from, start)
+    pointer('pointermove', window, to === null ? { clientX: 0, clientY: 0 } : centre(to))
+    await expect.element(page.getByTestId('drag-label')).toBeVisible()
+    return page.getByTestId('drag-label')
+  }
+
+  /** Drop where the pointer is, and the click a real browser sends after. */
+  function release(from: Element, on: Element) {
+    pointer('pointerup', window, centre(on))
+    ;(from as HTMLElement).click()
+  }
+
+  const row = (name: string) => named('option', name).element()
+  const squadList = () => page.getByRole('listbox', { name: 'Squad' }).element()
+
+  it('drags a squad row onto a slot, a real drag through the browser', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
+    // The click after the drag opened no picker.
+    expect(page.getByRole('dialog').elements()).toHaveLength(0)
+  })
+
+  it('labels the drag with what the drop will do, then inserts and announces it', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    const bob = row('Bob Baker, unassigned')
+    const label = await carry(bob, null)
+    await expect.element(label).toHaveTextContent('Bob Baker')
+    const target = cell('AMC #1, Alan Able, 3 first team').element()
+    pointer('pointermove', window, centre(target))
+    await expect
+      .element(label)
+      .toHaveTextContent('Bob Baker placed at AMC #1. Alan Able moved down one.')
+    release(bob, target)
+    await expect
+      .element(announced())
+      .toHaveTextContent('Bob Baker placed at AMC #1. Alan Able moved down one.')
+    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
+    expect(page.getByTestId('drag-label').elements()).toHaveLength(0)
+    expect(page.getByRole('dialog').elements()).toHaveLength(0)
+  })
+
+  it('copies a slotted player to another position and reorders within one, focus following', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), cell('AMC #2, empty'))
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at AMC #2.')
+    // A squad row keeps focus, as its picker gives it back.
+    await expect.element(named('option', 'Bob Baker, AMC #2')).toHaveFocus()
+
+    await userEvent.dragAndDrop(
+      cell('AMC #2, Bob Baker, 3 first team, out of position'),
+      cell('ST #1, empty'),
+    )
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at ST #1.')
+    expect(slotsAt('ST')).toEqual(['Bob Baker'])
+    expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
+    await expect.element(cell('ST #1, Bob Baker, 3 first team')).toHaveFocus()
+
+    await userEvent.dragAndDrop(
+      cell('AMC #2, Bob Baker, 3 first team, out of position'),
+      cell('AMC #1, Alan Able, 3 first team'),
+    )
+    await expect
+      .element(announced())
+      .toHaveTextContent(
+        'Bob Baker was already in AMC, so this reorders them. Bob Baker now AMC #1, Alan Able #2.',
+      )
+    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
+    // Focus follows the player to their new rank, as Alt+← would.
+    await expect.element(cell('AMC #1, Bob Baker, 3 first team, out of position')).toHaveFocus()
+  })
+
+  it('makes no edit for a refused drop, and says why', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    activeSave.reloading = true
+    await userEvent.dragAndDrop(cell('AMC #1, Alan Able, 3 first team'), cell('ST #1, empty'))
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The save is reloading. Try again in a moment.')
+    expect(slotsAt('ST')).toEqual([])
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+  })
+
+  it('takes a slotted player out on a drop on the squad list, and ignores a row dropped back', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    await drain()
+
+    const alan = row('Alan Able, AMC #1')
+    const label = await carry(alan, squadList())
+    await expect.element(label).toHaveTextContent('Alan Able')
+    release(alan, squadList())
+    expect(store.sent).toHaveLength(0)
+
+    const slot = cell('AMC #1, Alan Able, 3 first team').element()
+    await expect
+      .element(await carry(slot, squadList()))
+      .toHaveTextContent('Alan Able taken out of AMC #1. Now unassigned — still in the squad.')
+    release(slot, squadList())
+    await expect
+      .element(announced())
+      .toHaveTextContent('Alan Able taken out of AMC #1. Now unassigned — still in the squad.')
+    expect(slotsAt('AMC')).toEqual([])
+    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
+  })
+
   it('creates a missed player straight into the slot', async () => {
     await chart()
     focus('DCL #1, empty')

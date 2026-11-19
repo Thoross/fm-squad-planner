@@ -3,9 +3,13 @@
      ←/→ and Home/End change rank, Enter or a click opens *Who plays DC #2?*,
      Alt+←/→ move the player a rank, and Delete or Backspace take them out of
      the slot. Nothing here can delete a player (§4). The grid only reports
-     what was asked for; the page makes the edit and announces it. -->
+     what was asked for; the page makes the edit and announces it. Every cell
+     is a drop target and every filled one a drag source (§2), for the page's
+     drag to read. -->
 <script lang="ts">
+  import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
   import { tick } from 'svelte'
+  import { dragKey, dropKey } from './drop.ts'
   import { cellId, gridOf, moveCursor, type Cursor } from './grid.ts'
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 
@@ -97,9 +101,13 @@
           id={cellId(row.positionId, cell.rank)}
           tabindex={current ? 0 : -1}
           aria-label={cell.name}
-          class="flex min-h-9 w-40 cursor-pointer flex-col justify-center rounded-md border px-2 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 {cell.player
-            ? 'border-border-strong bg-(--raised)'
-            : 'border-dashed border-border text-muted-foreground'}"
+          data-drop={dropKey({ kind: 'slot', positionId: row.positionId, rank: cell.rank })}
+          data-drag={cell.player
+            ? dragKey({ kind: 'slot', positionId: row.positionId, playerId: cell.player.id })
+            : undefined}
+          class="group relative flex min-h-9 w-40 flex-col justify-center rounded-md border px-2 py-1 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-[drop-over]:ring-2 data-[drop-over]:ring-primary {cell.player
+            ? 'border-border-strong cursor-grab touch-none bg-(--raised) pr-6 select-none'
+            : 'cursor-pointer border-dashed border-border text-muted-foreground'}"
           onclick={() => {
             cursor = { row: r, col: c }
             onopen(row.positionId, cell.rank)
@@ -107,6 +115,11 @@
           onfocus={() => (cursor = { row: r, col: c })}
         >
           {#if cell.player}
+            <GripVerticalIcon
+              aria-hidden="true"
+              data-testid="grip"
+              class="absolute top-1/2 right-1 size-4 -translate-y-1/2 text-muted-foreground opacity-0 group-hover:opacity-100"
+            />
             <span class="truncate font-medium">{cell.player.name}</span>
             <span class="text-xs text-muted-foreground" aria-hidden="true">
               {cell.player.outOfPosition

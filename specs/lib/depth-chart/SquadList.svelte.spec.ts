@@ -74,4 +74,17 @@ describe('the squad list', () => {
     await renderList({ ...save, players: [], player_positions: [], depth_slots: [] })
     await expect.element(page.getByText('The squad is empty.')).toBeVisible()
   })
+
+  it('makes each row a drag source and the list the drop target for taking out', async () => {
+    await renderList()
+    const row = option('Kai Havertz, AMC #1')
+    expect((row.element() as HTMLElement).dataset.drag).toBe(`player:${idOf('Kai Havertz')}`)
+    const list = page.getByRole('listbox', { name: 'Squad' }).element() as HTMLElement
+    expect(list.dataset.drop).toBe('squad')
+    const grip = row.getByTestId('grip').element()
+    expect(getComputedStyle(row.element()).cursor).toBe('grab')
+    expect(getComputedStyle(grip).opacity).toBe('0')
+    await userEvent.hover(row)
+    await vi.waitFor(() => expect(getComputedStyle(grip).opacity).toBe('1'))
+  })
 })

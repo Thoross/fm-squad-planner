@@ -7,8 +7,10 @@
      a preset, or *Custom…* for the grid dialog. The open tab's panel holds
      the depth chart (ADR 0007): the grid and the squad list, the two Tab stops
      a keyboard user fills it from, the picker either one opens, the roles and
-     depth of the position under the cursor, and the field view. One polite
-     live region says what each operation did. -->
+     depth of the position under the cursor, and the field view. A mouse, pen
+     or touch user can drag players between slots and from the squad list
+     instead (ADR 0007 §2), to the same operations. One polite live region
+     says what each operation did, a drop included. -->
 <script lang="ts">
   import PlusIcon from '@lucide/svelte/icons/plus'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
@@ -26,6 +28,8 @@
   import PositionSettings from '#lib/depth-chart/PositionSettings.svelte'
   import SquadList from '#lib/depth-chart/SquadList.svelte'
   import { cellId, squadRowId, type Cursor } from '#lib/depth-chart/grid.ts'
+  import { Drag } from '#lib/depth-chart/drag.svelte.ts'
+  import { dropAction, parseDrag, parseDrop } from '#lib/depth-chart/drop.ts'
   import {
     changeDepth,
     place,
@@ -201,6 +205,43 @@
     }
   })
 
+  /** What a drop would do, from the keys the drag read off the chart. */
+  function dropOf(source: string, target: string | null) {
+    const from = parseDrag(source)!
+    const to = target === null ? null : parseDrop(target)
+    return { from, action: to === null ? null : dropAction(save, open!.id, from, to) }
+  }
+
+  /** The drag: its label says, in the announcement's words, what the drop would do. */
+  const drag = new Drag({
+    describe: (source, target) => {
+      const { from, action } = dropOf(source, target)
+      return action?.announcement ?? save.players.find((p) => p.id === from.playerId)!.name
+    },
+    ondrop: async (source, target) => {
+      const from = parseDrag(source)!
+      const to = parseDrop(target)!
+      const action = dropAction(save, open!.id, from, to)
+      if (action === null || !act(action).ok) {
+        return
+      }
+      // Focus ends where the keyboard leaves it. A slot dropped on a slot
+      // follows its player, as Alt+arrows do. A squad row keeps focus, as its
+      // picker returns it there, and a slot taken out keeps it, as Delete does.
+      // The row moves group when its player is first placed, so it is focused again.
+      if (from.kind === 'player') {
+        await tick()
+        document.getElementById(squadRowId(from.playerId))!.focus()
+      } else if (to.kind === 'slot') {
+        await tick()
+        const landed = save.depth_slots.find(
+          (s) => s.formation_position_id === to.positionId && s.player_id === from.playerId,
+        )!
+        document.getElementById(cellId(to.positionId, landed.rank))!.focus()
+      }
+    },
+  })
+
   /** What the delete confirm says happens to the chart's players. */
   const leaving = $derived(open === null ? '' : whoLeavesTheChart(save, open.id))
 </script>
@@ -296,7 +337,7 @@
           Delete…
         </Button>
       </div>
-      <div class="grid gap-4 lg:grid-cols-[auto_minmax(14rem,18rem)]">
+      <div class="grid gap-4 lg:grid-cols-[auto_minmax(14rem,18rem)]" {@attach drag.attach}>
         <div class="grid content-start gap-3">
           <DepthChart
             {save}
@@ -327,6 +368,19 @@
 {/if}
 
 <p class="sr-only" role="status" aria-live="polite" data-testid="announcer">{announcement}</p>
+
+{#if drag.label !== null}
+  <!-- The drop is announced, so the label is only for the eye. -->
+  <div
+    aria-hidden="true"
+    data-testid="drag-label"
+    class="border-border-strong pointer-events-none fixed z-50 max-w-xs rounded-md border bg-(--raised) px-2 py-1 text-sm shadow-md"
+    style:left={`${drag.x + 12}px`}
+    style:top={`${drag.y + 12}px`}
+  >
+    {drag.label}
+  </div>
+{/if}
 
 {#if pickerView}
   <PickerDialog

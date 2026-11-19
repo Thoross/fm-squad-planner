@@ -121,6 +121,28 @@ describe('the depth chart grid', () => {
     expect(focused()).toBe('GK #2, empty')
   })
 
+  it('makes every slot a drop target and every filled one a drag source', async () => {
+    renderChart()
+    const filled = cell('AMC #1, Kai Havertz, 4 first team').element() as HTMLElement
+    const empty = cell('GK #2, empty').element() as HTMLElement
+    expect(filled.dataset.drag).toBe(`slot:${AMC}:${idOf('Kai Havertz')}`)
+    expect(filled.dataset.drop).toBe(`slot:${AMC}:1`)
+    expect(empty.dataset.drag).toBeUndefined()
+    expect(empty.dataset.drop).toBe(`slot:${GK}:2`)
+  })
+
+  it('shows a grab cursor and a grip on a filled slot under the pointer', async () => {
+    renderChart()
+    const filled = cell('AMC #1, Kai Havertz, 4 first team')
+    const grip = filled.getByTestId('grip').element()
+    expect(getComputedStyle(filled.element()).cursor).toBe('grab')
+    expect(getComputedStyle(cell('GK #2, empty').element()).cursor).toBe('pointer')
+    expect(getComputedStyle(grip).opacity).toBe('0')
+    await userEvent.hover(filled)
+    await vi.waitFor(() => expect(getComputedStyle(grip).opacity).toBe('1'))
+    expect(cell('GK #2, empty').getByTestId('grip').elements()).toHaveLength(0)
+  })
+
   it('has no control that deletes a player', async () => {
     renderChart()
     await expect.element(page.getByRole('grid')).toBeVisible()

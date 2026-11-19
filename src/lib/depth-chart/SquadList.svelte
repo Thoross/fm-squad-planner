@@ -2,10 +2,13 @@
      listbox with a roving tabindex, grouped *Not in this formation* then *In
      the chart*. ↑/↓ and Home/End move through both groups as one list, and
      Enter or a click opens *Place <name> at…*. Each row is named by where the
-     player sits. -->
+     player sits. Each row is a drag source, and the list a drop target that
+     takes a dragged slot's player out of it (§2). -->
 <script lang="ts">
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
+  import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
   import { tick } from 'svelte'
+  import { dragKey, dropKey } from './drop.ts'
   import { squadGroupsOf, squadRowId, type SquadRow } from './grid.ts'
 
   let {
@@ -66,14 +69,20 @@
         aria-selected={row === rows[at]}
         aria-label={row.label}
         tabindex={row === rows[at] ? 0 : -1}
-        class="flex cursor-pointer items-baseline justify-between gap-2 rounded-md px-2 py-1 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        data-drag={dragKey({ kind: 'player', playerId: row.id })}
+        class="group flex cursor-grab touch-none items-center gap-1 rounded-md px-1 py-1 text-sm outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         onclick={() => {
           current = row.id
           onopen(row.id)
         }}
         onfocus={() => (current = row.id)}
       >
-        <span class="truncate">{row.name}</span>
+        <GripVerticalIcon
+          aria-hidden="true"
+          data-testid="grip"
+          class="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100"
+        />
+        <span class="flex-1 truncate">{row.name}</span>
         <span class="shrink-0 font-mono text-xs text-muted-foreground" aria-hidden="true">
           {row.seats.join(', ')}
         </span>
@@ -85,7 +94,14 @@
 {#if rows.length === 0}
   <p class="text-sm text-muted-foreground">The squad is empty.</p>
 {:else}
-  <div role="listbox" aria-label="Squad" tabindex="-1" class="grid" {onkeydown}>
+  <div
+    role="listbox"
+    aria-label="Squad"
+    tabindex="-1"
+    class="grid rounded-md data-[drop-over]:ring-2 data-[drop-over]:ring-primary"
+    data-drop={dropKey({ kind: 'squad' })}
+    {onkeydown}
+  >
     {#if groups.unassigned.length > 0}
       {@render group('Not in this formation', 'squad-unassigned', groups.unassigned)}
     {/if}
