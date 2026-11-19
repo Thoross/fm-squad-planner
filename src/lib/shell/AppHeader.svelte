@@ -1,14 +1,18 @@
 <!-- The shell header (ADR 0009 §12): a context line that always names the club
      and the active season, screen navigation, the theme switch (spec story
-     172), and the save/account menu. The club switcher, season actions and
-     account button come with their tickets (21, 20 and 30). Squad statistics
-     have their own screen beside the squad (ADR 0018). -->
+     172), the active club's season actions, and the save/account menu. Advance
+     Season is hidden for a past club; the labelled undo shows while the club's
+     snapshot exists (ADR 0004 §6). The club switcher and account button come
+     with their tickets (21 and 30). Squad statistics have their own screen
+     beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
   import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
   import { Button } from '#lib/components/ui/button/index.ts'
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
+  import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
+  import UndoAdvanceDialog from '#lib/season/UndoAdvanceDialog.svelte'
 
   let { save, pathname }: { save: ActiveSave; pathname: string } = $props()
 
@@ -30,6 +34,12 @@
 
 <header class="header">
   <p class="context">{context}</p>
+  <div class="season-actions" data-theme="dark">
+    {#if save.activeClub && save.activeClub.tenure_end === null}
+      <AdvanceSeasonDialog {save} />
+    {/if}
+    <UndoAdvanceDialog {save} />
+  </div>
   <nav aria-label="Screens">
     <ul>
       {#each screens as screen (screen.href)}
@@ -99,10 +109,13 @@
   [aria-current='page'] {
     font-weight: 600;
   }
+  .season-actions,
   .controls {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+  .controls {
     margin-left: auto;
   }
 </style>

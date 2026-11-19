@@ -19,8 +19,10 @@ import {
   type Revision,
   type SaveBundle,
   type SaveStore,
+  type Snapshot,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
+import { makesMoot } from '#lib/season/undo.ts'
 import { COLLECTION, deleteFromBundle } from '#lib/storage/local/apply.ts'
 
 type RowOf<E extends BatchEntity> = Omit<EntityRow<E>, 'version'>
@@ -67,6 +69,10 @@ export interface QueueHost {
   /** The stored save is newer than this code. */
   outdated(): void
   status(status: QueueStatus): void
+  /** The save's Advance Season undo record, as last stored. */
+  snapshot(): Snapshot | null
+  /** An applied batch stored a new undo record, or consumed it. */
+  snapshotChanged(snapshot: Snapshot | null): void
 }
 
 type Row = { readonly id: string; readonly version?: number }
@@ -185,6 +191,8 @@ function writeFor(
 
 export class WriteQueue {
   readonly #pending = new Map<string, PendingWrite>()
+  /** Advance Season and undo batches, built by the caller and sent unchanged, in order. */
+  #prebuilt: Batch[] = []
   #inFlight: Batch | null = null
   #held: Batch | null = null
   #reloadWhenIdle = false
@@ -200,7 +208,23 @@ export class WriteQueue {
 
   /** Something is queued, in flight, or held. */
   get busy(): boolean {
-    return this.#pending.size > 0 || this.#inFlight !== null || this.#held !== null
+    return (
+      this.#pending.size > 0 ||
+      this.#prebuilt.length > 0 ||
+      this.#inFlight !== null ||
+      this.#held !== null
+    )
+  }
+
+  /**
+   * Send a batch built above the queue — Advance Season or its undo (ADR 0004
+   * §5) — as it is, after the batch in flight and ahead of any edit queued
+   * later. The caller builds it once the queue has settled, so it carries the
+   * versions the store holds, and has already applied it to the save.
+   */
+  send(batch: Batch): void {
+    this.#prebuilt.push(batch)
+    void this.#pump()
   }
 
   /**
@@ -275,7 +299,7 @@ export class WriteQueue {
     if (this.#inFlight !== null || this.#held !== null) {
       return Promise.resolve()
     }
-    const batch = this.#build()
+    const batch = this.#prebuilt.shift() ?? this.#build()
     if (batch === null) {
       return this.#idle()
     }
@@ -309,7 +333,14 @@ export class WriteQueue {
     if (writes.length === 0) {
       return null
     }
-    return { batch_id: crypto.randomUUID(), writes }
+    // A batch that makes the undo moot drops it too, so no Undo that can only
+    // fail is offered.
+    const moot = makesMoot(writes, this.host.snapshot())
+    return {
+      batch_id: crypto.randomUUID(),
+      writes,
+      ...(moot ? { consume_snapshot: true as const } : {}),
+    }
   }
 
   async #send(batch: Batch): Promise<void> {
@@ -339,6 +370,11 @@ export class WriteQueue {
       return this.#lose(result.outcome)
     }
     this.host.stamp(result.versions, result.revision)
+    if (batch.snapshot !== undefined) {
+      this.host.snapshotChanged(batch.snapshot)
+    } else if (batch.consume_snapshot === true) {
+      this.host.snapshotChanged(null)
+    }
     for (const pending of this.#pending.values()) {
       if (pending.op === 'delete' && pending.version === undefined) {
         pending.version = result.versions.find(
@@ -366,6 +402,7 @@ export class WriteQueue {
   /** The change can't be stored: drop everything and reload. */
   async #lose(reason: Exclude<ReloadReason, 'stale'>): Promise<void> {
     this.#pending.clear()
+    this.#prebuilt = []
     this.#held = null
     this.#reloadWhenIdle = false
     await this.host.reload(reason)

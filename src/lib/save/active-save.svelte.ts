@@ -4,16 +4,21 @@
 // checks. Routes load nothing: every screen is a view of `current`.
 import {
   isStorageError,
+  validateBatch,
+  validateSaveAfterBatch,
+  type Batch,
   type LoadedSave,
   type Rejection,
   type Revision,
   type SaveBundle,
   type SaveStore,
+  type Snapshot,
   type StorageErrorKind,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
 import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
 import { registration, type Registration } from '#lib/registration/registration.ts'
+import { undoLabel } from '#lib/season/undo.ts'
 import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
 import { exportSave, type SaveFile } from './save-file'
 import { selectStore, type Selection } from '#lib/storage/selector.ts'
@@ -84,6 +89,11 @@ export class ActiveSave {
    * when a save is loaded.
    */
   replaceFailed: ReplaceFailure | null = $state(null)
+  /**
+   * The save's one Advance Season undo record (ADR 0004 §6), as the store
+   * last held it: read with the save, stored or consumed by an applied batch.
+   */
+  snapshot: Snapshot | null = $state(null)
 
   readonly activeClub = $derived.by(() => {
     const doc = this.current?.document
@@ -98,6 +108,19 @@ export class ActiveSave {
   readonly activeFormation = $derived.by(() => {
     const club = this.activeClub
     return this.current?.document.formations.find((f) => f.id === club?.active_formation_id) ?? null
+  })
+
+  /**
+   * "Club A, 2027/28" while the undo exists and is the active club's, for
+   * *Undo Advance Season: …* (ADR 0009 §12). Read from the live rows, so a
+   * rename shows; `null` once moot.
+   */
+  readonly undoLabel = $derived.by((): string | null => {
+    const club = this.activeClub
+    if (club === null || this.snapshot?.club_id !== club.id) {
+      return null
+    }
+    return undoLabel(this.current!.document, this.snapshot)
   })
 
   /**
@@ -166,7 +189,7 @@ export class ActiveSave {
       return
     }
     try {
-      this.#adopt(await this.#storeSet.loadSave(selection.saveId))
+      await this.#adopt(await this.#storeSet.loadSave(selection.saveId))
     } catch (error) {
       this.#fail(error)
     }
@@ -179,7 +202,7 @@ export class ActiveSave {
   async #reopen(saveId: string): Promise<void> {
     this.reloading = true
     try {
-      this.#adopt(await this.#storeSet.loadSave(saveId))
+      await this.#adopt(await this.#storeSet.loadSave(saveId))
     } catch (error) {
       await this.#recover(saveId, error)
     } finally {
@@ -217,15 +240,23 @@ export class ActiveSave {
       return
     }
     try {
-      this.#adopt(await this.#storeSet.loadSave(other.id))
+      await this.#adopt(await this.#storeSet.loadSave(other.id))
     } catch {
       // As above: keep the copy.
     }
   }
 
-  #adopt(loaded: LoadedSave): void {
+  /** Take a loaded save, with its undo record, as `current`. */
+  async #adopt(loaded: LoadedSave): Promise<void> {
     const store = this.#storeSet
+    let snapshot: Snapshot | null = null
+    try {
+      snapshot = await store.getSnapshot(loaded.document.save.id)
+    } catch {
+      // An undo that can't be read is not offered; the next load asks again.
+    }
     this.current = loaded
+    this.snapshot = snapshot
     this.replaceFailed = null
     this.#queue = new WriteQueue(store, loaded.document.save.id, {
       document: () => this.#plain(),
@@ -234,6 +265,8 @@ export class ActiveSave {
       reload: (reason) => this.#reload(reason),
       outdated: () => (this.status = 'outdated'),
       status: (status) => (this.saving = status),
+      snapshot: () => this.snapshot,
+      snapshotChanged: (snapshot) => (this.snapshot = snapshot),
     })
     this.status = 'ready'
   }
@@ -260,7 +293,7 @@ export class ActiveSave {
       if (result.outcome === 'conflict') {
         return { ok: false, reason: 'conflict' }
       }
-      this.#adopt(await store.loadSave(bundle.save.id))
+      await this.#adopt(await store.loadSave(bundle.save.id))
       return { ok: true }
     } catch (error) {
       if (isStorageError(error)) {
@@ -336,6 +369,46 @@ export class ActiveSave {
     this.#loaded.document = applyEdits(before, edits)
     this.notSaved = null
     queue.enqueue(before, edits)
+    void this.#askPersistence()
+    return { ok: true }
+  }
+
+  /**
+   * The save once queued writes have landed, for building Advance Season or
+   * its undo (ADR 0004 §5): every row then carries the version the store
+   * holds, so the batch can be built before its confirm step and sent as it is.
+   */
+  async settledDocument(): Promise<SaveBundle> {
+    this.#requireQueue()
+    await this.settled()
+    return this.#plain()
+  }
+
+  /**
+   * Send a batch built over `settledDocument()` — Advance Season or its undo —
+   * as one user action: validated, applied to `current` at once, then sent as
+   * it is, snapshot and all. The snapshot changes once the store applies it.
+   */
+  commit(batch: Batch): EditResult {
+    const queue = this.#requireQueue()
+    if (this.reloading) {
+      return { ok: false, reason: 'reloading' }
+    }
+    const before = this.#plain()
+    const edits = batch.writes.map((write): Edit =>
+      write.op === 'delete'
+        ? { op: 'delete', entity: write.entity, id: write.id }
+        : ({ op: write.op, entity: write.entity, row: write.row } as Edit),
+    )
+    const after = applyEdits(before, edits)
+    const parsed = validateBatch(batch)
+    const rejections = parsed.ok ? validateSaveAfterBatch(parsed.value, after) : parsed.rejections
+    if (rejections.length > 0) {
+      return { ok: false, reason: 'invalid', rejections }
+    }
+    this.#loaded.document = after
+    this.notSaved = null
+    queue.send(batch)
     void this.#askPersistence()
     return { ok: true }
   }

@@ -1,7 +1,7 @@
 // The write queue over a store the test answers by hand (ADR 0002 §4): one
 // batch in flight, built at dispatch time, held after `unavailable`, and a
 // reload after anything that loses the change.
-import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { StorageError, type SaveBundle, type Snapshot } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it, vi } from 'vitest'
 import {
   WriteQueue,
@@ -11,7 +11,7 @@ import {
   type Edit,
   type QueueHost,
 } from '#lib/save/write-queue.ts'
-import { newSave, player } from '../storage/testing/fixtures'
+import { batch, newSave, player, season, snapshotFor } from '../storage/testing/fixtures'
 import { appliedFor, flush, scriptedStore } from './testing/scripted-store'
 
 /** `save` as a store hands it back: every row at version 1. */
@@ -29,7 +29,12 @@ function stored(save: SaveBundle): SaveBundle {
 /** The queue with a host that keeps the save as the active save would. */
 function harness(doc: SaveBundle = stored(newSave())) {
   const store = scriptedStore()
-  const state = { doc, revision: 0, statuses: [] as string[] }
+  const state = {
+    doc,
+    revision: 0,
+    statuses: [] as string[],
+    snapshot: null as Snapshot | null,
+  }
   const host = {
     document: () => structuredClone(state.doc),
     revision: () => state.revision,
@@ -45,6 +50,8 @@ function harness(doc: SaveBundle = stored(newSave())) {
     reload: vi.fn(() => Promise.resolve()),
     outdated: vi.fn(),
     status: (status) => state.statuses.push(status),
+    snapshot: () => state.snapshot,
+    snapshotChanged: vi.fn((snapshot: Snapshot | null) => (state.snapshot = snapshot)),
   } satisfies QueueHost
   const queue = new WriteQueue(store, doc.save.id, host)
   const act = (edits: Edit[]) => {
@@ -232,6 +239,102 @@ describe('the write queue', () => {
       await flush()
 
       expect(host.reload).toHaveBeenCalledWith('stale')
+    })
+  })
+
+  describe('a batch built above the queue', () => {
+    it('is sent as it is, ahead of edits made while it is in flight', async () => {
+      const { store, act, clubId, queue, state } = harness()
+      const built = batch([{ op: 'create', entity: 'season', row: season(clubId, 2027) }])
+
+      queue.send(built)
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+
+      expect(store.sent.map((s) => s.batch)).toEqual([built])
+      expect(queue.busy).toBe(true)
+      store.sent[0].resolve(appliedFor(built, 1))
+      await flush()
+      expect(store.sent).toHaveLength(2)
+      expect(store.sent[1].batch.writes[0].entity).toBe('player')
+      expect(state.statuses.at(-1)).toBe('saving')
+    })
+
+    it('waits for the batch in flight', async () => {
+      const { store, act, clubId, queue } = harness()
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      const built = batch([{ op: 'create', entity: 'season', row: season(clubId, 2027) }])
+
+      queue.send(built)
+
+      expect(store.sent).toHaveLength(1)
+      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+      await flush()
+      expect(store.sent[1].batch).toBe(built)
+    })
+
+    it('stores its snapshot once applied, and consumes it the same way', async () => {
+      const { store, clubId, queue, host, state } = harness()
+      const created = season(clubId, 2027)
+      const snapshot = snapshotFor(state.doc.clubs[0], created)
+
+      queue.send(batch([{ op: 'create', entity: 'season', row: created }], { snapshot }))
+      expect(host.snapshotChanged).not.toHaveBeenCalled()
+      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+      await flush()
+      expect(state.snapshot).toEqual(snapshot)
+
+      queue.send(batch([], { consume_snapshot: true }))
+      store.sent[1].resolve(appliedFor(store.sent[1].batch, 2))
+      await flush()
+      expect(state.snapshot).toBeNull()
+    })
+
+    it('is dropped with everything queued when it is lost', async () => {
+      const { store, clubId, queue, host } = harness()
+      queue.send(batch([{ op: 'create', entity: 'season', row: season(clubId, 2027) }]))
+      queue.send(batch([{ op: 'create', entity: 'season', row: season(clubId, 2028) }]))
+
+      store.sent[0].resolve({
+        outcome: 'invalid',
+        batch_id: store.sent[0].batch.batch_id,
+        rejections: [],
+      })
+      await flush()
+
+      expect(host.reload).toHaveBeenCalledWith('invalid')
+      expect(store.sent).toHaveLength(1)
+      expect(host.snapshotChanged).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('an edit that makes the undo moot', () => {
+    it.each(['season', 'club'] as const)(
+      'consumes the snapshot when it deletes its %s',
+      async (entity) => {
+        const { store, act, clubId, state } = harness()
+        const created = { ...season(clubId, 2027), version: 1 }
+        state.doc.seasons.push(created)
+        state.snapshot = snapshotFor(state.doc.clubs[0], created)
+
+        act([{ op: 'delete', entity, id: entity === 'season' ? created.id : clubId }])
+
+        expect(store.sent[0].batch.consume_snapshot).toBe(true)
+        store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+        await flush()
+        expect(state.snapshot).toBeNull()
+      },
+    )
+
+    it('leaves the snapshot for any other delete, or with no snapshot at all', async () => {
+      const { store, act, clubId, state } = harness()
+      act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
+      expect(store.sent[0].batch.consume_snapshot).toBeUndefined()
+      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+      await flush()
+
+      state.snapshot = snapshotFor(state.doc.clubs[0], season(clubId, 2027))
+      act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
+      expect(store.sent[1].batch.consume_snapshot).toBeUndefined()
     })
   })
 
