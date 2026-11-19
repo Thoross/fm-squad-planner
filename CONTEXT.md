@@ -148,3 +148,10 @@ what the storage interface calls it).
   season. Season settings in `/settings` render it beside the limits and
   toggles; a past season shows no counts (`docs/adr/0021-registration-counter.md`,
   `docs/adr/0024-registration-counter-placement.md`).
+- **Wage bill.** One pure `wageBill(players, season, { includeLoanedOut })` in
+  `src/lib/wage-budget/`, held as a `$derived` on the `/budget` screen rather
+  than on `activeSave`, because the loaned-out toggle is local to the screen.
+  Every wage is normalised into the **wage budget**'s period over 52 weeks a
+  year, or per week while the season has no budget. Headroom is
+  `budget - total`, so below zero is an overspend. The bill measures the active
+  season only; a past season in the season picker shows its budget alone.
