@@ -7,7 +7,11 @@ import {
   type SaveSummary,
 } from '@thoross/fm-squad-planner-shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { place } from '#lib/depth-chart/operations.ts'
+import { addFormation, positionsOf } from '#lib/formations/edits.ts'
+import { PRESETS } from '#lib/formations/presets.ts'
 import { ActiveSave, createActiveSave } from '#lib/save/active-save.svelte.ts'
+import { applyEdits } from '#lib/save/write-queue.ts'
 import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { selectStore } from '#lib/storage/selector.ts'
 import { fullSave, id, newSave, player } from '../storage/testing/fixtures'
@@ -106,6 +110,7 @@ describe('booting', () => {
       null,
       null,
     ])
+    expect(save.depthRisk).toEqual([])
   })
 
   it("measures the active club's players against the active season, as they change", async () => {
@@ -126,6 +131,36 @@ describe('booting', () => {
     const added = save.edit([{ op: 'create', entity: 'player', row: player(club.id, 'Third') }])
     expect(added).toEqual({ ok: true })
     expect(save.registration?.squad).toMatchObject({ count: 3, status: 'over' })
+  })
+
+  it('finds depth risk in the active formation, as the chart changes', async () => {
+    const plain = stamped(newSave())
+    const bundle = applyEdits(
+      plain,
+      addFormation(plain, plain.clubs[0], '4-2-3-1', PRESETS[1].slots),
+    )
+    const { save } = await onScripted(bundle)
+    const formationId = save.activeFormation!.id
+    const gk = positionsOf(bundle, formationId)[0]
+
+    expect(save.depthRisk).toHaveLength(11)
+    expect(save.depthRisk[0]).toMatchObject({ formation_position_id: gk.id, kind: 'no_players' })
+
+    const keeper = save.current!.document.players[0]
+    const placed = place(save.current!.document, formationId, gk.id, keeper.id, 1)
+    expect(save.edit(placed.edits)).toEqual({ ok: true })
+    expect(save.depthRisk[0]).toMatchObject({
+      formation_position_id: gk.id,
+      kind: 'no_backup',
+      player_id: keeper.id,
+    })
+  })
+
+  it('finds no depth risk without an active formation', async () => {
+    const { save } = await onScripted()
+
+    expect(save.activeFormation).toBeNull()
+    expect(save.depthRisk).toEqual([])
   })
 
   it('measures nothing when the active club has no active season', async () => {

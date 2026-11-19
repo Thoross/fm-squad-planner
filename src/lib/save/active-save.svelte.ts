@@ -12,6 +12,7 @@ import {
   type StorageErrorKind,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
+import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
 import { registration, type Registration } from '#lib/registration/registration.ts'
 import { exportSave, type SaveFile } from './save-file'
 import { selectStore, type Selection } from '#lib/storage/selector.ts'
@@ -96,6 +97,15 @@ export class ActiveSave {
   readonly activeFormation = $derived.by(() => {
     const club = this.activeClub
     return this.current?.document.formations.find((f) => f.id === club?.active_formation_id) ?? null
+  })
+
+  /**
+   * Depth risk over the active formation (ADR 0012 §§8–9), for summaries
+   * outside the chart. None without an active formation.
+   */
+  readonly depthRisk = $derived.by((): Finding[] => {
+    const formation = this.activeFormation
+    return formation === null ? [] : depthRisk(formationSlice(this.current!.document, formation.id))
   })
 
   /**

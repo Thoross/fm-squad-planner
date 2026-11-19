@@ -490,6 +490,20 @@ describe('the depth chart', () => {
     await expect.element(cell('AMC #1, Alan Able, 3 first team')).toHaveFocus()
   })
 
+  it('shows the open tab’s depth risk, as the chart changes', async () => {
+    await chart()
+    const risk = page.getByRole('region', { name: 'Depth risk' })
+    await expect.element(risk).toBeVisible()
+    expect(risk.getByText('Critical: Nobody is assigned.').elements()).toHaveLength(11)
+
+    focus('AMC #1, empty')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(risk.getByText('Warning: No backup for Alan Able.')).toBeVisible()
+    expect(risk.getByText('Critical: Nobody is assigned.').elements()).toHaveLength(10)
+  })
+
   it('fills a slot from the player side: Place <name> at…, natural first', async () => {
     await chart()
     focus('ST #1, empty')

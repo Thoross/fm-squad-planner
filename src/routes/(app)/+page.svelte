@@ -8,7 +8,8 @@
      a preset, or *Custom…* for the grid dialog. The open tab's panel holds
      the depth chart (ADR 0007): the grid and the squad list, the two Tab stops
      a keyboard user fills it from, the picker either one opens, the roles and
-     depth of the position under the cursor, and the field view. A mouse, pen
+     depth of the position under the cursor, its depth-risk findings (ADR 0012
+     §8) and the field view. A mouse, pen
      or touch user can drag players between slots and from the squad list
      instead (ADR 0007 §2), to the same operations. One polite live region
      says what each operation did, a drop included. -->
@@ -24,6 +25,7 @@
   import { Label } from '#lib/components/ui/label/index.ts'
   import FormationDialog from '#lib/formations/FormationDialog.svelte'
   import DepthChart from '#lib/depth-chart/DepthChart.svelte'
+  import DepthRiskFindings from '#lib/depth-risk/DepthRiskFindings.svelte'
   import FormationField from '#lib/depth-chart/FormationField.svelte'
   import PickerDialog from '#lib/depth-chart/PickerDialog.svelte'
   import PositionSettings from '#lib/depth-chart/PositionSettings.svelte'
@@ -374,6 +376,8 @@
         <div class="grid content-start gap-3">
           <SquadList {save} formationId={open.id} bind:current={squadCurrent} onopen={openPlayer} />
           <FormationField {save} formationId={open.id} />
+          <!-- The open tab's findings, not only the active formation's (ADR 0012 §8). -->
+          <DepthRiskFindings {save} formationId={open.id} />
         </div>
       </div>
     </div>
