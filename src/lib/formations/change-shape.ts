@@ -4,7 +4,7 @@
 // Pure, so the grid dialog and its Move players step only render these.
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { positionGroupOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
-import { PITCH } from '#lib/positions/pitch.ts'
+import { PITCH } from '@thoross/fm-squad-planner-design-system'
 import type { Edit } from '#lib/save/write-queue.ts'
 import { bare, positionsOf } from './edits.ts'
 import { inReadingOrder, positionsFor, shapeProblem } from './shape.ts'

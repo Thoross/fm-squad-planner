@@ -6,10 +6,10 @@
      reset when the screen is left (ADR 0009 §4). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import * as Card from '#lib/components/ui/card/index.ts'
-  import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
+  import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Select } from '@thoross/fm-squad-planner-design-system'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { wageBill } from './wage-bill.ts'
   import { headroomText, unwagedText, wageText } from './wage-text.ts'

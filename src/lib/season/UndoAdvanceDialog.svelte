@@ -5,8 +5,8 @@
      keeps the season. -->
 <script lang="ts">
   import type { Batch } from '@thoross/fm-squad-planner-shared'
-  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
   import { returnText, undoAdvance, undoRemovals, undoText } from './undo.ts'
 

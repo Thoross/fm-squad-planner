@@ -8,9 +8,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
-  import * as Dialog from '#lib/components/ui/dialog/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
-  import type { SelectOption } from '#lib/design-system/select-filter.ts'
+  import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
+  import { Select, type SelectOption } from '@thoross/fm-squad-planner-design-system'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import { isDirty, type PlayerDraft } from '#lib/players/draft.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'

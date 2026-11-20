@@ -31,7 +31,7 @@ import {
   type PlayingTimeCategory,
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
-import type { SelectOption } from '#lib/design-system/select-filter.ts'
+import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
 import type { PlayerWithPositions } from './squad.ts'
 
 /**

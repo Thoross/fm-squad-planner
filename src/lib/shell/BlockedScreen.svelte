@@ -1,7 +1,7 @@
 <!-- Storage blocked at boot (ADR 0003 §5): a full-page screen, and no
      memory-only mode to fall back to. -->
 <script lang="ts">
-  import * as Alert from '#lib/components/ui/alert/index.ts'
+  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
 </script>
 
 <main class="mx-auto my-12 max-w-xl px-4">

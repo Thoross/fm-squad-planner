@@ -9,7 +9,7 @@
   import BackupNudge from '#lib/shell/BackupNudge.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
   import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
-  import { Spinner } from '#lib/components/ui/spinner/index.ts'
+  import { Spinner } from '@thoross/fm-squad-planner-design-system/ui/spinner'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()

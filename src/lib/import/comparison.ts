@@ -5,11 +5,14 @@
 // target, and Change offers the one select over every squad player.
 import { nationOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import { normaliseName, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
-import type { SelectOption } from '#lib/design-system/select-filter.ts'
+import {
+  currentAbilityText,
+  potentialAbilityText,
+  type SelectOption,
+} from '@thoross/fm-squad-planner-design-system'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
 import { sameCurrentAbility, type RatedCurrentAbility } from '#lib/ratings/compare.ts'
-import { currentAbilityText, potentialAbilityText } from '#lib/ratings/display.ts'
 import {
   type ClubSlice,
   type Decisions,

@@ -5,9 +5,8 @@
      is answered only in the comparison. -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
-  import type { SelectOption } from '#lib/design-system/select-filter.ts'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import { Select, type SelectOption } from '@thoross/fm-squad-planner-design-system'
   import type { ImportsAs } from './comparison.ts'
 
   let {

@@ -9,8 +9,8 @@
     inPossessionRolesOf,
     outOfPossessionRolesOf,
   } from '@thoross/fm-squad-planner-shared/catalogue'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import { Select } from '@thoross/fm-squad-planner-design-system'
   import { MAX_DEPTH } from './place.ts'
   import { roleKey, type RoleKind } from './operations.ts'
 

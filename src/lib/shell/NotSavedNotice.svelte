@@ -1,8 +1,8 @@
 <!-- After a conflict, a refusal or a full store, the change is gone and the
      save has been reloaded (ADR 0002 §4). Says so until dismissed. -->
 <script lang="ts">
-  import * as Alert from '#lib/components/ui/alert/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import type { ActiveSave, NotSaved } from '#lib/save/active-save.svelte.ts'
 
   let { save }: { save: ActiveSave } = $props()

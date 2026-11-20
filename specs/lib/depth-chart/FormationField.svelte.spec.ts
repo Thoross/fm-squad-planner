@@ -3,7 +3,6 @@ import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
-import '#lib/design-system/tokens.css'
 import FormationField from '#lib/depth-chart/FormationField.svelte'
 import { chartSave, slotted } from './testing/chart-save'
 

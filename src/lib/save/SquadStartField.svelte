@@ -3,9 +3,9 @@
      the latter a Formation field with the ten presets and *Custom…*. `prefix`
      keeps the ids apart where two forms could share a page. -->
 <script lang="ts">
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import * as RadioGroup from '@thoross/fm-squad-planner-design-system/ui/radio-group'
+  import { Select } from '@thoross/fm-squad-planner-design-system'
   import { FORMATION_OPTIONS, SQUAD_START_CHOICES, type SquadStart } from './new-save.ts'
 
   let {

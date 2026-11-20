@@ -4,8 +4,8 @@
      error with it (ADR 0006 §6). -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import type { ErrorState } from '#lib/design-system/error-state.ts'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import type { ErrorState } from '@thoross/fm-squad-planner-design-system'
 
   let {
     field,

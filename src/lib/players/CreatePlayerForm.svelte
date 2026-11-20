@@ -10,19 +10,21 @@
 <script lang="ts">
   import type { Rejection } from '@thoross/fm-squad-planner-shared'
   import { onMount, tick } from 'svelte'
-  import * as Accordion from '#lib/components/ui/accordion/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import { Input } from '#lib/components/ui/input/index.ts'
-  import { Textarea } from '#lib/components/ui/textarea/index.ts'
-  import CurrentAbilityField from '#lib/design-system/CurrentAbilityField.svelte'
-  import DatePicker from '#lib/design-system/DatePicker.svelte'
-  import type { ErrorState } from '#lib/design-system/error-state.ts'
-  import NationSelect from '#lib/design-system/NationSelect.svelte'
-  import PositionsGrid from '#lib/design-system/PositionsGrid.svelte'
-  import PotentialField from '#lib/design-system/PotentialField.svelte'
-  import Select from '#lib/design-system/Select.svelte'
-  import { submitOnEnter } from '#lib/design-system/submit-on-enter.ts'
+  import * as Accordion from '@thoross/fm-squad-planner-design-system/ui/accordion'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import { Textarea } from '@thoross/fm-squad-planner-design-system/ui/textarea'
+  import {
+    CurrentAbilityField,
+    DatePicker,
+    NationSelect,
+    PositionsGrid,
+    PotentialField,
+    Select,
+    submitOnEnter,
+    type ErrorState,
+  } from '@thoross/fm-squad-planner-design-system'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
   import FormField from './FormField.svelte'
   import {

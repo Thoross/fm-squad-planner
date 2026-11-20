@@ -2,7 +2,7 @@
      row and the squad players it could be, values that match in bold, and the
      answers. It holds no state; an answer is handed back as decisions. -->
 <script lang="ts">
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { COLUMNS, type Answer, type Comparison } from './comparison.ts'
 
   let {

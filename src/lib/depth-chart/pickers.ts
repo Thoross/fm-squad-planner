@@ -4,10 +4,9 @@
 // next, then everyone else, marked out of position.
 import type { CurrentAbilityScale, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { baseOf } from '@thoross/fm-squad-planner-shared/catalogue'
-import type { SelectOption } from '#lib/design-system/select-filter.ts'
+import { starFigure, type SelectOption } from '@thoross/fm-squad-planner-design-system'
 import { positionsOf } from '#lib/formations/edits.ts'
 import { squadOf } from '#lib/players/squad.ts'
-import { starFigure } from '#lib/ratings/display.ts'
 import { chartOf } from './operations.ts'
 import { inPosition } from './place.ts'
 

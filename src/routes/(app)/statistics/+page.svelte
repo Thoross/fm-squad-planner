@@ -7,11 +7,14 @@
   import { resolve } from '$app/paths'
   import { playingTimeLabelOf } from '@thoross/fm-squad-planner-shared/catalogue'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Empty from '#lib/components/ui/empty/index.ts'
-  import Nation from '#lib/design-system/Nation.svelte'
-  import Stars from '#lib/design-system/Stars.svelte'
-  import { notAveragedText, oneDecimal } from '#lib/ratings/display.ts'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
+  import {
+    Nation,
+    notAveragedText,
+    oneDecimal,
+    Stars,
+  } from '@thoross/fm-squad-planner-design-system'
 
   const stats = $derived(activeSave.squadStats)
 </script>

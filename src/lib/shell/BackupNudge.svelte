@@ -1,8 +1,8 @@
 <!-- The browser refused persistent storage, so it may clear the save (ADR 0003
      §7): a gentle nudge to export a backup, until exported or dismissed. -->
 <script lang="ts">
-  import * as Alert from '#lib/components/ui/alert/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
   import { downloadFile } from '#lib/save/download.ts'
 

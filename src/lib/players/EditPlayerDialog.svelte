@@ -5,9 +5,9 @@
      confirm names every depth slot the player fills, or says there are none
      (story 20). Confirming deletes the player and those slots in one batch. -->
 <script lang="ts">
-  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Dialog from '#lib/components/ui/dialog/index.ts'
+  import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import CreatePlayerForm from './CreatePlayerForm.svelte'
   import type { PlayerDraft } from './draft.ts'

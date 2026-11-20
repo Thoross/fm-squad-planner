@@ -12,12 +12,11 @@
     type Season,
     type WagePeriod,
   } from '@thoross/fm-squad-planner-shared'
-  import * as Card from '#lib/components/ui/card/index.ts'
-  import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import { Input } from '#lib/components/ui/input/index.ts'
-  import { describedBy, type ErrorState } from '#lib/design-system/error-state.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
+  import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import { describedBy, Select, type ErrorState } from '@thoross/fm-squad-planner-design-system'
   import FormField from '#lib/players/FormField.svelte'
   import {
     COUNTS_AS_FOREIGN_OPTIONS,

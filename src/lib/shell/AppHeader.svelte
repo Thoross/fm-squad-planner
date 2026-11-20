@@ -9,9 +9,9 @@
      statistics have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
+  import { ThemeSwitch } from '@thoross/fm-squad-planner-design-system'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
   import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
   import { leftText } from '#lib/clubs/take-over.ts'

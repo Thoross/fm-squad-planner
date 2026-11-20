@@ -4,7 +4,7 @@
 // renders and wires keys.
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { positionsOf } from '#lib/formations/edits.ts'
-import { currentAbilityText } from '#lib/ratings/display.ts'
+import { currentAbilityText } from '@thoross/fm-squad-planner-design-system'
 import { chartOf } from './operations.ts'
 import { abilitySpoken, isNatural, seatsOf, squadRowName } from './pickers.ts'
 import { inPosition } from './place.ts'

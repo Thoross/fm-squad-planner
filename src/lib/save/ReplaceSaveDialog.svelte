@@ -3,8 +3,8 @@
      *Export it first*, and points out that an account keeps both. Opens on
      Cancel, so a stray Enter keeps the save. -->
 <script lang="ts">
-  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import type { ActiveSave } from './active-save.svelte'
   import { downloadFile } from './download'
   import { whatWillBeLost } from './replace'

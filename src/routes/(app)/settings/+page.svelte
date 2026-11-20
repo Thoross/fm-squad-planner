@@ -5,9 +5,9 @@
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
-  import * as Card from '#lib/components/ui/card/index.ts'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Select } from '@thoross/fm-squad-planner-design-system'
   import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
   import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
   import { SAVE_TYPE_CHOICES, SAVE_TYPE_HINTS } from '#lib/save/new-save.ts'

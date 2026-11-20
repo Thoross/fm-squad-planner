@@ -6,13 +6,15 @@
 <script lang="ts">
   import type { Rejection } from '@thoross/fm-squad-planner-shared'
   import { SLOT_CODES } from '@thoross/fm-squad-planner-shared/catalogue'
-  import * as Field from '#lib/components/ui/field/index.ts'
-  import { Input } from '#lib/components/ui/input/index.ts'
-  import CurrentAbilityField from '#lib/design-system/CurrentAbilityField.svelte'
-  import NationSelect from '#lib/design-system/NationSelect.svelte'
-  import PositionsGrid from '#lib/design-system/PositionsGrid.svelte'
-  import PotentialField from '#lib/design-system/PotentialField.svelte'
-  import Select from '#lib/design-system/Select.svelte'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import {
+    CurrentAbilityField,
+    NationSelect,
+    PositionsGrid,
+    PotentialField,
+    Select,
+  } from '@thoross/fm-squad-planner-design-system'
   import FormField from '#lib/players/FormField.svelte'
   import type { RowEdits } from './propose.ts'
   import { editOf, paneFieldOf, type PaneField, type RowFields } from './row-fields.ts'

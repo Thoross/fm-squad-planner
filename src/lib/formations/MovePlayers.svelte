@@ -4,8 +4,7 @@
      code another row has is greyed out here. -->
 <script lang="ts">
   import { positionGroupOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
-  import Select from '#lib/design-system/Select.svelte'
-  import type { SelectOption } from '#lib/design-system/select-filter.ts'
+  import { Select, type SelectOption } from '@thoross/fm-squad-planner-design-system'
   import type { Displaced } from './change-shape.ts'
 
   /** The *Nobody* option's key: the players stay in the squad. */

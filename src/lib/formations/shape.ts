@@ -3,7 +3,7 @@
 // (§3), the name a set gets (§4), and what makes a set a formation (§5).
 import { FORMATION_SIZE, type FormationPosition } from '@thoross/fm-squad-planner-shared'
 import { positionGroupOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
-import { PITCH } from '#lib/positions/pitch.ts'
+import { PITCH } from '@thoross/fm-squad-planner-design-system'
 import { PRESETS, type FormationPreset } from './presets.ts'
 
 /** A position as a write creates it: the store sets the version and stamps. */

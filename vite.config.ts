@@ -10,11 +10,18 @@ export default defineConfig({
     // appearing — the failure that makes people abandon `npm link`. Excluded
     // unconditionally: it costs nothing when the package is installed
     // normally, and `mise run link` would not work without it.
-    exclude: ['@thoross/fm-squad-planner-shared'],
-    // The shadcn-svelte primitives' dependencies (ADR 0027), pre-bundled up
-    // front: found mid-run, Vite reloads the browser-mode test page and a spec
-    // file times out.
-    include: ['bits-ui', 'tailwind-variants', 'cn'],
+    exclude: ['@thoross/fm-squad-planner-shared', '@thoross/fm-squad-planner-design-system'],
+    // The design system ships Svelte and TypeScript source that this app
+    // compiles (ADR 0028), and its flags are an `import.meta.glob` that only
+    // Vite's own transform expands, so the package is never pre-bundled. Its
+    // dependencies are, up front: found mid-run, Vite reloads the browser-mode
+    // test page and a spec file times out.
+    include: [
+      '@thoross/fm-squad-planner-design-system > bits-ui',
+      '@thoross/fm-squad-planner-design-system > tailwind-variants',
+      '@thoross/fm-squad-planner-design-system > cn',
+      '@thoross/fm-squad-planner-design-system > @internationalized/date',
+    ],
   },
   plugins: [
     tailwindcss(),
@@ -31,6 +38,11 @@ export default defineConfig({
   ],
   test: {
     expect: { requireAssertions: true },
+    // The design system ships source (ADR 0028). Left to Node, a node-project
+    // spec that reaches it fails on its `.svelte` imports and on the flag
+    // `.svg` URLs its `import.meta.glob` expands to, so Vite transforms both
+    // like the app's own code.
+    server: { deps: { inline: ['@thoross/fm-squad-planner-design-system', /flag-icons/] } },
     // Each browser-mode worker drives its own Chromium page, so the default
     // (one per core but one) oversubscribes the CPU; half the cores ran
     // faster. Set here, not per project: projects with different caps must
@@ -41,8 +53,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],
-      // The shadcn-svelte primitives are vendored and tested upstream (ADR 0027).
-      exclude: ['src/**/*.d.ts', 'src/lib/components/ui/**'],
+      exclude: ['src/**/*.d.ts'],
       thresholds: { 100: true },
     },
     projects: [

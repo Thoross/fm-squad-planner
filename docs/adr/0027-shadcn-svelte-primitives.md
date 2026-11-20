@@ -25,6 +25,13 @@ goals, so that reason still holds.
 
 ## Decision
 
+> **Amended 2026-11-20 (ADR 0028):** the primitives, the tokens and the
+> domain components now live in `@thoross/fm-squad-planner-design-system`,
+> which the client installs. §2's `components.json` and CLI, §4's local edits
+> and §5's coverage and ESLint carve-outs moved to that package. The client
+> imports `…/ui/<name>` and the package root instead of `#lib/components/ui`
+> and `#lib/design-system`.
+
 ### 1. shadcn-svelte for primitives; the one select stays hand-rolled
 
 Buttons, inputs, labels, fields, cards, radio groups, toggle groups, alerts,

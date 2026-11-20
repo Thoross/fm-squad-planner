@@ -4,7 +4,7 @@
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { PositionGroup } from '@thoross/fm-squad-planner-shared/catalogue'
 import { positionsOf } from '#lib/formations/edits.ts'
-import { PITCH } from '#lib/positions/pitch.ts'
+import { PITCH } from '@thoross/fm-squad-planner-design-system'
 import { chartOf } from './operations.ts'
 import { inPosition } from './place.ts'
 

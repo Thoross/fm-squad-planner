@@ -2,8 +2,8 @@
      reload clears. Escape and clicks outside don't close it, and nothing is
      dropped from the queue. -->
 <script lang="ts">
-  import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
-  import { Button } from '#lib/components/ui/button/index.ts'
+  import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
 </script>
 
 <AlertDialog.Root open>

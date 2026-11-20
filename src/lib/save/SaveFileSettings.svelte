@@ -1,9 +1,9 @@
 <!-- The save as a file (ADR 0017), in save settings: export it, or import one
      as a new save. -->
 <script lang="ts">
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Card from '#lib/components/ui/card/index.ts'
-  import * as Field from '#lib/components/ui/field/index.ts'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
+  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { activeSave } from './active-save.svelte'
   import { downloadFile } from './download'
   import ImportSave from './ImportSave.svelte'

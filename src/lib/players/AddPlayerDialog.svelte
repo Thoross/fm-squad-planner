@@ -8,9 +8,9 @@
      blank form in its place, so several players are added in one go. -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Dialog from '#lib/components/ui/dialog/index.ts'
-  import Select from '#lib/design-system/Select.svelte'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
+  import { Select } from '@thoross/fm-squad-planner-design-system'
   import { formatPositions } from '#lib/positions/notation.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import CreatePlayerForm from './CreatePlayerForm.svelte'

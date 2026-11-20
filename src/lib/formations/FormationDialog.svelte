@@ -16,11 +16,11 @@
   import { FORMATION_SIZE, type SaveBundle } from '@thoross/fm-squad-planner-shared'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
   import { tick, untrack } from 'svelte'
-  import { Button } from '#lib/components/ui/button/index.ts'
-  import * as Dialog from '#lib/components/ui/dialog/index.ts'
-  import { Input } from '#lib/components/ui/input/index.ts'
-  import { Label } from '#lib/components/ui/label/index.ts'
-  import PositionsGrid from '#lib/design-system/PositionsGrid.svelte'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
+  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
+  import { PositionsGrid } from '@thoross/fm-squad-planner-design-system'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
   import {
     displacedBy,
