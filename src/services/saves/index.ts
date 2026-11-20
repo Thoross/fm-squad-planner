@@ -2,10 +2,14 @@ import { Hono, type Context } from 'hono'
 import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
+import { addReadBytes, GLOBAL_KEY, hitLimits } from '../../db/rate-counters.js'
 import { errorEnvelope, malformed, saveNotFound, storageFull } from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
+import { countedAs, rateLimited, type RateLimiting } from '../../http/rate-limit.js'
+import type { Refusal } from '../../limits.js'
 import { isUuid } from '../../utils/uuid.js'
 import { applyBatch } from './batch.js'
+import type { WriteBudget } from './batchKey.js'
 import type { WriteOutcome } from './outcome.js'
 import { createSave } from './create.js'
 import { loadDocument } from './document.js'
@@ -46,13 +50,23 @@ const respond = (c: Context<AuthedEnv>, outcome: WriteOutcome): Response => {
       return saveNotFound(c)
     case 'full':
       return storageFull(c, outcome.reason)
+    case 'rate_limited':
+      return rateLimited(c, outcome.refusal)
     case 'result':
       return c.json(outcome.result, outcome.status)
   }
 }
 
-export const createSaves = (db: Db) => {
+type Read =
+  | { kind: 'not_found' }
+  | { kind: 'refused'; refusal: Refusal }
+  | { kind: 'unchanged'; revision: number; clientIsCurrent: boolean }
+  | { kind: 'loaded'; revision: number; body: string; globalBytes: number }
+
+export const createSaves = (db: Db, limiting: RateLimiting) => {
+  const { limits, now, signal } = limiting
   const saves = new Hono<AuthedEnv>()
+  const writeBudget = (): WriteBudget => ({ at: now(), batchStoreBytes: limits.batchStoreBytes })
 
   // listSaves: every save the caller holds, with is_active from active_saves.
   saves.get('/', async (c) => {
@@ -70,47 +84,74 @@ export const createSaves = (db: Db) => {
 
   // createSave: {batch_id, document} → BatchResult. Only the envelope is read
   // here; the document is hashed and validated inside the transaction.
-  saves.post('/', async (c) => {
+  saves.post('/', countedAs('createSave'), async (c) => {
     const keyed = await keyedBody(c)
     if (keyed instanceof Response) return keyed
-    return respond(c, await createSave(db, c.get('userId'), keyed.batchId, keyed.body['document']))
+    return respond(
+      c,
+      await createSave(db, c.get('userId'), keyed.batchId, keyed.body['document'], writeBudget()),
+    )
   })
 
   // applyBatch: Batch → BatchResult. A save id that is not a UUID is a save
   // the caller does not hold.
-  saves.post('/:id/batches', async (c) => {
+  saves.post('/:id/batches', countedAs('batches'), async (c) => {
     const saveId = c.req.param('id')
     if (!isUuid(saveId)) return saveNotFound(c)
     const keyed = await keyedBody(c)
     if (keyed instanceof Response) return keyed
-    return respond(c, await applyBatch(db, c.get('userId'), saveId, keyed.batchId, keyed.body))
+    return respond(
+      c,
+      await applyBatch(db, c.get('userId'), saveId, keyed.batchId, keyed.body, writeBudget()),
+    )
   })
 
   // loadSave and isCurrent. Hono answers HEAD from the GET route; the method
   // is still HEAD here, so a HEAD never loads. If-None-Match is compared
   // against the revision row before anything is loaded.
+  //
+  // Only a load spends the read budgets (ADR 0023 §5): a HEAD or a 304 moves
+  // no save bytes. The budgets are checked before the load and charged with
+  // the response's bytes after it, so the read that crosses a budget succeeds
+  // and the next is refused.
   saves.get('/:id', async (c) => {
     const saveId = c.req.param('id')
     if (!isUuid(saveId)) return saveNotFound(c)
+    const userId = c.get('userId')
     const head = c.req.method === 'HEAD'
     const ifNoneMatch = c.req.header('If-None-Match')
+    const at = now()
 
-    const read = await db.withUser(c.get('userId'), async (tx) => {
+    const read = await db.withUser(userId, async (tx): Promise<Read> => {
       // A GET shares the revision row, so the document matches the ETag it is
       // sent with.
       const revision = await readRevision(tx, saveId, head ? undefined : 'share')
-      if (revision === undefined) return undefined
+      if (revision === undefined) return { kind: 'not_found' }
       const clientIsCurrent = isCurrent(ifNoneMatch, revision)
-      if (head || clientIsCurrent) return { revision, clientIsCurrent, document: undefined }
-      return { revision, clientIsCurrent, document: await loadDocument(tx, saveId, revision) }
+      if (head || clientIsCurrent) return { kind: 'unchanged', revision, clientIsCurrent }
+
+      const budgets = await hitLimits(
+        tx,
+        [
+          { limit: limits.readBytes, key: userId, amount: 0 },
+          { limit: limits.globalReadBytes, key: GLOBAL_KEY, amount: 0 },
+        ],
+        at,
+      )
+      signal(limits.globalReadBytes, budgets.totals[1]!)
+      if (budgets.refusal !== undefined) return { kind: 'refused', refusal: budgets.refusal }
+
+      const body = JSON.stringify(await loadDocument(tx, saveId, revision))
+      const globalBytes = await addReadBytes(tx, limits.readBytes, Buffer.byteLength(body), at)
+      return { kind: 'loaded', revision, body, globalBytes }
     })
 
-    if (read === undefined) return saveNotFound(c)
+    if (read.kind === 'not_found') return saveNotFound(c)
+    if (read.kind === 'refused') return rateLimited(c, read.refusal)
     c.header('ETag', `"${read.revision}"`)
-    if (read.document === undefined) {
-      return c.body(null, read.clientIsCurrent ? 304 : 200)
-    }
-    return c.json(read.document)
+    if (read.kind === 'unchanged') return c.body(null, read.clientIsCurrent ? 304 : 200)
+    signal(limits.globalReadBytes, read.globalBytes)
+    return c.body(read.body, 200, { 'Content-Type': 'application/json' })
   })
 
   return saves

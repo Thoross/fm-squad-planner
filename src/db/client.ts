@@ -6,7 +6,9 @@
 // only per-user state is transaction-local: set_config(..., true) below.
 
 import pg from 'pg'
+import type { Limit, Refusal } from '../limits.js'
 import { isUuid } from '../utils/uuid.js'
+import { hitLimits, ipKey } from './rate-counters.js'
 
 // The only object a query runs through. It exposes query and nothing else, so
 // no caller can reach the underlying client or take a second connection.
@@ -25,10 +27,37 @@ export interface Db {
   // no user data.
   withAnonymous<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
   // A verified token's subject to its users.id, creating the mirror row on first
-  // sight (ADR 0014). Null for a subject in the deletion outbox. Runs in its own
-  // short transaction, before the request's withUser (ADR 0016 §4).
-  resolveUser(subject: string): Promise<string | null>
+  // sight (ADR 0014), and the account's count limits hit. Runs in its own short
+  // transaction, before the request's withUser (ADR 0016 §4, ADR 0023 §8).
+  resolveUser(subject: string, admission: Admission): Promise<Resolution>
   close(): Promise<void>
+}
+
+// What resolve_user's transaction checks besides the subject (ADR 0023 §2, §3).
+export interface Admission {
+  readonly at: Date
+  // CF-Connecting-IP, trusted after the origin check. Counted only if this
+  // call would create the account.
+  readonly ip: string | undefined
+  readonly newAccountsPerIp: Limit
+  readonly newAccounts: Limit
+  // The account's count limits for this request, each hit once.
+  readonly accountLimits: readonly Limit[]
+}
+
+export type Resolution =
+  // `refusal` is set when one of the account's count limits refused.
+  | { kind: 'user'; userId: string; refusal: Refusal | undefined; newAccounts?: number }
+  // A first call over a new-account limit: no row was created.
+  | { kind: 'refused'; refusal: Refusal; newAccounts?: number }
+  // No usable subject, or one in the deletion outbox.
+  | { kind: 'unknown' }
+
+type ResolvedRow = {
+  id: string | null
+  refused_scope: 'ip' | 'global' | null
+  retry_after: number | null
+  new_accounts: string | null
 }
 
 export const createDb = (connectionString: string): Db => {
@@ -71,12 +100,41 @@ export const createDb = (connectionString: string): Db => {
       return run(userId, fn)
     },
     withAnonymous: (fn) => run(undefined, fn),
-    resolveUser: async (subject) => {
-      const { rows } = await run(undefined, (tx) =>
-        tx.query<{ id: string | null }>('select resolve_user($1) as id', [subject]),
-      )
-      return rows[0]!.id
-    },
+    resolveUser: (subject, admission) =>
+      run(undefined, async (tx): Promise<Resolution> => {
+        const { rows } = await tx.query<ResolvedRow>(
+          'select * from resolve_user($1, $2, $3, $4, $5, $6, $7)',
+          [
+            subject,
+            ipKey(admission.ip),
+            admission.at,
+            admission.newAccountsPerIp.name,
+            admission.newAccountsPerIp.max,
+            admission.newAccounts.name,
+            admission.newAccounts.max,
+          ],
+        )
+        const row = rows[0]!
+        const newAccounts =
+          row.new_accounts === null ? {} : { newAccounts: Number(row.new_accounts) }
+        if (row.refused_scope !== null) {
+          const limit =
+            row.refused_scope === 'ip' ? admission.newAccountsPerIp : admission.newAccounts
+          return {
+            kind: 'refused',
+            refusal: { reason: limit.reason, scope: limit.scope, retryAfter: row.retry_after! },
+            ...newAccounts,
+          }
+        }
+        if (row.id === null) return { kind: 'unknown' }
+        const userId = row.id
+        const { refusal } = await hitLimits(
+          tx,
+          admission.accountLimits.map((limit) => ({ limit, key: userId, amount: 1 })),
+          admission.at,
+        )
+        return { kind: 'user', userId, refusal, ...newAccounts }
+      }),
     close: () => pool.end(),
   }
 }

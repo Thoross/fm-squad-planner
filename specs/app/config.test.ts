@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { missingAppConfig, readAppConfig } from '@/http/config.ts'
+import { DEFAULT_LIMITS } from '@/limits.ts'
 
 const auth = {
   AUTH_ISSUER: 'https://auth.example.test',
@@ -18,6 +19,7 @@ describe('readAppConfig', () => {
         audience: 'https://api.example.test',
         jwksUrl: 'https://auth.example.test/.well-known/jwks',
       },
+      limits: DEFAULT_LIMITS,
     })
   })
 
@@ -43,7 +45,12 @@ describe('readAppConfig', () => {
       originSecrets: { current: undefined, previous: undefined },
       allowedOrigins: [],
       auth: undefined,
+      limits: DEFAULT_LIMITS,
     })
+  })
+
+  it('reads the limit figures from the environment', () => {
+    expect(readAppConfig({ ...base, NEW_ACCOUNTS_PER_DAY: '80' }).limits.newAccounts.max).toBe(80)
   })
 })
 

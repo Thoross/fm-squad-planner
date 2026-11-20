@@ -12,6 +12,8 @@ import { wireCheck } from './wire.js'
 import { bareNotFound } from '../utils/notFound.js'
 import type { ApiEnv, AuthedEnv } from './env.js'
 import { bearerAuth } from './auth.js'
+import { ipLimit } from './ip-limit.js'
+import type { RateLimiting } from './rate-limit.js'
 import { BODY_LIMIT } from '../limits.js'
 import { limitBody } from './bodyLimit.js'
 import { largeBodySlots } from './largeBody.js'
@@ -21,16 +23,24 @@ import { largeBodySlots } from './largeBody.js'
 // middleware checks the path. The probe has no group: it is mounted bare in
 // app.ts so that it runs with no stack at all (ADR 0011).
 
-// wake: origin check → CORS → handler (ADR 0009, ADR 0011). It reads no body,
-// so it takes no body limit and no large-body slot (ADR 0022 §6).
+// wake: origin check → CORS → per-IP limit → handler (ADR 0009, ADR 0011,
+// ADR 0023 §6). CORS comes first, so the browser can read a 429. It reads no
+// body, so it takes no body limit and no large-body slot (ADR 0022 §6).
 export const createWakeGroup = (
   db: Db,
   log: Logger,
   config: AppConfig,
   reportNeonQuota: NeonQuotaReporter,
+  limiting: RateLimiting,
 ) => {
   const wake = new Hono<ApiEnv>()
-  wake.use('*', noStore, originCheck(config.originSecrets), corsGuard(config.allowedOrigins))
+  wake.use(
+    '*',
+    noStore,
+    originCheck(config.originSecrets),
+    corsGuard(config.allowedOrigins),
+    ipLimit(limiting.limits.wake, limiting.now),
+  )
   wake.route('/', createWake(db, log, reportNeonQuota))
   // Terminal: an unmatched method or path ends here, so it never reaches the
   // API group's stack below. Without this, POST /v1/wake would get the wire check.
@@ -51,15 +61,21 @@ export const createIdentityEventsGroup = (config: AppConfig) => {
   return events
 }
 
-// API: origin check → CORS → FMSP-Wire → bearer + resolve_user → body limit →
-// large-body slot → handler. The body steps run after the session, so an
-// oversized body with no token gets 401 and a stranger cannot hold a slot.
-// The limit runs before the slot, so a body over 12 MiB is refused at once
-// instead of waiting for a slot first. The rate limits (ticket 13) go between
-// the session and the body limit (ADR 0023 §3).
+// API: origin check → CORS → FMSP-Wire → bearer + resolve_user + count limits
+// → body limit → large-body slot → handler (ADR 0023 §8). The body steps run
+// after the session, so an oversized body with no token gets 401 and a
+// stranger cannot hold a slot. The count limits run before the body steps, so
+// an over-limit request is refused before its body is read or waits for a
+// slot. The limit runs before the slot, so a body over 12 MiB is refused at
+// once instead of waiting for a slot first.
 //
 // Each call makes its own slots: one API group, so one set, per instance.
-export const createApiGroup = (config: AppConfig, db: Db, verifier: TokenVerifier | undefined) => {
+export const createApiGroup = (
+  config: AppConfig,
+  db: Db,
+  verifier: TokenVerifier | undefined,
+  limiting: RateLimiting,
+) => {
   const api = new Hono<AuthedEnv>()
   api.use(
     '*',
@@ -67,7 +83,7 @@ export const createApiGroup = (config: AppConfig, db: Db, verifier: TokenVerifie
     originCheck(config.originSecrets),
     corsGuard(config.allowedOrigins),
     wireCheck(),
-    bearerAuth(verifier, db),
+    bearerAuth(verifier, db, limiting),
     limitBody(BODY_LIMIT.api),
     largeBodySlots(),
   )

@@ -31,7 +31,7 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import { applyToBundle } from './apply.js'
-import { batchKey, keyedWrite } from './batchKey.js'
+import { batchKey, keyedWrite, type WriteBudget } from './batchKey.js'
 import { withinCap } from './capacity.js'
 import { loadDocument, ownRowsAmong, writeBatch } from './document.js'
 import { conflict, insertingAs, invalid, notFound, type WriteOutcome } from './outcome.js'
@@ -52,48 +52,55 @@ export const applyBatch = (
   saveId: string,
   batchId: string,
   body: unknown,
+  budget: WriteBudget,
 ): Promise<WriteOutcome> =>
   // The save is part of the request: one key on two saves is two requests.
-  keyedWrite(db, batchKey(userId, batchId, { save_id: saveId, batch: body }), 200, async (tx) => {
-    const revision = await readRevision(tx, saveId, 'update')
-    if (revision === undefined) throw notFound()
+  keyedWrite(
+    db,
+    batchKey(userId, batchId, { save_id: saveId, batch: body }),
+    200,
+    budget,
+    async (tx) => {
+      const revision = await readRevision(tx, saveId, 'update')
+      if (revision === undefined) throw notFound()
 
-    const validated = validateBatch(body)
-    if (!validated.ok) throw invalid(batchId, validated.rejections)
-    const batch = validated.value
-    if (batch.snapshot !== undefined || batch.consume_snapshot !== undefined) {
-      throw invalid(batchId, [SNAPSHOT_NOT_STORED])
-    }
+      const validated = validateBatch(body)
+      if (!validated.ok) throw invalid(batchId, validated.rejections)
+      const batch = validated.value
+      if (batch.snapshot !== undefined || batch.consume_snapshot !== undefined) {
+        throw invalid(batchId, [SNAPSHOT_NOT_STORED])
+      }
 
-    const { document: before } = await loadDocument(tx, saveId, revision)
-    const check = checkBatchVersions(batch, bundleLookup(before))
-    if (!check.ok) throw conflict(batchId, revision, check.rows)
-    // A create the save does not hold may still be the caller's row in another
-    // save: stale with its current row, as createSave answers it. Row-level
-    // security hides other users' rows; those reach the insert (insertingAs).
-    const creates = batch.writes.flatMap((w) =>
-      w.op === 'create' ? [{ entity: w.entity, id: w.row.id }] : [],
-    )
-    const elsewhere = await ownRowsAmong(tx, creates)
-    if (elsewhere.length > 0) throw conflict(batchId, revision, elsewhere)
+      const { document: before } = await loadDocument(tx, saveId, revision)
+      const check = checkBatchVersions(batch, bundleLookup(before))
+      if (!check.ok) throw conflict(batchId, revision, check.rows)
+      // A create the save does not hold may still be the caller's row in another
+      // save: stale with its current row, as createSave answers it. Row-level
+      // security hides other users' rows; those reach the insert (insertingAs).
+      const creates = batch.writes.flatMap((w) =>
+        w.op === 'create' ? [{ entity: w.entity, id: w.row.id }] : [],
+      )
+      const elsewhere = await ownRowsAmong(tx, creates)
+      if (elsewhere.length > 0) throw conflict(batchId, revision, elsewhere)
 
-    const after = applyToBundle(before, batch)
-    const rejections = validateSaveAfterBatch(batch, after)
-    if (rejections.length > 0) throw invalid(batchId, rejections)
+      const after = applyToBundle(before, batch)
+      const rejections = validateSaveAfterBatch(batch, after)
+      if (rejections.length > 0) throw invalid(batchId, rejections)
 
-    await tx.query('set constraints all deferred')
-    const write = () => insertingAs(batchId, () => writeBatch(tx, userId, saveId, batch, after))
-    // A pure-delete batch cannot grow the account, so it is not measured.
-    if (batch.writes.every((w) => w.op === 'delete')) await write()
-    else await withinCap(tx, write)
-    const bumped = await tx.query<{ revision: string }>(
-      'update save_revisions set revision = revision + 1 where save_id = $1 returning revision',
-      [saveId],
-    )
-    return {
-      outcome: 'applied',
-      batch_id: batchId,
-      revision: Number(bumped.rows[0]!.revision),
-      versions: check.versions,
-    }
-  })
+      await tx.query('set constraints all deferred')
+      const write = () => insertingAs(batchId, () => writeBatch(tx, userId, saveId, batch, after))
+      // A pure-delete batch cannot grow the account, so it is not measured.
+      if (batch.writes.every((w) => w.op === 'delete')) await write()
+      else await withinCap(tx, write)
+      const bumped = await tx.query<{ revision: string }>(
+        'update save_revisions set revision = revision + 1 where save_id = $1 returning revision',
+        [saveId],
+      )
+      return {
+        outcome: 'applied',
+        batch_id: batchId,
+        revision: Number(bumped.rows[0]!.revision),
+        versions: check.versions,
+      }
+    },
+  )

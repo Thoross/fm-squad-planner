@@ -5,7 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // real migrations applied, so they check the schema that will ship, not a
 // fixture. TEST_DATABASE_URL is the migrated database, as a superuser.
 const url = process.env.TEST_DATABASE_URL
-const IDENTITY_TABLES = ['users', 'pending_identity_deletions']
+// The identity-shaped tables: RLS forced, no policies, no grants (ADR 0016 §5).
+// rate_counters takes that shape because IP and global rows have no owner
+// (ADR 0023 §9).
+const IDENTITY_TABLES = ['users', 'pending_identity_deletions', 'rate_counters']
 const RUNTIME_ROLES = ['app', 'sweeper']
 
 describe.skipIf(!url)('catalog lints', () => {
@@ -204,6 +207,31 @@ describe.skipIf(!url)('catalog lints', () => {
       where c.relname = any($1::text[])
         and (a.grantee = 0 or r.rolname = any($2::text[]))`,
       [IDENTITY_TABLES, RUNTIME_ROLES],
+    )
+    expect(rows).toEqual([])
+  })
+
+  // ADR 0023 §9 and ADR 0016 §2 as amended: the counters are reached only
+  // through these, and only app may call them.
+  it.each([
+    'hit_limits(text[], text[], text[], bigint[], timestamptz)',
+    'add_read_bytes(text, bigint, timestamptz)',
+    'resolve_user(text, text, timestamptz, text, bigint, text, bigint)',
+  ])('%s is executable by app and not by sweeper', async (signature) => {
+    const rows = await rowsOf(
+      `select has_function_privilege('app', $1::regprocedure, 'EXECUTE') as app,
+              has_function_privilege('sweeper', $1::regprocedure, 'EXECUTE') as sweeper`,
+      [signature],
+    )
+    expect(rows).toEqual([{ app: true, sweeper: false }])
+  })
+
+  it('the counter purge is callable by neither runtime role', async () => {
+    const rows = await rowsOf(
+      `select r.rolname from pg_roles r
+        where r.rolname = any($1::text[])
+          and has_function_privilege(r.oid, 'purge_rate_counters()'::regprocedure, 'EXECUTE')`,
+      [RUNTIME_ROLES],
     )
     expect(rows).toEqual([])
   })

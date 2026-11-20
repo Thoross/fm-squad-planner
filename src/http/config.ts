@@ -8,6 +8,7 @@
 // 401. src/index.ts logs what is missing.
 
 import type { AuthConfig } from '../auth/verifier.js'
+import { readLimits, type Limits } from '../limits.js'
 
 export type OriginSecrets = {
   // The secret Cloudflare's Worker sends in X-Origin-Auth (ADR 0013). Unset
@@ -26,6 +27,8 @@ export type AppConfig = {
   // against (ADR 0015 §3). A test or the client's conformance CI points these
   // at a local issuer. Undefined unless all three are set.
   readonly auth?: AuthConfig
+  // Every rate limit's figure (ADR 0023 §10), read from the environment once.
+  readonly limits: Limits
 }
 
 const AUTH_VARIABLES = ['AUTH_ISSUER', 'AUTH_AUDIENCE', 'AUTH_JWKS_URL'] as const
@@ -51,6 +54,7 @@ export function readAppConfig(env: NodeJS.ProcessEnv): AppConfig {
     },
     allowedOrigins: readAllowedOrigins(env),
     auth: readAuth(env),
+    limits: readLimits(env),
   }
 }
 

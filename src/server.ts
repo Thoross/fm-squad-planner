@@ -5,6 +5,7 @@ import { createApp } from './app.js'
 import { assertSafeRole } from './db/assert-role.js'
 import { createDb } from './db/client.js'
 import { missingAppConfig, readAppConfig } from './http/config.js'
+import { invalidLimits } from './limits.js'
 import type { Logger } from './logger/index.js'
 import { errorMessage } from './utils/errorMessage.js'
 
@@ -32,6 +33,11 @@ export async function startServer(env: NodeJS.ProcessEnv, log: Logger): Promise<
   // the warning here is the only signal of the misconfiguration.
   for (const name of missingAppConfig(env)) {
     log.warning(`${name} is not set; requests fail closed`, { kind: 'config' })
+  }
+  // ADR 0023 §10: an unreadable limit keeps its default, so it does not stop
+  // the boot either.
+  for (const name of invalidLimits(env)) {
+    log.warning(`${name} is not a positive integer; using the default`, { kind: 'config' })
   }
   const config = readAppConfig(env)
 

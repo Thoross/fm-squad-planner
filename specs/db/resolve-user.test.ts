@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDb, type Db } from '@/db/client.ts'
+import { testAdmission } from '../fixtures/limits.ts'
 
 // resolve_user (ADR 0016 §2, ADR 0014 steps 2 and 3), called the way the API
 // calls it: through the data layer, as the app role. The superuser connection
@@ -9,6 +10,12 @@ import { createDb, type Db } from '@/db/client.ts'
 const appUrl = process.env.APP_DATABASE_URL
 const ownerUrl = process.env.TEST_DATABASE_URL
 const sweeperUrl = process.env.SWEEPER_DATABASE_URL
+
+// The caller's users.id, or null for no account.
+const resolve = async (db: Db, subject: string): Promise<string | null> => {
+  const resolution = await db.resolveUser(subject, testAdmission())
+  return resolution.kind === 'user' ? resolution.userId : null
+}
 
 describe.skipIf(!appUrl || !ownerUrl)('resolve_user as the app role', () => {
   let db: Db
@@ -43,21 +50,21 @@ describe.skipIf(!appUrl || !ownerUrl)('resolve_user as the app role', () => {
 
   it('creates the mirror row on first sight and returns its id', async () => {
     const s = subject()
-    const id = await db.resolveUser(s)
+    const id = await resolve(db, s)
     expect(await rowsFor(s)).toEqual([{ id }])
   })
 
   it('returns the same id on every later call, with still one row', async () => {
     const s = subject()
-    const first = await db.resolveUser(s)
-    expect(await db.resolveUser(s)).toBe(first)
-    expect(await db.resolveUser(s)).toBe(first)
+    const first = await resolve(db, s)
+    expect(await resolve(db, s)).toBe(first)
+    expect(await resolve(db, s)).toBe(first)
     expect(await rowsFor(s)).toHaveLength(1)
   })
 
   it('makes one row when the same new subject is resolved concurrently', async () => {
     const s = subject()
-    const ids = await Promise.all([db.resolveUser(s), db.resolveUser(s), db.resolveUser(s)])
+    const ids = await Promise.all([resolve(db, s), resolve(db, s), resolve(db, s)])
     expect(new Set(ids).size).toBe(1)
     expect(await rowsFor(s)).toEqual([{ id: ids[0] }])
   })
@@ -65,25 +72,25 @@ describe.skipIf(!appUrl || !ownerUrl)('resolve_user as the app role', () => {
   it('returns null for a subject in the deletion outbox, and creates no row', async () => {
     const s = subject()
     await putInOutbox(s)
-    expect(await db.resolveUser(s)).toBeNull()
+    expect(await resolve(db, s)).toBeNull()
     expect(await rowsFor(s)).toEqual([])
   })
 
   it('returns null for an outbox subject even while its old row still exists', async () => {
     const s = subject()
-    await db.resolveUser(s)
+    await resolve(db, s)
     await putInOutbox(s)
-    expect(await db.resolveUser(s)).toBeNull()
+    expect(await resolve(db, s)).toBeNull()
   })
 
   it('returns null for an empty subject, and creates no row', async () => {
-    expect(await db.resolveUser('')).toBeNull()
+    expect(await resolve(db, '')).toBeNull()
     expect(await rowsFor('')).toEqual([])
   })
 
   it('runs outside any user scope', async () => {
     // The call is its own transaction: nothing of it is left for the next one.
-    await db.resolveUser(subject())
+    await resolve(db, subject())
     const { rows } = await db.withAnonymous((tx) => tx.query('select app_user_id() as id'))
     expect(rows[0]).toEqual({ id: null })
   })
@@ -93,7 +100,7 @@ describe.skipIf(!sweeperUrl)('resolve_user as the sweeper role', () => {
   it('is not executable', async () => {
     const db = createDb(sweeperUrl!)
     try {
-      await expect(db.resolveUser(`kp_${randomUUID()}`)).rejects.toMatchObject({ code: '42501' })
+      await expect(resolve(db, `kp_${randomUUID()}`)).rejects.toMatchObject({ code: '42501' })
     } finally {
       await db.close()
     }

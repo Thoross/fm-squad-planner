@@ -12,17 +12,19 @@ import {
   type Revision,
 } from '@thoross/fm-squad-planner-shared'
 import { isPrimaryKeyViolation } from '../../db/errors.js'
+import type { Refusal } from '../../limits.js'
 
 // Which storage-cap limit a 507 met (ADR 0022 §4).
 export type FullReason = 'save_count' | 'bytes'
 
-// `not_found`, `key_reused` and `full` are error envelopes; everything else is
-// a BatchResult under its status.
+// `not_found`, `key_reused`, `full` and `rate_limited` are error envelopes;
+// everything else is a BatchResult under its status.
 export type WriteOutcome =
   | { kind: 'result'; status: 200 | 201 | 409 | 422; result: BatchResult }
   | { kind: 'key_reused' }
   | { kind: 'not_found' }
   | { kind: 'full'; reason: FullReason }
+  | { kind: 'rate_limited'; refusal: Refusal }
 
 export class Refused extends Error {
   readonly outcome: WriteOutcome
@@ -46,6 +48,10 @@ export const notFound = (): Refused => new Refused({ kind: 'not_found' })
 
 // 507: the account can hold no more (ADR 0022 §4).
 export const full = (reason: FullReason): Refused => new Refused({ kind: 'full', reason })
+
+// 429: the account's batch store is over its budget (ADR 0023 §4).
+export const rateLimitedWrite = (refusal: Refusal): Refused =>
+  new Refused({ kind: 'rate_limited', refusal })
 
 // 422: a body the package refuses.
 export const invalid = (batchId: string, rejections: readonly Rejection[]): Refused =>

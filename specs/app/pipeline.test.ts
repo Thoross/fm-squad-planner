@@ -3,6 +3,7 @@ import type { Hono } from 'hono'
 import { createApp } from '@/app.ts'
 import { createLogger } from '@/logger/index.ts'
 import type { Db } from '@/db/client.ts'
+import { TEST_LIMITS } from '../fixtures/limits.ts'
 import { defaultConfig } from '../fixtures/defaultConfig.ts'
 import type { AuthedEnv } from '@/http/env.ts'
 import { startTestIssuer, testConfig } from '../fixtures/testIssuer.ts'
@@ -31,7 +32,11 @@ const config = {
 
 const fakeDb = {
   withUser: vi.fn(),
-  resolveUser: async () => '00000000-0000-4000-8000-000000000001',
+  resolveUser: async () => ({
+    kind: 'user',
+    userId: '00000000-0000-4000-8000-000000000001',
+    refusal: undefined,
+  }),
   withAnonymous: async (fn: (tx: { query: () => Promise<unknown> }) => Promise<unknown>) =>
     fn({ query: async () => ({ rows: [] }) }),
   close: vi.fn(),
@@ -280,7 +285,7 @@ describe('route groups stay terminal', () => {
 describe('unconfigured pipeline fails closed', () => {
   const unconfigured = createApp(
     fakeDb,
-    { originSecrets: {}, allowedOrigins: [] },
+    { originSecrets: {}, allowedOrigins: [], limits: TEST_LIMITS },
     quiet,
     stubRoutes,
   )
@@ -301,7 +306,7 @@ describe('unconfigured pipeline fails closed', () => {
   it('sends no CORS headers to any origin when the allowlist is empty', async () => {
     const res = await createApp(
       fakeDb,
-      { originSecrets: { current: CURRENT }, allowedOrigins: [] },
+      { originSecrets: { current: CURRENT }, allowedOrigins: [], limits: TEST_LIMITS },
       quiet,
       stubRoutes,
     ).request('/v1/wake', { headers: { ...originHeaders(), Origin: LISTED } })

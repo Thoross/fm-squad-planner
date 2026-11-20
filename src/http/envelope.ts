@@ -9,17 +9,19 @@ import type { FullReason } from '../services/saves/outcome.js'
 // The client switches on `kind` and never on the message.
 //
 // The shared package's StorageErrorKind holds the four mode-neutral kinds.
-// The API's refusals add three it does not have yet: `not_found` (a save that
+// The API's refusals add four it does not have yet: `not_found` (a save that
 // is missing or not the caller's, ADR 0009 §2), `key_reused` (ADR 0010 §1),
-// and `malformed` (ADR 0032: a body too broken to answer with a BatchResult,
-// which keeps `invalid` for the BatchResult outcome). ADR 0010 moves the first
-// two into the package; until a release does, all three live here.
-export type ApiErrorKind = StorageErrorKind | 'not_found' | 'key_reused' | 'malformed'
+// `malformed` (ADR 0032: a body too broken to answer with a BatchResult,
+// which keeps `invalid` for the BatchResult outcome), and `rate_limited` (ADR
+// 0023 §7, which joins the mode-neutral kinds in a package release with a
+// WIRE_VERSION bump). Until releases move them, all four live here.
+export type ApiErrorKind =
+  StorageErrorKind | 'not_found' | 'key_reused' | 'malformed' | 'rate_limited'
 
 // `detail` adds fields a kind defines, such as full's `reason`.
 export const errorEnvelope = (
   c: Context,
-  status: 401 | 404 | 413 | 422 | 426 | 500 | 503 | 507,
+  status: 401 | 404 | 413 | 422 | 426 | 429 | 500 | 503 | 507,
   kind: ApiErrorKind,
   message: string,
   detail: Record<string, string> = {},

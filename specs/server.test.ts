@@ -68,6 +68,22 @@ describe('startServer', () => {
     expect(res.status).toBe(200)
   })
 
+  it.skipIf(!appUrl)('names an unreadable limit variable, then serves on the default', async () => {
+    const { lines, log } = capture()
+
+    running = await startServer(
+      { ...pipelineEnv, NEW_ACCOUNTS_PER_DAY: 'lots', DATABASE_URL: appUrl, PORT: '0' },
+      log,
+    )
+
+    expect(lines.filter((line) => line.severity === 'WARNING')).toEqual([
+      expect.objectContaining({
+        kind: 'config',
+        message: 'NEW_ACCOUNTS_PER_DAY is not a positive integer; using the default',
+      }),
+    ])
+  })
+
   it.skipIf(!appUrl)('logs the port it listens on and stops on close', async () => {
     const { lines, log } = capture()
 

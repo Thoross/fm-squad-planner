@@ -19,6 +19,10 @@ export type LogFields = {
   port?: number
   // Which Neon quota suspended the compute (ADR 0025 §4).
   cause?: string
+  // A global rate limit's reason, its day's total and its figure (ADR 0023 §2).
+  limit?: string
+  total?: number
+  max?: number
   page?: string
 }
 
@@ -31,6 +35,9 @@ const ALLOWED_FIELDS = [
   'duration_ms',
   'port',
   'cause',
+  'limit',
+  'total',
+  'max',
   'page',
 ] as const satisfies readonly (keyof LogFields)[]
 

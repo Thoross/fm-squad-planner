@@ -4,6 +4,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { TokenVerifier } from '@/auth/verifier.ts'
 import { createDb, type Db } from '@/db/client.ts'
+import type { RateLimiting } from '@/http/rate-limit.ts'
 import { bearerAuth } from '@/http/auth.ts'
 import type { AuthedEnv } from '@/http/env.ts'
 import { apiHeaders, appWithIssuer } from '../fixtures/authedApp.ts'
@@ -210,7 +211,7 @@ describe('the bearer check on an unexpected verifier error', () => {
       caught = error
       return c.text('', 500)
     })
-    app.use(bearerAuth(verifier, {} as Db))
+    app.use(bearerAuth(verifier, {} as Db, {} as RateLimiting))
     app.get('/', (c) => c.text('reached'))
 
     const res = await app.request('/', { headers: { Authorization: 'Bearer some-token' } })

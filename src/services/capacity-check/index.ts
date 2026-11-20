@@ -4,6 +4,7 @@ import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
 import { malformed, storageFull } from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
+import { countedAs } from '../../http/rate-limit.js'
 import { STORAGE_CAP } from '../../limits.js'
 import { countSaves, measureAccount } from '../saves/capacity.js'
 import type { FullReason } from '../saves/outcome.js'
@@ -16,7 +17,7 @@ import type { FullReason } from '../saves/outcome.js'
 export const createCapacityCheck = (db: Db) => {
   const capacityCheck = new Hono<AuthedEnv>()
 
-  capacityCheck.post('/', async (c) => {
+  capacityCheck.post('/', countedAs('capacityCheck'), async (c) => {
     const parsed = capacityCheckRequestSchema.safeParse(await jsonBody(c))
     if (!parsed.success) return malformed(c, 'bytes must be a non-negative integer')
 

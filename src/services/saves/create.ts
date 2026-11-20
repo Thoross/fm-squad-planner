@@ -13,7 +13,7 @@
 import { validateSave } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import { STORAGE_CAP } from '../../limits.js'
-import { batchKey, keyedWrite } from './batchKey.js'
+import { batchKey, keyedWrite, type WriteBudget } from './batchKey.js'
 import { countSaves, withinCap } from './capacity.js'
 import { documentRefs, insertDocument, ownRowsAmong } from './document.js'
 import { conflict, full, insertingAs, invalid, type WriteOutcome } from './outcome.js'
@@ -27,11 +27,13 @@ export const createSave = (
   userId: string,
   batchId: string,
   body: unknown,
+  budget: WriteBudget,
 ): Promise<WriteOutcome> =>
   keyedWrite(
     db,
     batchKey(userId, batchId, { batch_id: batchId, document: body }),
     201,
+    budget,
     async (tx) => {
       const validated = validateSave(body)
       if (!validated.ok) throw invalid(batchId, validated.rejections)

@@ -5,7 +5,9 @@ import { createApiGroup, createIdentityEventsGroup, createWakeGroup } from './ht
 import type { AppConfig } from './http/config.js'
 import { errorHandler } from './http/envelope.js'
 import { logger as defaultLogger, requestLogger, type Logger } from './logger/index.js'
+import { createGlobalLimitSignal } from './logger/global-limits.js'
 import { createPager } from './logger/pager.js'
+import type { RateLimiting } from './http/rate-limit.js'
 import probe from './services/probe/index.js'
 import { bareNotFound } from './utils/notFound.js'
 import type { AuthedEnv } from './http/env.js'
@@ -21,7 +23,8 @@ import { createCapacityCheck } from './services/capacity-check/index.js'
 // add a stub route behind the real API stack. Production passes nothing.
 //
 // `now` is the clock behind the instance's log rationing (the pager's UTC day,
-// the Neon quota line's 10 minutes). Tests pass a clock they can move.
+// the Neon quota line's 10 minutes) and every rate limit's window. Tests pass
+// a clock they can move.
 export function createApp(
   db: Db,
   config: AppConfig,
@@ -31,8 +34,15 @@ export function createApp(
 ): Hono {
   const app = new Hono()
 
-  // Per-instance state: one pager and one quota reporter for the app's life.
-  const reportNeonQuota = createNeonQuotaReporter(createPager(log, now), now)
+  // Per-instance state: one pager, one quota reporter and one global-limit
+  // signal for the app's life.
+  const pager = createPager(log, now)
+  const reportNeonQuota = createNeonQuotaReporter(pager, now)
+  const limiting: RateLimiting = {
+    limits: config.limits,
+    now,
+    signal: createGlobalLimitSignal(pager, now),
+  }
   // One token verifier, and so one JWKS cache, for the instance (ADR 0015 §3).
   // Without auth config it is undefined and every bearer is refused.
   const verifier = config.auth && createVerifier(config.auth, now)
@@ -49,11 +59,11 @@ export function createApp(
   // Order matters. Wake and identity events are mounted first and answer
   // their own routes, so the API group's /v1/* stack never runs for them. The
   // API group is the catch-all for every other /v1 route (ADR 0020 §3).
-  app.route('/v1/wake', createWakeGroup(db, log, config, reportNeonQuota))
+  app.route('/v1/wake', createWakeGroup(db, log, config, reportNeonQuota, limiting))
   app.route('/v1/identity-events', createIdentityEventsGroup(config))
 
-  const api = createApiGroup(config, db, verifier)
-  api.route('/saves', createSaves(db))
+  const api = createApiGroup(config, db, verifier, limiting)
+  api.route('/saves', createSaves(db, limiting))
   api.route('/active-save', createActiveSave(db))
   api.route('/capacity-check', createCapacityCheck(db))
   mountApiRoutes?.(api)

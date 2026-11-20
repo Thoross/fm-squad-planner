@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { testAdmission } from '../fixtures/limits.ts'
 import { createDb, type Db } from '@/db/client.ts'
 
 // lock_account (ADR 0022 §5, ADR 0023 §4, ADR 0016 §2): the account lock that
@@ -17,7 +18,9 @@ describe.skipIf(!appUrl || !ownerUrl || !sweeperUrl)('lock_account', () => {
   const newUser = async (): Promise<string> => {
     const subject = `kp_${randomUUID()}`
     subjects.push(subject)
-    return (await db.resolveUser(subject))!
+    const resolution = await db.resolveUser(subject, testAdmission())
+    if (resolution.kind !== 'user') throw new Error('no account')
+    return resolution.userId
   }
 
   beforeAll(async () => {
