@@ -19,7 +19,7 @@ here by our own scripts because the components are shadcn-svelte, not React.
 | `conventions.md`        | The mirror's README: how to use the library in a page, then the brand book.                                                |
 | `docs/<Component>.md`   | Extra guidance for a component's README.                                                                                   |
 | `token-notes.json`      | Usage notes for the tokens, carried from the hand-written design system.                                                   |
-| `flags-cdn.ts`          | Flags load from jsDelivr in the mirror instead of being inlined.                                                           |
+| `flags-inline.ts`       | The mirror's flags, compiled into the bundle (the page blocks images from other hosts).                                    |
 
 ## How a page uses it
 

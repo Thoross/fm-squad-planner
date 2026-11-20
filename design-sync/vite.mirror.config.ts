@@ -13,11 +13,11 @@ export default defineConfig({
   root: here('..'),
   plugins: [
     {
-      // The app's flags module globs node_modules; the mirror loads flags by URL.
-      name: 'fmsp-flags-cdn',
+      // The app's flags module globs node_modules; the mirror inlines them.
+      name: 'fmsp-flags-inline',
       enforce: 'pre',
       resolveId(source) {
-        if (source === '#lib/nations/flags.ts') return here('./flags-cdn.ts')
+        if (source === '#lib/nations/flags.ts') return here('./flags-inline.ts')
       },
     },
     svelte({ compilerOptions: { css: 'external' } }),
