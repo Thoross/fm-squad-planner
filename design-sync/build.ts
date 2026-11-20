@@ -46,6 +46,13 @@ const names = Object.keys(examples)
 let bundle = read('mirror/.build/bundle.js')
 // The bundle is inlined into <script> elements: neither sequence may appear.
 bundle = bundle.replaceAll('</script', '<\\/script').replaceAll('<!--', '\\x3C!--')
+// ASCII only, so no stray character (a literal U+FFFD in a library string)
+// can be mangled on its way to the artifact. Every UTF-16 unit outside ASCII
+// becomes a \u escape, which JavaScript reads identically.
+bundle = bundle.replace(
+  /[^\x00-\x7f]/g,
+  (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+)
 const header = { format: 4, namespace: 'FMSP', components: names.map((name) => ({ name })) }
 write('components/bundle.js', `/* @ds-bundle: ${JSON.stringify(header)} */\n${bundle}`)
 write(
