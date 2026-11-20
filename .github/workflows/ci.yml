@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types, specs and the mirror
+    runs-on: ubuntu-latest
+    # Chromium and its system libraries come with Playwright's image, so no step
+    # installs a browser. The tag must match the Playwright version in
+    # package-lock.json; on a mismatch Playwright fails to launch and says so.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run lint
+      - run: npm run check
+      # Both projects in one run, so coverage holds across them. Below 100% fails.
+      - run: npm run test:coverage
+      # The Claude Design mirror builds from the same source, so a change that
+      # breaks it fails here rather than at the next `npm run mirror`.
+      - run: npm run mirror

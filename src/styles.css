@@ -3,6 +3,11 @@
 @import 'shadcn-svelte/tailwind.css';
 @import './lib/design-system/tokens.css';
 
+/* The components' own classes. Tailwind skips node_modules when it looks for
+   classes, so an app that installs this package would otherwise drop every
+   class only the components use. */
+@source './lib';
+
 /* Type and radii are theme values, so `text-sm` and `--text-sm` are one thing.
    Domine for headings, National Park for body text and Nova Mono for
    monospace, served from the Fontsource packages that +layout.svelte imports,

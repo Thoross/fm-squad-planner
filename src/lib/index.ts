@@ -128,3 +128,17 @@ export { cn } from './utils.ts'
 export type { SelectOption } from './design-system/select-filter.ts'
 export type { ErrorState } from './design-system/error-state.ts'
 export type { Rating } from './ratings/display.ts'
+
+// Helpers the components share with the app: an app screen builds the options
+// a Select shows, wires a field's error the way the fields do, and formats a
+// rating the way Stars does, so each lives here once.
+export { describedBy } from './design-system/error-state.ts'
+export { submitOnEnter } from './design-system/submit-on-enter.ts'
+export { PITCH } from './positions/pitch.ts'
+export {
+  currentAbilityText,
+  notAveragedText,
+  oneDecimal,
+  potentialAbilityText,
+  starFigure,
+} from './ratings/display.ts'
