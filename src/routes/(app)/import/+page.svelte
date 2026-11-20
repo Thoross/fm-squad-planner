@@ -1,4 +1,5 @@
-<!-- Squad import (ADRs 0014, 0016): pick a canonical CSV or JSON file, review
+<!-- Squad import (ADRs 0014, 0016, 0022): pick a canonical CSV or JSON file,
+     or paste the JSON an AI returned for the copied prompt, then review
      every row against the squad, and commit. An unreadable file is refused
      whole; a bad value stays a rejection on its own row. The review lasts only
      while you're here, so leaving with one uncommitted asks first (ADR 0014
@@ -8,10 +9,14 @@
   import { resolve } from '$app/paths'
   import type { ImportFileError } from '@thoross/fm-squad-planner-shared/import-format'
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts'
+  import { Button } from '#lib/components/ui/button/index.ts'
   import * as Field from '#lib/components/ui/field/index.ts'
   import { Input } from '#lib/components/ui/input/index.ts'
+  import { Textarea } from '#lib/components/ui/textarea/index.ts'
   import ImportReview from '#lib/import/ImportReview.svelte'
   import { ADAPTERS, decodeFile, type ParsedFile } from '#lib/import/decode.ts'
+  import { pastedFile } from '#lib/import/paste.ts'
+  import { IMPORT_PROMPT } from '#lib/import/prompt.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { showNoticeOnArrival } from '#lib/shell/arrival.ts'
 
@@ -19,6 +24,10 @@
 
   let parsed: ParsedFile | null = $state(null)
   let errors: readonly ImportFileError[] = $state([])
+  /** What the refusal names: the picked file or the pasted text. */
+  let refusedSubject = $state('This file')
+  let pasted = $state('')
+  let copyOutcome: 'copied' | 'blocked' | null = $state(null)
   /** Where a navigation was headed when it stopped to ask about the review. */
   let leavingTo: URL | null = $state(null)
   let discarded = false
@@ -28,9 +37,28 @@
     if (file === undefined) {
       return
     }
+    await startReview(file, 'This file')
+  }
+
+  async function reviewPasted(): Promise<void> {
+    await startReview(pastedFile(pasted), 'The pasted text')
+  }
+
+  /** Decode `file` and review it, or refuse it whole, naming it as `subject`. */
+  async function startReview(file: File, subject: string): Promise<void> {
     const decoded = await decodeFile(file)
     parsed = decoded.ok ? decoded.file : null
     errors = decoded.ok ? [] : decoded.errors
+    refusedSubject = subject
+  }
+
+  async function copyPrompt(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(IMPORT_PROMPT)
+      copyOutcome = 'copied'
+    } catch {
+      copyOutcome = 'blocked'
+    }
   }
 
   beforeNavigate((navigation) => {
@@ -61,14 +89,41 @@
 <h1>Import</h1>
 
 {#if parsed === null}
-  <Field.Field class="max-w-md">
-    <Field.Label for="squad-file">Squad file</Field.Label>
-    <Input id="squad-file" type="file" accept={ACCEPT} onchange={pick} />
-    <Field.Description>A canonical CSV or JSON file of your squad.</Field.Description>
-  </Field.Field>
+  <p class="max-w-prose text-sm text-muted-foreground">
+    From FM: screenshot your squad view and starting lineup, give them to an AI with the copied
+    prompt, then paste its answer here or pick the file it made.
+  </p>
+  <!-- The three inputs side by side (ADR 0022 §§2, 4), stacking when narrow. -->
+  <div class="grid max-w-4xl items-start gap-6 md:grid-cols-2">
+    <div class="flex flex-col gap-3">
+      <Field.Field>
+        <Field.Label for="squad-file">Squad file</Field.Label>
+        <Input id="squad-file" type="file" accept={ACCEPT} onchange={pick} />
+        <Field.Description>A canonical CSV or JSON file of your squad.</Field.Description>
+      </Field.Field>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button variant="outline" onclick={copyPrompt}>Copy prompt</Button>
+        <p class="text-sm text-muted-foreground" role="status">
+          {#if copyOutcome === 'copied'}
+            Prompt copied.
+          {:else if copyOutcome === 'blocked'}
+            Couldn’t copy the prompt. Your browser blocked the clipboard.
+          {/if}
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-col items-start gap-3">
+      <Field.Field>
+        <Field.Label for="pasted">Paste the AI’s answer</Field.Label>
+        <Textarea id="pasted" bind:value={pasted} rows={6} class="font-mono" />
+        <Field.Description>The JSON it returned. A wrapping code fence is fine.</Field.Description>
+      </Field.Field>
+      <Button disabled={pasted.trim() === ''} onclick={reviewPasted}>Review pasted JSON</Button>
+    </div>
+  </div>
   {#if errors.length > 0}
     <div role="alert" class="text-sm text-destructive">
-      <p>This file can’t be imported:</p>
+      <p>{`${refusedSubject} can’t be imported:`}</p>
       <ul class="list-disc pl-5">
         {#each errors as error, i (i)}
           <li>{error.line === null ? error.message : `Line ${error.line}: ${error.message}`}</li>

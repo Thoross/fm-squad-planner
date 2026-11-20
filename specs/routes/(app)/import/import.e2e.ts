@@ -7,14 +7,19 @@ const FILE = [
   'Broken Row,DC,9,first_team,3,4,30',
 ].join('\n')
 
-/** Setup, which lands on `/import`, then the file picked. */
-async function pickFile(page: Page) {
+/** Setup, which lands on `/import`. */
+async function startOnImport(page: Page) {
   await page.goto('/')
   await page.getByLabel('Manager name').fill('Pep Ferguson')
   await page.getByLabel('Journeyman').check()
   await page.getByLabel('Club name').fill('Leyton Orient')
   await page.getByRole('button', { name: 'Start planning' }).click()
   await expect(page).toHaveURL(/\/import$/)
+}
+
+/** Setup, then the file picked. */
+async function pickFile(page: Page) {
+  await startOnImport(page)
   await page.getByLabel('Squad file').setInputFiles({
     name: 'squad.csv',
     mimeType: 'text/csv',
@@ -76,4 +81,39 @@ test('leaving an uncommitted review asks to discard it', async ({ page }) => {
   await confirm.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(/\/squad$/)
   await expect(page.getByText('No players yet.')).toBeVisible()
+})
+
+// The AI path (ADR 0022): copy the prompt, then paste the fenced JSON the AI
+// returned; it reviews and commits like a picked file.
+test('the copied prompt’s answer, pasted, imports', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await startOnImport(page)
+
+  await page.getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Prompt copied.' })).toBeVisible()
+  const prompt = await page.evaluate(() => navigator.clipboard.readText())
+  expect(prompt).toContain('# The canonical import format')
+
+  const answer = JSON.stringify(
+    [
+      {
+        name: 'Marc Guéhi',
+        positions: ['DC', 'DCL'],
+        current_ability_stars: 3.5,
+        current_ability_scale: 'first_team',
+        potential_floor: 3.5,
+        potential_ceiling: 4,
+        selected_slot: 'DCL',
+      },
+    ],
+    null,
+    2,
+  )
+  await page.getByLabel('Paste the AI’s answer').fill('```json\n' + answer + '\n```')
+  await page.getByRole('button', { name: 'Review pasted JSON' }).click()
+  await expect(page.getByRole('option')).toHaveText([/Marc Guéhi\s*add/])
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+
+  await expect(page).toHaveURL(/\/squad$/)
+  await expect(page.getByRole('row').filter({ hasText: 'Marc Guéhi' })).toBeVisible()
 })

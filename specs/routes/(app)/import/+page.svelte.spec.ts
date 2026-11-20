@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { beforeNavigate, goto } from '$app/navigation'
+import { IMPORT_PROMPT } from '#lib/import/prompt.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 import Page from '../../../../src/routes/(app)/import/+page.svelte'
@@ -95,6 +96,74 @@ describe('the import screen', () => {
     expect(takeNoticeOnArrival()).toBe('0 updated, 1 added, 0 unchanged, 0 not imported')
     // Leaving after the commit asks nothing.
     expect(navigate('goto')).not.toHaveBeenCalled()
+  })
+})
+
+describe('the AI prompt (ADR 0022 §2)', () => {
+  it('copies the fixed prompt to the clipboard, and says so', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    render(Page)
+
+    await page.getByRole('button', { name: 'Copy prompt' }).click()
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(IMPORT_PROMPT)
+    await expect.element(page.getByRole('status')).toHaveTextContent('Prompt copied.')
+  })
+
+  it('says when the browser refuses the copy', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+    render(Page)
+
+    await page.getByRole('button', { name: 'Copy prompt' }).click()
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Couldn’t copy the prompt. Your browser blocked the clipboard.')
+  })
+})
+
+describe('pasting an AI’s answer (ADR 0022 §4)', () => {
+  const ANSWER = JSON.stringify([
+    {
+      name: 'New Boy',
+      positions: ['DC'],
+      current_ability_stars: 3,
+      current_ability_scale: 'first_team',
+      potential_floor: 3,
+      potential_ceiling: 4,
+    },
+  ])
+
+  it('can’t be reviewed until something is pasted', async () => {
+    render(Page)
+
+    await expect.element(page.getByRole('button', { name: 'Review pasted JSON' })).toBeDisabled()
+    await page.getByLabelText('Paste the AI’s answer').fill('   ')
+    await expect.element(page.getByRole('button', { name: 'Review pasted JSON' })).toBeDisabled()
+  })
+
+  it('reviews pasted JSON, with its wrapping code fence stripped', async () => {
+    render(Page)
+
+    await page.getByLabelText('Paste the AI’s answer').fill('```json\n' + ANSWER + '\n```')
+    await page.getByRole('button', { name: 'Review pasted JSON' }).click()
+
+    await expect.element(page.getByRole('listbox', { name: 'Rows in the file' })).toBeVisible()
+    await expect.element(page.getByRole('option', { name: /New Boy/ })).toBeVisible()
+  })
+
+  it('refuses unreadable pasted text whole, saying why', async () => {
+    render(Page)
+
+    await page.getByLabelText('Paste the AI’s answer').fill('Sure! Here is the squad.')
+    await page.getByRole('button', { name: 'Review pasted JSON' }).click()
+
+    // The decoder's own reason follows; its wording is the package's.
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    expect(page.getByRole('alert').element().textContent).toMatch(
+      /^\s*The pasted text can’t be imported:\s*Not valid JSON/,
+    )
+    await expect.element(page.getByLabelText('Paste the AI’s answer')).toBeVisible()
   })
 })
 
