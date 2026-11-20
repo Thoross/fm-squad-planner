@@ -33,17 +33,17 @@ async function pickFile(page: Page) {
 test('an imported squad lands on the squad screen, and survives a reload', async ({ page }) => {
   await pickFile(page)
 
-  const options = page.getByRole('option')
-  await expect(options).toHaveText([
+  const rows = page.getByRole('listbox', { name: 'Rows in the file' })
+  await expect(rows.getByRole('option')).toHaveText([
     /Marc Guéhi\s*add/,
     /Bukayo Saka\s*add/,
     /Broken Row\s*! won’t import/,
   ])
   // The list is one Tab stop: walk it by keyboard.
-  await page.getByRole('listbox').focus()
+  await rows.focus()
   await page.keyboard.press('End')
   await expect(page.getByRole('heading', { level: 3 })).toContainText('Broken Row')
-  await expect(page.getByText('Won’t be imported until fixed:')).toBeVisible()
+  await expect(page.getByText(/^Won’t be imported until fixed/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Import', exact: true }).click()
 
@@ -63,7 +63,7 @@ test('an imported squad lands on the squad screen, and survives a reload', async
     mimeType: 'text/csv',
     buffer: Buffer.from(FILE),
   })
-  await expect(page.getByRole('option')).toHaveText([/unchanged/, /unchanged/, /won’t import/])
+  await expect(rows.getByRole('option')).toHaveText([/unchanged/, /unchanged/, /won’t import/])
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled()
 })
 

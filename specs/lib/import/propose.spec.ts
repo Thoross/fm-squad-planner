@@ -26,9 +26,11 @@ describe('matching a row to the squad', () => {
   })
 
   it('adds a row nobody shares a name with, never matching fuzzily', () => {
-    const [row] = propose(fileRows(raw('Jon Smith')), slice(member('John Smith')), {}).rows
+    const john = member('John Smith')
 
-    expect(row).toMatchObject({ group: 'add', possible_match: null })
+    const [row] = propose(fileRows(raw('Jon Smith')), slice(john), {}).rows
+
+    expect(row).toMatchObject({ group: 'add', via: 'match', possible_match: john.player.id })
   })
 
   it('breaks a tie by nationality', () => {
@@ -116,7 +118,7 @@ describe('the user’s decisions', () => {
       0: { ...UNDECIDED, target: 'new' },
     }).rows
 
-    expect(row).toMatchObject({ group: 'add' })
+    expect(row).toMatchObject({ group: 'add', via: 'chosen' })
   })
 
   it('can choose any player as the target', () => {
@@ -174,6 +176,50 @@ describe('the user’s decisions', () => {
       ['rejected', 'Row 2'],
       ['rejected', 'Row 3'],
     ])
+  })
+})
+
+describe('the possible-match hint', () => {
+  it('names the near-miss player on an add, and leaves it an add', () => {
+    const john = member('John Smith')
+
+    const [row] = propose(fileRows(raw('J. Smith')), slice(john, member('Bob Baker')), {}).rows
+
+    expect(row).toMatchObject({ group: 'add', possible_match: john.player.id })
+  })
+
+  it('has none when no squad player is close', () => {
+    const [row] = propose(fileRows(raw('Ann Able')), slice(member('Bob Baker')), {}).rows
+
+    expect(row).toMatchObject({ group: 'add', possible_match: null })
+  })
+
+  it('skips a player another included row already updates', () => {
+    const john = member('John Smith')
+    const rows = fileRows(raw('Jon Smith'), raw('John Smith'))
+
+    expect(propose(rows, slice(john), {}).rows[0]).toMatchObject({ possible_match: null })
+    expect(
+      propose(rows, slice(john), { 1: { ...UNDECIDED, included: false } }).rows[0],
+    ).toMatchObject({ possible_match: john.player.id })
+  })
+
+  it('is gone once the user says the row is a different player', () => {
+    const [row] = propose(fileRows(raw('Jon Smith')), slice(member('John Smith')), {
+      0: { ...UNDECIDED, target: 'new' },
+    }).rows
+
+    expect(row).toMatchObject({ group: 'add', via: 'chosen', possible_match: null })
+  })
+
+  it('updates the hinted player once the user says it is them', () => {
+    const john = member('John Smith', { age: 24 })
+
+    const [row] = propose(fileRows(raw('Jon Smith', { age: 25 })), slice(john), {
+      0: { ...UNDECIDED, target: { player_id: john.player.id } },
+    }).rows
+
+    expect(row).toMatchObject({ group: 'update', player_id: john.player.id, via: 'chosen' })
   })
 })
 

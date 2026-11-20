@@ -2,7 +2,7 @@
 // header and the result notice (§8).
 import { describe, expect, it } from 'vitest'
 import { validateBatch } from '@thoross/fm-squad-planner-shared'
-import { buildBatch, canCommit, countsOf, importNotice } from '#lib/import/batch.ts'
+import { blockingText, buildBatch, canCommit, countsOf, importNotice } from '#lib/import/batch.ts'
 import { UNDECIDED, propose } from '#lib/import/propose.ts'
 import { CLUB, fileRows, member, raw, slice } from './testing/club'
 
@@ -120,7 +120,7 @@ describe('the counts', () => {
       updated: 1,
       unchanged: 1,
       added: 1,
-      ambiguous: 1,
+      ambiguous: ['Twin'],
       notImported: ['Broken', 'Skipped'],
     })
     expect(canCommit(counts)).toBe(false)
@@ -133,18 +133,28 @@ describe('the counts', () => {
     expect(canCommit({ ...counts, updated: 0, added: 0 })).toBe(false)
   })
 
+  it('name what blocks the commit', () => {
+    const counts = countsOf(propose(rows, club, {}))
+
+    expect(blockingText(counts)).toBe('1 ambiguous row to resolve before you can import: Twin.')
+    expect(blockingText({ ...counts, ambiguous: ['Twin', 'Josh Nichols'] })).toBe(
+      '2 ambiguous rows to resolve before you can import: Twin, Josh Nichols.',
+    )
+    expect(blockingText({ ...counts, ambiguous: [] })).toBeNull()
+  })
+
   it('read as the result notice', () => {
     expect(
       importNotice({
         updated: 8,
         added: 3,
         unchanged: 12,
-        ambiguous: 0,
+        ambiguous: [],
         notImported: ['Jon Smith'],
       }),
     ).toBe('8 updated, 3 added, 12 unchanged, 1 not imported: Jon Smith')
     expect(
-      importNotice({ updated: 0, added: 2, unchanged: 0, ambiguous: 0, notImported: [] }),
+      importNotice({ updated: 0, added: 2, unchanged: 0, ambiguous: [], notImported: [] }),
     ).toBe('0 updated, 2 added, 0 unchanged, 0 not imported')
   })
 })

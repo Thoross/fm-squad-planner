@@ -91,7 +91,7 @@ describe('importing a file', () => {
         const decisions = decisionsFor(rows.length, unticked)
 
         const proposal = propose(rows, clubSlice(save, clubId), decisions)
-        expect(countsOf(proposal).ambiguous).toBe(0)
+        expect(countsOf(proposal).ambiguous).toEqual([])
         const batch = buildBatch(proposal, clubSlice(save, clubId))
         expect(batch.writes.every((w) => w.op !== 'delete')).toBe(true)
         if (batch.writes.length === 0) {
@@ -103,7 +103,7 @@ describe('importing a file', () => {
 
         const again = propose(rows, clubSlice(after, clubId), decisions)
         expect(buildBatch(again, clubSlice(after, clubId)).writes).toEqual([])
-        expect(countsOf(again)).toMatchObject({ updated: 0, added: 0, ambiguous: 0 })
+        expect(countsOf(again)).toMatchObject({ updated: 0, added: 0, ambiguous: [] })
       }),
     )
   })

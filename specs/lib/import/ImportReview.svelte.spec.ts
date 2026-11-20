@@ -77,7 +77,7 @@ describe('the list of rows', () => {
   it('shows every row in file order with a badge, ! on those that need a decision', async () => {
     await renderReview()
 
-    const options = [...document.querySelectorAll('[role="option"]')].map((o) =>
+    const options = [...list().element().querySelectorAll('[role="option"]')].map((o) =>
       o.textContent!.replace(/\s+/g, ' ').trim(),
     )
     expect(options).toEqual([
@@ -94,7 +94,8 @@ describe('the list of rows', () => {
 
   it('is one Tab stop, moved with ↑ ↓ Home End, the detail pane following', async () => {
     await renderReview()
-    expect(document.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
+    expect(list().element().getAttribute('tabindex')).toBe('0')
+    expect(list().element().querySelectorAll('[tabindex="0"]')).toHaveLength(0)
 
     list().element().focus()
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
@@ -263,14 +264,191 @@ describe('the detail pane', () => {
       .toBeVisible()
   })
 
-  it('lists why a rejected row won’t be imported', async () => {
+  it('says a rejected row won’t be imported, with the problem under its field', async () => {
     await renderReview()
     list().element().focus()
 
     await userEvent.keyboard('{End}')
 
-    await expect.element(page.getByText('Won’t be imported until fixed:')).toBeVisible()
+    await expect.element(page.getByText(/^Won’t be imported until fixed/)).toBeVisible()
+    await expect
+      .element(page.getByRole('spinbutton', { name: 'Age' }))
+      .toHaveAccessibleDescription(/./)
+    expect(document.querySelectorAll('.why li')).toHaveLength(0)
+  })
+})
+
+/** Render a review of `rows` over the fixture squad. */
+async function renderRows(...rows: Record<string, unknown>[]) {
+  const save = loaded(squad())
+  await render(ImportReview, {
+    file: { name: 'f.csv', rows: fileRows(...rows) },
+    save,
+    oncommitted: vi.fn(),
+  })
+  list().element().focus()
+}
+
+const importsAsText = () =>
+  [...document.querySelectorAll('section p')]
+    .map((p) => p.textContent!.replace(/\s+/g, ' ').trim())
+    .find((t) => t.startsWith('Imports as:'))
+
+describe('resolving an exception in the comparison', () => {
+  it('sets a shared name against the squad, with no select until one is chosen', async () => {
+    await renderRows(raw('Twin', { age: 30 }))
+
+    await expect
+      .element(page.getByRole('table', { name: /One row in your file, 2 players in your squad/ }))
+      .toBeVisible()
+    expect(importsAsText()).toBe('Imports as: Undecided — choose in the comparison')
+    expect(document.querySelector('[role="combobox"][aria-label="Imports as"]')).toBeNull()
+    expect(page.getByRole('button', { name: /^Change who/ }).elements()).toHaveLength(0)
+
+    await page.getByRole('button', { name: 'This one' }).first().click()
+
+    expect(importsAsText()).toBe('Imports as: Twin (your choice)')
+    expect(activeOption().textContent).toContain('update · 1')
+    await expect.element(importButton()).toBeEnabled()
+  })
+
+  it('keeps one of two rows on one player with Use this row', async () => {
+    await renderRows(raw('Solo Guy'), raw('solo guy', { age: 30 }))
+
+    await expect
+      .element(page.getByRole('table', { name: /2 rows in your file, 1 player in your squad/ }))
+      .toBeVisible()
+    await page.getByRole('button', { name: 'Use this row' }).nth(1).click()
+
+    expect(document.getElementById('import-row-0')!.textContent).toContain('not imported')
+    // The name's case and the age both change.
+    expect(document.getElementById('import-row-1')!.textContent).toContain('update · 2')
+  })
+
+  it('answers a possible match as the same player or a different one', async () => {
+    await renderRows(raw('Alan Abel', { age: 24 }))
+
+    expect(activeOption().textContent).toContain('! add · could be same')
+    await expect
+      .element(page.getByRole('table', { name: /the name is close to someone in your squad/ }))
+      .toBeVisible()
+
+    await page.getByRole('button', { name: 'Same player — update them' }).click()
+    expect(importsAsText()).toBe('Imports as: Alan Able (your choice)')
+
+    await page.getByRole('button', { name: 'Change who Alan Abel imports as' }).click()
+    await page.getByRole('option', { name: /^Match by name/ }).click()
+    await page.getByRole('button', { name: 'No — a different player, add them' }).click()
+    expect(importsAsText()).toBe('Imports as: New player (your choice)')
+    expect(activeOption().textContent).not.toContain('!')
+  })
+})
+
+describe('changing a resolved row’s target', () => {
+  it('opens the one select, focused and open, and collapses back to Change on a pick', async () => {
+    await renderRows(raw('Alan Able'))
+
+    await page.getByRole('button', { name: 'Change who Alan Able imports as' }).click()
+
+    const select = page.getByRole('combobox', { name: 'Imports as' })
+    await expect.element(select).toHaveFocus()
+    await expect.element(select).toHaveAttribute('aria-expanded', 'true')
+    const options = [
+      ...document.querySelectorAll(
+        `#${select.element().getAttribute('aria-controls')} [role="option"]`,
+      ),
+    ].map((o) => o.textContent!.replace(/\s+/g, ' ').trim())
+    expect(options[0]).toMatch(/^Match by name/)
+    expect(options.at(-1)).toMatch(/^Add as a new player/)
+    expect(options).toHaveLength(6)
+
+    await page.getByRole('option', { name: /^Add as a new player/ }).click()
+
+    expect(importsAsText()).toBe('Imports as: New player (your choice)')
+    await expect
+      .element(page.getByRole('button', { name: 'Change who Alan Able imports as' }))
+      .toHaveFocus()
+  })
+
+  it('collapses when focus leaves the select, after typing to filter it', async () => {
+    await renderRows(raw('Alan Able'))
+    await page.getByRole('button', { name: 'Change who Alan Able imports as' }).click()
+
+    await userEvent.keyboard('Twi{Escape}')
+    await userEvent.tab()
+
+    expect(importsAsText()).toBe('Imports as: Alan Able (matched by name)')
+  })
+
+  it('commits the highlighted player on Tab, as the one select does', async () => {
+    await renderRows(raw('Alan Able'))
+    await page.getByRole('button', { name: 'Change who Alan Able imports as' }).click()
+
+    await userEvent.keyboard('Twi')
+    await userEvent.tab()
+
+    expect(importsAsText()).toBe('Imports as: Twin (your choice)')
+  })
+
+  it('collapses on Esc without leaving the detail pane', async () => {
+    await renderRows(raw('Alan Able'))
+    await page.getByRole('button', { name: 'Change who Alan Able imports as' }).click()
+
+    await userEvent.keyboard('{Escape}{Escape}')
+
+    expect(importsAsText()).toBe('Imports as: Alan Able (matched by name)')
+    await expect
+      .element(page.getByRole('button', { name: 'Change who Alan Able imports as' }))
+      .toHaveFocus()
+  })
+})
+
+describe('fixing a row in the detail pane', () => {
+  it('re-validates on each change, so a fixed row leaves won’t import', async () => {
+    await renderRows(raw('Broken', { age: -3 }))
+    const age = page.getByRole('spinbutton', { name: 'Age' })
+    await expect.element(age).toHaveAttribute('aria-invalid', 'true')
+
+    await age.fill('21')
+
+    expect(activeOption().textContent).toContain('add')
+    expect(activeOption().textContent).not.toContain('won’t import')
+    await expect.element(age).not.toHaveAttribute('aria-invalid')
+    expect(importsAsText()).toBe('Imports as: New player (no match in your squad)')
+  })
+
+  it('edits an accepted row too, which re-matches its diff', async () => {
+    await renderRows(raw('Alan Able', { age: 24 }))
+    expect(activeOption().textContent).toContain('unchanged')
+
+    await page.getByRole('spinbutton', { name: 'Age' }).fill('26')
+
+    expect(activeOption().textContent).toContain('update · 1')
+  })
+
+  it('offers the create form’s fields, with positions on the full grid and no name', async () => {
+    await renderRows(raw('Alan Able'))
+
+    await expect.element(page.getByRole('combobox', { name: 'Nationality' })).toBeVisible()
+    await expect.element(page.getByRole('slider', { name: 'Current ability' })).toBeVisible()
+    await expect.element(page.getByRole('checkbox', { name: 'Youth scale' })).toBeVisible()
+    await expect.element(page.getByRole('combobox', { name: 'Starting XI slot' })).toBeVisible()
+    await expect.element(page.getByRole('gridcell', { name: /^DCR,/ })).toBeVisible()
+    expect(page.getByRole('textbox', { name: 'Name' }).elements()).toHaveLength(0)
+  })
+
+  it('lists a problem the pane has no field for above the fields', async () => {
+    await renderRows(raw('Broken', { contract_type: 'forever' }))
+
     expect(document.querySelectorAll('.why li')).toHaveLength(1)
+  })
+
+  it('puts a bad Starting XI slot under its field', async () => {
+    await renderRows(raw('Alan Able', { selected_slot: 'FOO' }))
+
+    await expect
+      .element(page.getByRole('combobox', { name: 'Starting XI slot' }))
+      .toHaveAccessibleDescription(/not a position the game defines/)
   })
 })
 
@@ -298,7 +476,9 @@ describe('committing', () => {
     await renderReview()
 
     await expect
-      .element(page.getByText('2 ambiguous rows to resolve before you can import.'))
+      .element(
+        page.getByText('2 ambiguous rows to resolve before you can import: Solo Guy, solo guy.'),
+      )
       .toBeVisible()
     await expect.element(importButton()).toBeDisabled()
     list().element().focus()
@@ -315,7 +495,7 @@ describe('committing', () => {
     })
 
     await expect
-      .element(page.getByText('1 ambiguous row to resolve before you can import.'))
+      .element(page.getByText('1 ambiguous row to resolve before you can import: Twin.'))
       .toBeVisible()
   })
 

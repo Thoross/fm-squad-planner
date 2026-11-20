@@ -32,6 +32,7 @@ import {
 } from '#lib/ratings/compare.ts'
 import { currentAbilityText, potentialAbilityText } from '#lib/ratings/display.ts'
 import type { FileRow } from './decode.ts'
+import { nearMatch } from './near-match.ts'
 
 /** The active club, as the import needs it: its players with their positions. */
 export interface ClubSlice {
@@ -103,7 +104,13 @@ export type ProposedRow = RowBase &
         readonly diff: readonly FieldChange[]
         readonly via: 'match' | 'chosen'
       }
-    | { readonly group: 'add'; readonly possible_match: string | null }
+    | {
+        readonly group: 'add'
+        /** `match`: nobody in the squad has the name; `chosen`: the user said add. */
+        readonly via: 'match' | 'chosen'
+        /** A near-miss player (ADR 0014 §5), only ever a suggestion. */
+        readonly possible_match: string | null
+      }
     | {
         readonly group: 'ambiguous'
         readonly candidates: readonly string[]
@@ -118,7 +125,7 @@ export interface Proposal {
 
 type Target =
   | { readonly kind: 'rejected'; readonly rejections: readonly Rejection[] }
-  | { readonly kind: 'add' }
+  | { readonly kind: 'add'; readonly via: 'match' | 'chosen' }
   | { readonly kind: 'player'; readonly player_id: string; readonly via: 'match' | 'chosen' }
   | {
       readonly kind: 'ambiguous'
@@ -153,6 +160,11 @@ export function propose(
     }
   }
 
+  // The hint's candidates: players no included row lands on (ADR 0014 §5).
+  const free = slice.players
+    .filter((m) => !claims.has(m.player.id))
+    .map((m) => ({ id: m.player.id, name: m.player.name }))
+
   return {
     rows: tentative.map(({ fileRow, decision, effective, target }): ProposedRow => {
       const base: RowBase = {
@@ -166,7 +178,12 @@ export function propose(
         case 'rejected':
           return { ...base, group: 'rejected', rejections: target.rejections }
         case 'add':
-          return { ...base, group: 'add', possible_match: null }
+          return {
+            ...base,
+            group: 'add',
+            via: target.via,
+            possible_match: target.via === 'match' ? nearMatch(base.name, free) : null,
+          }
         case 'ambiguous':
           return { ...base, group: 'ambiguous', ...target }
         case 'player':
@@ -231,7 +248,7 @@ function targetOf(
   const named = byKey.get(normaliseName(row.name)) ?? []
   const target = decision.target
   if (target === 'new') {
-    return { kind: 'add' }
+    return { kind: 'add', via: 'chosen' }
   }
   if (target !== 'auto') {
     return players.has(target.player_id)
@@ -239,7 +256,7 @@ function targetOf(
       : { kind: 'ambiguous', candidates: named.map(idOf), reason: 'target_gone' }
   }
   if (named.length === 0) {
-    return { kind: 'add' }
+    return { kind: 'add', via: 'match' }
   }
   const left = narrow(row, named)
   return left.length === 1

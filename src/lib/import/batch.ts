@@ -11,8 +11,8 @@ export interface ImportCounts {
   readonly updated: number
   readonly unchanged: number
   readonly added: number
-  /** Included ambiguous rows: each blocks the commit until resolved or unticked. */
-  readonly ambiguous: number
+  /** Included ambiguous rows, by name: each blocks the commit until resolved or unticked. */
+  readonly ambiguous: readonly string[]
   /** Rows unticked or rejected, by name, in file order. */
   readonly notImported: readonly string[]
 }
@@ -25,7 +25,7 @@ export function countsOf(proposal: Proposal): ImportCounts {
     updated: updates.filter((r) => r.diff.length > 0).length,
     unchanged: updates.filter((r) => r.diff.length === 0).length,
     added: included('add').length,
-    ambiguous: included('ambiguous').length,
+    ambiguous: included('ambiguous').map((r) => r.name),
     notImported: proposal.rows
       .filter((r) => !r.included || r.group === 'rejected')
       .map((r) => r.name),
@@ -34,7 +34,17 @@ export function countsOf(proposal: Proposal): ImportCounts {
 
 /** Something would be written, and nothing ambiguous is left to import. */
 export function canCommit(counts: ImportCounts): boolean {
-  return counts.ambiguous === 0 && counts.updated + counts.added > 0
+  return counts.ambiguous.length === 0 && counts.updated + counts.added > 0
+}
+
+/** What the commit bar says blocks Import, or `null` when nothing does (ADR 0016 §6). */
+export function blockingText(counts: ImportCounts): string | null {
+  const names = counts.ambiguous
+  if (names.length === 0) {
+    return null
+  }
+  const rows = names.length === 1 ? 'ambiguous row' : 'ambiguous rows'
+  return `${names.length} ${rows} to resolve before you can import: ${names.join(', ')}.`
 }
 
 /** `8 updated, 3 added, 12 unchanged, 1 not imported: Jon Smith` (ADR 0014 §8). */
@@ -53,7 +63,7 @@ export function importNotice(counts: ImportCounts): string {
  * bump `version` and could raise a false conflict (ADR 0014 §4).
  */
 export function buildBatch(proposal: Proposal, slice: ClubSlice): Batch {
-  if (countsOf(proposal).ambiguous > 0) {
+  if (countsOf(proposal).ambiguous.length > 0) {
     throw new Error('an included row is ambiguous')
   }
   const players = new Map(slice.players.map((m) => [m.player.id, m.player]))

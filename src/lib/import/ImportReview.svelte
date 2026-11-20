@@ -7,13 +7,27 @@
      locks the review meanwhile (ADR 0014 §8). -->
 <script lang="ts">
   import { tick } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
   import type { Batch } from '@thoross/fm-squad-planner-shared'
   import * as Alert from '#lib/components/ui/alert/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
   import * as Field from '#lib/components/ui/field/index.ts'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
-  import { buildBatch, canCommit, countsOf, importNotice } from './batch.ts'
+  import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { blockingText, buildBatch, canCommit, countsOf, importNotice } from './batch.ts'
+  import Comparison from './Comparison.svelte'
+  import {
+    comparisonOf,
+    importsAsOf,
+    targetKey,
+    targetOf,
+    targetOptions,
+    type Answer,
+  } from './comparison.ts'
+  import ImportsAs from './ImportsAs.svelte'
+  import RowFields from './RowFields.svelte'
+  import { paneFieldOf, rowFieldsOf } from './row-fields.ts'
   import type { ParsedFile } from './decode.ts'
   import {
     FIELD_LABELS,
@@ -24,8 +38,8 @@
     propose,
     valueText,
     type FieldChange,
-    type ProposedRow,
     type RowDecision,
+    type RowEdits,
   } from './propose.ts'
 
   let {
@@ -53,12 +67,27 @@
   // The save only ever changes by being replaced, so the snapshot is taken
   // per change of `current`, not per keystroke.
   const slice = $derived(clubSlice($state.snapshot(save.current!.document), save.activeClub!.id))
+  /**
+   * Every player this review has seen, so a chosen player deleted by a reload
+   * can still be shown, struck through, in the comparison. It only ever grows
+   * alongside `slice`.
+   */
+  const seen = new SvelteMap<string, PlayerWithPositions>()
+  $effect.pre(() => {
+    for (const member of slice.players) {
+      seen.set(member.player.id, member)
+    }
+  })
   const proposal = $derived(propose(file.rows, slice, decisions))
   const counts = $derived(countsOf(proposal))
-  const players = $derived(new Map(slice.players.map((m) => [m.player.id, m.player])))
 
   let active = $state(0)
   const row = $derived(proposal.rows[active]!)
+  const decision = $derived(decisions[active] ?? UNDECIDED)
+  const comparison = $derived(comparisonOf(row, proposal, slice, decisions, seen))
+  const importsAs = $derived(importsAsOf(row, slice))
+  const fields = $derived(rowFieldsOf(row.raw, decision.edits))
+  const blocking = $derived(blockingText(counts))
   let statementShown = $state(true)
   /** Waiting on the commit: the review is locked. */
   let committing = $state(false)
@@ -80,9 +109,18 @@
     decisions[index] = { ...decision, ...change }
   }
 
+  function edit(edits: RowEdits): void {
+    decide(row.index, { edits: { ...decision.edits, ...edits } })
+  }
+
   function keep(change: FieldChange): void {
-    const edits = (decisions[row.index] ?? UNDECIDED).edits
-    decide(row.index, { edits: { ...edits, ...keepEdit(change) } })
+    edit(keepEdit(change))
+  }
+
+  function answer(chosen: Answer): void {
+    for (const { index, change } of chosen.decisions) {
+      decide(index, change)
+    }
   }
 
   async function onListKey(event: KeyboardEvent): Promise<void> {
@@ -163,10 +201,6 @@
     pending = null
     failure = null
   }
-
-  const VIA = { match: 'matched by name', chosen: 'your choice' } as const
-  const importsAs = (r: ProposedRow & { group: 'update' }) =>
-    `${players.get(r.player_id)!.name} (${VIA[r.via]})`
 </script>
 
 <section class="review" aria-labelledby="review-heading">
@@ -178,7 +212,7 @@
         >
       </h2>
       <p class="text-sm" data-testid="import-counts">
-        {`${counts.updated} update · ${counts.unchanged} unchanged · ${counts.added} add · ${counts.ambiguous} ambiguous · ${counts.notImported.length} won’t be imported`}
+        {`${counts.updated} update · ${counts.unchanged} unchanged · ${counts.added} add · ${counts.ambiguous.length} ambiguous · ${counts.notImported.length} won’t be imported`}
       </p>
     </header>
 
@@ -261,20 +295,35 @@
         </Field.Field>
 
         {#if row.group === 'rejected'}
+          <!-- Rejections with no field in the pane to fix them, listed above the fields. -->
+          {@const unplaced = row.rejections.filter((r) => paneFieldOf(r) === null)}
           <div class="why">
-            <p>Won’t be imported until fixed:</p>
-            <ul>
-              {#each row.rejections as rejection, i (i)}
-                <li>{rejection.message}</li>
-              {/each}
-            </ul>
+            <p>Won’t be imported until fixed. Each problem is under its field below.</p>
+            {#if unplaced.length > 0}
+              <ul>
+                {#each unplaced as rejection, i (i)}
+                  <li>{rejection.message}</li>
+                {/each}
+              </ul>
+            {/if}
           </div>
-        {:else if row.group === 'ambiguous'}
+        {:else if row.group === 'ambiguous' && row.included}
           <p class="why">{`${AMBIGUOUS_WHY[row.reason]} Untick it to leave it out.`}</p>
-        {:else if row.group === 'add'}
-          <p><b>Imports as:</b> New player (no match in your squad)</p>
-        {:else}
-          <p><b>Imports as:</b> <span>{importsAs(row)}</span></p>
+        {/if}
+
+        {#if comparison !== null}
+          <Comparison {comparison} onanswer={answer} />
+        {/if}
+
+        <ImportsAs
+          {importsAs}
+          name={row.name}
+          options={targetOptions(row, proposal, slice)}
+          value={targetKey(decision.target)}
+          onpick={(key) => decide(row.index, { target: targetOf(key) })}
+        />
+
+        {#if row.group === 'update' && row.included}
           {#if row.diff.length === 0}
             <p class="text-muted-foreground">
               No changes: everything the file says matches your squad.
@@ -302,6 +351,14 @@
             </ul>
           {/if}
         {/if}
+
+        {#key row.index}
+          <RowFields
+            {fields}
+            rejections={row.group === 'rejected' ? row.rejections : []}
+            onedit={edit}
+          />
+        {/key}
       </section>
     </div>
   </div>
@@ -312,10 +369,8 @@
         <Alert.Description>{failure.message}</Alert.Description>
       </Alert.Root>
     {/if}
-    {#if counts.ambiguous > 0}
-      <span class="why"
-        >{`${counts.ambiguous} ${counts.ambiguous === 1 ? 'ambiguous row' : 'ambiguous rows'} to resolve before you can import.`}</span
-      >
+    {#if blocking !== null}
+      <span class="why">{blocking}</span>
     {:else}
       <span>{`${importNotice(counts)}.`}</span>
     {/if}
