@@ -627,6 +627,64 @@ describe('the Sell toggle', () => {
   })
 })
 
+describe('signing a player', () => {
+  const doc = () => activeSave.current!.document
+  let kept: typeof activeSave.current
+
+  // A fresh, stored save whose active season plans to buy one centre-back.
+  beforeEach(() => {
+    kept = activeSave.current
+    const fresh = newSave()
+    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
+    const planId = crypto.randomUUID()
+    activeSave.current = {
+      revision: 0,
+      document: {
+        ...fresh,
+        save: { ...fresh.save, version: 1 },
+        clubs: v1(fresh.clubs),
+        seasons: v1(fresh.seasons),
+        players: v1(fresh.players),
+        transfer_plans: v1([
+          { id: planId, season_id: fresh.clubs[0]!.active_season_id!, notes: null },
+        ]),
+        transfer_plan_targets: v1([
+          {
+            id: crypto.randomUUID(),
+            plan_id: planId,
+            name: 'Marc Guéhi',
+            position_group: 'Centre-Back',
+            in_possession_role: null,
+            priority: 'medium' as const,
+            notes: null,
+            signed_at: null,
+            signed_player_id: null,
+          },
+        ]),
+      },
+    }
+  })
+  afterEach(() => {
+    activeSave.current = kept
+  })
+
+  it('adds the signed target to the squad', async () => {
+    render(Page)
+
+    await userEvent.click(named('button', 'Sign a player'))
+    await userEvent.keyboard('marc{Enter}')
+    await userEvent.click(named('slider', 'Current ability'))
+    await userEvent.keyboard('3')
+    await userEvent.click(named('slider', 'Potential'))
+    await userEvent.keyboard('4{Enter}')
+
+    await expect.element(named('button', 'Marc Guéhi')).toBeVisible()
+    const signed = doc().players.find((p) => p.name === 'Marc Guéhi')!
+    expect(signed.club_id).toBe(activeSave.activeClub!.id)
+    expect(doc().transfer_plan_targets[0]!.signed_player_id).toBe(signed.id)
+  })
+})
+
 describe('arriving from an import', () => {
   it('shows the import’s result once, until dismissed', async () => {
     showNoticeOnArrival('0 updated, 2 added, 0 unchanged, 0 not imported')

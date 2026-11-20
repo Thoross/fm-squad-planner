@@ -87,6 +87,46 @@ describe('entry', () => {
   })
 })
 
+describe('the sign entry', () => {
+  const cell = (name: string) => named('gridcell', name)
+
+  it('opens on a target’s name, position and role, landing on Age', async () => {
+    setUp({
+      entry: 'sign',
+      prefill: { name: 'Marc Guéhi', positions: ['DC'], bestRole: 'Ball-Playing Centre-Back' },
+    })
+    await expect.element(age()).toHaveFocus()
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
+    await expect.element(cell('DC, Centre-Back')).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(named('button', 'Status & notes'))
+    await expect
+      .element(page.getByRole('textbox', { name: 'Best role' }))
+      .toHaveValue('Ball-Playing Centre-Back')
+  })
+
+  it('opens a position-only target on Name', async () => {
+    setUp({ entry: 'sign', prefill: { name: '', positions: ['ST'], bestRole: '' } })
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+  })
+
+  it('requires a position where the group left it open', async () => {
+    const events = setUp({ entry: 'sign', prefill: { name: 'Ben White', positions: [] } })
+    await userEvent.click(named('slider', 'Current ability'))
+    await userEvent.keyboard('3')
+    await userEvent.click(named('slider', 'Potential'))
+    await userEvent.keyboard('4{Enter}')
+    expect(events.saved).toHaveLength(0)
+    await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
+  })
+
+  it('has one save, since there is no blank form to add another to', async () => {
+    setUp({ entry: 'sign' })
+    await expect.element(save()).toBeVisible()
+    await expect.element(named('button', 'Save and add another player')).not.toBeInTheDocument()
+  })
+})
+
 describe('the sections', () => {
   it("never clip a select's list, which lies over the section below", async () => {
     setUp()

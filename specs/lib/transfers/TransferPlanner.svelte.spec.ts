@@ -438,3 +438,179 @@ describe('signed targets', () => {
     await expect.element(named('textbox', 'New target name')).toBeVisible()
   })
 })
+
+describe('signing a target', () => {
+  const signingSave = () => {
+    const save = plannerSave()
+    const cara = save.players.find((p) => p.name === 'Cara Clay')!
+    return withPlan(save, '2027/28', {
+      targets: [
+        { name: 'Marc Guéhi', position_group: 'Centre-Back', priority: 'high' },
+        { position_group: 'Striker', in_possession_role: 'Poacher' },
+        { name: 'Cara Clay', signed_at: '2027-08-14', signed_player_id: cara.id },
+      ],
+    })
+  }
+  const signButtons = () =>
+    page
+      .getByRole('button', { name: /^Sign / })
+      .elements()
+      .map((button) => button.getAttribute('aria-label'))
+
+  /** The ratings a player needs beyond what the target prefills. */
+  async function rate() {
+    await userEvent.click(named('slider', 'Current ability'))
+    await userEvent.keyboard('3')
+    await userEvent.click(named('slider', 'Potential'))
+    await userEvent.keyboard('4')
+  }
+
+  it('is offered on each outstanding row, named for its target', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('checkbox', 'Show signed (1)'))
+
+    await expect.element(named('button', 'Sign Marc Guéhi')).toBeVisible()
+    expect(signButtons()).toEqual(['Sign Marc Guéhi', 'Sign Striker · Poacher'])
+  })
+
+  it('is not offered on a past season’s plan', async () => {
+    load(withPlan(plannerSave(), '2026/27', { targets: [{ name: 'Last Year' }] }))
+    render(TransferPlanner)
+
+    await choose('Season', '2026')
+
+    await expect.element(named('textbox', 'Name for Last Year')).toBeVisible()
+    expect(signButtons()).toEqual([])
+  })
+
+  it('opens the sign entry on the target, landing on Age', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+
+    await expect.element(page.getByRole('heading', { name: 'Sign Marc Guéhi' })).toBeVisible()
+    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
+    await expect
+      .element(named('gridcell', 'DC, Centre-Back'))
+      .toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(named('button', 'Contract & registration'))
+      .toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('opens a position-only target on Name', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Striker · Poacher'))
+
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+  })
+
+  it('goes back to the row’s Sign… on Esc, saving nothing', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    await userEvent.keyboard('24{Escape}')
+
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(named('button', 'Sign Marc Guéhi')).toHaveFocus()
+    expect(store.sent).toHaveLength(0)
+  })
+
+  it('goes back to the row’s Sign… when the dialog is closed', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    await userEvent.click(named('button', 'Close'))
+
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(named('button', 'Sign Marc Guéhi')).toHaveFocus()
+  })
+
+  it('makes the player and marks the target signed in one batch', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+    const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    await rate()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    const player = doc().players.find((p) => p.name === 'Marc Guéhi')!
+    expect(doc().transfer_plan_targets.find((t) => t.id === target.id)).toMatchObject({
+      signed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      signed_player_id: player.id,
+    })
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0]!.batch.writes).toEqual([
+      expect.objectContaining({ op: 'create', entity: 'player' }),
+      expect.objectContaining({ op: 'update', entity: 'transfer_plan_target' }),
+    ])
+  })
+
+  it('moves focus to the next outstanding row once the signed one leaves the list', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    await rate()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(named('button', 'Sign Striker · Poacher')).toHaveFocus()
+    expect(named('button', 'Sign Marc Guéhi').query()).toBeNull()
+  })
+
+  it('moves focus to the blank row when no outstanding row is left', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Sign Striker · Poacher'))
+    await userEvent.keyboard('Ryan Striker')
+    await rate()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(named('textbox', 'New target name')).toHaveFocus()
+  })
+
+  it('returns focus to the row while signed rows are shown', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+
+    await userEvent.click(named('checkbox', 'Show signed (1)'))
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    await rate()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(named('textbox', 'Name for Marc Guéhi')).toHaveFocus()
+    await expect.element(named('checkbox', 'Show signed (2)')).toBeChecked()
+  })
+
+  it('refuses a target signed while the form was open', async () => {
+    load(signingSave())
+    render(TransferPlanner)
+    const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
+
+    await userEvent.click(named('button', 'Sign Marc Guéhi'))
+    activeSave.edit([
+      {
+        op: 'update',
+        entity: 'transfer_plan_target',
+        row: { ...target, signed_at: '2027-08-01' },
+      },
+    ])
+    await rate()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByText('This target is already signed.')).toBeVisible()
+    expect(doc().players.some((p) => p.name === 'Marc Guéhi')).toBe(false)
+  })
+})

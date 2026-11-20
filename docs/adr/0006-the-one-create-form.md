@@ -36,7 +36,7 @@ from it: variant B's star entry with variant A's block.
 
 ### 1. One component, two entry points
 
-> *Amended 2026-11-17: see the amendment after The resulting Tab run for what the form also takes.*
+> *Amended 2026-11-17: see the amendment after The resulting Tab run for what the form also takes. Amended 2026-11-20: the sign entry's Position select gave way to the Positions grid; see the ticket 28 amendment.*
 
 A single `CreatePlayerForm` serves both entries. The caller passes a **prefill**
 and an **`entry`** (`'add'` or `'sign'`), and nothing else. The draft is held by
@@ -248,11 +248,36 @@ Name behind Shift+Tab.
 >   says there are none. Confirming deletes those slots, pulls the players
 >   ranked below them up a rank, and deletes the player, in one batch.
 
+> **Amended 2026-11-20 (client ticket 28).** Building the sign entry, these
+> changes replace the parts of §1 and the ticket 09 amendment above that they
+> contradict.
+>
+> - **No Position select.** The *Positions* grid, in every entry since
+>   ticket 09, holds the signed player's position. The sign entry lights the
+>   target's base position in it where the group narrows to one (a
+>   Centre-Back is `DC`), and otherwise leaves it empty, which the empty-set
+>   refusal (ADR 0015 §3) already makes required. The sign entry therefore
+>   has no field of its own: only the open contract section and the single
+>   save below set it apart.
+> - **The role prefills *Best role*** with the target's in-possession role.
+> - **One save.** The sign entry has *Save player* alone. *Save and add
+>   another player* opens a blank add form, and signing turns one target
+>   into one player.
+> - **Esc from `/transfers` keeps nothing.** Esc there closes the dialog and
+>   returns to the row's *Sign…* (ADR 0023's amendment), and §5 drops a kept
+>   draft when the modal closes, so a dirty draft is dropped. The squad
+>   screen's picker stays open on Esc, so it keeps the draft for that target
+>   until its dialog closes.
+> - **`signed_at` is today's date** on the user's clock. A season has start and
+>   end dates, but the save holds no current game date to stamp instead; a
+>   signing date picked in the form is left for a later ticket.
+
 ## Consequences
 
-- **The sign entry is not a fork**, but it does have one extra field. Anything
-  added to the form appears in both entries unless it is driven by `entry`, and
-  the Position select should stay the only such field.
+- **The sign entry is not a fork.** It has no field of its own (amended for
+  client ticket 28); what `entry` drives is which sections open and which
+  saves are offered. Anything added to the form appears in every entry unless
+  it is driven by `entry`, and fields should stay out of that list.
 - **The slider's digit-then-5 timing (800 ms)** is a guess from the prototype,
   not a measurement. It is a constant, so tuning it does not reopen this ADR.
 - **Nationality is not validated.** The package's `nationality` is ISO alpha-2,

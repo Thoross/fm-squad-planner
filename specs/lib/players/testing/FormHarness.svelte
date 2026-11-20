@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
-  import type { Entry, PlayerDraft } from '#lib/players/draft.ts'
+  import type { Entry, PlayerDraft, Prefill } from '#lib/players/draft.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
 
   let {
@@ -26,6 +26,7 @@
     name = 'Marc Guéhi',
     kept = null,
     player,
+    prefill,
   }: {
     events: FormEvents
     entry?: Entry
@@ -33,6 +34,8 @@
     kept?: PlayerDraft | null
     /** The stored player, for the edit entry. */
     player?: PlayerWithPositions
+    /** The whole prefill, in place of `name`: a target's, for the sign entry. */
+    prefill?: Prefill
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -44,7 +47,7 @@
   <button type="button">Search</button>
   <CreatePlayerForm
     {entry}
-    prefill={player ? { player } : { name }}
+    prefill={prefill ?? (player ? { player } : { name })}
     clubId="7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10"
     bind:draft
     onsave={({ player, positions }, another) => (

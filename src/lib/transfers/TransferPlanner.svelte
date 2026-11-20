@@ -2,7 +2,11 @@
      its buy list, every cell a live control that writes through the save's
      queue as it changes. There is no edit mode and no Save button. The season
      picker and *Show signed* are the screen's own: neither is stored, and both
-     reset when the screen is left (ADR 0009 §4). Signing a target is ticket 28. -->
+     reset when the screen is left (ADR 0009 §4). *Sign…* on an outstanding
+     row of the active season's plan opens the create form's sign entry in a
+     dialog (ADR 0023 §6). Esc goes back to that row's Sign…; a save returns
+     focus to the row, or to the next outstanding one once it has left the
+     list (ADR 0023's amendment to ADR 0006). -->
 <script lang="ts">
   import {
     targetDisplay,
@@ -20,12 +24,16 @@
   import { resolve } from '$app/paths'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
+  import * as Dialog from '#lib/components/ui/dialog/index.ts'
   import { Input } from '#lib/components/ui/input/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
   import { Textarea } from '#lib/components/ui/textarea/index.ts'
   import Select from '#lib/design-system/Select.svelte'
   import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
-  import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
+  import type { PlayerDraft } from '#lib/players/draft.ts'
+  import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
   import { wageText } from '#lib/wage-budget/wage-text.ts'
   import {
@@ -40,6 +48,7 @@
     startPlan,
     textOrNull,
   } from './plan.ts'
+  import { sign, signPrefill } from './sign.ts'
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
@@ -90,6 +99,46 @@
   let refused: Record<string, string | undefined> = $state({})
 
   const edit = (edits: Edit[]) => activeSave.edit(edits)
+
+  /** The target the sign dialog is open on (ADR 0023 §6). */
+  let signing: TransferPlanTarget | null = $state(null)
+  let signDraft: PlayerDraft | null = $state(null)
+
+  const focusById = (id: string) => window.document.getElementById(id)?.focus()
+
+  /** Esc, or the dialog closing: back to the row's Sign…, with nothing saved. */
+  async function closeSign(): Promise<void> {
+    const target = signing!
+    signing = null
+    signDraft = null
+    await tick()
+    focusById(`sign-${target.id}`)
+  }
+
+  /**
+   * Make the player and mark the target signed. Focus goes back to the row,
+   * which is still shown with *Show signed* on; otherwise to the next
+   * outstanding row's Sign…, or the blank row when none is left.
+   */
+  function saveSigning(signed: PlayerWithPositions): EditResult {
+    const target = signing!
+    const next = outstanding[outstanding.findIndex((t) => t.id === target.id) + 1]
+    const result = sign(edit, document, target.id, signed)
+    if (result.ok) {
+      signing = null
+      signDraft = null
+      void tick().then(() => {
+        if (showSigned) {
+          focusById(`target-name-${target.id}`)
+        } else if (next === undefined) {
+          draftName?.focus()
+        } else {
+          focusById(`sign-${next.id}`)
+        }
+      })
+    }
+    return result
+  }
 
   /** A player's position groups, in the order of their positions. */
   function groupsOf(playerId: string): string {
@@ -299,7 +348,7 @@
               <th scope="col" class="w-52 py-2 font-medium">Role</th>
               <th scope="col" class="w-32 py-2 font-medium">Priority</th>
               <th scope="col" class="py-2 font-medium">Notes</th>
-              <th scope="col" class="w-10 py-2"><span class="sr-only">Remove</span></th>
+              <th scope="col" class="w-28 py-2"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -316,6 +365,7 @@
                   <!-- A target with no name reads as its position, which its empty
                        name cell shows until a name is typed (ADR 0023 §3). -->
                   <Input
+                    id={`target-name-${target.id}`}
                     aria-label={`Name for ${display}`}
                     placeholder={target.name === null ? display : 'Name'}
                     value={target.name ?? ''}
@@ -407,7 +457,20 @@
                       updateTarget(target, { notes: textOrNull(event.currentTarget.value) })}
                   />
                 </td>
-                <td class="py-2">
+                <td class="flex gap-1 py-2">
+                  <!-- Only today's squad takes a signing, so a past season's
+                       plan doesn't offer it. -->
+                  {#if !past && target.signed_at === null}
+                    <Button
+                      id={`sign-${target.id}`}
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Sign ${display}`}
+                      onclick={() => (signing = target)}
+                    >
+                      Sign…
+                    </Button>
+                  {/if}
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -474,3 +537,27 @@
     </div>
   {/if}
 {/if}
+
+<Dialog.Root open={signing !== null} onOpenChange={(next) => next || closeSign()}>
+  <Dialog.Content
+    class="max-h-[90vh] content-start gap-6 overflow-y-auto p-6 sm:max-w-2xl sm:p-8"
+    onOpenAutoFocus={(event) => event.preventDefault()}
+    onCloseAutoFocus={(event) => event.preventDefault()}
+  >
+    {#if signing !== null}
+      <Dialog.Header>
+        <Dialog.Title>{`Sign ${targetDisplay(signing)}`}</Dialog.Title>
+      </Dialog.Header>
+      {#key signing.id}
+        <CreatePlayerForm
+          entry="sign"
+          prefill={signPrefill(signing)}
+          clubId={active!.club_id}
+          bind:draft={signDraft}
+          onsave={saveSigning}
+          onback={closeSign}
+        />
+      {/key}
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

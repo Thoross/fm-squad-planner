@@ -447,9 +447,13 @@
           <Button type="submit" class="flex-1" {...errorState}>Save changes</Button>
         {:else}
           <Button type="submit" class="flex-1" {...errorState}>Save player</Button>
-          <Button type="submit" variant="outline" class="flex-1" value="another">
-            Save and add another player
-          </Button>
+          <!-- Signing turns one target into one player: there is no blank
+               form for a second save to open. -->
+          {#if entry === 'add'}
+            <Button type="submit" variant="outline" class="flex-1" value="another">
+              Save and add another player
+            </Button>
+          {/if}
         {/if}
       </div>
     {/snippet}

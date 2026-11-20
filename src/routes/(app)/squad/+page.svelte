@@ -1,5 +1,6 @@
-<!-- Where setup lands (ADR 0009 §7): the active club's squad, and *Add player*,
-     the create form's add entry (ADR 0006). Each player shows their nation by
+<!-- Where setup lands (ADR 0009 §7): the active club's squad, *Add player*,
+     the create form's add entry (ADR 0006), and *Sign a player*, its sign
+     entry over the active season's buy list (ADR 0023 §6). Each player shows their nation by
      flag and short name, their positions in FM's notation (ADR 0015 §6) and
      their stars as FM draws them. A player's name opens them in the editor,
      and the Current ability header sorts by it through the ratings module
@@ -31,6 +32,7 @@
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
   import { playerTags } from '#lib/registration/tags.ts'
   import { saleOf, toggleSell } from '#lib/transfers/plan.ts'
+  import SignPlayerDialog from '#lib/transfers/SignPlayerDialog.svelte'
   import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 
   const club = $derived(activeSave.activeClub)
@@ -61,7 +63,10 @@
 <div class="mb-4 flex items-center justify-between gap-4">
   <h1 class="text-2xl font-bold">Squad</h1>
   {#if club}
-    <AddPlayerDialog {squad} clubId={club.id} />
+    <div class="flex gap-2">
+      <SignPlayerDialog clubId={club.id} />
+      <AddPlayerDialog {squad} clubId={club.id} />
+    </div>
   {/if}
 </div>
 

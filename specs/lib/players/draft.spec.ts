@@ -67,6 +67,13 @@ describe('a new draft', () => {
     expect(newDraft({ name: 'Ben White', positions: ['DCR'] }).positions).toEqual(['DC'])
   })
 
+  it('takes a target’s role as the best role, as Sign a player passes it', () => {
+    expect(newDraft({ bestRole: 'Ball-Playing Centre-Back' }).bestRole).toBe(
+      'Ball-Playing Centre-Back',
+    )
+    expect(newDraft({}).bestRole).toBe('')
+  })
+
   it('summarises the block as its defaults read', () => {
     expect(contractSummary(newDraft({}))).toBe('Full-time · Owned · Not homegrown')
     expect(
