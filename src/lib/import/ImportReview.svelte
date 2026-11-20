@@ -15,6 +15,7 @@
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
   import * as Field from '#lib/components/ui/field/index.ts'
+  import { Input } from '#lib/components/ui/input/index.ts'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
   import {
@@ -39,6 +40,14 @@
   import RowFields from './RowFields.svelte'
   import { paneFieldOf, rowFieldsOf } from './row-fields.ts'
   import { changedElsewhere, reloadBanner, reloadMarks, rowSummary } from './reload.ts'
+  import {
+    XI_DEFAULTS,
+    XI_INCOMPLETE,
+    outOfPosition,
+    startingXiOf,
+    xiNotice,
+    type XiChoices,
+  } from './starting-xi.ts'
   import type { ParsedFile } from './decode.ts'
   import {
     FIELD_LABELS,
@@ -77,7 +86,9 @@
   let decisions: Record<number, RowDecision> = $state({})
   // The save only ever changes by being replaced, so the snapshot is taken
   // per change of `current`, not per keystroke.
-  const slice = $derived(clubSlice($state.snapshot(save.current!.document), save.activeClub!.id))
+  const bundle = $derived($state.snapshot(save.current!.document))
+  const club = $derived(bundle.clubs.find((c) => c.id === save.activeClub!.id)!)
+  const slice = $derived(clubSlice(bundle, club.id))
   /**
    * Every player this review has seen, so a chosen player deleted by a reload
    * can still be shown, struck through, in the comparison. It only ever grows
@@ -91,6 +102,9 @@
   })
   const proposal = $derived(propose(file.rows, slice, decisions))
   const counts = $derived(countsOf(proposal))
+  /** The new formation's name and *Make this the active formation* (ADR 0014 §7). */
+  let xiChoices: XiChoices = $state({ ...XI_DEFAULTS })
+  const xi = $derived(startingXiOf(proposal, bundle, club, xiChoices))
 
   let active = $state(0)
   const row = $derived(proposal.rows[active]!)
@@ -214,7 +228,11 @@
   }
 
   async function commit(): Promise<void> {
-    pending ??= { commit: buildCommit(proposal, slice), notice: importNotice(counts) }
+    const placed = xiNotice(xi)
+    pending ??= {
+      commit: buildCommit(proposal, slice, { xi, save: bundle, club }),
+      notice: placed === null ? importNotice(counts) : `${importNotice(counts)}. ${placed}`,
+    }
     const { commit: built, notice } = pending
     // What each row did, to compare against once a conflict has reloaded the save.
     const before = { proposal, slice }
@@ -294,6 +312,59 @@
         >
       </Alert.Root>
     {/if}
+
+    <section class="xi" aria-labelledby="xi-heading">
+      <h3 id="xi-heading" class="text-base font-semibold">Starting XI</h3>
+      {#if xi.kind === 'none'}
+        <p class="text-muted-foreground">
+          Nobody in this file is marked for the starting eleven. Set a row’s Starting XI slot to
+          place them.
+        </p>
+      {:else if xi.kind === 'incomplete'}
+        <p class="warn" role="status">
+          {`${XI_INCOMPLETE}. It needs 11 players on 11 different slots, one of them GK. Everyone still imports.`}
+        </p>
+      {:else}
+        {@const target = xi.target}
+        {#if target.kind === 'existing'}
+          <p>
+            {`Into ${target.formation.name}${target.active ? ', your active formation' : ''}, the formation with these eleven slots.`}
+          </p>
+        {:else}
+          <p>No formation has these eleven slots, so the import adds one.</p>
+          <div class="flex flex-wrap items-end gap-4">
+            <Field.Field class="max-w-xs">
+              <Field.Label for="xi-name">Formation name</Field.Label>
+              <Input
+                id="xi-name"
+                placeholder={target.defaultName}
+                bind:value={
+                  () => xiChoices.name ?? target.defaultName,
+                  (name) => (xiChoices = { ...xiChoices, name })
+                }
+              />
+            </Field.Field>
+            {#if target.offerActive}
+              <Field.Field orientation="horizontal" class="w-auto">
+                <Checkbox
+                  id="xi-active"
+                  checked={xiChoices.makeActive}
+                  onCheckedChange={(makeActive) => (xiChoices = { ...xiChoices, makeActive })}
+                />
+                <Field.Label for="xi-active">Make this the active formation</Field.Label>
+              </Field.Field>
+            {:else}
+              <p class="text-muted-foreground">It becomes your active formation.</p>
+            {/if}
+          </div>
+        {/if}
+        <ul class="xi-lines" aria-label="What placing the eleven will do">
+          {#each xi.lines as line (line)}
+            <li>{line}</li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
 
     <div class="split">
       <div class="grid gap-1">
@@ -447,6 +518,7 @@
           <RowFields
             {fields}
             rejections={row.group === 'rejected' ? row.rejections : []}
+            outOfPosition={outOfPosition(row)}
             onedit={edit}
           />
         {/key}
@@ -465,7 +537,7 @@
     {:else}
       <span>{`${importNotice(counts)}.`}</span>
     {/if}
-    <Button disabled={!canCommit(counts, unchecked) || committing} onclick={commit}>
+    <Button disabled={!canCommit(counts, unchecked, xi) || committing} onclick={commit}>
       {committing ? 'Importing…' : failure?.retry ? 'Retry' : 'Import'}
     </Button>
     {#if failure?.retry && !committing}
@@ -558,6 +630,17 @@
     flex-wrap: wrap;
     gap: var(--space-1);
     align-items: baseline;
+  }
+  .xi {
+    display: grid;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .xi-lines {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-left: 1.2em;
   }
   .commit {
     position: sticky;

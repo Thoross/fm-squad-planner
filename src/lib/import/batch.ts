@@ -1,10 +1,17 @@
 // What a commit sends (ADR 0014 §6): one batch for every included row that
 // isn't rejected, once no included row is ambiguous. An import only adds: it
 // never deletes a player and never clears a value.
-import type { Batch, BatchWrite, Rejection } from '@thoross/fm-squad-planner-shared'
+import type {
+  Batch,
+  BatchWrite,
+  Club,
+  Rejection,
+  SaveBundle,
+} from '@thoross/fm-squad-planner-shared'
 import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
 import type { ClubSlice, Potential, Proposal, ProposedRow } from './propose.ts'
 import type { RatedCurrentAbility } from '#lib/ratings/compare.ts'
+import { newPlayerKey, xiWrites, type StartingXi } from './starting-xi.ts'
 
 /** The proposal's rows, counted as the header and the result notice count them. */
 export interface ImportCounts {
@@ -34,12 +41,27 @@ export function countsOf(proposal: Proposal): ImportCounts {
 
 /**
  * Something would be written, nothing ambiguous is left to import, and no row
- * the reload changed is waiting to be checked (ADR 0016 §6).
+ * the reload changed is waiting to be checked (ADR 0016 §6). Placing the
+ * starting eleven counts, so an unchanged squad can still be placed.
  */
-export function canCommit(counts: ImportCounts, unchecked: readonly string[] = []): boolean {
+export function canCommit(
+  counts: ImportCounts,
+  unchecked: readonly string[] = [],
+  xi?: StartingXi,
+): boolean {
+  const placing = xi?.kind === 'placed' && xi.changes
   return (
-    counts.ambiguous.length === 0 && unchecked.length === 0 && counts.updated + counts.added > 0
+    counts.ambiguous.length === 0 &&
+    unchecked.length === 0 &&
+    (counts.updated + counts.added > 0 || placing)
   )
+}
+
+/** The starting eleven's placement, and what it reads against. */
+export interface XiPlacement {
+  readonly xi: StartingXi
+  readonly save: SaveBundle
+  readonly club: Club
 }
 
 /**
@@ -84,27 +106,34 @@ export function importNotice(counts: ImportCounts): string {
  * set changed. An unchanged match writes nothing, since an empty update would
  * bump `version` and could raise a false conflict (ADR 0014 §4).
  */
-export function buildBatch(proposal: Proposal, slice: ClubSlice): Batch {
-  return buildCommit(proposal, slice).batch
+export function buildBatch(proposal: Proposal, slice: ClubSlice, placement?: XiPlacement): Batch {
+  return buildCommit(proposal, slice, placement).batch
 }
 
-/** The commit's batch, and for each of its writes the index of the file row it came from. */
+/**
+ * The commit's batch, and for each of its writes the index of the file row it
+ * came from: `null` for the starting eleven's placement, which no one row owns.
+ */
 export interface Commit {
   readonly batch: Batch
-  readonly rowOf: readonly number[]
+  readonly rowOf: readonly (number | null)[]
 }
 
-export function buildCommit(proposal: Proposal, slice: ClubSlice): Commit {
+export function buildCommit(proposal: Proposal, slice: ClubSlice, placement?: XiPlacement): Commit {
   if (countsOf(proposal).ambiguous.length > 0) {
     throw new Error('an included row is ambiguous')
   }
   const players = new Map(slice.players.map((m) => [m.player.id, m.player]))
+  /** Each added row's new player id, for the eleven's depth slots. */
+  const added = new Map<string, string>()
   const written = proposal.rows.flatMap((r): { index: number; write: BatchWrite }[] => {
     if (!r.included) {
       return []
     }
     if (r.group === 'add') {
-      return [{ index: r.index, write: create(r.row!, slice.clubId) }]
+      const id = crypto.randomUUID()
+      added.set(newPlayerKey(r.index), id)
+      return [{ index: r.index, write: create(r.row!, slice.clubId, id) }]
     }
     if (r.group !== 'update' || r.diff.length === 0) {
       return []
@@ -137,16 +166,21 @@ export function buildCommit(proposal: Proposal, slice: ClubSlice): Commit {
     } as unknown as BatchWrite
     return [{ index: r.index, write }]
   })
+  const placed =
+    placement === undefined ? [] : xiWrites(placement.xi, placement.save, placement.club, added)
   return {
-    batch: { batch_id: crypto.randomUUID(), writes: written.map((w) => w.write) },
-    rowOf: written.map((w) => w.index),
+    batch: {
+      batch_id: crypto.randomUUID(),
+      writes: [...written.map((w) => w.write), ...placed],
+    },
+    rowOf: [...written.map((w) => w.index), ...placed.map(() => null)],
   }
 }
 
 /**
  * A refused batch's rejections on the file rows whose writes they refused
  * (ADR 0014 §8's `invalid`): by the write's id, else by its index. One that
- * names no write is left out.
+ * names no row's write, such as the starting eleven's, is left out.
  */
 export function refusedRows(
   commit: Commit,
@@ -160,14 +194,14 @@ export function refusedRows(
     const index =
       (rejection.id === null ? undefined : byId.get(rejection.id)) ??
       (rejection.index === null ? undefined : commit.rowOf[rejection.index])
-    if (index !== undefined) {
+    if (index !== undefined && index !== null) {
       rows.set(index, [...(rows.get(index) ?? []), rejection])
     }
   }
   return rows
 }
 
-function create(row: CanonicalRow, clubId: string): BatchWrite {
+function create(row: CanonicalRow, clubId: string, id: string): BatchWrite {
   const supplied = Object.fromEntries(
     OPTIONAL_FIELDS.flatMap((field) => (row[field] === undefined ? [] : [[field, row[field]]])),
   )
@@ -175,7 +209,7 @@ function create(row: CanonicalRow, clubId: string): BatchWrite {
     op: 'create',
     entity: 'player',
     row: {
-      id: crypto.randomUUID(),
+      id,
       club_id: clubId,
       name: row.name,
       current_ability_stars: row.current_ability_stars,

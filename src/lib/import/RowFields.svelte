@@ -20,10 +20,13 @@
   let {
     fields,
     rejections,
+    outOfPosition = false,
     onedit,
   }: {
     fields: RowFields
     rejections: readonly Rejection[]
+    /** The Starting XI slot isn't one of the row's positions: noted, never rejected. */
+    outOfPosition?: boolean
     onedit: (edits: RowEdits) => void
   } = $props()
 
@@ -119,6 +122,11 @@
         bind:value={() => fields.selectedSlot, (slot) => set('selectedSlot', slot as never)}
         {...errorState}
       />
+      {#if outOfPosition}
+        <p class="text-xs text-muted-foreground" data-testid="out-of-position">
+          {`Out of position: ${fields.selectedSlot} isn’t one of this player’s positions. FM allows it, so the pick stands.`}
+        </p>
+      {/if}
     {/snippet}
   </FormField>
 </div>

@@ -8,6 +8,10 @@ import '../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS, type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import ImportReview from '#lib/import/ImportReview.svelte'
 import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
+import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+import { addFormation } from '#lib/formations/edits.ts'
+import { applyEdits } from '#lib/save/write-queue.ts'
+import { stored } from '../season/testing/advanced'
 import { loaded } from '../shell/testing/loaded'
 import { id, newSave } from '../storage/testing/fixtures'
 import { fileRows, raw } from './testing/club'
@@ -101,7 +105,7 @@ describe('the list of rows', () => {
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
     expect(activeName()).toBe('New Boy')
     await expect
-      .element(page.getByRole('heading', { level: 3 }))
+      .element(page.getByRole('heading', { level: 3, name: /row \d+ of \d+/ }))
       .toHaveTextContent('New Boy row 3 of 5')
     await userEvent.keyboard('{End}{ArrowDown}')
     expect(activeName()).toBe('Broken')
@@ -818,5 +822,122 @@ describe('a conflict’s reload', () => {
     await expect.element(page.getByText('The save refused this row:')).toBeVisible()
     await expect.element(page.getByText('Age is out of range.')).toBeVisible()
     error.mockRestore()
+  })
+})
+
+describe('the starting eleven (ADR 0014 §7)', () => {
+  const ELEVEN = ['GK', 'DL', 'DCL', 'DCR', 'DR', 'DML', 'DMR', 'AML', 'AMC', 'AMR', 'ST']
+  const elevenRaws = () =>
+    ELEVEN.map((slot) => raw(`P ${slot}`, { positions: [slot], selected_slot: slot }))
+
+  async function renderXi(raws: unknown[], bundle: SaveBundle = squad()) {
+    const save = loaded(bundle)
+    const importBatch = vi.spyOn(save, 'importBatch').mockResolvedValue({ outcome: 'applied' })
+    const oncommitted = vi.fn()
+    await render(ImportReview, {
+      file: { name: 'xi.json', rows: fileRows(...raws) },
+      save,
+      oncommitted,
+    })
+    return { importBatch, oncommitted }
+  }
+
+  const xiSection = () => page.getByRole('region', { name: 'Starting XI' })
+  /** The element `locator` finds comes to read like `text`. */
+  const textOf = (locator: { element: () => Element }, text: RegExp) =>
+    vi.waitFor(() => expect(locator.element().textContent).toMatch(text))
+
+  it('proposes a new formation, lists the placements, and places them in the one batch', async () => {
+    const { importBatch, oncommitted } = await renderXi(elevenRaws())
+
+    await textOf(xiSection(), /the import adds one/)
+    await expect.element(page.getByLabelText('Formation name')).toHaveValue('4-2-3-1')
+    await textOf(xiSection(), /It becomes your active formation\./)
+    const lines = page.getByRole('list', { name: 'What placing the eleven will do' })
+    await textOf(lines, /P DCR → DCR #1/)
+
+    await page.getByLabelText('Formation name').fill('Mine')
+    await importButton().click()
+
+    await vi.waitFor(() => expect(oncommitted).toHaveBeenCalled())
+    const [batch] = importBatch.mock.calls[0]!
+    expect(batch.writes.map((w) => `${w.op} ${w.entity}`)).toEqual([
+      ...ELEVEN.map(() => 'create player'),
+      'create formation',
+      ...ELEVEN.map(() => 'create formation_position'),
+      'update club',
+      ...ELEVEN.map(() => 'create depth_slot'),
+    ])
+    expect(oncommitted.mock.calls[0]![0]).toBe(
+      '0 updated, 11 added, 0 unchanged, 0 not imported. Starting XI placed at rank 1 in a new formation, Mine, now active.',
+    )
+  })
+
+  /** The squad with an active formation, `name`, on `slots`. */
+  function withFormation(name: string, slots: readonly string[]): SaveBundle {
+    const save = squad()
+    const edited = applyEdits(save, addFormation(save, save.clubs[0]!, name, slots as SlotCode[]))
+    edited.clubs[0] = { ...edited.clubs[0]!, active_formation_id: edited.formations[0]!.id }
+    return stored(edited)
+  }
+
+  it('places the eleven in the existing formation with their slots', async () => {
+    const { importBatch } = await renderXi(elevenRaws(), withFormation('Plan A', ELEVEN))
+
+    await textOf(
+      xiSection(),
+      /Into Plan A, your active formation, the formation with these eleven slots\./,
+    )
+    await importButton().click()
+    await vi.waitFor(() => expect(importBatch).toHaveBeenCalled())
+    const [batch] = importBatch.mock.calls[0]!
+    expect(batch.writes.filter((w) => w.entity === 'formation')).toEqual([])
+  })
+
+  it('names an existing formation that isn’t the active one plainly', async () => {
+    const save = withFormation('Plan A', ELEVEN)
+    save.clubs[0] = { ...save.clubs[0]!, active_formation_id: null }
+    await renderXi(elevenRaws(), save)
+
+    await textOf(xiSection(), /Into Plan A, the formation with these eleven slots\./)
+  })
+
+  it('makes a new formation active only when the checkbox is ticked', async () => {
+    const FOUR_4_2 = ['GK', 'DL', 'DCL', 'DCR', 'DR', 'ML', 'MCL', 'MCR', 'MR', 'STL', 'STR']
+    const { importBatch, oncommitted } = await renderXi(
+      elevenRaws(),
+      withFormation('Plan A', FOUR_4_2),
+    )
+
+    await textOf(xiSection(), /the import adds one/)
+    await page.getByLabelText('Make this the active formation').click()
+    await importButton().click()
+
+    await vi.waitFor(() => expect(oncommitted).toHaveBeenCalled())
+    const [batch] = importBatch.mock.calls[0]!
+    expect(batch.writes.filter((w) => w.entity === 'club')).toHaveLength(1)
+    expect(oncommitted.mock.calls[0]![0]).toMatch(/in a new formation, 4-2-3-1, now active\.$/)
+  })
+
+  it('warns when the eleven are incomplete, and still lets the file import', async () => {
+    const { oncommitted } = await renderXi(elevenRaws().slice(1))
+
+    await textOf(xiSection(), /Starting XI incomplete: no formation placed\./)
+    await expect.element(importButton()).toBeEnabled()
+    await importButton().click()
+    await vi.waitFor(() =>
+      expect(oncommitted).toHaveBeenCalledWith('0 updated, 10 added, 0 unchanged, 0 not imported'),
+    )
+  })
+
+  it('notes a pick out of position in the detail pane without rejecting the row', async () => {
+    await renderXi([raw('Odd One', { positions: ['DC'], selected_slot: 'ST' })])
+
+    await expect
+      .element(page.getByTestId('out-of-position'))
+      .toHaveTextContent(
+        'Out of position: ST isn’t one of this player’s positions. FM allows it, so the pick stands.',
+      )
+    await expect.element(page.getByText('add', { exact: true })).toBeVisible()
   })
 })
