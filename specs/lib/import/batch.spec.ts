@@ -2,7 +2,15 @@
 // header and the result notice (§8).
 import { describe, expect, it } from 'vitest'
 import { validateBatch } from '@thoross/fm-squad-planner-shared'
-import { blockingText, buildBatch, canCommit, countsOf, importNotice } from '#lib/import/batch.ts'
+import {
+  blockingText,
+  buildBatch,
+  buildCommit,
+  canCommit,
+  countsOf,
+  importNotice,
+  refusedRows,
+} from '#lib/import/batch.ts'
 import { UNDECIDED, propose } from '#lib/import/propose.ts'
 import { CLUB, fileRows, member, raw, slice } from './testing/club'
 
@@ -143,6 +151,19 @@ describe('the counts', () => {
     expect(blockingText({ ...counts, ambiguous: [] })).toBeNull()
   })
 
+  it('are blocked by rows the reload changed until each is checked, named after the ambiguous', () => {
+    const counts = countsOf(propose(rows, club, { 3: { ...UNDECIDED, included: false } }))
+
+    expect(canCommit(counts, ['Ann Able'])).toBe(false)
+    expect(blockingText(counts, ['Ann Able'])).toBe(
+      '1 row changed by the reload to check before you can import: Ann Able.',
+    )
+    expect(blockingText({ ...counts, ambiguous: ['Twin'] }, ['Ann Able', 'Bo Best'])).toBe(
+      '1 ambiguous row to resolve and 2 rows changed by the reload to check before you can import: Twin, Ann Able, Bo Best.',
+    )
+    expect(canCommit(counts, [])).toBe(true)
+  })
+
   it('read as the result notice', () => {
     expect(
       importNotice({
@@ -156,5 +177,51 @@ describe('the counts', () => {
     expect(
       importNotice({ updated: 0, added: 2, unchanged: 0, ambiguous: [], notImported: [] }),
     ).toBe('0 updated, 2 added, 0 unchanged, 0 not imported')
+  })
+})
+
+describe('the commit', () => {
+  it('names the file row behind each write, so a refusal lands on its row', () => {
+    const ann = member('Ann Able', { age: 24 })
+    const club = slice(ann)
+    const rows = fileRows(raw('Off'), raw('Ann Able', { age: 25 }), raw('Bo Best'))
+
+    const { batch, rowOf } = buildCommit(
+      propose(rows, club, { 0: { ...UNDECIDED, included: false } }),
+      club,
+    )
+
+    expect(batch.writes.map((w) => w.op)).toEqual(['update', 'create'])
+    expect(rowOf).toEqual([1, 2])
+  })
+
+  it('puts a refusal on the row whose write it refused, by id or by write index', () => {
+    const ann = member('Ann Able', { age: 24 })
+    const club = slice(ann)
+    const commit = buildCommit(
+      propose(fileRows(raw('Ann Able', { age: 25 }), raw('Bo Best')), club, {}),
+      club,
+    )
+    const rejection = (id: string | null, index: number | null) => ({
+      entity: 'player' as const,
+      id,
+      label: null,
+      index,
+      rule: 'shape' as const,
+      path: [],
+      message: `refused ${id ?? index}`,
+    })
+
+    const rows = refusedRows(commit, [
+      rejection(ann.player.id, null),
+      rejection(null, 1),
+      rejection('nobody', null),
+      rejection(null, null),
+    ])
+
+    expect([...rows]).toEqual([
+      [0, [rejection(ann.player.id, null)]],
+      [1, [rejection(null, 1)]],
+    ])
   })
 })

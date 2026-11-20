@@ -4,18 +4,28 @@
      the proposal from them and the active save (ADR 0014 §2), so a reload
      recomputes it and the decisions survive. The list is one Tab stop, like
      the depth chart and the positions grid. Commit waits on one batch and
-     locks the review meanwhile (ADR 0014 §8). -->
+     locks the review meanwhile (ADR 0014 §8). A conflict reloads the save, and
+     every row the reload changed is marked ↻ and blocks Import until it is
+     checked (ADR 0016 §6). -->
 <script lang="ts">
   import { tick } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import type { Batch } from '@thoross/fm-squad-planner-shared'
+  import type { Rejection } from '@thoross/fm-squad-planner-shared'
   import * as Alert from '#lib/components/ui/alert/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
   import * as Field from '#lib/components/ui/field/index.ts'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
-  import { blockingText, buildBatch, canCommit, countsOf, importNotice } from './batch.ts'
+  import {
+    blockingText,
+    buildCommit,
+    canCommit,
+    countsOf,
+    importNotice,
+    refusedRows,
+    type Commit,
+  } from './batch.ts'
   import Comparison from './Comparison.svelte'
   import {
     comparisonOf,
@@ -28,6 +38,7 @@
   import ImportsAs from './ImportsAs.svelte'
   import RowFields from './RowFields.svelte'
   import { paneFieldOf, rowFieldsOf } from './row-fields.ts'
+  import { changedElsewhere, reloadBanner, reloadMarks, rowSummary } from './reload.ts'
   import type { ParsedFile } from './decode.ts'
   import {
     FIELD_LABELS,
@@ -87,12 +98,28 @@
   const comparison = $derived(comparisonOf(row, proposal, slice, decisions, seen))
   const importsAs = $derived(importsAsOf(row, slice))
   const fields = $derived(rowFieldsOf(row.raw, decision.edits))
-  const blocking = $derived(blockingText(counts))
+  /**
+   * The last conflict's reload (ADR 0016 §6): what changed elsewhere, and the
+   * rows marked ↻ with what each did before. A row leaves `marks` once it is
+   * checked. Both are reset by the next reload or a commit.
+   */
+  let reload: { elsewhere: string } | null = $state(null)
+  const marks = new SvelteMap<number, string>()
+  /**
+   * The ↻ rows still to check, by name. A ↻ row left ambiguous is counted as
+   * ambiguous instead: it is checked when it is resolved.
+   */
+  const unchecked = $derived(
+    proposal.rows.filter((r) => marks.has(r.index) && r.group !== 'ambiguous').map((r) => r.name),
+  )
+  /** The rejections of a batch the save refused (`invalid`), on the rows they belong to. */
+  const refused = new SvelteMap<number, readonly Rejection[]>()
+  const blocking = $derived(blockingText(counts, unchecked))
   let statementShown = $state(true)
   /** Waiting on the commit: the review is locked. */
   let committing = $state(false)
   /** The commit's batch and notice, kept so Retry resends the same batch. */
-  let pending: { batch: Batch; notice: string } | null = null
+  let pending: { commit: Commit; notice: string } | null = null
   let failure: { message: string; retry: boolean } | null = $state(null)
   /**
    * Locked while waiting, and while a failed batch waits to be retried: Retry
@@ -107,6 +134,19 @@
   function decide(index: number, change: Partial<RowDecision>): void {
     const decision = decisions[index] ?? UNDECIDED
     decisions[index] = { ...decision, ...change }
+    // Choosing a target or leaving the row out is a decision about it, so it
+    // checks a ↻ row too.
+    if (change.target !== undefined || change.included === false) {
+      marks.delete(index)
+    }
+  }
+
+  /** A ↻ row's badge reads `check` until it is checked (ADR 0016 §1). */
+  function rowBadge(r: (typeof proposal.rows)[number]): { text: string; needsDecision: boolean } {
+    if (marks.has(r.index)) {
+      return { text: 'check', needsDecision: true }
+    }
+    return badgeOf(r)
   }
 
   function edit(edits: RowEdits): void {
@@ -143,7 +183,7 @@
         break
       case '!': {
         const after = [...proposal.rows.slice(active + 1), ...proposal.rows.slice(0, active + 1)]
-        active = after.find((r) => badgeOf(r).needsDecision)?.index ?? active
+        active = after.find((r) => rowBadge(r).needsDecision)?.index ?? active
         break
       }
       case 'Enter':
@@ -165,9 +205,7 @@
     }
   }
 
-  const FAILURES: Record<Exclude<ImportOutcome['outcome'], 'applied'>, string> = {
-    conflict:
-      'Your save changed elsewhere while you were reviewing. The review now reads against the save as it is: check it, then import again.',
+  const FAILURES: Record<Exclude<ImportOutcome['outcome'], 'applied' | 'conflict'>, string> = {
     invalid: 'The save refused this import, and nothing was imported. This is a bug.',
     full: 'There’s no room left to store this import, so nothing was imported.',
     unavailable: 'Couldn’t reach your save, so nothing was imported. Your review is still here.',
@@ -176,13 +214,19 @@
   }
 
   async function commit(): Promise<void> {
-    pending ??= { batch: buildBatch(proposal, slice), notice: importNotice(counts) }
+    pending ??= { commit: buildCommit(proposal, slice), notice: importNotice(counts) }
+    const { commit: built, notice } = pending
+    // What each row did, to compare against once a conflict has reloaded the save.
+    const before = { proposal, slice }
     committing = true
     failure = null
-    const result = await save.importBatch(pending.batch)
+    reload = null
+    marks.clear()
+    refused.clear()
+    const result = await save.importBatch(built.batch)
     committing = false
     if (result.outcome === 'applied') {
-      oncommitted(pending.notice)
+      oncommitted(notice)
       return
     }
     const retry = result.outcome === 'unavailable' || result.outcome === 'unauthenticated'
@@ -190,8 +234,21 @@
       // The next commit is built against the save as it now is.
       pending = null
     }
+    if (result.outcome === 'conflict') {
+      // The save is reloaded, so the proposal has recomputed against it.
+      for (const [index, was] of reloadMarks(before, { proposal, slice })) {
+        marks.set(index, was)
+      }
+      reload = { elsewhere: changedElsewhere(result.rows, before.slice) }
+      const first = proposal.rows.find((r) => marks.has(r.index))
+      active = first?.index ?? active
+      return
+    }
     if (result.outcome === 'invalid') {
       console.error('import batch refused', result.rejections)
+      for (const [index, rejections] of refusedRows(built, result.rejections)) {
+        refused.set(index, rejections)
+      }
     }
     failure = { message: FAILURES[result.outcome], retry }
   }
@@ -230,6 +287,14 @@
       </Alert.Root>
     {/if}
 
+    {#if reload !== null}
+      <Alert.Root role="alert" class="border-l-4 border-l-(--accent)">
+        <Alert.Description data-testid="reload-banner"
+          >{reloadBanner(reload.elsewhere, marks.size)}</Alert.Description
+        >
+      </Alert.Root>
+    {/if}
+
     <div class="split">
       <div class="grid gap-1">
         <div
@@ -242,7 +307,7 @@
           onkeydown={onListKey}
         >
           {#each proposal.rows as r (r.index)}
-            {@const badge = badgeOf(r)}
+            {@const badge = rowBadge(r)}
             <!-- The list is the one stop: keys move the active row, a click picks it. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
@@ -259,7 +324,7 @@
               }}
             >
               <span aria-hidden="true">{r.included ? '☑' : '☐'}</span>
-              <span class="name">{r.name}</span>
+              <span class="name">{`${marks.has(r.index) ? '↻ ' : ''}${r.name}`}</span>
               <span class="badge" class:needs={badge.needsDecision}
                 >{`${badge.needsDecision ? '! ' : ''}${badge.text}`}</span
               >
@@ -285,6 +350,21 @@
           >
         </h3>
 
+        {#if marks.has(row.index)}
+          <div class="reload-box" role="group" aria-label="Changed by the reload">
+            <p><b>↻ The reload changed this row</b></p>
+            <p><span class="text-muted-foreground">Before:</span> {marks.get(row.index)}</p>
+            <p><span class="text-muted-foreground">Now:</span> {rowSummary(row, slice)}</p>
+            {#if row.group === 'ambiguous'}
+              <p class="why">Still needs a decision</p>
+            {:else}
+              <Button size="sm" variant="outline" onclick={() => marks.delete(row.index)}
+                >Mark as checked</Button
+              >
+            {/if}
+          </div>
+        {/if}
+
         <Field.Field orientation="horizontal">
           <Checkbox
             id="import-this-row"
@@ -293,6 +373,17 @@
           />
           <Field.Label for="import-this-row">Import this row</Field.Label>
         </Field.Field>
+
+        {#if refused.has(row.index)}
+          <div class="why">
+            <p>The save refused this row:</p>
+            <ul>
+              {#each refused.get(row.index)! as rejection, i (i)}
+                <li>{rejection.message}</li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
 
         {#if row.group === 'rejected'}
           <!-- Rejections with no field in the pane to fix them, listed above the fields. -->
@@ -374,7 +465,7 @@
     {:else}
       <span>{`${importNotice(counts)}.`}</span>
     {/if}
-    <Button disabled={!canCommit(counts) || committing} onclick={commit}>
+    <Button disabled={!canCommit(counts, unchecked) || committing} onclick={commit}>
       {committing ? 'Importing…' : failure?.retry ? 'Retry' : 'Import'}
     </Button>
     {#if failure?.retry && !committing}
@@ -442,6 +533,14 @@
     gap: var(--space-2);
     align-content: start;
     font-size: var(--text-sm);
+  }
+  .reload-box {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    padding: var(--space-2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
   }
   .why,
   .warn {

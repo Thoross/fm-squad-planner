@@ -5,9 +5,9 @@ import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
-import { ENTITY_SCHEMAS, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { ENTITY_SCHEMAS, type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import ImportReview from '#lib/import/ImportReview.svelte'
-import type { ImportOutcome } from '#lib/save/active-save.svelte.ts'
+import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
 import { loaded } from '../shell/testing/loaded'
 import { id, newSave } from '../storage/testing/fixtures'
 import { fileRows, raw } from './testing/club'
@@ -602,6 +602,221 @@ describe('committing', () => {
 
     await shows('alert', 'This is a bug')
     expect(error).toHaveBeenCalledWith('import batch refused', [])
+    error.mockRestore()
+  })
+})
+
+describe('a conflict’s reload', () => {
+  /** The save as another device leaves it: `change` applied to the stored document. */
+  function elsewhere(
+    save: ActiveSave,
+    change: (document: SaveBundle) => SaveBundle,
+    rows: (document: SaveBundle) => ConflictRow[] = () => [],
+  ) {
+    return async (): Promise<ImportOutcome> => {
+      const document = save.current!.document
+      save.current = {
+        revision: 1,
+        document: change(JSON.parse(JSON.stringify(document)) as SaveBundle),
+      }
+      return { outcome: 'conflict', rows: rows(document) }
+    }
+  }
+  const named = (document: SaveBundle, name: string) =>
+    document.players.find((p) => p.name === name)!
+
+  /** Alan Able's age set to 25, Solo Guy deleted and New Boy added, elsewhere. */
+  async function reloadAfterConflict() {
+    const rendered = await renderReview()
+    const { save, importBatch } = rendered
+    importBatch.mockReset().mockImplementationOnce(
+      elsewhere(
+        save,
+        (document) => {
+          const solo = named(document, 'Solo Guy')
+          const newBoy = { ...named(document, 'Alan Able'), id: id(), name: 'New Boy', age: 24 }
+          return {
+            ...document,
+            players: [
+              ...document.players
+                .filter((p) => p !== solo && p.id !== solo.id)
+                .map((p) => (p.name === 'Alan Able' ? { ...p, age: 25, version: 2 } : p)),
+              newBoy,
+            ],
+            player_positions: [
+              ...document.player_positions.filter((p) => p.player_id !== solo.id),
+              { player_id: newBoy.id, slot_code: 'DC' },
+            ],
+          }
+        },
+        (document) => [
+          {
+            reason: 'stale',
+            entity: 'player',
+            id: named(document, 'Alan Able').id,
+            current: { ...named(document, 'Alan Able'), age: 25, version: 2 },
+          },
+          { reason: 'gone', entity: 'player', id: named(document, 'Solo Guy').id },
+        ],
+      ),
+    )
+    // Untick Solo Guy, leaving solo guy to update them.
+    list().element().focus()
+    await userEvent.keyboard('{ArrowDown}{ }')
+    await importButton().click()
+    await shows('alert', 'elsewhere')
+    return rendered
+  }
+
+  const options = () =>
+    [...list().element().querySelectorAll('[role="option"]')].map((o) =>
+      o.textContent!.replace(/\s+/g, ' ').trim(),
+    )
+  const banner = () => page.getByTestId('reload-banner')
+  const reloadBox = () => page.getByRole('group', { name: 'Changed by the reload' })
+  const reloadBoxText = () => reloadBox().element().textContent!.replace(/\s+/g, ' ').trim()
+
+  it('stays on the review, recomputed with the decisions kept, the banner naming what changed', async () => {
+    const { oncommitted } = await reloadAfterConflict()
+
+    await expect
+      .element(banner())
+      .toHaveTextContent(
+        'Alan Able was edited and Solo Guy was deleted elsewhere. The review now reads against the save as it is: 3 rows changed by the reload to check.',
+      )
+    expect(options()).toEqual([
+      '☑ ↻ Alan Able ! check',
+      // The untick survives the reload.
+      '☐ Solo Guy not imported',
+      '☑ ↻ New Boy ! check',
+      '☑ ↻ solo guy ! check',
+      '☑ Broken ! won’t import',
+    ])
+    expect(oncommitted).not.toHaveBeenCalled()
+  })
+
+  it('opens the first changed row with what it did before and does now', async () => {
+    await reloadAfterConflict()
+
+    expect(activeName()).toContain('Alan Able')
+    expect(reloadBoxText()).toBe(
+      '↻ The reload changed this row Before: updates Alan Able: Current ability 3 FT → 2.5 FT, Age 24 → 25 Now: updates Alan Able: Current ability 3 FT → 2.5 FT Mark as checked',
+    )
+    list().element().focus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    expect(reloadBoxText()).toContain('Before: adds a new player Now: matches New Boy, no changes')
+  })
+
+  it('blocks Import until every changed row is checked, the banner counting down', async () => {
+    await reloadAfterConflict()
+
+    await expect
+      .element(
+        page.getByText(
+          '3 rows changed by the reload to check before you can import: Alan Able, New Boy, solo guy.',
+        ),
+      )
+      .toBeVisible()
+    await expect.element(importButton()).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Mark as checked' }).click()
+    expect(options()[0]).toBe('☑ Alan Able update · 1')
+    await expect.element(banner()).toMatchTextContent('2 rows changed by the reload to check.')
+
+    list().element().focus()
+    await userEvent.keyboard('!')
+    expect(activeName()).toContain('New Boy')
+    await page.getByRole('button', { name: 'Mark as checked' }).click()
+    await expect.element(banner()).toMatchTextContent('1 row changed by the reload to check.')
+    list().element().focus()
+    await userEvent.keyboard('!')
+    expect(activeName()).toContain('solo guy')
+    await page.getByRole('button', { name: 'Mark as checked' }).click()
+
+    await expect
+      .element(banner())
+      .toMatchTextContent('Every changed row has been checked. Import again when ready.')
+    expect(reloadBox().elements()).toHaveLength(0)
+    await expect.element(importButton()).toBeEnabled()
+  })
+
+  it('checks a changed row when it is unticked or given a target', async () => {
+    await reloadAfterConflict()
+
+    list().element().focus()
+    await userEvent.keyboard('{ }')
+    expect(options()[0]).toBe('☐ Alan Able not imported')
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await page.getByRole('button', { name: 'Change who New Boy imports as' }).click()
+    await page.getByRole('option', { name: /^Add as a new player/ }).click()
+    expect(options()[2]).toBe('☑ New Boy add')
+    await expect.element(banner()).toMatchTextContent('1 row changed by the reload to check.')
+  })
+
+  it('says a changed row left ambiguous still needs a decision, checked once resolved', async () => {
+    const save = loaded(squad())
+    const importBatch = vi.spyOn(save, 'importBatch')
+    await render(ImportReview, {
+      file: { name: 'f.csv', rows: fileRows(raw('Twin', { age: 30 })) },
+      save,
+      oncommitted: vi.fn(),
+    })
+    await page.getByRole('button', { name: 'This one' }).first().click()
+    // Elsewhere, the chosen Twin is deleted.
+    const chosen = save.current!.document.players.filter((p) => p.name === 'Twin')[0]!
+    importBatch.mockImplementationOnce(
+      elsewhere(save, (document) => ({
+        ...document,
+        players: document.players.filter((p) => p.id !== chosen.id),
+        player_positions: document.player_positions.filter((p) => p.player_id !== chosen.id),
+      })),
+    )
+    await importButton().click()
+    await shows('alert', 'elsewhere')
+
+    await expect.element(reloadBox()).toMatchTextContent('Still needs a decision')
+    expect(page.getByRole('button', { name: 'Mark as checked' }).elements()).toHaveLength(0)
+    expect(activeOption().textContent).toContain('! check')
+    // Counted once, as ambiguous.
+    await expect
+      .element(page.getByText('1 ambiguous row to resolve before you can import: Twin.'))
+      .toBeVisible()
+
+    await page.getByRole('button', { name: 'This one' }).first().click()
+
+    expect(reloadBox().elements()).toHaveLength(0)
+    await expect.element(banner()).toMatchTextContent('Every changed row has been checked.')
+    await expect.element(importButton()).toBeEnabled()
+  })
+
+  it('puts the rejections of a batch the save refused on their rows', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { importBatch } = await renderReview()
+    importBatch.mockReset().mockImplementationOnce(async (batch) => ({
+      outcome: 'invalid',
+      rejections: [
+        {
+          entity: 'player',
+          id: (batch.writes[1] as { row: { id: string } }).row.id,
+          label: 'New Boy',
+          index: 1,
+          rule: 'shape',
+          path: ['age'],
+          message: 'Age is out of range.',
+        },
+      ],
+    }))
+    list().element().focus()
+    await userEvent.keyboard('{ArrowDown}{ }{ArrowDown}{ArrowDown}{ }')
+    await importButton().click()
+    await shows('alert', 'This is a bug')
+
+    list().element().focus()
+    await userEvent.keyboard('{Home}{ArrowDown}{ArrowDown}')
+    expect(activeName()).toBe('New Boy')
+    await expect.element(page.getByText('The save refused this row:')).toBeVisible()
+    await expect.element(page.getByText('Age is out of range.')).toBeVisible()
     error.mockRestore()
   })
 })

@@ -1,7 +1,7 @@
 // What a commit sends (ADR 0014 §6): one batch for every included row that
 // isn't rejected, once no included row is ambiguous. An import only adds: it
 // never deletes a player and never clears a value.
-import type { Batch, BatchWrite } from '@thoross/fm-squad-planner-shared'
+import type { Batch, BatchWrite, Rejection } from '@thoross/fm-squad-planner-shared'
 import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
 import type { ClubSlice, Potential, Proposal, ProposedRow } from './propose.ts'
 import type { RatedCurrentAbility } from '#lib/ratings/compare.ts'
@@ -32,19 +32,41 @@ export function countsOf(proposal: Proposal): ImportCounts {
   }
 }
 
-/** Something would be written, and nothing ambiguous is left to import. */
-export function canCommit(counts: ImportCounts): boolean {
-  return counts.ambiguous.length === 0 && counts.updated + counts.added > 0
+/**
+ * Something would be written, nothing ambiguous is left to import, and no row
+ * the reload changed is waiting to be checked (ADR 0016 §6).
+ */
+export function canCommit(counts: ImportCounts, unchecked: readonly string[] = []): boolean {
+  return (
+    counts.ambiguous.length === 0 && unchecked.length === 0 && counts.updated + counts.added > 0
+  )
 }
 
-/** What the commit bar says blocks Import, or `null` when nothing does (ADR 0016 §6). */
-export function blockingText(counts: ImportCounts): string | null {
-  const names = counts.ambiguous
-  if (names.length === 0) {
+/**
+ * What the commit bar says blocks Import, or `null` when nothing does (ADR
+ * 0016 §6): the ambiguous rows, then the rows the reload changed, by name.
+ */
+export function blockingText(
+  counts: ImportCounts,
+  unchecked: readonly string[] = [],
+): string | null {
+  const ambiguous = counts.ambiguous
+  if (ambiguous.length === 0 && unchecked.length === 0) {
     return null
   }
-  const rows = names.length === 1 ? 'ambiguous row' : 'ambiguous rows'
-  return `${names.length} ${rows} to resolve before you can import: ${names.join(', ')}.`
+  const parts = [
+    ...(ambiguous.length === 0
+      ? []
+      : [
+          `${ambiguous.length} ${ambiguous.length === 1 ? 'ambiguous row' : 'ambiguous rows'} to resolve`,
+        ]),
+    ...(unchecked.length === 0
+      ? []
+      : [
+          `${unchecked.length} ${unchecked.length === 1 ? 'row' : 'rows'} changed by the reload to check`,
+        ]),
+  ]
+  return `${parts.join(' and ')} before you can import: ${[...ambiguous, ...unchecked].join(', ')}.`
 }
 
 /** `8 updated, 3 added, 12 unchanged, 1 not imported: Jon Smith` (ADR 0014 §8). */
@@ -63,16 +85,26 @@ export function importNotice(counts: ImportCounts): string {
  * bump `version` and could raise a false conflict (ADR 0014 §4).
  */
 export function buildBatch(proposal: Proposal, slice: ClubSlice): Batch {
+  return buildCommit(proposal, slice).batch
+}
+
+/** The commit's batch, and for each of its writes the index of the file row it came from. */
+export interface Commit {
+  readonly batch: Batch
+  readonly rowOf: readonly number[]
+}
+
+export function buildCommit(proposal: Proposal, slice: ClubSlice): Commit {
   if (countsOf(proposal).ambiguous.length > 0) {
     throw new Error('an included row is ambiguous')
   }
   const players = new Map(slice.players.map((m) => [m.player.id, m.player]))
-  const writes = proposal.rows.flatMap((r): BatchWrite[] => {
+  const written = proposal.rows.flatMap((r): { index: number; write: BatchWrite }[] => {
     if (!r.included) {
       return []
     }
     if (r.group === 'add') {
-      return [create(r.row!, slice.clubId)]
+      return [{ index: r.index, write: create(r.row!, slice.clubId) }]
     }
     if (r.group !== 'update' || r.diff.length === 0) {
       return []
@@ -97,16 +129,42 @@ export function buildBatch(proposal: Proposal, slice: ClubSlice): Batch {
           row[change.field] = change.to
       }
     }
-    return [
-      {
-        op: 'update',
-        entity: 'player',
-        row,
-        ...(positions === undefined ? {} : { positions: [...positions] }),
-      } as unknown as BatchWrite,
-    ]
+    const write = {
+      op: 'update',
+      entity: 'player',
+      row,
+      ...(positions === undefined ? {} : { positions: [...positions] }),
+    } as unknown as BatchWrite
+    return [{ index: r.index, write }]
   })
-  return { batch_id: crypto.randomUUID(), writes }
+  return {
+    batch: { batch_id: crypto.randomUUID(), writes: written.map((w) => w.write) },
+    rowOf: written.map((w) => w.index),
+  }
+}
+
+/**
+ * A refused batch's rejections on the file rows whose writes they refused
+ * (ADR 0014 §8's `invalid`): by the write's id, else by its index. One that
+ * names no write is left out.
+ */
+export function refusedRows(
+  commit: Commit,
+  rejections: readonly Rejection[],
+): Map<number, Rejection[]> {
+  const byId = new Map(
+    commit.batch.writes.map((w, i) => [(w as { row: { id: string } }).row.id, commit.rowOf[i]!]),
+  )
+  const rows = new Map<number, Rejection[]>()
+  for (const rejection of rejections) {
+    const index =
+      (rejection.id === null ? undefined : byId.get(rejection.id)) ??
+      (rejection.index === null ? undefined : commit.rowOf[rejection.index])
+    if (index !== undefined) {
+      rows.set(index, [...(rows.get(index) ?? []), rejection])
+    }
+  }
+  return rows
 }
 
 function create(row: CanonicalRow, clubId: string): BatchWrite {
