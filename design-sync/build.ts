@@ -349,6 +349,57 @@ const tokens = {
 }
 write('tokens.json', `${JSON.stringify(tokens, null, 2)}\n`)
 
+// ── tokens.css ─────────────────────────────────────────────────────────────
+// A page synced from code never saves, so it never compiles tokens.css: each
+// sync writes it, laid out as the artifact compiles it from tokens.json.
+const cssValue = (value: string) => value.replace(/^\{(.+)\}$/, 'var(--$1)')
+const themed = (theme: 'light' | 'dark') =>
+  [...tokens.color.tokens, ...tokens.shadow.tokens]
+    .map((t) => {
+      const value =
+        (t.value as Record<string, string>)[theme] ?? (t.value as Record<string, string>).light
+      return `  --${t.name}: ${cssValue(value)};`
+    })
+    .join('\n')
+const plainTokens = [...tokens.spacing.tokens, ...tokens.radius.tokens, ...tokens.size.tokens]
+  .map((t) => `  --${t.name}: ${t.value};`)
+  .join('\n')
+const familyVars = Object.entries(tokens.type.families)
+  .map(([key, stack]) => `  --font-${key}: ${stack};`)
+  .join('\n')
+const styleClasses = tokens.type.groups[0].styles
+  .map(
+    (s) =>
+      `.${s.name} {\n  font-family: var(--font-${s.family});\n  font-size: ${s.fontSize};\n  line-height: ${s.lineHeight};\n  font-weight: ${s.fontWeight};\n}`,
+  )
+  .join('\n')
+const fontFaces = tokens.type.fonts
+  .map(
+    (f) =>
+      `@font-face {\n  font-family: "${f.family}";\n  src: url("${f.file}") format("woff2");\n  font-weight: ${f.weight};\n  font-style: ${f.style};\n  font-display: swap;\n}`,
+  )
+  .join('\n')
+write(
+  'tokens.css',
+  `/* FM Squad Planner — generated from tokens.json */
+:root, [data-theme="light"] {
+${themed('light')}
+}
+[data-theme="dark"] {
+${themed('dark')}
+}
+:root {
+${plainTokens}
+${familyVars}
+}
+${styleClasses}
+${fontFaces}
+`,
+)
+
+// ── Cover ──────────────────────────────────────────────────────────────────
+write('components/Cover/preview.html', read('design-sync/cover.html'))
+
 // ── README ─────────────────────────────────────────────────────────────────
 write('README.md', `${read('design-sync/conventions.md').trim()}\n`)
 
