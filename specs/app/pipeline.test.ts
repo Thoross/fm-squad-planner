@@ -6,6 +6,7 @@ import type { Db } from '@/db/client.ts'
 import { defaultConfig } from '../fixtures/defaultConfig.ts'
 import type { AuthedEnv } from '@/http/env.ts'
 import { startTestIssuer, testConfig } from '../fixtures/testIssuer.ts'
+import { BODY_LIMIT, LARGE_BODY } from '@/limits.ts'
 
 // The pipeline's observable behaviour, through app.request() only. Wake is the
 // real unauthenticated route; the API group gets stub routes that the test
@@ -45,7 +46,28 @@ const stubRoutes = (api: Hono<AuthedEnv>) => {
   api.get('/boom', () => {
     throw new Error('secret internal detail')
   })
+  // Reads its body, as a real write does, and answers how many bytes arrived.
+  api.post('/echo', async (c) => c.json({ bytes: (await c.req.text()).length }))
+  // Holds its request open until the test lets it go.
+  api.post('/hold', async (c) => {
+    await held.next()
+    return c.json({ ok: true })
+  })
 }
+
+// The /hold stub's gate: each request waits for one release.
+const held = (() => {
+  const gates: Array<() => void> = []
+  let arrived = 0
+  return {
+    next: () => {
+      arrived++
+      return new Promise<void>((resolve) => gates.push(resolve))
+    },
+    arrived: () => arrived,
+    releaseAll: () => gates.splice(0).forEach((resolve) => resolve()),
+  }
+})()
 
 const app = () => createApp(fakeDb, config, quiet, stubRoutes)
 
@@ -284,5 +306,156 @@ describe('unconfigured pipeline fails closed', () => {
       stubRoutes,
     ).request('/v1/wake', { headers: { ...originHeaders(), Origin: LISTED } })
     expect(corsHeaders(res)).toEqual([])
+  })
+})
+
+// A fully authorised API call's headers, for the body specs below.
+const api = { ...originHeaders(), ...bearer, ...wire() }
+
+describe('body limits', () => {
+  const body = (bytes: number) => 'x'.repeat(bytes)
+  const sized = (bytes: number) => ({ 'Content-Length': String(bytes) })
+
+  const expectTooLarge = async (res: Response) => {
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ error: { kind: 'full', message: expect.any(String) } })
+  }
+
+  it('answers 413 full on the API group over 12 MiB, from Content-Length', async () => {
+    const bytes = BODY_LIMIT.api + 1
+    const res = await app().request('/v1/echo', {
+      method: 'POST',
+      headers: { ...api, ...sized(bytes) },
+      body: body(bytes),
+    })
+    await expectTooLarge(res)
+  })
+
+  it('answers 413 on the API group when an unsized body runs over 12 MiB', async () => {
+    const res = await app().request('/v1/echo', {
+      method: 'POST',
+      headers: api,
+      body: body(BODY_LIMIT.api + 1),
+    })
+    await expectTooLarge(res)
+  })
+
+  it('reads a body of exactly 12 MiB on the API group', async () => {
+    const res = await app().request('/v1/echo', {
+      method: 'POST',
+      headers: { ...api, ...sized(BODY_LIMIT.api) },
+      body: body(BODY_LIMIT.api),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ bytes: BODY_LIMIT.api })
+  })
+
+  it('checks the session first, so an oversized body with no token gets 401', async () => {
+    const bytes = BODY_LIMIT.api + 1
+    const res = await app().request('/v1/echo', {
+      method: 'POST',
+      headers: { ...originHeaders(), ...wire(), ...sized(bytes) },
+      body: body(bytes),
+    })
+    expect(res.status).toBe(401)
+  })
+
+  it('answers 413 on identity events over 64 KiB', async () => {
+    const bytes = BODY_LIMIT.identityEvents + 1
+    const res = await app().request('/v1/identity-events', {
+      method: 'POST',
+      headers: { ...originHeaders(), ...sized(bytes) },
+      body: body(bytes),
+    })
+    await expectTooLarge(res)
+  })
+
+  it('lets 64 KiB through to identity events', async () => {
+    const res = await app().request('/v1/identity-events', {
+      method: 'POST',
+      headers: { ...originHeaders(), ...sized(BODY_LIMIT.identityEvents) },
+      body: body(BODY_LIMIT.identityEvents),
+    })
+    expect(res.status).toBe(404)
+  })
+
+  it('runs the origin check first on identity events, so an oversized body gets a bare 404', async () => {
+    const bytes = BODY_LIMIT.identityEvents + 1
+    const res = await app().request('/v1/identity-events', {
+      method: 'POST',
+      headers: sized(bytes),
+      body: body(bytes),
+    })
+    expect(res.status).toBe(404)
+    expect(await res.text()).toBe('')
+  })
+
+  it('puts no limit on wake or the probe', async () => {
+    const bytes = BODY_LIMIT.api + 1
+    for (const path of ['/v1/wake', '/healthz']) {
+      const res = await app().request(path, {
+        method: 'POST',
+        headers: { ...originHeaders(), ...sized(bytes) },
+        body: body(bytes),
+      })
+      expect(res.status, path).not.toBe(413)
+    }
+  })
+})
+
+describe('large-body slots in the API group', () => {
+  const largeBytes = LARGE_BODY.threshold + 1
+  const large = { 'Content-Length': String(largeBytes) }
+  const post = async (
+    instance: Hono,
+    path: string,
+    headers: Record<string, string>,
+    bytes: number = largeBytes,
+  ) => instance.request(path, { method: 'POST', headers, body: 'x'.repeat(bytes) })
+
+  it('queues a large body while the slots are full, and nothing else', async () => {
+    const instance = app()
+    const before = held.arrived()
+    const holding = Array.from({ length: LARGE_BODY.slots }, () =>
+      post(instance, '/v1/hold', { ...api, ...large }),
+    )
+    await vi.waitFor(() => expect(held.arrived()).toBe(before + LARGE_BODY.slots))
+
+    // A small write, a read and an unauthenticated large body do not wait.
+    expect((await post(instance, '/v1/echo', { ...api, 'Content-Length': '2' }, 2)).status).toBe(
+      200,
+    )
+    expect((await instance.request('/v1/stub', { headers: api })).status).toBe(200)
+    const noToken = { ...originHeaders(), ...wire(), ...large }
+    expect((await post(instance, '/v1/echo', noToken)).status).toBe(401)
+
+    // A large one waits for a slot.
+    let settled = false
+    const queued = post(instance, '/v1/hold', { ...api, ...large })
+    void queued.then(() => (settled = true))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(settled).toBe(false)
+    expect(held.arrived()).toBe(before + LARGE_BODY.slots)
+
+    held.releaseAll()
+    await vi.waitFor(() => expect(held.arrived()).toBe(before + LARGE_BODY.slots + 1))
+    held.releaseAll()
+    expect((await queued).status).toBe(200)
+    for (const res of await Promise.all(holding)) expect(res.status).toBe(200)
+  })
+
+  it('gives each app its own slots', async () => {
+    const first = app()
+    const before = held.arrived()
+    const holding = Array.from({ length: LARGE_BODY.slots }, () =>
+      post(first, '/v1/hold', { ...api, ...large }),
+    )
+    await vi.waitFor(() => expect(held.arrived()).toBe(before + LARGE_BODY.slots))
+
+    const res = await post(app(), '/v1/echo', { ...api, ...large })
+    expect(res.status).toBe(200)
+
+    held.releaseAll()
+    await Promise.all(holding)
   })
 })

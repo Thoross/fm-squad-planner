@@ -19,7 +19,7 @@ export type ApiErrorKind = StorageErrorKind | 'not_found' | 'key_reused' | 'malf
 // `detail` adds fields a kind defines, such as full's `reason`.
 export const errorEnvelope = (
   c: Context,
-  status: 401 | 404 | 422 | 426 | 500 | 503 | 507,
+  status: 401 | 404 | 413 | 422 | 426 | 500 | 503 | 507,
   kind: ApiErrorKind,
   message: string,
   detail: Record<string, string> = {},

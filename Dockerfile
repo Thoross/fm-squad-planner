@@ -32,6 +32,7 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 USER node
 EXPOSE 8080
-# The API server is the default entrypoint.
-CMD ["node", "dist/index.js"]
+# The API server is the default entrypoint. A 384 MiB heap fits the 512 MiB
+# instance: ~80 MiB of baseline plus 3 large bodies being parsed (ADR 0024 §6).
+CMD ["node", "--max-old-space-size=384", "dist/index.js"]
 # The sweep job runs with: docker run --entrypoint node <image> dist/sweep.js

@@ -12,13 +12,17 @@ import { wireCheck } from './wire.js'
 import { bareNotFound } from '../utils/notFound.js'
 import type { ApiEnv, AuthedEnv } from './env.js'
 import { bearerAuth } from './auth.js'
+import { BODY_LIMIT } from '../limits.js'
+import { limitBody } from './bodyLimit.js'
+import { largeBodySlots } from './largeBody.js'
 
 // Each route group is a sub-app with its own middleware stack, in ADR 0020 §3's
 // order. A step is skipped because of where a group is mounted, never because a
 // middleware checks the path. The probe has no group: it is mounted bare in
 // app.ts so that it runs with no stack at all (ADR 0011).
 
-// wake: origin check → CORS → handler (ADR 0009, ADR 0011).
+// wake: origin check → CORS → handler (ADR 0009, ADR 0011). It reads no body,
+// so it takes no body limit and no large-body slot (ADR 0022 §6).
 export const createWakeGroup = (
   db: Db,
   log: Logger,
@@ -34,21 +38,27 @@ export const createWakeGroup = (
   return wake
 }
 
-// identity events: origin check → handler. No CORS, no FMSP-Wire, no bearer
-// (ADR 0020 §3). The webhook handler arrives with ticket 16, so for now the group
-// answers only the origin check. Ticket 16 must register its route before the
+// identity events: origin check → body limit → handler. No CORS, no
+// FMSP-Wire, no bearer (ADR 0020 §3). The 64 KiB limit sits under the
+// large-body threshold, so no request here needs a slot. The webhook handler
+// arrives with ticket 16, so for now the group answers only the origin check. Ticket 16 must register its route before the
 // catch-all below, or the route will never match, and should take the app's
 // one TokenVerifier (built in app.ts) so both share one JWKS cache.
 export const createIdentityEventsGroup = (config: AppConfig) => {
   const events = new Hono<ApiEnv>()
-  events.use('*', noStore, originCheck(config.originSecrets))
+  events.use('*', noStore, originCheck(config.originSecrets), limitBody(BODY_LIMIT.identityEvents))
   events.all('*', (c) => bareNotFound(c))
   return events
 }
 
-// API: origin check → CORS → FMSP-Wire → bearer + resolve_user → handler.
-// Limits, the body steps and Group A arrive with later tickets, in ADR 0020 §3's
-// order.
+// API: origin check → CORS → FMSP-Wire → bearer + resolve_user → body limit →
+// large-body slot → handler. The body steps run after the session, so an
+// oversized body with no token gets 401 and a stranger cannot hold a slot.
+// The limit runs before the slot, so a body over 12 MiB is refused at once
+// instead of waiting for a slot first. The rate limits (ticket 13) go between
+// the session and the body limit (ADR 0023 §3).
+//
+// Each call makes its own slots: one API group, so one set, per instance.
 export const createApiGroup = (config: AppConfig, db: Db, verifier: TokenVerifier | undefined) => {
   const api = new Hono<AuthedEnv>()
   api.use(
@@ -58,6 +68,8 @@ export const createApiGroup = (config: AppConfig, db: Db, verifier: TokenVerifie
     corsGuard(config.allowedOrigins),
     wireCheck(),
     bearerAuth(verifier, db),
+    limitBody(BODY_LIMIT.api),
+    largeBodySlots(),
   )
   return api
 }
