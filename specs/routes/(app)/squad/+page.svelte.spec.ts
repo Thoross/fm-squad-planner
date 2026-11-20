@@ -567,6 +567,66 @@ describe('registration tags', () => {
   })
 })
 
+describe('the Sell toggle', () => {
+  const sell = (name: string) => named('button', `Sell ${name}`)
+  const doc = () => activeSave.current!.document
+  const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
+
+  let kept: typeof activeSave.current
+
+  // A fresh, stored save of its own: earlier specs leave rows behind.
+  beforeEach(() => {
+    kept = activeSave.current
+    const fresh = newSave()
+    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
+    activeSave.current = {
+      revision: 0,
+      document: {
+        ...fresh,
+        save: { ...fresh.save, version: 1 },
+        clubs: v1(fresh.clubs),
+        seasons: v1(fresh.seasons),
+        players: v1(fresh.players),
+      },
+    }
+  })
+  afterEach(() => {
+    activeSave.current = kept
+  })
+
+  it('puts a player on the active season’s plan, starting the plan in the same batch', async () => {
+    render(Page)
+    await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(sell('Alan Able'))
+
+    await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'true')
+    expect(doc().transfer_plans).toEqual([
+      expect.objectContaining({ season_id: activeSave.activeSeason!.id }),
+    ])
+    expect(doc().transfer_plan_sales).toEqual([
+      expect.objectContaining({ player_id: playerNamed('Alan Able').id, priority: 'medium' }),
+    ])
+    const writes = store.sent.at(-1)!.batch.writes
+    expect(writes.map((w) => `${w.op} ${w.entity}`)).toEqual([
+      'create transfer_plan',
+      'create transfer_plan_sale',
+    ])
+  })
+
+  it('takes the player off again, keeping the plan', async () => {
+    render(Page)
+    await userEvent.click(sell('Alan Able'))
+    await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(sell('Alan Able'))
+
+    await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'false')
+    expect(doc().transfer_plan_sales).toEqual([])
+    expect(doc().transfer_plans).toHaveLength(1)
+  })
+})
+
 describe('arriving from an import', () => {
   it('shows the import’s result once, until dismissed', async () => {
     showNoticeOnArrival('0 updated, 2 added, 0 unchanged, 0 not imported')

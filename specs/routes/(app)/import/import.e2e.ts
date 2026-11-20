@@ -49,7 +49,7 @@ test('an imported squad lands on the squad screen, and survives a reload', async
   await expect(page.getByRole('row').filter({ hasText: 'Bukayo Saka' })).toContainText('23')
   await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Marc Guéhi' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Marc Guéhi', exact: true })).toBeVisible()
 
   // The same file again proposes no changes.
   await page.getByRole('link', { name: 'Import', exact: true }).click()

@@ -30,6 +30,7 @@
   import { byCurrentAbility } from '#lib/ratings/compare.ts'
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
   import { playerTags } from '#lib/registration/tags.ts'
+  import { saleOf, toggleSell } from '#lib/transfers/plan.ts'
   import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 
   const club = $derived(activeSave.activeClub)
@@ -46,6 +47,8 @@
   const edited = $derived(squad.find((member) => member.player.id === editing) ?? null)
   /** The registration counter, or `null` with no active season to measure against. */
   const counted = $derived(activeSave.registration)
+  /** The squad screen always shows the active season, so Sell acts on its plan (ADR 0023 §2). */
+  const season = $derived(activeSave.activeSeason)
   /** A committed import's result (ADR 0014 §8), until dismissed. */
   let importNotice: string | null = $state(takeNoticeOnArrival())
 
@@ -106,6 +109,9 @@
           </button>
         </th>
         <th scope="col" class="py-2 font-medium">Potential ability</th>
+        {#if season}
+          <th scope="col" class="py-2 font-medium">Sell</th>
+        {/if}
       </tr>
     </thead>
     <tbody>
@@ -173,6 +179,21 @@
               }}
             />
           </td>
+          {#if season}
+            {@const selling = saleOf(activeSave.current!.document, season.id, player.id) !== null}
+            <td class="py-2">
+              <Button
+                variant={selling ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={selling}
+                aria-label={`Sell ${player.name}`}
+                onclick={() =>
+                  activeSave.edit(toggleSell(activeSave.current!.document, season.id, player.id))}
+              >
+                Sell
+              </Button>
+            </td>
+          {/if}
         </tr>
       {/each}
     </tbody>
