@@ -9,9 +9,11 @@
 //   components/index.d.ts         the mount API and each component's example props
 //   components/<Comp>/README.md   from examples.ts and design-sync/docs/<Comp>.md
 //   components/<Comp>/preview.html  the card: the component's examples as data-fm markup
+//   tokens.css                    tokens.json compiled, as the artifact would
+//   design-system.json            the index, from target.json, stamped with this commit
 //
-// It never publishes. design-sync/README.md says how the mirror reaches
-// Claude Design.
+// It never publishes. design-sync/publish.ts plans the publish, and
+// design-sync/README.md says how the mirror reaches Claude Design.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { examples, type Node } from './examples.ts'
@@ -409,6 +411,33 @@ write('components/Cover/preview.html', read('design-sync/cover.html'))
 
 // ── README ─────────────────────────────────────────────────────────────────
 write('README.md', `${read('design-sync/conventions.md').trim()}\n`)
+
+// ── Index ──────────────────────────────────────────────────────────────────
+// The artifact's design-system.json: target.json's fixed keys (the marker,
+// title, namespace, "editing": "code") plus a lastChange naming this commit.
+// design-sync/publish.ts sends it last. MIRROR_NOTE sets the note; it
+// defaults to the commit's subject.
+const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+const sha = git('rev-parse', '--short', 'HEAD')
+const dirty = git('status', '--porcelain') !== ''
+const target = JSON.parse(read('design-sync/target.json'))
+const index = {
+  ...target.index,
+  lastChange: {
+    // `git config` exits 1 when the name is unset, as on a CI runner.
+    by: (() => {
+      try {
+        return git('config', 'user.name') || 'Claude'
+      } catch {
+        return 'Claude'
+      }
+    })(),
+    at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+    via: `Claude Code · fm-squad-planner-design-system@${sha}${dirty ? '-dirty' : ''}`,
+    note: process.env.MIRROR_NOTE || git('log', '-1', '--format=%s'),
+  },
+}
+write('design-system.json', `${JSON.stringify(index, null, 2)}\n`)
 
 const size = (path: string) => `${Math.round(readFileSync(out(path)).length / 1024)} kB`
 console.log(

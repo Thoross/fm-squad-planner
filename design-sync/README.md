@@ -15,6 +15,8 @@ here by our own scripts because the components are shadcn-svelte, not React.
 | `vite.mirror.config.ts` | Builds the bundle as one classic script (IIFE).                                                                            |
 | `mirror.css`            | The stylesheet: `src/styles.css` plus the layout utilities a page may use (`@source inline`).                              |
 | `build.ts`              | `npm run mirror`: writes `mirror/project/` in the Design System artifact's layout.                                         |
+| `target.json`           | The artifact the mirror publishes to, and its index's fixed keys.                                                          |
+| `publish.ts`            | `npm run mirror:plan -- <listing>`: the publish calls, from the artifact's file listing.                                   |
 | `check.ts`              | `npm run mirror:check`: screenshots each story and its mirror render in both themes and grades the pair.                   |
 | `conventions.md`        | The mirror's README: how to use the library in a page, then the brand book.                                                |
 | `docs/<Component>.md`   | Extra guidance for a component's README.                                                                                   |
@@ -48,12 +50,25 @@ npm run mirror
 npm run mirror:check     # read mirror/check/report.md; look at every "close"
 ```
 
-Then publish `mirror/project/` to the design system artifact
-(https://claude.ai/artifact/DQ8kcNqf6P7Wk6eo2ypSmD) from Claude Code: ask it to
-publish the mirror to that URL with `root` set to `mirror/`. Each file goes to
-its own path; send `project/design-system.json` last, with `"editing": "code"`
-so the page is read-only and says it's synced from code. The artifact page
-generates `tokens.css`, `manifest.json` and the `api/` cards itself.
+Then publish to the design system artifact named in `target.json`
+(https://claude.ai/artifact/DQ8kcNqf6P7Wk6eo2ypSmD). In Claude Code, ask it
+to sync the mirror. The project skill `.claude/skills/mirror-sync` runs all
+of this:
+
+1. Artifact `list` with `scope: "files"` on that URL, saved to
+   `mirror/listing.txt`.
+2. `npm run mirror:plan -- mirror/listing.txt` writes `mirror/publish.json`.
+   It lists the files whose sha256 differs, nulls for cards the mirror no
+   longer writes, and the calls, with `project/design-system.json` last.
+3. One Artifact publish per call, `root` set to `mirror/`.
+
+`npm run mirror` writes the index from `target.json`. Its `"editing": "code"`
+keeps the page read-only and says it's synced from code. `lastChange` names
+the commit (`-dirty` if uncommitted) and the note (`MIRROR_NOTE`, else the
+commit subject). The mirror also writes `tokens.css`, since a page synced from
+code never compiles it. The page generates `manifest.json` and the `api/`
+cards itself. `project/archived/` holds the hand-made system's leftovers, and
+the plan never removes it.
 
 ## Adding a component
 

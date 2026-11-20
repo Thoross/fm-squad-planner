@@ -22,6 +22,10 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@v7
+      # The container runs as another user than the one that owns the checkout,
+      # so git refuses the repository until it's marked safe. npm run mirror
+      # reads the commit with git to stamp the index.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: ./.github/actions/setup
       - run: npm run lint
       - run: npm run check

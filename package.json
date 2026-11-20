@@ -49,6 +49,7 @@
     "build-storybook": "storybook build -o storybook-static",
     "mirror": "node design-sync/build.ts",
     "mirror:check": "node design-sync/check.ts",
+    "mirror:plan": "node design-sync/publish.ts",
     "stories": "node design-sync/gen-stories.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
