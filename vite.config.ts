@@ -31,6 +31,11 @@ export default defineConfig({
   ],
   test: {
     expect: { requireAssertions: true },
+    // Each browser-mode worker drives its own Chromium page, so the default
+    // (one per core but one) oversubscribes the CPU; half the cores ran
+    // faster. Set here, not per project: projects with different caps must
+    // each get their own `sequence.groupOrder`.
+    maxWorkers: '50%',
     // Every line and branch of the app is covered by a unit test. It only
     // holds across both projects, so measure with the whole suite at once.
     coverage: {
@@ -45,6 +50,10 @@ export default defineConfig({
         extends: './vite.config.ts',
         test: {
           name: 'client',
+          // Motion off: bits-ui holds a closing dialog, popover or menu open
+          // until its exit animation ends, and every "it closes" assertion
+          // waited it out.
+          setupFiles: ['./specs/setup/no-motion.ts'],
           browser: {
             enabled: true,
             provider: playwright(),
