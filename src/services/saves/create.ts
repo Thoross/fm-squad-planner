@@ -1,6 +1,7 @@
 // createSave: a whole save in one transaction under one batch key (ADR 0006,
 // ADR 0009 §7, ADR 0010), in the ticket's order: claim the key, then Groups A
-// and B, then the insert.
+// and B, then the storage cap around the insert (ADR 0022 §2). The account
+// lock is already held (batchKey.ts).
 //
 // Validation comes after the claim, so a reused key is always key_reused and a
 // landed request always replays its stored 201, even once a later package
@@ -11,9 +12,11 @@
 
 import { validateSave } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
+import { STORAGE_CAP } from '../../limits.js'
 import { batchKey, keyedWrite } from './batchKey.js'
+import { countSaves, withinCap } from './capacity.js'
 import { documentRefs, insertDocument, ownRowsAmong } from './document.js'
-import { conflict, insertingAs, invalid, type WriteOutcome } from './outcome.js'
+import { conflict, full, insertingAs, invalid, type WriteOutcome } from './outcome.js'
 import { readRevision } from './revision.js'
 
 // The pointers that would otherwise force a second UPDATE (migration 0006).
@@ -47,8 +50,12 @@ export const createSave = (
         throw conflict(batchId, (await readRevision(tx, document.save.id)) ?? 0, conflicting)
       }
 
+      if ((await countSaves(tx)) >= STORAGE_CAP.saves) throw full('save_count')
+
       await tx.query(`set constraints ${DEFERRED_POINTERS} deferred`)
-      const versions = await insertingAs(batchId, () => insertDocument(tx, userId, document))
+      const versions = await withinCap(tx, () =>
+        insertingAs(batchId, () => insertDocument(tx, userId, document)),
+      )
       await tx.query('insert into save_revisions (save_id, user_id, revision) values ($1, $2, 0)', [
         document.save.id,
         userId,

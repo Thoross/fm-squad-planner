@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
-import { errorEnvelope, malformed, saveNotFound } from '../../http/envelope.js'
+import { errorEnvelope, malformed, saveNotFound, storageFull } from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
 import { isUuid } from '../../utils/uuid.js'
 import { applyBatch } from './batch.js'
@@ -44,6 +44,8 @@ const respond = (c: Context<AuthedEnv>, outcome: WriteOutcome): Response => {
       return errorEnvelope(c, 422, 'key_reused', 'batch_id was used for a different request')
     case 'not_found':
       return saveNotFound(c)
+    case 'full':
+      return storageFull(c, outcome.reason)
     case 'result':
       return c.json(outcome.result, outcome.status)
   }

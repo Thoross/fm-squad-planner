@@ -19,8 +19,12 @@ export interface SignedIn {
   userId: (owner: pg.Client) => Promise<string>
 }
 
-export const signIn = async (db: Db, issuer: TestIssuer): Promise<SignedIn> => {
-  const subject = `kp_${randomUUID()}`
+// Pass `subject` to sign an existing caller in again, against another Db.
+export const signIn = async (
+  db: Db,
+  issuer: TestIssuer,
+  subject = `kp_${randomUUID()}`,
+): Promise<SignedIn> => {
   const token = await issuer.sign({ sub: subject })
   const app = appWithIssuer(db, issuer)
   return {

@@ -1,7 +1,8 @@
 // applyBatch: one user action on one save, in one transaction under one batch
 // key (ADR 0006, ADR 0009 §7, ADR 0032 §2, ADR 0033 §1):
 //
-// 1. claim the key, replaying a stored 200 or answering key_reused;
+// 1. take the account lock, then claim the key, replaying a stored 200 or
+//    answering key_reused;
 // 2. take the save's revision row FOR UPDATE, or answer 404;
 // 3. Group A (validateBatch), then 422;
 // 4. the version check against the save's own rows (checkBatchVersions), and a
@@ -9,7 +10,9 @@
 //    stale or gone row;
 // 5. Group B on the save as the batch leaves it (validateSaveAfterBatch), then
 //    422;
-// 6. the writes and the revision bump; the key stores the response.
+// 6. the writes, measured before and after against the storage cap unless every
+//    write is a delete (ADR 0022 §2), then 507; the revision bump; the key
+//    stores the response.
 //
 // Steps 4 and 5 run the shared package's own rules on the stored save, as the
 // client's local store does, so the two implementations give the conformance
@@ -29,6 +32,7 @@ import {
 import type { Db } from '../../db/client.js'
 import { applyToBundle } from './apply.js'
 import { batchKey, keyedWrite } from './batchKey.js'
+import { withinCap } from './capacity.js'
 import { loadDocument, ownRowsAmong, writeBatch } from './document.js'
 import { conflict, insertingAs, invalid, notFound, type WriteOutcome } from './outcome.js'
 import { readRevision } from './revision.js'
@@ -78,7 +82,10 @@ export const applyBatch = (
     if (rejections.length > 0) throw invalid(batchId, rejections)
 
     await tx.query('set constraints all deferred')
-    await insertingAs(batchId, () => writeBatch(tx, userId, saveId, batch, after))
+    const write = () => insertingAs(batchId, () => writeBatch(tx, userId, saveId, batch, after))
+    // A pure-delete batch cannot grow the account, so it is not measured.
+    if (batch.writes.every((w) => w.op === 'delete')) await write()
+    else await withinCap(tx, write)
     const bumped = await tx.query<{ revision: string }>(
       'update save_revisions set revision = revision + 1 where save_id = $1 returning revision',
       [saveId],

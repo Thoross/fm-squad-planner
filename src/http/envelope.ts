@@ -2,6 +2,8 @@ import type { Context, ErrorHandler } from 'hono'
 import type { StorageErrorKind } from '@thoross/fm-squad-planner-shared'
 import type { NeonQuotaReporter } from '../db/neon-quota.js'
 import type { Logger } from '../logger/index.js'
+import { STORAGE_CAP } from '../limits.js'
+import type { FullReason } from '../services/saves/outcome.js'
 
 // ADR 0009 §2: every refusal that is not a typed body carries this envelope.
 // The client switches on `kind` and never on the message.
@@ -14,12 +16,25 @@ import type { Logger } from '../logger/index.js'
 // two into the package; until a release does, all three live here.
 export type ApiErrorKind = StorageErrorKind | 'not_found' | 'key_reused' | 'malformed'
 
+// `detail` adds fields a kind defines, such as full's `reason`.
 export const errorEnvelope = (
   c: Context,
-  status: 401 | 404 | 422 | 426 | 500 | 503,
+  status: 401 | 404 | 422 | 426 | 500 | 503 | 507,
   kind: ApiErrorKind,
   message: string,
-) => c.json({ error: { kind, message } }, status)
+  detail: Record<string, string> = {},
+) => c.json({ error: { kind, ...detail, message } }, status)
+
+// 507: the storage cap (ADR 0022 §4). `reason` says which limit, so the client
+// can word it; the remedy for both is to export or delete. The shared package's
+// envelope type gains `reason` in a later release.
+const FULL_MESSAGE: Record<FullReason, string> = {
+  save_count: `this account already holds ${STORAGE_CAP.saves} saves`,
+  bytes: `this account is out of space`,
+}
+
+export const storageFull = (c: Context, reason: FullReason) =>
+  errorEnvelope(c, 507, 'full', FULL_MESSAGE[reason], { reason })
 
 // Missing and not-yours are the same answer, so save ids cannot be probed.
 export const saveNotFound = (c: Context) => errorEnvelope(c, 404, 'not_found', 'save not found')

@@ -1,6 +1,7 @@
 // The batch key around a write (ADR 0006, ADR 0010 §1, ADR 0032 §2): in the
-// user's transaction, purge their expired keys, claim this one or replay what it
-// stored, run the write, and store its applied response with the key.
+// user's transaction, take the account lock, purge their expired keys, claim
+// this one or replay what it stored, run the write, and store its applied
+// response with the key.
 // createSave and applyBatch share one key space, so a key used by one is
 // key_reused to the other.
 
@@ -8,6 +9,7 @@ import { createHash } from 'node:crypto'
 import type { BatchResult } from '@thoross/fm-squad-planner-shared'
 import type { Db, Tx } from '../../db/client.js'
 import { canonicalJson } from '../../utils/canonicalJson.js'
+import { lockAccount } from './capacity.js'
 import { unlessRefused, type WriteOutcome } from './outcome.js'
 
 export interface BatchKey {
@@ -65,6 +67,11 @@ export const keyedWrite = (
 ): Promise<WriteOutcome> =>
   unlessRefused(() =>
     db.withUser(key.userId, async (tx): Promise<WriteOutcome> => {
+      // First, so one account's writes are serialised (ADR 0022 §5): every
+      // createSave and every batch, pure-delete ones included, since ticket
+      // 13's batch-store budget is checked in each (ADR 0023 §4). Taken before
+      // the save's revision row, in every write, so the two never deadlock.
+      await lockAccount(tx)
       const claimed = await claim(tx, key)
       if (claimed.kind === 'key_reused') return claimed
       if (claimed.kind === 'stored') {
