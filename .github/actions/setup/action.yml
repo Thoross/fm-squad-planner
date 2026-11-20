@@ -4,12 +4,12 @@ description: Node 26, the GitHub package registry for @thoross, and npm ci. Run 
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
-        node-version: '26'
+        node-version: "26"
         cache: npm
         registry-url: https://npm.pkg.github.com
-        scope: '@thoross'
+        scope: "@thoross"
     # Installs @thoross/fm-squad-planner-shared with GITHUB_TOKEN. That package
     # must grant this repo read access (its settings, "Manage Actions access");
     # the calling job needs `packages: read`.
