@@ -185,20 +185,20 @@ function optionsOf<K extends string>(
   return keys.map((key) => ({ key, label: labels[key] }))
 }
 
-const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
   youth: 'Youth',
   amateur: 'Amateur',
   part_time: 'Part-time',
   full_time: 'Full-time',
 }
 
-const OWNERSHIP_LABELS: Record<Ownership, string> = {
+export const OWNERSHIP_LABELS: Record<Ownership, string> = {
   owned: 'Owned',
   on_loan: 'On loan',
   loaned_out: 'Loaned out',
 }
 
-const HOMEGROWN_LABELS: Record<HomegrownStatus, string> = {
+export const HOMEGROWN_LABELS: Record<HomegrownStatus, string> = {
   trained_at_club: 'Trained at club',
   trained_in_country: 'Trained in country',
   none: 'Not homegrown',
@@ -282,7 +282,13 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
   long_term_absent: 'Long-term absent',
 }
 
-const HIERARCHY_LABELS: Record<Hierarchy, string> = {
+/** *Per week* / *Per annum*, wherever a wage's period is named. */
+export const WAGE_PERIOD_LABELS: Record<WagePeriod, string> = {
+  per_week: 'Per week',
+  per_annum: 'Per annum',
+}
+
+export const HIERARCHY_LABELS: Record<Hierarchy, string> = {
   team_leader: 'Team leader',
   highly_influential: 'Highly influential',
   influential: 'Influential',

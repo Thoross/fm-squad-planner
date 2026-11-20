@@ -7,6 +7,7 @@ import {
   validateBatch,
   validateSaveAfterBatch,
   type Batch,
+  type ConflictRow,
   type LoadedSave,
   type Rejection,
   type Revision,
@@ -54,6 +55,16 @@ export type CreateResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
   | { readonly ok: false; readonly reason: 'conflict' | StorageErrorKind }
+
+/**
+ * How an import's commit ended (ADR 0014 §8). The review survives every
+ * outcome but `applied`.
+ */
+export type ImportOutcome =
+  | { readonly outcome: 'applied' }
+  | { readonly outcome: 'conflict'; readonly rows: readonly ConflictRow[] }
+  | { readonly outcome: 'invalid'; readonly rejections: readonly Rejection[] }
+  | { readonly outcome: StorageErrorKind }
 
 /** The part of the browser's `StorageManager` that asks for persistent storage. */
 export interface PersistentStorage {
@@ -411,6 +422,54 @@ export class ActiveSave {
     queue.send(batch)
     void this.#askPersistence()
     return { ok: true }
+  }
+
+  /**
+   * An import's commit (ADR 0014 §8), which is never optimistic: queued
+   * writes land first, then `batch` is sent and waited on, with edits refused
+   * meanwhile. An applied or conflicting batch reloads the save, so the review
+   * recomputes against what the store holds. Retrying after `unavailable`
+   * means calling this again with the same `batch`, so its `batch_id` is the
+   * same (server ADR 0006).
+   */
+  async importBatch(batch: Batch): Promise<ImportOutcome> {
+    this.#requireQueue()
+    await this.settled()
+    if (this.#queueSet.busy) {
+      // An earlier change is held: it goes first, or the import waits too.
+      this.#queueSet.retry()
+      await this.settled()
+      if (this.#queueSet.busy) {
+        return { outcome: 'unavailable' }
+      }
+    }
+    const saveId = this.#loaded.document.save.id
+    this.reloading = true
+    this.saving = 'saving'
+    let result
+    try {
+      result = await this.#storeSet.applyBatch(saveId, batch)
+    } catch (error) {
+      if (!isStorageError(error)) {
+        throw error
+      }
+      if (error.kind === 'outdated') {
+        this.status = 'outdated'
+      }
+      return { outcome: error.kind }
+    } finally {
+      this.reloading = false
+      this.saving = 'idle'
+    }
+    if (result.outcome === 'invalid') {
+      return { outcome: 'invalid', rejections: result.rejections }
+    }
+    this.notSaved = null
+    await this.#reopen(saveId)
+    void this.#askPersistence()
+    return result.outcome === 'applied'
+      ? { outcome: 'applied' }
+      : { outcome: 'conflict', rows: result.rows }
   }
 
   dismissBackupNudge(): void {

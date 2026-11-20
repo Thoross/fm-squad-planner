@@ -7,6 +7,7 @@
      built over the settled save and sent as one action. The header hides it
      for a past club. -->
 <script lang="ts">
+  import { WAGE_PERIOD_LABELS } from '#lib/players/draft.ts'
   import { WAGE_PERIODS, type SaveBundle, type WagePeriod } from '@thoross/fm-squad-planner-shared'
   import * as Accordion from '#lib/components/ui/accordion/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
@@ -23,8 +24,7 @@
 
   let { save }: { save: ActiveSave } = $props()
 
-  const PERIOD_LABELS: Record<WagePeriod, string> = { per_week: 'Per week', per_annum: 'Per annum' }
-  const periods = WAGE_PERIODS.map((key) => ({ key, label: PERIOD_LABELS[key] }))
+  const periods = WAGE_PERIODS.map((key) => ({ key, label: WAGE_PERIOD_LABELS[key] }))
   const NUMBER_INPUT =
     '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 

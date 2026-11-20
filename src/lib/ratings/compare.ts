@@ -27,6 +27,15 @@ export function compareCurrentAbility(
   return { comparable: true, difference: a.current_ability_stars - b.current_ability_stars }
 }
 
+/**
+ * Whether two current abilities are the same, stars and scale together: `2★
+ * youth` and `2★ first-team` differ (ADR 0014 §9).
+ */
+export function sameCurrentAbility(a: RatedCurrentAbility, b: RatedCurrentAbility): boolean {
+  const compared = compareCurrentAbility(a, b)
+  return compared.comparable && compared.difference === 0
+}
+
 const SCALE_ORDER: Record<CurrentAbilityScale, number> = { first_team: 0, youth: 1 }
 
 /**

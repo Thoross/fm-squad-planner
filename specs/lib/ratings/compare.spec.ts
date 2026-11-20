@@ -4,7 +4,11 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import type { CurrentAbilityScale } from '@thoross/fm-squad-planner-shared'
-import { byCurrentAbility, compareCurrentAbility } from '#lib/ratings/compare.ts'
+import {
+  byCurrentAbility,
+  compareCurrentAbility,
+  sameCurrentAbility,
+} from '#lib/ratings/compare.ts'
 
 const rated = (current_ability_stars: number, current_ability_scale: CurrentAbilityScale) => ({
   current_ability_stars,
@@ -61,5 +65,16 @@ describe('sorting by current ability', () => {
         ).toBe(true)
       }),
     )
+  })
+})
+
+describe('the same current ability', () => {
+  it('is the same stars on the same scale', () => {
+    expect(sameCurrentAbility(rated(2.5, 'youth'), rated(2.5, 'youth'))).toBe(true)
+    expect(sameCurrentAbility(rated(2.5, 'youth'), rated(3, 'youth'))).toBe(false)
+  })
+
+  it('is never the same across scales, whatever the stars', () => {
+    expect(sameCurrentAbility(rated(2, 'youth'), rated(2, 'first_team'))).toBe(false)
   })
 })

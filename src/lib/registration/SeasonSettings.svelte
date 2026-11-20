@@ -5,6 +5,7 @@
      stored, and resets when the screen is left. A past season stays editable
      but shows no counts, because the squad has no history (ADR 0021 §3). -->
 <script lang="ts">
+  import { WAGE_PERIOD_LABELS } from '#lib/players/draft.ts'
   import {
     WAGE_PERIODS,
     type Player,
@@ -30,8 +31,7 @@
   const NUMBER_INPUT =
     'w-24 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
-  const PERIOD_LABELS: Record<WagePeriod, string> = { per_week: 'Per week', per_annum: 'Per annum' }
-  const periods = WAGE_PERIODS.map((key) => ({ key, label: PERIOD_LABELS[key] }))
+  const periods = WAGE_PERIODS.map((key) => ({ key, label: WAGE_PERIOD_LABELS[key] }))
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.

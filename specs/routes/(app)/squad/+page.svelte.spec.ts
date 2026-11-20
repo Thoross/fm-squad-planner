@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
+import { showNoticeOnArrival } from '#lib/shell/arrival.ts'
 import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/squad/+page.svelte'
 import { appliedFor, type ScriptedStore } from '../../../lib/save/testing/scripted-store'
@@ -563,5 +564,23 @@ describe('registration tags', () => {
     await vi.waitFor(() => expect(foreignSelect('Bob Baker').query()).toBeNull())
     expect(bob.getByRole('img', { name: TAG_MEANING }).query()).toBeNull()
     expect(playerNamed('Bob Baker').counts_as_foreign).toBe(false)
+  })
+})
+
+describe('arriving from an import', () => {
+  it('shows the import’s result once, until dismissed', async () => {
+    showNoticeOnArrival('0 updated, 2 added, 0 unchanged, 0 not imported')
+    const screen = await render(Page)
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Imported: 0 updated, 2 added, 0 unchanged, 0 not imported. ×')
+    await page.getByRole('button', { name: 'Dismiss the import notice' }).click()
+    await expect.element(page.getByRole('status')).not.toBeInTheDocument()
+
+    screen.unmount()
+    render(Page)
+    await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(document.querySelector('[role="status"]')).toBeNull()
   })
 })

@@ -1,0 +1,421 @@
+<!-- The import review (ADR 0016 §§1, 3, 5, 9): every row of the file in file
+     order beside a detail pane for the active one. It holds the only state the
+     import has, the parsed file (a prop) and one decision per row, and derives
+     the proposal from them and the active save (ADR 0014 §2), so a reload
+     recomputes it and the decisions survive. The list is one Tab stop, like
+     the depth chart and the positions grid. Commit waits on one batch and
+     locks the review meanwhile (ADR 0014 §8). -->
+<script lang="ts">
+  import { tick } from 'svelte'
+  import type { Batch } from '@thoross/fm-squad-planner-shared'
+  import * as Alert from '#lib/components/ui/alert/index.ts'
+  import { Button } from '#lib/components/ui/button/index.ts'
+  import { Checkbox } from '#lib/components/ui/checkbox/index.ts'
+  import * as Field from '#lib/components/ui/field/index.ts'
+  import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
+  import { buildBatch, canCommit, countsOf, importNotice } from './batch.ts'
+  import type { ParsedFile } from './decode.ts'
+  import {
+    FIELD_LABELS,
+    UNDECIDED,
+    badgeOf,
+    clubSlice,
+    keepEdit,
+    propose,
+    valueText,
+    type FieldChange,
+    type ProposedRow,
+    type RowDecision,
+  } from './propose.ts'
+
+  let {
+    file,
+    save,
+    oncommitted,
+  }: {
+    file: ParsedFile
+    save: ActiveSave
+    /** The import was stored: the result notice, for the squad screen. */
+    oncommitted: (notice: string) => void
+  } = $props()
+
+  /** Server ADR 0008's statement, once per review (ADR 0016 §9). */
+  const CA_PA_STATEMENT =
+    'FM hides current and potential ability, so the stars in any file are an estimate, not FM’s figure. Check them before you rely on them.'
+
+  const AMBIGUOUS_WHY = {
+    several: 'Several players in your squad share this name.',
+    collision: 'Another row in this file matches the same player.',
+    target_gone: 'The player you chose has been deleted.',
+  } as const
+
+  let decisions: Record<number, RowDecision> = $state({})
+  // The save only ever changes by being replaced, so the snapshot is taken
+  // per change of `current`, not per keystroke.
+  const slice = $derived(clubSlice($state.snapshot(save.current!.document), save.activeClub!.id))
+  const proposal = $derived(propose(file.rows, slice, decisions))
+  const counts = $derived(countsOf(proposal))
+  const players = $derived(new Map(slice.players.map((m) => [m.player.id, m.player])))
+
+  let active = $state(0)
+  const row = $derived(proposal.rows[active]!)
+  let statementShown = $state(true)
+  /** Waiting on the commit: the review is locked. */
+  let committing = $state(false)
+  /** The commit's batch and notice, kept so Retry resends the same batch. */
+  let pending: { batch: Batch; notice: string } | null = null
+  let failure: { message: string; retry: boolean } | null = $state(null)
+  /**
+   * Locked while waiting, and while a failed batch waits to be retried: Retry
+   * resends that batch as built, so the decisions it was built from must not
+   * change under it. *Back to the review* drops it.
+   */
+  const locked = $derived.by(() => committing || failure?.retry === true)
+
+  let list: HTMLElement | null = $state(null)
+  let detail: HTMLElement | null = $state(null)
+
+  function decide(index: number, change: Partial<RowDecision>): void {
+    const decision = decisions[index] ?? UNDECIDED
+    decisions[index] = { ...decision, ...change }
+  }
+
+  function keep(change: FieldChange): void {
+    const edits = (decisions[row.index] ?? UNDECIDED).edits
+    decide(row.index, { edits: { ...edits, ...keepEdit(change) } })
+  }
+
+  async function onListKey(event: KeyboardEvent): Promise<void> {
+    const last = proposal.rows.length - 1
+    switch (event.key) {
+      case 'ArrowDown':
+        active = Math.min(last, active + 1)
+        break
+      case 'ArrowUp':
+        active = Math.max(0, active - 1)
+        break
+      case 'Home':
+        active = 0
+        break
+      case 'End':
+        active = last
+        break
+      case ' ':
+        decide(row.index, { included: !row.included })
+        break
+      case '!': {
+        const after = [...proposal.rows.slice(active + 1), ...proposal.rows.slice(0, active + 1)]
+        active = after.find((r) => badgeOf(r).needsDecision)?.index ?? active
+        break
+      }
+      case 'Enter':
+      case 'ArrowRight':
+        event.preventDefault()
+        detail!.querySelector<HTMLElement>('button')!.focus()
+        return
+      default:
+        return
+    }
+    event.preventDefault()
+    await tick()
+    list!.querySelector(`#import-row-${active}`)!.scrollIntoView({ block: 'nearest' })
+  }
+
+  function onDetailKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      list!.focus()
+    }
+  }
+
+  const FAILURES: Record<Exclude<ImportOutcome['outcome'], 'applied'>, string> = {
+    conflict:
+      'Your save changed elsewhere while you were reviewing. The review now reads against the save as it is: check it, then import again.',
+    invalid: 'The save refused this import, and nothing was imported. This is a bug.',
+    full: 'There’s no room left to store this import, so nothing was imported.',
+    unavailable: 'Couldn’t reach your save, so nothing was imported. Your review is still here.',
+    unauthenticated: 'Your session has ended. Sign in again, then retry.',
+    outdated: 'Your save is newer than this app, so nothing was imported.',
+  }
+
+  async function commit(): Promise<void> {
+    pending ??= { batch: buildBatch(proposal, slice), notice: importNotice(counts) }
+    committing = true
+    failure = null
+    const result = await save.importBatch(pending.batch)
+    committing = false
+    if (result.outcome === 'applied') {
+      oncommitted(pending.notice)
+      return
+    }
+    const retry = result.outcome === 'unavailable' || result.outcome === 'unauthenticated'
+    if (!retry) {
+      // The next commit is built against the save as it now is.
+      pending = null
+    }
+    if (result.outcome === 'invalid') {
+      console.error('import batch refused', result.rejections)
+    }
+    failure = { message: FAILURES[result.outcome], retry }
+  }
+
+  /** Drop the failed batch: the next commit is built from the decisions as they then are. */
+  function backToReview(): void {
+    pending = null
+    failure = null
+  }
+
+  const VIA = { match: 'matched by name', chosen: 'your choice' } as const
+  const importsAs = (r: ProposedRow & { group: 'update' }) =>
+    `${players.get(r.player_id)!.name} (${VIA[r.via]})`
+</script>
+
+<section class="review" aria-labelledby="review-heading">
+  <div class="review" inert={locked}>
+    <header class="grid gap-1">
+      <h2 id="review-heading" class="text-lg font-semibold">
+        {`Review ${file.name}`}
+        <span class="text-sm font-normal text-muted-foreground">{`· ${file.rows.length} rows`}</span
+        >
+      </h2>
+      <p class="text-sm" data-testid="import-counts">
+        {`${counts.updated} update · ${counts.unchanged} unchanged · ${counts.added} add · ${counts.ambiguous} ambiguous · ${counts.notImported.length} won’t be imported`}
+      </p>
+    </header>
+
+    {#if statementShown}
+      <Alert.Root role="note" class="border-l-4 border-l-(--star-gold)">
+        <Alert.Description><b>About ability:</b> {CA_PA_STATEMENT}</Alert.Description>
+        <Alert.Action>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Dismiss the note about ability"
+            onclick={() => (statementShown = false)}>×</Button
+          >
+        </Alert.Action>
+      </Alert.Root>
+    {/if}
+
+    <div class="split">
+      <div class="grid gap-1">
+        <div
+          bind:this={list}
+          class="list"
+          role="listbox"
+          tabindex="0"
+          aria-label="Rows in the file"
+          aria-activedescendant={`import-row-${active}`}
+          onkeydown={onListKey}
+        >
+          {#each proposal.rows as r (r.index)}
+            {@const badge = badgeOf(r)}
+            <!-- The list is the one stop: keys move the active row, a click picks it. -->
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <div
+              id={`import-row-${r.index}`}
+              role="option"
+              tabindex="-1"
+              aria-selected={r.index === active}
+              class="option"
+              class:active={r.index === active}
+              class:off={!r.included}
+              onclick={() => {
+                active = r.index
+                list!.focus()
+              }}
+            >
+              <span aria-hidden="true">{r.included ? '☑' : '☐'}</span>
+              <span class="name">{r.name}</span>
+              <span class="badge" class:needs={badge.needsDecision}
+                >{`${badge.needsDecision ? '! ' : ''}${badge.text}`}</span
+              >
+            </div>
+          {/each}
+        </div>
+        <p class="text-xs text-muted-foreground" aria-hidden="true">
+          ↑↓ move · Space tick · Enter details · ! next that needs you · Esc back
+        </p>
+      </div>
+
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <section
+        bind:this={detail}
+        class="detail"
+        aria-labelledby="row-heading"
+        onkeydown={onDetailKey}
+      >
+        <h3 id="row-heading" class="text-base font-semibold">
+          <span>{row.name}</span>
+          <span class="text-xs font-normal text-muted-foreground"
+            >{`row ${row.index + 1} of ${file.rows.length}`}</span
+          >
+        </h3>
+
+        <Field.Field orientation="horizontal">
+          <Checkbox
+            id="import-this-row"
+            checked={row.included}
+            onCheckedChange={(included) => decide(row.index, { included })}
+          />
+          <Field.Label for="import-this-row">Import this row</Field.Label>
+        </Field.Field>
+
+        {#if row.group === 'rejected'}
+          <div class="why">
+            <p>Won’t be imported until fixed:</p>
+            <ul>
+              {#each row.rejections as rejection, i (i)}
+                <li>{rejection.message}</li>
+              {/each}
+            </ul>
+          </div>
+        {:else if row.group === 'ambiguous'}
+          <p class="why">{`${AMBIGUOUS_WHY[row.reason]} Untick it to leave it out.`}</p>
+        {:else if row.group === 'add'}
+          <p><b>Imports as:</b> New player (no match in your squad)</p>
+        {:else}
+          <p><b>Imports as:</b> <span>{importsAs(row)}</span></p>
+          {#if row.diff.length === 0}
+            <p class="text-muted-foreground">
+              No changes: everything the file says matches your squad.
+            </p>
+          {:else}
+            <h4 class="text-sm font-semibold">Changes</h4>
+            <ul class="diff">
+              {#each row.diff as change (change.field)}
+                {@const from = valueText(change.field, change.from)}
+                <li>
+                  <span class="text-muted-foreground">{FIELD_LABELS[change.field]}</span>
+                  <s>{from}</s>
+                  <span aria-hidden="true">→</span>
+                  <b>{valueText(change.field, change.to)}</b>
+                  {#if !change.comparable}
+                    <span class="warn">different scale — not comparable</span>
+                  {:else if change.lower}
+                    <span class="warn">▼ lower than now</span>
+                  {/if}
+                  <Button size="sm" variant="outline" onclick={() => keep(change)}
+                    >{`Keep ${from}`}</Button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
+      </section>
+    </div>
+  </div>
+
+  <div class="commit">
+    {#if failure}
+      <Alert.Root variant="destructive">
+        <Alert.Description>{failure.message}</Alert.Description>
+      </Alert.Root>
+    {/if}
+    {#if counts.ambiguous > 0}
+      <span class="why"
+        >{`${counts.ambiguous} ${counts.ambiguous === 1 ? 'ambiguous row' : 'ambiguous rows'} to resolve before you can import.`}</span
+      >
+    {:else}
+      <span>{`${importNotice(counts)}.`}</span>
+    {/if}
+    <Button disabled={!canCommit(counts) || committing} onclick={commit}>
+      {committing ? 'Importing…' : failure?.retry ? 'Retry' : 'Import'}
+    </Button>
+    {#if failure?.retry && !committing}
+      <Button variant="outline" onclick={backToReview}>Back to the review</Button>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .review {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) 1fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
+  @media (width < 48rem) {
+    .split {
+      grid-template-columns: 1fr;
+    }
+  }
+  .list {
+    max-height: 70vh;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+  }
+  .list:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .option {
+    display: grid;
+    grid-template-columns: 1.4em 1fr auto;
+    gap: var(--space-1);
+    padding: 3px 6px;
+    cursor: pointer;
+  }
+  .active {
+    background: var(--selected);
+  }
+  .list:focus .active {
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  .off .name {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .badge {
+    align-self: center;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    font-size: var(--text-xs);
+  }
+  .badge.needs {
+    background: var(--error);
+    color: var(--bg);
+  }
+  .detail {
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+    font-size: var(--text-sm);
+  }
+  .why,
+  .warn {
+    color: var(--error);
+  }
+  .diff {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .diff li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: baseline;
+  }
+  .commit {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+    justify-content: flex-end;
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+    font-size: var(--text-sm);
+  }
+</style>

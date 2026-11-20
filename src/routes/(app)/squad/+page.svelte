@@ -6,11 +6,13 @@
      (ADR 0012 §2): first team above youth, never interleaved. Each player
      carries their registration tags beside their name (ADR 0024 §3), and an unknown foreign
      status is answered in place through the one select, which gives way to
-     `F` or nothing once answered (§4). -->
+     `F` or nothing once answered (§4). A committed import lands here with its
+     result notice (ADR 0014 §8). -->
 <script lang="ts">
   import type { Player } from '@thoross/fm-squad-planner-shared'
   import { resolve } from '$app/paths'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import * as Alert from '#lib/components/ui/alert/index.ts'
   import { Button } from '#lib/components/ui/button/index.ts'
   import * as Empty from '#lib/components/ui/empty/index.ts'
   import Nation from '#lib/design-system/Nation.svelte'
@@ -28,6 +30,7 @@
   import { byCurrentAbility } from '#lib/ratings/compare.ts'
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
   import { playerTags } from '#lib/registration/tags.ts'
+  import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 
   const club = $derived(activeSave.activeClub)
   const squad = $derived(
@@ -43,6 +46,8 @@
   const edited = $derived(squad.find((member) => member.player.id === editing) ?? null)
   /** The registration counter, or `null` with no active season to measure against. */
   const counted = $derived(activeSave.registration)
+  /** A committed import's result (ADR 0014 §8), until dismissed. */
+  let importNotice: string | null = $state(takeNoticeOnArrival())
 
   function answerForeign(player: Player, key: CountsAsForeign): void {
     const counts_as_foreign = COUNTS_AS_FOREIGN_STORED[key]
@@ -56,6 +61,20 @@
     <AddPlayerDialog {squad} clubId={club.id} />
   {/if}
 </div>
+
+{#if importNotice}
+  <Alert.Root role="status" class="mb-4">
+    <Alert.Description>{`Imported: ${importNotice}.`}</Alert.Description>
+    <Alert.Action>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="Dismiss the import notice"
+        onclick={() => (importNotice = null)}>×</Button
+      >
+    </Alert.Action>
+  </Alert.Root>
+{/if}
 
 {#if squad.length === 0}
   <Empty.Root class="border border-dashed">
