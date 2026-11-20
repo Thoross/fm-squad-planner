@@ -1,0 +1,124 @@
+# ADR 0029 — The depth chart is a pitch of position cards, and depth is edited in the position panel
+
+Status: Accepted
+Date: 2026-11-20
+Deciders: author + Claude Code session (grilling over the depth chart redesign handoff)
+Source: `$FM_VAULT/Design Sessions/depth-chart-handoff.md`, canvas
+"FM Squad — Depth chart redesign"
+Supersedes: ADR 0007 §1 (the grid as the keyboard path) and §2's drop targets
+Amends: ADR 0024 §2 (the registration row's control)
+Related: ADR 0005 (the one select), ADR 0012 (depth risk), ADR 0019 (formations
+always have eleven positions; the "+" tab moves the active pointer)
+
+## Context
+
+ADR 0007 made the depth chart an ARIA `grid` with positions as rows and ranks as
+columns, and left room for a field view "as long as ↑/↓ and ←/→ still mean
+position and rank". The redesign draws the chart as a pitch. Each card on it
+shows only the first choice, and a 4-column pitch moves the arrow keys in
+space, so the condition can't be met. Ranks move to a panel below the pitch.
+
+## Decision
+
+### 1. The pitch is the chart, and each card is a formation position
+
+- A **PositionCard** is one formation position. It is never a depth slot,
+  which stays the glossary's *(formation position, rank)*. The card shows the
+  first choice, their flag and tags, and their CA and PA. It shows no #2.
+- The pitch is **one Tab stop** with a roving tabindex. Arrows move between
+  cards by where they sit on the pitch. Enter or a click **selects** the card
+  (`aria-pressed`). Delete and Backspace do nothing on a card, so the pitch has
+  no destructive key.
+- ADR 0007's direct keys (Enter opening *Who plays DC #2?*, Alt+←/→, Delete) are
+  gone. Their operations are reached through the position panel (§3).
+- **Dropping a player onto a PositionCard places them at #1**, with ADR 0007 §3's
+  insert semantics: everyone moves down one, and whoever falls off the bottom
+  stays in the squad. ADR 0007 §3's other rank rules are unchanged.
+
+### 2. The selected position
+
+- It is kept on the screen only: not stored, not in the URL, and unrelated to
+  the active formation pointer.
+- There is always one selected. When the screen opens or a tab is opened, the
+  selection goes to the first finding's position (ADR 0012 §7's order). With no
+  findings, it goes to the first position in `sort_order`. Opening another tab
+  resets it, because positions belong to their formation.
+- Clicking a depth-risk finding selects its position, moves focus to that
+  PositionCard, which becomes the roving tab stop, and scrolls it into view.
+- **The pitch always shows.** Every formation has eleven positions (ADR 0019),
+  so an empty squad draws eleven cards, each saying "Nobody assigned". A club
+  with no formation draws a bare pitch with ADR 0019 §6's "Pick a shape" over
+  it, and has no selection or panel.
+
+### 3. The position panel's Depth column holds the ranks
+
+- There is **one Select per configured rank** (ADR 0005): #1 is *First choice*,
+  the rest *Cover*. An empty Select is a configured rank nobody fills.
+- **+ Add #N** raises the configured depth by one. N is always the next rank,
+  and the control is hidden at `MAX_DEPTH`.
+- **Clearing a Select takes that player out.** The players below move up, and
+  the depth is unchanged.
+- **Remove #N**, on the last row only, lowers the depth. A player on that rank
+  falls off the bottom and stays in the squad. This replaces the separate depth
+  control.
+- **Add as #N** in *Also natural at <slot>* fills the first empty rank, or adds
+  a rank when all are full, so it never pushes anyone off. N names the rank it
+  fills.
+
+### 4. Depth risk on the pitch
+
+ADR 0012's rules are unchanged. The canvas's example severities were sample copy.
+
+- A card's **DepthBadge shows the worst severity**: `0` for critical, `!` for
+  a warning, `i` for a note, and the depth count when there are no findings.
+  Its accessible name and title read every finding at that position, worst
+  first.
+- The depth count is **available cover**, not filled ranks. So a critical badge
+  always reads `0`.
+- The Depth risk banner has **one row per finding**, and its description counts
+  findings, not positions.
+
+### 5. Formation tabs activate manually
+
+Opening a tab moves the active formation pointer, which is a stored write
+(ADR 0019 §7). So arrows only move focus along the tabs, and Enter, Space or a
+click opens one. The `+` tab is last in the arrow order.
+
+### 6. The registration row's only control is a link (amends ADR 0024 §2)
+
+The row is no longer one `<a>`. Each limit is a plain group with its own
+accessible name, and doesn't respond to clicks. A **Season settings** link,
+styled as a ghost button with no ellipsis because it opens no dialog, is the
+row's single Tab stop.
+
+## Rejected
+
+- **Keeping ADR 0007's grid beside the pitch.** It makes two charts to keep in
+  step, and the pitch would be a picture again.
+- **Ranks on the pitch** (a #2 under each first choice). The cards can't fit
+  it at eleven positions, and the panel already has the ranks.
+- **Dropping onto a card appends at the end.** On a pitch, dropping a player
+  onto a position reads as "put him in".
+- **A number on the warning badge (`!3`).** Next to the no-issue badge's depth
+  count, it reads as depth.
+- **Automatic tab activation.** It writes the active pointer on every arrow
+  press.
+- **The whole registration row as one link.** A row of status cards that
+  navigates when clicked is surprising, and it forced one 60-word link name.
+
+## Open
+
+- Whether the squad list beside the pitch keeps ADR 0007 §4's **In the chart**
+  group. The canvas shows only **Not in this formation**, which leaves players
+  at #2 and below with no player-side way in. Deferred to a later pass over
+  that page.
+
+## Consequences
+
+- `DepthChart.svelte`'s grid and its keyboard handling are replaced, and
+  `FormationField.svelte` stops being `aria-hidden`. Drag's drop targets (ADR
+  0007 §2) become the PositionCards and the squad list.
+- `PositionSettings.svelte`'s depth control folds into the Depth column.
+- The design system gains PositionCard, SlotChip, DepthBadge, a wrapping
+  Button, Tabs, Tag, RegistrationRow and ShellHeader as the handoff describes,
+  with this ADR's corrections. A 16px star size comes with them.

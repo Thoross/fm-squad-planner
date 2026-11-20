@@ -51,6 +51,10 @@ at once.
 
 ### 2. A registration row on every screen
 
+> **Amended by ADR 0029 (2026-11-20):** the row is no longer one link. Each
+> box is a plain group with its own accessible name, and a **Season settings**
+> link at the row's end is its single Tab stop.
+
 Every screen route shows a **registration row directly under the shell header**
 (ADR 0009 §12). It is a row of its own, not part of the header line, so it never
 competes with the nav.

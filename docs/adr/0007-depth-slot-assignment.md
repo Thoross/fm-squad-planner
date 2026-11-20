@@ -42,6 +42,11 @@ author judged.
 
 ### 1. The keyboard path is the one select, opened from either side
 
+> **Superseded by ADR 0029 (2026-11-20):** the chart is a pitch of position
+> cards, one Tab stop where arrows move by where a card sits and Enter selects
+> it. Ranks are edited in the position panel's Selects. The grid and its
+> direct keys are gone. The squad list's keys are unchanged.
+
 The depth chart is **one Tab stop**: an ARIA `grid` with positions as rows and
 ranks as columns, using a roving tabindex. The squad list is a **second Tab
 stop**: a `listbox`, also roving. Inside the grid:
@@ -75,6 +80,10 @@ mode the user has to learn, and the drop target is only known once its preview
 is read out.
 
 ### 2. Drag-and-drop is hand-rolled pointer events, and only a convenience
+
+> **Amended by ADR 0029 (2026-11-20):** the drop targets are the position
+> cards, where a drop places the player at #1, and the squad list. The
+> mechanics below are unchanged.
 
 The keyboard path does not mirror drags. It is a different, shorter route to
 the same operations, so **drag has no keyboard mode of its own**. That removes

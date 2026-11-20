@@ -48,8 +48,8 @@ what the storage interface calls it).
   draws them: gold, grey and hollow, with no chip, texture or extra glyph
   (client ticket 03, variant A). The non-colour channel is **text**: every
   rating has a short form (`3.5 Y`, `4 FT`, `2–4.5`) that is its accessible
-  name and appears on hover and focus. Stars come in three even pixel sizes
-  only, `12`/`14`/`20`, so a half star splits on a whole pixel. A stored 0
+  name and appears on hover and focus. Stars come in four even pixel sizes
+  only, `12`/`14`/`16`/`20`, so a half star splits on a whole pixel. A stored 0
   draws, displays and reads as 0.5; comparisons use the stored value.
 - **Storage interface.** One `SaveStore` contract with two implementations,
   `storage/local.ts` and `storage/remote.ts`. The selector picks one by where
@@ -78,6 +78,12 @@ what the storage interface calls it).
   `ratings/`, and an average draws through `Stars` as the `average` rating
   kind, so components never round. The screen is `/statistics`
   (`docs/adr/0018-squad-statistics.md`).
+- **Depth chart — the pitch.** The chart is drawn as a pitch of
+  **PositionCards**, one per formation position. A PositionCard is a formation
+  position, never a depth slot: it shows the first choice only, and the
+  position's depth slots are edited in the selected position's panel below the
+  pitch. A drop onto a PositionCard places the player at #1
+  (`docs/adr/0029-depth-chart-pitch.md`).
 - **Current ability — comparison.** `src/lib/ratings/` is the only place that
   compares or sorts current ability. `compareCurrentAbility` refuses to compare
   across scales, and `byCurrentAbility` groups first-team above youth (ADR
