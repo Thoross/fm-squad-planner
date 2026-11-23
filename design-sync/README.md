@@ -16,7 +16,7 @@ here by our own scripts because the components are shadcn-svelte, not React.
 | `mirror.css`            | The stylesheet: `src/styles.css` plus the layout utilities a page may use (`@source inline`).                              |
 | `build.ts`              | `npm run mirror`: writes `mirror/project/` in the Design System artifact's layout.                                         |
 | `target.json`           | The artifact the mirror publishes to, and its index's fixed keys.                                                          |
-| `publish.ts`            | `npm run mirror:plan -- <listing>`: the publish calls, from the artifact's file listing.                                   |
+| `publish.ts`            | `npm run mirror:plan -- <listing> [<index>]`: the publish calls, from the artifact's file listing and index.               |
 | `check.ts`              | `npm run mirror:check`: screenshots each story and its mirror render in both themes and grades the pair.                   |
 | `conventions.md`        | The mirror's README: how to use the library in a page, then the brand book.                                                |
 | `docs/<Component>.md`   | Extra guidance for a component's README.                                                                                   |
@@ -56,10 +56,13 @@ to sync the mirror. The project skill `.claude/skills/mirror-sync` runs all
 of this:
 
 1. Artifact `list` with `scope: "files"` on that URL, saved to
-   `mirror/listing.txt`.
-2. `npm run mirror:plan -- mirror/listing.txt` writes `mirror/publish.json`.
-   It lists the files whose sha256 differs, nulls for cards the mirror no
-   longer writes, and the calls, with `project/design-system.json` last.
+   `mirror/listing.txt`, and Artifact `read` of its
+   `project/design-system.json`, saved to a file.
+2. `npm run mirror:plan -- mirror/listing.txt <saved index>` writes
+   `mirror/publish.json`. It lists the files whose sha256 differs, nulls for
+   cards the mirror no longer writes, and the calls, with
+   `project/design-system.json` last. The index is compared without
+   `lastChange.at`, so a new commit alone still sends it.
 3. One Artifact publish per call, `root` set to `mirror/`.
 
 `npm run mirror` writes the index from `target.json`. Its `"editing": "code"`

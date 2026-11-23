@@ -32,12 +32,16 @@ says otherwise.
 
 1. Artifact `list`, `scope: "files"`, `url` from target.json. Save the
    listing's lines as they are to `mirror/listing.txt`.
-2. `npm run mirror:plan -- mirror/listing.txt`. It writes
+2. Artifact `read` of `project/design-system.json` on the same url, and note
+   where the result says it saved the file.
+3. `npm run mirror:plan -- mirror/listing.txt <that saved index>`. It writes
    `mirror/publish.json`. The plan compares sha256 prefixes and lists only
    files that changed, the paths to remove (cards the mirror no longer
-   writes) and the calls in order, with the index last.
-3. `upToDate: true` means the artifact already matches. Say so and stop.
-4. Removals go out without a prompt only when each one is a component the
+   writes) and the calls in order, with the index last. It also compares the
+   two indexes without `lastChange.at`, so a sync whose only change is the
+   commit still sends the index (`indexChanged: true`, one call).
+4. `upToDate: true` means the artifact already matches. Say so and stop.
+5. Removals go out without a prompt only when each one is a component the
    code dropped or renamed. Anything else in `removed` (a file someone added
    on the page) means asking the user first.
 
