@@ -181,9 +181,11 @@ const decls = (css: string) =>
     value: value.trim().replace(/\s+/g, ' '),
   }))
 const light = decls(block(tokensCss, "[data-theme='light'] {"))
-const dark = new Map(
-  decls(block(tokensCss, ":root[data-theme='dark']")).map((d) => [d.name, d.value]),
-)
+const dark = new Map(decls(block(tokensCss, "[data-theme='dark'] {")).map((d) => [d.name, d.value]))
+// Without this, a selector that stops matching silently copies every light value into dark.
+if (dark.size === 0) {
+  throw new Error("tokens.css: no [data-theme='dark'] block found; dark tokens would equal light")
+}
 const usage = (name: string) => notes[name] ?? `From tokens.css (--${name}).`
 const isColour = (value: string) => /^(#|rgb|hsl|oklch)/.test(value)
 
@@ -393,6 +395,11 @@ write(
   `/* FM Squad Planner — generated from tokens.json */
 :root, [data-theme="light"] {
 ${themed('light')}
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+${themed('dark').replace(/^/gm, '  ')}
+  }
 }
 [data-theme="dark"] {
 ${themed('dark')}

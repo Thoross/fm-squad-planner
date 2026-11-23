@@ -11,6 +11,13 @@
 @source '../src/lib';
 @source './examples.ts';
 
+/* Tailwind also scans the repo on its own. Keep out the files that only name
+   classes as examples, so palette colours the README forbids (bg-blue-600 and
+   the like) never reach bundle.css. */
+@source not '../.claude';
+@source not './conventions.md';
+@source not './docs';
+
 /* Layout utilities Claude may write around the components. Generated from
    patterns, not from files, so they exist even though no file uses them.
    Keep design-sync/conventions.md's list of utilities in step with this. */
