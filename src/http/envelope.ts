@@ -14,14 +14,20 @@ import type { FullReason } from '../services/saves/outcome.js'
 // `malformed` (ADR 0032: a body too broken to answer with a BatchResult,
 // which keeps `invalid` for the BatchResult outcome), and `rate_limited` (ADR
 // 0023 §7, which joins the mode-neutral kinds in a package release with a
-// WIRE_VERSION bump). Until releases move them, all four live here.
+// WIRE_VERSION bump), and `precondition_required` (a delete with no usable
+// If-Match, ADR 0009 §5). Until releases move them, all five live here.
 export type ApiErrorKind =
-  StorageErrorKind | 'not_found' | 'key_reused' | 'malformed' | 'rate_limited'
+  | StorageErrorKind
+  | 'not_found'
+  | 'key_reused'
+  | 'malformed'
+  | 'rate_limited'
+  | 'precondition_required'
 
 // `detail` adds fields a kind defines, such as full's `reason`.
 export const errorEnvelope = (
   c: Context,
-  status: 401 | 404 | 413 | 422 | 426 | 429 | 500 | 503 | 507,
+  status: 401 | 404 | 413 | 422 | 426 | 428 | 429 | 500 | 503 | 507,
   kind: ApiErrorKind,
   message: string,
   detail: Record<string, string> = {},
@@ -40,6 +46,11 @@ export const storageFull = (c: Context, reason: FullReason) =>
 
 // Missing and not-yours are the same answer, so save ids cannot be probed.
 export const saveNotFound = (c: Context) => errorEnvelope(c, 404, 'not_found', 'save not found')
+
+// 428: a delete must name the revision it was confirmed against, so a client
+// bug cannot fall back to an unconditional delete (ADR 0009 §5).
+export const preconditionRequired = (c: Context) =>
+  errorEnvelope(c, 428, 'precondition_required', "If-Match must name the save's revision")
 
 // A request too broken to answer in its own terms: not a JSON object, or with
 // no usable batch_id or save_id (ADR 0032).

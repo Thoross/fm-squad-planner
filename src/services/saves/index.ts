@@ -1,9 +1,15 @@
 import { Hono, type Context } from 'hono'
-import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
+import type { DeleteSaveResult, SaveSummary } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
 import { addReadBytes, GLOBAL_KEY, hitLimits } from '../../db/rate-counters.js'
-import { errorEnvelope, malformed, saveNotFound, storageFull } from '../../http/envelope.js'
+import {
+  errorEnvelope,
+  malformed,
+  preconditionRequired,
+  saveNotFound,
+  storageFull,
+} from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
 import { countedAs, rateLimited, type RateLimiting } from '../../http/rate-limit.js'
 import type { Refusal } from '../../limits.js'
@@ -12,21 +18,20 @@ import { applyBatch } from './batch.js'
 import type { WriteBudget } from './batchKey.js'
 import type { WriteOutcome } from './outcome.js'
 import { createSave } from './create.js'
+import { deleteSave } from './delete.js'
 import { loadDocument } from './document.js'
-import { readRevision } from './revision.js'
+import { etagOf, readRevision, readTags } from './revision.js'
 
 // The save routes (ADR 0009 §1). They are mounted in the API group, so the
 // bearer step has run and c.get('userId') is the caller. Every query runs in
 // withUser, and row-level security limits it to the caller's rows.
 
-// If-None-Match against the save's ETag, `"<revision>"`. A weak tag compares
-// as its strong form, and `*` matches any save that exists (RFC 9110 §13.1.2).
-const isCurrent = (header: string | undefined, revision: number): boolean =>
-  header !== undefined &&
-  header.split(',').some((tag) => {
-    const value = tag.trim()
-    return value === '*' || value.replace(/^W\//, '') === `"${revision}"`
-  })
+// If-None-Match against the save's ETag. `*` matches any save that exists
+// (RFC 9110 §13.1.2).
+const isCurrent = (header: string | undefined, revision: number): boolean => {
+  const tags = readTags(header)
+  return tags.wildcard || tags.revisions.has(revision)
+}
 
 // A write's body, read only as far as its batch key: an object with a UUID
 // batch_id (ADR 0032 §1). Everything else is judged inside the transaction.
@@ -148,10 +153,34 @@ export const createSaves = (db: Db, limiting: RateLimiting) => {
 
     if (read.kind === 'not_found') return saveNotFound(c)
     if (read.kind === 'refused') return rateLimited(c, read.refusal)
-    c.header('ETag', `"${read.revision}"`)
+    c.header('ETag', etagOf(read.revision))
     if (read.kind === 'unchanged') return c.body(null, read.clientIsCurrent ? 304 : 200)
     signal(limits.globalReadBytes, read.globalBytes)
     return c.body(read.body, 200, { 'Content-Type': 'application/json' })
+  })
+
+  // deleteSave: DELETE + If-Match → 204 (ADR 0009 §5). A moved revision is
+  // 409 with the current one, which the client reloads and confirms again. An
+  // If-Match that names no revision is 428 before the save is read; `*` would
+  // be an unconditional delete, so it names none. A retry after success finds
+  // no save: a harmless 404.
+  saves.delete('/:id', async (c) => {
+    const saveId = c.req.param('id')
+    if (!isUuid(saveId)) return saveNotFound(c)
+    const { revisions } = readTags(c.req.header('If-Match'))
+    if (revisions.size === 0) return preconditionRequired(c)
+
+    const outcome = await deleteSave(db, c.get('userId'), saveId, revisions)
+    if (outcome.kind === 'not_found') return saveNotFound(c)
+    if (outcome.kind === 'conflict') {
+      c.header('ETag', etagOf(outcome.revision))
+      const body: Extract<DeleteSaveResult, { outcome: 'conflict' }> = {
+        outcome: 'conflict',
+        revision: outcome.revision,
+      }
+      return c.json(body, 409)
+    }
+    return c.body(null, 204)
   })
 
   return saves

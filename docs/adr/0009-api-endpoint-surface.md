@@ -176,6 +176,23 @@ on Tuesday must not delete a week of work done since on another device.
 - **Already gone, or not yours** → `404`, which the client treats as done. A
   retried delete is harmless without a batch key.
 
+*Amended by server v1 ticket 10*: the `409` body is
+`{ "outcome": "conflict", "revision": <n> }`, the shared package's
+`deleteSaveConflictSchema`, not an error envelope with kind `conflict`. It is
+`deleteSave`'s `conflict` outcome as a value, as §2 treats a batch's `409`, but
+it is not a `BatchResult`: a delete has no `batch_id` and no rows. The response
+also carries the current revision as its `ETag`.
+
+*Amended by server v1 ticket 10*: `If-Match` compares tags weakly. `W/"<n>"`
+matches revision `n` as `"<n>"` does, and a list matches if any tag in it
+does. RFC 9110 §13.1.1 asks for strong comparison, but a revision names
+exactly one state of the save, so a weak tag for it is no less exact. The
+client takes the revision from the loaded body, while a proxy that compresses
+the response may weaken the `ETag` it passes on. `If-None-Match` on `GET` and
+`HEAD` already compares weakly, as RFC 9110 allows, so both checks read tags
+one way. `*` names no revision: it would make the delete unconditional, so it
+is `428`, as is a tag not shaped like a revision.
+
 ### 6. Conventions
 
 - **No snapshot is `200` with `null`**, not `404`, which already means "missing
@@ -290,3 +307,8 @@ In order, each step answering before the next runs:
   ownership check moves inside the transaction, after the claim, so a reused
   key on a missing save is `key_reused`. Group B runs on the end state computed
   in memory, before the writes, as the local store runs it.
+- **Server v1 ticket 10 (conditional save delete)**: §5's `409` body is
+  `{outcome: "conflict", revision}`, the shared package's
+  `deleteSaveConflictSchema`, rather than an error envelope. `If-Match`
+  compares tags weakly, like `If-None-Match`, and `*` or a tag not shaped like
+  a revision is `428`.
