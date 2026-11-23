@@ -34,12 +34,14 @@
   --raised: #fdfcdc;
   --shadow-raised: 0 8px 24px rgb(27 38 79 / 0.12);
 
-  /* Star gold and grey are FM's, not palette colours. The hollow outline must
-     contrast with headroom grey (ADR 0016 §7.3), so it is a pale lavender
-     here rather than the palette's #a7a5c6. */
+  /* Star gold and grey are FM's, not palette colours. The hollow outline is a
+     graphic, so it reaches 3:1 on every ground a star sits on (bg, surface,
+     surface-2, selected), and it must still contrast with headroom grey by
+     1.75:1 (ADR 0016 §7.3). So the grey sits darker than FM's, and in dark
+     lighter, to keep the two apart. */
   --star-gold: #b07d00;
-  --star-grey: #8a939e;
-  --star-hollow: #c4c3da;
+  --star-grey: #515962;
+  --star-hollow: #7b79ac;
 
   /* The formation field view's bands (ADR 0007, client ticket 12): keeper,
      defence, midfield and attack. Each position group is its band's colour in
@@ -69,8 +71,8 @@
     --raised: #242f55;
     --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
     --star-gold: #e3b341;
-    --star-grey: #9aa2ac;
-    --star-hollow: #55608a;
+    --star-grey: #abb2ba;
+    --star-hollow: #7882ac;
     --band-keeper: #e3b341;
     --band-defence: #7fb2ff;
     --band-midfield: #7bc47f;
@@ -95,8 +97,8 @@
   --raised: #242f55;
   --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
   --star-gold: #e3b341;
-  --star-grey: #9aa2ac;
-  --star-hollow: #55608a;
+  --star-grey: #abb2ba;
+  --star-hollow: #7882ac;
   --band-keeper: #e3b341;
   --band-defence: #7fb2ff;
   --band-midfield: #7bc47f;

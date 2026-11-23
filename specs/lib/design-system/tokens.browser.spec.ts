@@ -8,7 +8,8 @@ const THEMES: Theme[] = ['light', 'dark']
 afterEach(() => document.body.replaceChildren())
 
 // The palette as the author chose it (client ticket 03, preset P7), with the
-// hollow outline retuned for ADR 0016 §7.3.
+// hollow outline raised to 3:1 and the grey moved to stay apart from it
+// (ADR 0016 §7.3).
 const EXPECTED: Record<Theme, Record<string, string>> = {
   light: {
     '--bg': '#fdfcdc',
@@ -16,8 +17,8 @@ const EXPECTED: Record<Theme, Record<string, string>> = {
     '--text-muted': '#8c1c13',
     '--accent': '#8c1c13',
     '--star-gold': '#b07d00',
-    '--star-grey': '#8a939e',
-    '--star-hollow': '#c4c3da',
+    '--star-grey': '#515962',
+    '--star-hollow': '#7b79ac',
   },
   dark: {
     '--bg': '#1b264f',
@@ -25,8 +26,8 @@ const EXPECTED: Record<Theme, Record<string, string>> = {
     '--text-muted': '#cdd0bc',
     '--accent': '#a7a5c6',
     '--star-gold': '#e3b341',
-    '--star-grey': '#9aa2ac',
-    '--star-hollow': '#55608a',
+    '--star-grey': '#abb2ba',
+    '--star-hollow': '#7882ac',
   },
 }
 
@@ -54,6 +55,17 @@ describe('the colour tokens', () => {
     expect(
       contrast(tokenIn(theme, '--star-grey'), tokenIn(theme, '--star-hollow')),
     ).toBeGreaterThanOrEqual(1.75)
+  })
+
+  // An empty star is only its outline, a graphic (WCAG 1.4.11): 3:1 on every
+  // ground a star sits on.
+  it.each(THEMES)('draw an empty star outline at 3:1 or better in %s', (theme) => {
+    for (const ground of ['--bg', '--surface', '--surface-2', '--selected', '--raised']) {
+      expect(
+        contrast(tokenIn(theme, '--star-hollow'), tokenIn(theme, ground)),
+        ground,
+      ).toBeGreaterThanOrEqual(3)
+    }
   })
 
   // A raised card reads as nearer than the page only if it is the lighter of
