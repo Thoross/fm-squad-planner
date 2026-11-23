@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import type { DeleteSaveResult, SaveSummary } from '@thoross/fm-squad-planner-shared'
-import type { Db } from '../../db/client.js'
+import type { Db, Tx } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
 import { addReadBytes, GLOBAL_KEY, hitLimits } from '../../db/rate-counters.js'
 import {
@@ -21,6 +21,7 @@ import { createSave } from './create.js'
 import { deleteSave } from './delete.js'
 import { loadDocument } from './document.js'
 import { etagOf, readRevision, readTags } from './revision.js'
+import { readSnapshot } from './snapshot.js'
 
 // The save routes (ADR 0009 §1). They are mounted in the API group, so the
 // bearer step has run and c.get('userId') is the caller. Every query runs in
@@ -62,6 +63,9 @@ const respond = (c: Context<AuthedEnv>, outcome: WriteOutcome): Response => {
   }
 }
 
+type Budgeted =
+  { kind: 'refused'; refusal: Refusal } | { kind: 'read'; body: string; globalBytes: number }
+
 type Read =
   | { kind: 'not_found' }
   | { kind: 'refused'; refusal: Refusal }
@@ -72,6 +76,31 @@ export const createSaves = (db: Db, limiting: RateLimiting) => {
   const { limits, now, signal } = limiting
   const saves = new Hono<AuthedEnv>()
   const writeBudget = (): WriteBudget => ({ at: now(), batchStoreBytes: limits.batchStoreBytes })
+
+  // A read that carries a save-sized payload, loadSave's or getSnapshot's,
+  // spends the read budgets (ADR 0023 §5). They are checked before the read and
+  // charged with the response's bytes after it, so the read that crosses a
+  // budget succeeds and the next is refused.
+  const budgetedRead = async (
+    tx: Tx,
+    userId: string,
+    at: Date,
+    read: () => Promise<string>,
+  ): Promise<Budgeted> => {
+    const budgets = await hitLimits(
+      tx,
+      [
+        { limit: limits.readBytes, key: userId, amount: 0 },
+        { limit: limits.globalReadBytes, key: GLOBAL_KEY, amount: 0 },
+      ],
+      at,
+    )
+    signal(limits.globalReadBytes, budgets.totals[1]!)
+    if (budgets.refusal !== undefined) return { kind: 'refused', refusal: budgets.refusal }
+    const body = await read()
+    const globalBytes = await addReadBytes(tx, limits.readBytes, Buffer.byteLength(body), at)
+    return { kind: 'read', body, globalBytes }
+  }
 
   // listSaves: every save the caller holds, with is_active from active_saves.
   saves.get('/', async (c) => {
@@ -115,10 +144,8 @@ export const createSaves = (db: Db, limiting: RateLimiting) => {
   // is still HEAD here, so a HEAD never loads. If-None-Match is compared
   // against the revision row before anything is loaded.
   //
-  // Only a load spends the read budgets (ADR 0023 §5): a HEAD or a 304 moves
-  // no save bytes. The budgets are checked before the load and charged with
-  // the response's bytes after it, so the read that crosses a budget succeeds
-  // and the next is refused.
+  // Only a load spends the read budgets (budgetedRead): a HEAD or a 304 moves
+  // no save bytes.
   saves.get('/:id', async (c) => {
     const saveId = c.req.param('id')
     if (!isUuid(saveId)) return saveNotFound(c)
@@ -135,26 +162,39 @@ export const createSaves = (db: Db, limiting: RateLimiting) => {
       const clientIsCurrent = isCurrent(ifNoneMatch, revision)
       if (head || clientIsCurrent) return { kind: 'unchanged', revision, clientIsCurrent }
 
-      const budgets = await hitLimits(
-        tx,
-        [
-          { limit: limits.readBytes, key: userId, amount: 0 },
-          { limit: limits.globalReadBytes, key: GLOBAL_KEY, amount: 0 },
-        ],
-        at,
+      const loaded = await budgetedRead(tx, userId, at, async () =>
+        JSON.stringify(await loadDocument(tx, saveId, revision)),
       )
-      signal(limits.globalReadBytes, budgets.totals[1]!)
-      if (budgets.refusal !== undefined) return { kind: 'refused', refusal: budgets.refusal }
-
-      const body = JSON.stringify(await loadDocument(tx, saveId, revision))
-      const globalBytes = await addReadBytes(tx, limits.readBytes, Buffer.byteLength(body), at)
-      return { kind: 'loaded', revision, body, globalBytes }
+      if (loaded.kind === 'refused') return loaded
+      return { kind: 'loaded', revision, body: loaded.body, globalBytes: loaded.globalBytes }
     })
 
     if (read.kind === 'not_found') return saveNotFound(c)
     if (read.kind === 'refused') return rateLimited(c, read.refusal)
     c.header('ETag', etagOf(read.revision))
     if (read.kind === 'unchanged') return c.body(null, read.clientIsCurrent ? 304 : 200)
+    signal(limits.globalReadBytes, read.globalBytes)
+    return c.body(read.body, 200, { 'Content-Type': 'application/json' })
+  })
+
+  // getSnapshot: the save's undo record as its batch stored it, or 200 with
+  // null (ADR 0009 §6). A save the caller does not hold is 404 before any
+  // budget is spent.
+  saves.get('/:id/snapshot', async (c) => {
+    const saveId = c.req.param('id')
+    if (!isUuid(saveId)) return saveNotFound(c)
+    const userId = c.get('userId')
+    const at = now()
+
+    const read = await db.withUser(userId, async (tx): Promise<Budgeted | undefined> => {
+      if ((await readRevision(tx, saveId)) === undefined) return undefined
+      return budgetedRead(tx, userId, at, async () =>
+        JSON.stringify(await readSnapshot(tx, saveId)),
+      )
+    })
+
+    if (read === undefined) return saveNotFound(c)
+    if (read.kind === 'refused') return rateLimited(c, read.refusal)
     signal(limits.globalReadBytes, read.globalBytes)
     return c.body(read.body, 200, { 'Content-Type': 'application/json' })
   })

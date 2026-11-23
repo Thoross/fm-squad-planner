@@ -323,6 +323,31 @@ describe.skipIf(!appUrl || !ownerUrl)('rate limits on the API group', { timeout:
       expect((await call(`/v1/saves/${saveId}`)).status).toBe(200)
     })
 
+    it('counts a snapshot read against the same budget as a load', async () => {
+      clock.set('2102-03-01T09:00:00Z')
+      const readBytes = own(DEFAULT_LIMITS.readBytes, 1)
+      const call = caller(
+        app({
+          readBytes,
+          globalReadBytes: { ...TEST_LIMITS.globalReadBytes, name: readBytes.name },
+        }),
+      )
+      const saveId = await upload(call)
+
+      // "null" is 4 bytes, so the first read crosses the budget.
+      const first = await call(`/v1/saves/${saveId}/snapshot`)
+      expect(first.status).toBe(200)
+      expect(await first.text()).toBe('null')
+
+      await expectRefusal(
+        await call(`/v1/saves/${saveId}/snapshot`),
+        'read_bytes',
+        'account',
+        15 * 3600,
+      )
+      await expectRefusal(await call(`/v1/saves/${saveId}`), 'read_bytes', 'account', 15 * 3600)
+    })
+
     it('refuses every account once the global day is spent, and signals it', async () => {
       clock.set('2102-03-03T08:00:00Z')
       const name = `spec_read_bytes_${randomUUID()}`

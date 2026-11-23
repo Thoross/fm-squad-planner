@@ -98,6 +98,12 @@ Under client ADR 0004 §6, a batch that deletes the snapshot's club or its
   ADR 0004 says.
 - **The rule lives in the shared package's Group B**, so the local store
   enforces it identically and the two adapters cannot drift.
+- **Until the shared package ships it**, the server and the local store each
+  hold a copy (server v1 ticket 11). Both name it the same way: a rejection on
+  `snapshot` with rule `dangling_pointer`. It runs beside Group B, after the
+  version check. Only `consume_snapshot` exempts a batch, so a batch taking a
+  new snapshot is refused too if it deletes the current one's club or created
+  season.
 
 Rejected: trusting the client, which would leave a stale snapshot behind an
 Undo that can only fail. Also rejected: dropping the snapshot on the server,

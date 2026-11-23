@@ -9,10 +9,11 @@
 //    create on an id the caller holds in another save, then 409 with every
 //    stale or gone row;
 // 5. Group B on the save as the batch leaves it (validateSaveAfterBatch), then
-//    422;
+//    422, together with the rule that a batch deleting the snapshot's club or
+//    created season consumes it (ADR 0021 §3);
 // 6. the writes, measured before and after against the storage cap unless every
-//    write is a delete (ADR 0022 §2), then 507; the revision bump; the key
-//    stores the response.
+//    write is a delete (ADR 0022 §2), then 507; the snapshot taken or consumed;
+//    the revision bump; the key stores the response.
 //
 // Steps 4 and 5 run the shared package's own rules on the stored save, as the
 // client's local store does, so the two implementations give the conformance
@@ -25,7 +26,6 @@
 import {
   bundleLookup,
   checkBatchVersions,
-  rejection,
   validateBatch,
   validateSaveAfterBatch,
 } from '@thoross/fm-squad-planner-shared'
@@ -36,15 +36,7 @@ import { withinCap } from './capacity.js'
 import { loadDocument, ownRowsAmong, writeBatch } from './document.js'
 import { conflict, insertingAs, invalid, notFound, type WriteOutcome } from './outcome.js'
 import { readRevision } from './revision.js'
-
-// Snapshots are server v1 ticket 11. Until then a batch that takes or consumes
-// one is refused rather than applied without it.
-const SNAPSHOT_NOT_STORED = rejection(
-  { entity: 'batch' },
-  'shape',
-  'Undo is not available on this server yet.',
-  ['snapshot'],
-)
+import { mootSnapshotRejections, storeSnapshot } from './snapshot.js'
 
 export const applyBatch = (
   db: Db,
@@ -67,9 +59,6 @@ export const applyBatch = (
       const validated = validateBatch(body)
       if (!validated.ok) throw invalid(batchId, validated.rejections)
       const batch = validated.value
-      if (batch.snapshot !== undefined || batch.consume_snapshot !== undefined) {
-        throw invalid(batchId, [SNAPSHOT_NOT_STORED])
-      }
 
       const { document: before } = await loadDocument(tx, saveId, revision)
       const check = checkBatchVersions(batch, bundleLookup(before))
@@ -84,7 +73,10 @@ export const applyBatch = (
       if (elsewhere.length > 0) throw conflict(batchId, revision, elsewhere)
 
       const after = applyToBundle(before, batch)
-      const rejections = validateSaveAfterBatch(batch, after)
+      const rejections = [
+        ...validateSaveAfterBatch(batch, after),
+        ...(await mootSnapshotRejections(tx, saveId, batch)),
+      ]
       if (rejections.length > 0) throw invalid(batchId, rejections)
 
       await tx.query('set constraints all deferred')
@@ -92,6 +84,8 @@ export const applyBatch = (
       // A pure-delete batch cannot grow the account, so it is not measured.
       if (batch.writes.every((w) => w.op === 'delete')) await write()
       else await withinCap(tx, write)
+      // The snapshot is not measured against the cap (ADR 0021 §4).
+      await storeSnapshot(tx, userId, saveId, batch)
       const bumped = await tx.query<{ revision: string }>(
         'update save_revisions set revision = revision + 1 where save_id = $1 returning revision',
         [saveId],

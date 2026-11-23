@@ -433,25 +433,6 @@ describe.skipIf(!appUrl || !ownerUrl)('POST /v1/saves/{id}/batches', () => {
       })
       expect(await one('select 1 from depth_slots where id = $1', [slot.id])).toBeUndefined()
     })
-
-    it('refuses an undo record until ticket 11 stores one', async () => {
-      const { caller, doc } = await seeded()
-
-      const res = await send(
-        caller,
-        doc.save.id,
-        [update('player', doc.players[0]!)],
-        randomUUID(),
-        {
-          consume_snapshot: true,
-        },
-      )
-
-      expect(res.status).toBe(422)
-      expect(await res.json()).toMatchObject({
-        rejections: [{ entity: 'batch', path: ['snapshot'] }],
-      })
-    })
   })
 
   describe('positions', () => {

@@ -82,11 +82,12 @@ is scoped to the save named in the path.
 `applyBatch` hashes `{save_id, batch}`, the body as sent (ADR 0032 §2). The same
 key on two saves is two requests, so the second gets `key_reused`.
 
-### 6. Snapshots wait for ticket 11
+### 6. Snapshots waited for ticket 11
 
-Until server v1 ticket 11 stores snapshots, a batch carrying `snapshot` or
-`consume_snapshot` is refused with `422`. It is never applied without the
-snapshot.
+Until server v1 ticket 11 stored snapshots, a batch carrying `snapshot` or
+`consume_snapshot` was refused with `422`, never applied without the snapshot.
+Ticket 11 lifts that: step 5 also runs ADR 0021 §3's rule, and step 6 takes or
+consumes the snapshot after the writes.
 
 ## Amendments
 
