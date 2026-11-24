@@ -5,9 +5,8 @@
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
-  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
-  import { Select } from '@thoross/fm-squad-planner-design-system'
+  import { Select, SettingsSection } from '@thoross/fm-squad-planner-design-system'
   import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
   import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
   import { SAVE_TYPE_CHOICES, SAVE_TYPE_HINTS } from '#lib/save/new-save.ts'
@@ -22,12 +21,21 @@
   }
 </script>
 
-<h1 class="mb-4 text-2xl font-bold">Save settings</h1>
+<svelte:head>
+  <title>Save settings · FM Squad Planner</title>
+</svelte:head>
 
-{#if save}
-  <Card.Root class="max-w-xl">
-    <Card.Content>
-      <Field.Group>
+<h1 class="mb-6 font-heading text-xl font-semibold">Save settings</h1>
+
+<!-- The sections share one sheet: each draws the hairline above itself, except the first. -->
+<div class="max-w-5xl">
+  {#if save}
+    <SettingsSection
+      id="save"
+      title="Save"
+      description="Applies to every club and season in this save."
+    >
+      <Field.Group class="max-w-md">
         <Field.Field>
           <Select
             id="save_type"
@@ -48,12 +56,12 @@
           />
         </Field.Field>
       </Field.Group>
-    </Card.Content>
-  </Card.Root>
-{/if}
+    </SettingsSection>
+  {/if}
 
-<SeasonSettings />
+  <SeasonSettings />
 
-{#if save}
-  <SaveFileSettings />
-{/if}
+  {#if save}
+    <SaveFileSettings />
+  {/if}
+</div>

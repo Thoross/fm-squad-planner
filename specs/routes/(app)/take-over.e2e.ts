@@ -54,9 +54,9 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   // A past club stays editable.
   await page.getByRole('button', { name: 'Save menu' }).click()
   await page.getByRole('menuitem', { name: 'Save settings' }).click()
-  await page.getByLabel('League', { exact: true }).fill('League One')
+  await page.getByRole('textbox', { name: 'League', exact: true }).fill('League One')
 
   await reload(page)
   await expect(page.getByText('You left Leyton Orient on 15 Jul 2025')).toBeVisible()
-  await expect(page.getByLabel('League', { exact: true })).toHaveValue('League One')
+  await expect(page.getByRole('textbox', { name: 'League', exact: true })).toHaveValue('League One')
 })

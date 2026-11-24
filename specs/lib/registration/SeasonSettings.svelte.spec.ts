@@ -76,10 +76,16 @@ const items = (name: RegExp) =>
     .elements()
     .map((li) => li.textContent!.replace(/\s+/g, ' ').trim())
 
-/** The text beside a limit's input, which the input is described by. */
+/** The words beside a limit's input, which the input is described by; its marker is hidden from them. */
 const countBeside = (name: string) => {
   const ids = limit(name).element().getAttribute('aria-describedby')
-  return ids === null ? null : document.getElementById(ids.split(' ').at(-1)!)?.textContent
+  const count = ids === null ? null : document.getElementById(ids.split(' ').at(-1)!)
+  if (!count) {
+    return null
+  }
+  const words = count.cloneNode(true) as HTMLElement
+  words.querySelectorAll('[aria-hidden="true"]').forEach((marker) => marker.remove())
+  return words.textContent!.trim()
 }
 
 /** Type into a number input after clearing it. */
@@ -124,7 +130,7 @@ describe('on the active season', () => {
     await expect
       .element(toggle('Under-21s count'))
       .toHaveAccessibleDescription('exempts 2: Liam Croft, Theo Blake')
-    await expect.element(toggle('Under-18s count')).toHaveAccessibleDescription('counted')
+    await expect.element(toggle('Under-18s count')).not.toHaveAccessibleDescription()
   })
 
   it('recounts as a limit is edited, saving each change', async () => {
@@ -180,7 +186,7 @@ describe('on the active season', () => {
 
     await userEvent.click(toggle('Under-21s count'))
     await expect.element(toggle('Under-21s count')).toBeChecked()
-    await expect.element(toggle('Under-21s count')).toHaveAccessibleDescription('counted')
+    await expect.element(toggle('Under-21s count')).not.toHaveAccessibleDescription()
     expect(seasonRow('2027/28').counts_u21).toBe(true)
 
     await userEvent.click(toggle('Under-18s count'))
@@ -233,13 +239,15 @@ describe('on the active season', () => {
   })
 })
 
-describe('the form’s card', () => {
-  it('never clips a select’s list, even the last one in the card', async () => {
+describe('the last select on the screen', () => {
+  it('never clips its list', async () => {
     render(SeasonSettings)
 
     await userEvent.click(page.getByRole('combobox', { name: 'Budget period' }))
     const list = page.getByRole('listbox', { name: 'Budget period' }).element()
     await expect.poll(() => list.getBoundingClientRect().height).toBeGreaterThan(40)
+    // The budget is the last section, so its list may open below the fold.
+    list.scrollIntoView({ block: 'nearest' })
     const { left, width, bottom } = list.getBoundingClientRect()
     const atFoot = document.elementFromPoint(left + width / 2, bottom - 4)
     expect(list.contains(atFoot)).toBe(true)
@@ -253,30 +261,39 @@ describe('the Registered and Exempt lists', () => {
     await expect.element(page.getByRole('heading', { name: 'Registered (4)' })).toBeVisible()
     await expect.element(page.getByRole('heading', { name: 'Exempt (2)' })).toBeVisible()
     expect(items(/^Registered/)).toEqual([
-      'Alan Able',
+      'Alan Able F',
       'Bob Baker',
-      expect.stringMatching(/^Cara Unknown age\?/),
+      expect.stringMatching(/^Cara Unknown age\? ?Yes ?No ?Unknown$/),
       'Dan Out',
     ])
-    expect(items(/^Exempt/)).toEqual(['Liam Croft — Under 21', 'Theo Blake — Under 21'])
+    expect(items(/^Exempt/)).toEqual(['Liam Croft: Under 21', 'Theo Blake: Under 21'])
   })
 
-  it('answers an unknown foreign status in place, and the select gives way', async () => {
+  it('answers an unknown foreign status in place with radios, which stay to show it', async () => {
     render(SeasonSettings)
-    const cara = page.getByRole('combobox', { name: 'Cara Unknown counts as foreign' })
+    const cara = page.getByRole('radiogroup', { name: 'Cara Unknown counts as foreign' })
+    const radio = (name: string) => cara.getByRole('radio', { name, exact: true })
 
-    await expect.element(cara).toHaveValue('Unknown')
+    await expect.element(radio('Unknown')).toBeChecked()
     // Liam is unknown too, but exempt: he takes no foreign place to answer.
-    expect(page.getByRole('combobox', { name: /Liam Croft/ }).query()).toBeNull()
+    expect(page.getByRole('radiogroup', { name: /Liam Croft/ }).query()).toBeNull()
+    // Alan was answered before the screen opened, so he shows his tag, not radios.
+    expect(page.getByRole('radiogroup', { name: /Alan Able/ }).query()).toBeNull()
 
-    await userEvent.click(cara)
-    await userEvent.keyboard('unk{Enter}')
-    expect(playerRow('Cara Unknown').counts_as_foreign).toBeNull()
-
-    await userEvent.keyboard('yes{Enter}')
+    await userEvent.click(radio('Yes'))
     expect(playerRow('Cara Unknown').counts_as_foreign).toBe(true)
-    await expect.element(cara).not.toBeInTheDocument()
     expect(countBeside('Foreign players')).toBe('2 counted · over')
+    // The group stays, showing the answer, and keeps focus.
+    await expect.element(radio('Yes')).toBeChecked()
+    await expect.element(radio('Yes')).toHaveFocus()
+
+    // Arrow keys answer as they move, back to unknown included.
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(radio('No')).toBeChecked()
+    expect(playerRow('Cara Unknown').counts_as_foreign).toBe(false)
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(radio('Unknown')).toBeChecked()
+    expect(playerRow('Cara Unknown').counts_as_foreign).toBeNull()
   })
 })
 
