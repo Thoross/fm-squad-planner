@@ -124,6 +124,36 @@ export const examples: Record<string, Example> = {
       },
     ],
   },
+  Tabs: {
+    group: 'Actions',
+    height: 160,
+    summary:
+      'Views over one region. One Tab stop on the selected tab; arrow keys move along the row; Enter or Space opens.',
+    stories: [
+      {
+        name: 'Formations',
+        nodes: [
+          {
+            c: 'Tabs',
+            props: { value: '442' },
+            children: [
+              {
+                c: 'TabsList',
+                props: { 'aria-label': 'Formations' },
+                children: [
+                  { c: 'TabsTrigger', props: { value: '442' }, children: '4-4-2' },
+                  { c: 'TabsTrigger', props: { value: '4231' }, children: '4-2-3-1' },
+                  { c: 'TabsTrigger', props: { value: '433', disabled: true }, children: '4-3-3' },
+                ],
+              },
+              { c: 'TabsContent', props: { value: '442' }, children: '11 positions · 2 deep.' },
+              { c: 'TabsContent', props: { value: '4231' }, children: '11 positions · 2 deep.' },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   ThemeSwitch: {
     group: 'Actions',
     height: 64,

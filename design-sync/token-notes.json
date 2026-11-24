@@ -32,5 +32,12 @@
   "band-keeper": "Formation field view: the keeper band. A graphic, 3:1 on the page at least; each group also has its own shape.",
   "band-defence": "Formation field view: the defence band.",
   "band-midfield": "Formation field view: the midfield band.",
-  "band-attack": "Formation field view: the attack band."
+  "band-attack": "Formation field view: the attack band.",
+  "warning": "A risk worth a look, short of an error: depth-risk warnings, a limit close to breaking. Always with the marker !, never hue alone. Text on it is warning-text (7.0:1).",
+  "warning-text": "Text and markers on a warning fill. 7.0:1 in both themes.",
+  "warning-edge": "The edge of a warning pill or box: the part that reaches 3:1 on the page (5.7:1 light, 7.0:1 dark).",
+  "pitch": "The depth chart's grass, first stripe. 3:1 or better against bg, the fill of a position card. Not the PositionsGrid picker, which stays on surface-2.",
+  "pitch-alt": "The grass's second stripe, 3:1 or better against bg.",
+  "pitch-edge": "The pitch's outer edge.",
+  "pitch-line": "The pitch markings: halfway line, centre circle, boxes. Decorative."
 }

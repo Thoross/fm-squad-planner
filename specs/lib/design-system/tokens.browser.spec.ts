@@ -112,6 +112,36 @@ describe('the colour tokens', () => {
     }
   })
 
+  // A warning pill: its marker readable on the fill, and its edge (the part
+  // that marks the pill's boundary, WCAG 1.4.11) at 3:1 on every ground.
+  it.each(THEMES)('draw a warning readable and bounded in %s', (theme) => {
+    expect(
+      contrast(tokenIn(theme, '--warning-text'), tokenIn(theme, '--warning')),
+    ).toBeGreaterThanOrEqual(4.5)
+    for (const ground of ['--bg', '--surface', '--raised']) {
+      expect(
+        contrast(tokenIn(theme, '--warning-edge'), tokenIn(theme, ground)),
+        ground,
+      ).toBeGreaterThanOrEqual(3)
+    }
+    expect(tokenIn(theme, '--warning')).not.toBe(tokenIn(theme, '--error'))
+  })
+
+  // A position card is `--bg` on the grass, so each stripe sets the card off
+  // at 3:1, and a picked card's `--text` edge stands out from the grass too.
+  it.each(THEMES)('set a position card off the pitch at 3:1 or better in %s', (theme) => {
+    for (const stripe of ['--pitch', '--pitch-alt']) {
+      expect(
+        contrast(tokenIn(theme, stripe), tokenIn(theme, '--bg')),
+        stripe,
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        contrast(tokenIn(theme, stripe), tokenIn(theme, '--text')),
+        stripe,
+      ).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('lets a region force a theme inside the other one', () => {
     const outer = document.createElement('div')
     outer.dataset.theme = 'light'

@@ -63,6 +63,13 @@
   --color-input: var(--border-strong);
   --color-ring: var(--accent);
   --color-selected: var(--selected);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-text);
+  --color-warning-edge: var(--warning-edge);
+  --color-pitch: var(--pitch);
+  --color-pitch-alt: var(--pitch-alt);
+  --color-pitch-edge: var(--pitch-edge);
+  --color-pitch-line: var(--pitch-line);
 }
 
 /* The two shadcn variables the components read raw, in color-mix() hovers. */

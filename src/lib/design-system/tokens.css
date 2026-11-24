@@ -53,6 +53,22 @@
   --band-defence: #1f5fa8;
   --band-midfield: #2e7d32;
   --band-attack: #b3261e;
+
+  /* Warning: a risk worth a look, short of an error (a depth-risk warning, a
+     limit close to breaking). Always with its marker `!`, so it never relies on
+     hue to stand apart from the error red. The fill is soft, so the edge is
+     what reaches 3:1 on the page; text on the fill is `--warning-text`. */
+  --warning: #f0a35c;
+  --warning-text: #1b264f;
+  --warning-edge: #a34a00;
+
+  /* The pitch: the depth chart's grass, two stripes and an edge, with white
+     markings at `--pitch-line`. Each stripe is 3:1 or better against `--bg`,
+     the fill of a position card, so a card reads as a control on the grass. */
+  --pitch: #6f9a52;
+  --pitch-alt: #6a944d;
+  --pitch-edge: #557d3d;
+  --pitch-line: rgb(255 255 255 / 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -79,6 +95,13 @@
     --band-defence: #7fb2ff;
     --band-midfield: #7bc47f;
     --band-attack: #ff8a80;
+    --warning: #f0a35c;
+    --warning-text: #1b264f;
+    --warning-edge: #f0a35c;
+    --pitch: #578450;
+    --pitch-alt: #548049;
+    --pitch-edge: #6a9a5e;
+    --pitch-line: rgb(255 255 255 / 0.35);
   }
 }
 
@@ -105,6 +128,13 @@
   --band-defence: #7fb2ff;
   --band-midfield: #7bc47f;
   --band-attack: #ff8a80;
+  --warning: #f0a35c;
+  --warning-text: #1b264f;
+  --warning-edge: #f0a35c;
+  --pitch: #578450;
+  --pitch-alt: #548049;
+  --pitch-edge: #6a9a5e;
+  --pitch-line: rgb(255 255 255 / 0.35);
 }
 
 :root {
