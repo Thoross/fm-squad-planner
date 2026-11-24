@@ -86,6 +86,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Import · FM Squad Planner</title>
+</svelte:head>
+
 <h1>Import</h1>
 
 {#if parsed === null}

@@ -58,8 +58,12 @@
   }
 </script>
 
+<svelte:head>
+  <title>Squad · FM Squad Planner</title>
+</svelte:head>
+
 <div class="mb-4 flex items-center justify-between gap-4">
-  <h1 class="text-2xl font-bold">Squad</h1>
+  <h1 class="text-xl font-semibold">Squad</h1>
   {#if club}
     <div class="flex gap-2">
       <SignPlayerDialog clubId={club.id} />

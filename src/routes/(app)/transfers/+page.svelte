@@ -3,6 +3,10 @@
   import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
 </script>
 
-<h1 class="mb-4 text-2xl font-bold">Transfers</h1>
+<svelte:head>
+  <title>Transfers · FM Squad Planner</title>
+</svelte:head>
+
+<h1 class="mb-4 text-xl font-semibold">Transfers</h1>
 
 <TransferPlanner />

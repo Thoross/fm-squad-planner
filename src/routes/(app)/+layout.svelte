@@ -57,5 +57,6 @@
   }
   .screen :global(h1) {
     font-size: var(--text-xl);
+    font-weight: 600;
   }
 </style>

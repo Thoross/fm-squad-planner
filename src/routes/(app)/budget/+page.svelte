@@ -3,6 +3,10 @@
   import WageBudget from '#lib/wage-budget/WageBudget.svelte'
 </script>
 
-<h1 class="mb-4 text-2xl font-bold">Budget</h1>
+<svelte:head>
+  <title>Budget · FM Squad Planner</title>
+</svelte:head>
+
+<h1 class="mb-4 text-xl font-semibold">Budget</h1>
 
 <WageBudget />

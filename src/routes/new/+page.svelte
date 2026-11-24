@@ -120,6 +120,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Set up your save · FM Squad Planner</title>
+</svelte:head>
+
 <div class="min-h-screen bg-(--canvas)">
   <header class="bg-(--chrome-bg) px-6 pt-3 pb-12 text-xl">
     <span class="font-heading font-bold">FM Squad Planner</span>
@@ -127,7 +131,7 @@
 
   <Card.Root class="mx-auto -mt-8 mb-12 max-w-xl">
     <Card.Header>
-      <Card.Title><h1 class="text-2xl font-bold">Set up your save</h1></Card.Title>
+      <Card.Title><h1 class="text-2xl font-semibold">Set up your save</h1></Card.Title>
       <Card.Description>Name your manager, your club and your first season.</Card.Description>
     </Card.Header>
 

@@ -262,7 +262,11 @@
   const leaving = $derived(open === null ? '' : whoLeavesTheChart(save, open.id))
 </script>
 
-<h1 class="text-2xl font-bold">Depth chart</h1>
+<svelte:head>
+  <title>Depth chart · FM Squad Planner</title>
+</svelte:head>
+
+<h1 class="text-xl font-semibold">Depth chart</h1>
 
 {#if refusal}
   <p class="text-sm text-destructive" role="alert">{refusal}</p>
