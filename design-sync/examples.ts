@@ -130,6 +130,287 @@ export const examples: Record<string, Example> = {
     summary: 'The header button that cycles the theme: system, light, dark.',
     stories: [{ name: 'Default', nodes: [{ c: 'ThemeSwitch' }] }],
   },
+  SettingsSection: {
+    group: 'Layout',
+    height: 260,
+    summary:
+      'A settings section: its title and what it governs in a narrow column, its controls beside them.',
+    stories: [
+      {
+        name: 'Two sections',
+        nodes: [
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'example-save',
+              title: 'Save',
+              description: 'Applies to every club and season in this save.',
+            },
+            children: [
+              {
+                c: 'Select',
+                props: {
+                  id: 'example-game',
+                  label: 'Game',
+                  options: [{ key: 'FM26', label: 'FM26' }],
+                  value: 'FM26',
+                  required: true,
+                },
+              },
+            ],
+          },
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'example-limits',
+              title: 'Registration limits',
+              description: 'Blank means no limit.',
+            },
+            children: [
+              {
+                c: 'LimitField',
+                props: {
+                  id: 'example-max',
+                  label: 'Squad maximum',
+                  value: 25,
+                  count: '24 counted · ok',
+                  status: 'ok',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  SettingsScreen: {
+    group: 'Patterns',
+    height: 720,
+    summary:
+      'A settings screen: SettingsSection rows on one sheet, with limits, toggles and a roster answered in place.',
+    stories: [
+      {
+        name: 'Season settings',
+        nodes: [
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'pattern-save',
+              title: 'Save',
+              description: 'Applies to every club and season in this save.',
+            },
+            children: [
+              {
+                c: 'Select',
+                props: {
+                  id: 'pattern-save-type',
+                  label: 'Save type',
+                  options: [
+                    { key: 'single_club', label: 'Single club' },
+                    { key: 'journeyman', label: 'Journeyman' },
+                  ],
+                  value: 'single_club',
+                  required: true,
+                },
+              },
+            ],
+          },
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'pattern-limits',
+              level: 3,
+              title: 'Registration limits',
+              description:
+                'Blank means no limit. Squad, foreign and homegrown count the registered squad; the loan caps count everyone.',
+            },
+            children: [
+              stack(
+                {
+                  c: 'LimitField',
+                  props: {
+                    id: 'pattern-squad',
+                    label: 'Squad maximum',
+                    value: 25,
+                    count: '24 counted · ok',
+                    status: 'ok',
+                  },
+                },
+                {
+                  c: 'LimitField',
+                  props: {
+                    id: 'pattern-foreign',
+                    label: 'Foreign players',
+                    value: 6,
+                    count: '5 + 2? counted · maybe',
+                    status: 'maybe',
+                  },
+                },
+                {
+                  c: 'LimitField',
+                  props: {
+                    id: 'pattern-hg',
+                    label: 'Homegrown at club',
+                    value: 4,
+                    count: '3 qualify · under',
+                    status: 'under',
+                  },
+                },
+              ),
+            ],
+          },
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'pattern-who',
+              level: 3,
+              title: 'Who counts',
+              description: 'Untick a group to leave it out of the registered squad.',
+            },
+            children: [
+              stack(
+                row(
+                  { c: 'Checkbox', props: { id: 'pattern-u21', checked: true } },
+                  { c: 'Label', props: { for: 'pattern-u21' }, children: 'Under-21s count' },
+                ),
+                {
+                  tag: 'div',
+                  class: 'flex flex-col gap-1',
+                  children: [
+                    row(
+                      { c: 'Checkbox', props: { id: 'pattern-u18' } },
+                      { c: 'Label', props: { for: 'pattern-u18' }, children: 'Under-18s count' },
+                    ),
+                    {
+                      tag: 'p',
+                      class: 'text-sm text-muted-foreground',
+                      children: 'exempts 2: Liam Croft, Theo Blake',
+                    },
+                  ],
+                },
+              ),
+            ],
+          },
+          {
+            c: 'SettingsSection',
+            props: {
+              id: 'pattern-squad-list',
+              level: 3,
+              title: 'Registered squad',
+              description: 'Who the limits count, with unknown foreign status answered in place.',
+            },
+            children: [
+              {
+                tag: 'div',
+                class: 'flex flex-col',
+                children: [
+                  {
+                    tag: 'div',
+                    class:
+                      'flex items-center justify-between gap-3 border-b border-border py-2 text-sm',
+                    children: [{ tag: 'span', children: 'Marcus Hale' }],
+                  },
+                  {
+                    tag: 'div',
+                    class:
+                      'flex items-center justify-between gap-3 border-b border-border py-2 text-sm',
+                    children: [
+                      { tag: 'span', children: 'Martin Ødegaard' },
+                      {
+                        c: 'RadioGroup',
+                        props: {
+                          value: 'unknown',
+                          orientation: 'horizontal',
+                          'aria-label': 'Martin Ødegaard counts as foreign',
+                          class: 'flex w-auto items-center gap-3',
+                        },
+                        children: [
+                          row(
+                            { c: 'RadioGroupItem', props: { value: 'yes', id: 'pattern-f-yes' } },
+                            { c: 'Label', props: { for: 'pattern-f-yes' }, children: 'Yes' },
+                          ),
+                          row(
+                            { c: 'RadioGroupItem', props: { value: 'no', id: 'pattern-f-no' } },
+                            { c: 'Label', props: { for: 'pattern-f-no' }, children: 'No' },
+                          ),
+                          row(
+                            {
+                              c: 'RadioGroupItem',
+                              props: { value: 'unknown', id: 'pattern-f-unknown' },
+                            },
+                            {
+                              c: 'Label',
+                              props: { for: 'pattern-f-unknown' },
+                              children: 'Unknown',
+                            },
+                          ),
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  LimitField: {
+    group: 'Status',
+    height: 220,
+    summary:
+      'A registration limit: a whole-number input and the live count beside it, marked ✓, ? or ✕.',
+    stories: [
+      {
+        name: 'Statuses',
+        nodes: [
+          stack(
+            {
+              c: 'LimitField',
+              props: {
+                id: 'example-squad',
+                label: 'Squad maximum',
+                value: 25,
+                count: '24 counted · ok',
+                status: 'ok',
+              },
+            },
+            {
+              c: 'LimitField',
+              props: {
+                id: 'example-foreign',
+                label: 'Foreign players',
+                value: 6,
+                count: '5 + 2? counted · maybe',
+                status: 'maybe',
+              },
+            },
+            {
+              c: 'LimitField',
+              props: {
+                id: 'example-hg',
+                label: 'Homegrown at club',
+                value: 4,
+                count: '3 qualify · under',
+                status: 'under',
+              },
+            },
+            {
+              c: 'LimitField',
+              props: {
+                id: 'example-loan',
+                label: 'Loaned in',
+                value: null,
+                count: '1 counted',
+                status: 'unset',
+              },
+            },
+          ),
+        ],
+      },
+    ],
+  },
   DropdownMenu: {
     group: 'Actions',
     height: 220,

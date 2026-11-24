@@ -113,6 +113,9 @@ export { ToggleGroup, ToggleGroupItem } from './components/ui/toggle-group/index
 
 export { default as CurrentAbilityField } from './design-system/CurrentAbilityField.svelte'
 export { default as DatePicker } from './design-system/DatePicker.svelte'
+export { default as LimitField } from './design-system/LimitField.svelte'
+export type { LimitStatus } from './design-system/LimitField.svelte'
+export { default as SettingsSection } from './design-system/SettingsSection.svelte'
 export { default as Flag } from './design-system/Flag.svelte'
 export { default as Nation } from './design-system/Nation.svelte'
 export { default as NationSelect } from './design-system/NationSelect.svelte'
