@@ -1,6 +1,6 @@
 {
   "name": "@thoross/fm-squad-planner-design-system",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "FM Squad Planner's design system: tokens, shadcn-svelte primitives and the domain components, plus the mirror published to Claude Design.",
   "license": "UNLICENSED",
   "private": false,
