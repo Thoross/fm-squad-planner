@@ -2,12 +2,17 @@
      `activeSave.squadStats` describes it. The page only lays the value out:
      averages draw through the ratings module, nations through `Nation`, and
      playing-time labels come from the catalogue. Loaned-out players are a
-     count and nothing more. -->
+     count and nothing more.
+
+     Layout: a summary band answers "how big, how old, how good"; position
+     coverage, the part a manager acts on, leads the body; age and playing
+     time sit beside it; nationalities close the page. -->
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { playingTimeLabelOf } from '@thoross/fm-squad-planner-shared/catalogue'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
   import {
     Nation,
@@ -17,18 +22,70 @@
   } from '@thoross/fm-squad-planner-design-system'
 
   const stats = $derived(activeSave.squadStats)
+
+  type Stats = NonNullable<typeof stats>
+  type Coverage = Stats['coverage'][number]
+  type Split = Coverage['covering']
+
+  /** A used group with no cover is a hole; with youth cover only, a maybe. */
+  function coverageStatus({ covering, in_active_formation }: Coverage): string {
+    if (!in_active_formation) {
+      return ''
+    }
+    if (covering.first_team + covering.youth === 0) {
+      return '✕ No cover'
+    }
+    return covering.first_team === 0 ? '? Youth only' : 'In formation'
+  }
+
+  type Pip = { tone: 'gold' | 'grey'; natural: boolean }
+
+  /**
+   * One pip per player in the group: natural players filled, players who
+   * only cover it as rings; first team gold, then youth grey.
+   */
+  function pips({ covering, natural }: Coverage): Pip[] {
+    const scale = (tone: Pip['tone'], cover: number, nat: number): Pip[] => [
+      ...Array.from({ length: nat }, () => ({ tone, natural: true })),
+      ...Array.from({ length: Math.max(0, cover - nat) }, () => ({ tone, natural: false })),
+    ]
+    return [
+      ...scale('gold', covering.first_team, natural.first_team),
+      ...scale('grey', covering.youth, natural.youth),
+    ]
+  }
+
+  const players = (n: number): string => `${n} ${n === 1 ? 'player' : 'players'}`
+
+  /** The pips in words, for screen readers and the hover title. */
+  function coverText(covering: Split, natural: Split): string {
+    if (covering.first_team + covering.youth === 0) {
+      return 'No players'
+    }
+    return [
+      `${covering.first_team} first team (${natural.first_team} natural)`,
+      `${covering.youth} youth (${natural.youth} natural)`,
+    ].join(', ')
+  }
+
+  /** A segment's height against the tallest column; each gives up 1px to the 2px gap. */
+  const share = (n: number, peak: number): string => `calc(${(n / peak) * 100}% - 1px)`
 </script>
 
-{#snippet average(label: string, value: number, count: number)}
-  <dt>{label}</dt>
-  <dd><Stars rating={{ kind: 'average', value, count }} size="lg" /></dd>
+<svelte:head>
+  <title>Squad statistics · FM Squad Planner</title>
+</svelte:head>
+
+{#snippet rating(label: string, value: number, count: number)}
+  <div class="rating">
+    <span class="rating-label">{label}</span>
+    <Stars rating={{ kind: 'average', value, count }} size="md" />
+    <!-- The exact figure at a glance; the stars' own name already reads it out. -->
+    <span class="rating-figure" aria-hidden="true">{oneDecimal(value)}</span>
+  </div>
 {/snippet}
 
-{#snippet bar(count: number, tone: 'gold' | 'grey')}
-  <span class="bar" data-tone={tone} style:width={`${count * 0.75}rem`} aria-hidden="true"></span>
-{/snippet}
-
-<h1 class="mb-4 text-2xl font-bold">Squad statistics</h1>
+<h1 class="text-xl font-semibold">Squad statistics</h1>
 
 {#if stats}
   {#if stats.headcount.total + stats.headcount.loaned_out === 0}
@@ -44,204 +101,486 @@
       </Empty.Content>
     </Empty.Root>
   {:else}
-    <div class="grid gap-8 md:grid-cols-2">
-      <section aria-labelledby="headcount">
-        <h2 id="headcount">Headcount</h2>
-        <dl>
-          <dt>Players</dt>
-          <dd>{stats.headcount.total}</dd>
-          <dt>First team</dt>
-          <dd>{stats.headcount.first_team}</dd>
-          <dt>Youth</dt>
-          <dd>{stats.headcount.youth}</dd>
-          <dt>On loan</dt>
-          <dd>{stats.headcount.on_loan}</dd>
-          <dt>Loaned out</dt>
-          <dd>{stats.headcount.loaned_out}</dd>
-        </dl>
-        <p class="note">On-loan players are counted. Loaned-out players are not.</p>
-      </section>
+    <!-- Without an active formation no group is in use, so none is muted or judged. -->
+    {@const formationActive = stats.coverage.some((c) => c.in_active_formation)}
+    <!-- The tallest age column, which fills the histogram's height. -->
+    {@const agePeak = Math.max(1, ...stats.age.profile.map((p) => p.first_team + p.youth))}
+    <!-- Every age is labelled while they fit; past 20 columns, the even ones. -->
+    {@const labelEveryAge = stats.age.profile.length <= 20}
+    <div class="page">
+      <section aria-labelledby="summary">
+        <h2 id="summary" class="sr-only">Summary</h2>
+        <Card.Root size="sm" class="px-0">
+          <dl class="summary">
+            <div class="tile">
+              <dt>At the club</dt>
+              <dd class="figure">{stats.headcount.total}</dd>
+              <dd class="sub">
+                {`${stats.headcount.first_team} first team · ${stats.headcount.youth} youth`}
+              </dd>
+              <dd class="sub">
+                {`On loan ${stats.headcount.on_loan}, counted · Loaned out ${stats.headcount.loaned_out}, not counted`}
+              </dd>
+              {#if stats.headcount.loaned_out > 0}
+                <dd class="sub">The Squad box above can count loaned-out players.</dd>
+              {/if}
+            </div>
 
-      <section aria-labelledby="ability">
-        <h2 id="ability">Ability</h2>
-        {#if stats.ability.count === 0}
-          <p>No first-team players to average.</p>
-        {:else}
-          <!-- With first-team players to average, every figure is a number. -->
-          <dl>
-            {@render average('Current ability', stats.ability.current!, stats.ability.count)}
-            {@render average('Potential floor', stats.ability.floor!, stats.ability.count)}
-            {@render average('Potential ceiling', stats.ability.ceiling!, stats.ability.count)}
+            <div class="tile">
+              <dt>Average age</dt>
+              <dd class="figure">
+                {stats.age.average === null ? 'Unknown' : oneDecimal(stats.age.average)}
+              </dd>
+              <dd class="sub">
+                {stats.age.unknown_age > 0
+                  ? `Age unknown for ${players(stats.age.unknown_age)}`
+                  : 'Every age known'}
+              </dd>
+            </div>
+
+            <div class="tile">
+              <dt>Ability</dt>
+              {#if stats.ability.count === 0}
+                <dd class="none">No first-team players to average.</dd>
+              {:else}
+                <!-- With first-team players to average, every figure is a number. -->
+                <dd class="ratings">
+                  {@render rating('Current', stats.ability.current!, stats.ability.count)}
+                  {@render rating('Potential floor', stats.ability.floor!, stats.ability.count)}
+                  {@render rating('Potential ceiling', stats.ability.ceiling!, stats.ability.count)}
+                </dd>
+              {/if}
+              <dd class="sub">
+                {#if stats.ability.count > 0}
+                  {`Over ${players(stats.ability.count)} in the first team ·`}
+                {/if}
+                {notAveragedText(stats.ability.youth_count)}
+              </dd>
+            </div>
           </dl>
-        {/if}
-        <p class="note">{notAveragedText(stats.ability.youth_count)}</p>
+        </Card.Root>
       </section>
 
-      <section aria-labelledby="age">
-        <h2 id="age">Age</h2>
-        <dl>
-          <dt>Average age</dt>
-          <dd>{stats.age.average === null ? 'Unknown' : oneDecimal(stats.age.average)}</dd>
-          {#if stats.age.unknown_age > 0}
-            <dt>Age unknown</dt>
-            <dd>{stats.age.unknown_age}</dd>
-          {/if}
-        </dl>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Age</th>
-              <th scope="col">First team</th>
-              <th scope="col">Youth</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each stats.age.profile as { age, first_team, youth } (age)}
+      <div class="body">
+        <section aria-labelledby="coverage" class="coverage">
+          <h2 id="coverage">Position coverage</h2>
+          <p class="note">
+            {#if formationActive}
+              Groups your active formation uses are marked.
+            {:else}
+              No active formation, so no group is marked as in use.
+            {/if}
+          </p>
+          <div class="legend" aria-hidden="true">
+            <span><span class="pip" data-tone="gold" data-natural></span>Natural</span>
+            <span><span class="pip" data-tone="gold"></span>Can cover</span>
+            <span><span class="swatch" data-tone="gold"></span>First team</span>
+            <span><span class="swatch" data-tone="grey"></span>Youth</span>
+          </div>
+          <table>
+            <thead>
               <tr>
-                <th scope="row">{age}</th>
-                <td>{first_team}{@render bar(first_team, 'gold')}</td>
-                <td>{youth}{@render bar(youth, 'grey')}</td>
+                <th scope="col">Group</th>
+                <th scope="col">Players</th>
+                <th scope="col">Formation</th>
               </tr>
-            {/each}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody>
+              {#each stats.coverage as entry (entry.group)}
+                {@const status = coverageStatus(entry)}
+                {@const text = coverText(entry.covering, entry.natural)}
+                <tr class:unused={formationActive && !entry.in_active_formation}>
+                  <th scope="row">{entry.group}</th>
+                  <td title={text}>
+                    <span class="pips" aria-hidden="true">
+                      {#each pips(entry) as pip, index (index)}
+                        <span class="pip" data-tone={pip.tone} data-natural={pip.natural || null}
+                        ></span>
+                      {:else}
+                        <span class="zero">0</span>
+                      {/each}
+                    </span>
+                    <span class="sr-only">{text}</span>
+                  </td>
+                  <td class:problem={status.startsWith('✕')}>{status}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <p class="note">
+            A player shows in every group they can cover. Natural is the group of their best
+            position.
+          </p>
+        </section>
+
+        <div class="side">
+          <section aria-labelledby="age">
+            <h2 id="age">Age profile</h2>
+            <div class="legend" aria-hidden="true">
+              <span><span class="swatch" data-tone="gold"></span>First team</span>
+              <span><span class="swatch" data-tone="grey"></span>Youth</span>
+            </div>
+            <!-- The histogram is for the eye; the table below carries the same counts
+                 for screen readers. Hover a column for its figures. -->
+            <div class="histogram" aria-hidden="true">
+              {#each stats.age.profile as { age, first_team, youth } (age)}
+                <div class="column" title={`Age ${age}: ${first_team} first team, ${youth} youth`}>
+                  <div class="stack">
+                    <!-- The tallest columns carry their count, so heights have a scale. -->
+                    {#if first_team + youth === agePeak}
+                      <small class="total">{agePeak}</small>
+                    {/if}
+                    {#if youth > 0}
+                      <span class="segment" data-tone="grey" style:height={share(youth, agePeak)}
+                      ></span>
+                    {/if}
+                    {#if first_team > 0}
+                      <span
+                        class="segment"
+                        data-tone="gold"
+                        style:height={share(first_team, agePeak)}
+                      ></span>
+                    {/if}
+                  </div>
+                  <span class="age">{labelEveryAge || age % 2 === 0 ? age : ''}</span>
+                </div>
+              {/each}
+            </div>
+            <table class="sr-only">
+              <thead>
+                <tr>
+                  <th scope="col">Age</th>
+                  <th scope="col">First team</th>
+                  <th scope="col">Youth</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each stats.age.profile as { age, first_team, youth } (age)}
+                  <tr>
+                    <th scope="row">{age}</th>
+                    <td>{first_team}</td>
+                    <td>{youth}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </section>
+
+          <section aria-labelledby="playing-time">
+            <h2 id="playing-time">Playing time</h2>
+            <table class="playing-time">
+              <thead class="sr-only">
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Players</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each stats.playing_time.entries as { category, count } (category)}
+                  <tr>
+                    <th scope="row">{playingTimeLabelOf(category)}</th>
+                    <td>{count}</td>
+                  </tr>
+                {/each}
+                <tr class="unset">
+                  <th scope="row">Unset</th>
+                  <td>{stats.playing_time.unset}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </div>
 
       <section aria-labelledby="nationalities">
         <h2 id="nationalities">Nationalities</h2>
-        <ul>
+        <ul class="nations">
           {#each stats.nationalities.entries as { code, count } (code)}
             <li><Nation {code} /> <span class="count">{count}</span></li>
           {/each}
         </ul>
         {#if stats.nationalities.unknown_nationality > 0}
-          <dl>
-            <dt>Nationality unknown</dt>
-            <dd>{stats.nationalities.unknown_nationality}</dd>
-          </dl>
+          <p class="note">
+            Nationality unknown for {players(stats.nationalities.unknown_nationality)}.
+          </p>
         {/if}
-      </section>
-
-      <section aria-labelledby="playing-time">
-        <h2 id="playing-time">Playing time</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col">Players</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each stats.playing_time.entries as { category, count } (category)}
-              <tr>
-                <th scope="row">{playingTimeLabelOf(category)}</th>
-                <td>{count}</td>
-              </tr>
-            {/each}
-            <tr>
-              <th scope="row">Unset</th>
-              <td>{stats.playing_time.unset}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section aria-labelledby="coverage">
-        <h2 id="coverage">Position coverage</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" rowspan="2">Group</th>
-              <th scope="colgroup" colspan="2">Covering</th>
-              <th scope="colgroup" colspan="2">Natural</th>
-              <th scope="col" rowspan="2"><span class="sr-only">Active formation</span></th>
-            </tr>
-            <tr>
-              <th scope="col">First team</th>
-              <th scope="col">Youth</th>
-              <th scope="col">First team</th>
-              <th scope="col">Youth</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each stats.coverage as { group, covering, natural, in_active_formation } (group)}
-              <tr class:unused={!in_active_formation}>
-                <th scope="row">{group}</th>
-                <td>{covering.first_team}</td>
-                <td>{covering.youth}</td>
-                <td>{natural.first_team}</td>
-                <td>{natural.youth}</td>
-                <td>{in_active_formation ? 'In formation' : ''}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        <p class="note">
-          A player counts in every group they cover. Natural is the group of their best position.
-        </p>
       </section>
     </div>
   {/if}
 {/if}
 
 <style>
+  .page {
+    display: grid;
+    gap: var(--space-6);
+  }
+  /* A grid item may shrink below its content, so nothing pushes past the gutter. */
+  .page > *,
+  .body > *,
+  .side > * {
+    min-width: 0;
+  }
   h2 {
     margin-bottom: var(--space-2);
     font-size: var(--text-lg);
     font-weight: 600;
+    text-wrap: balance;
   }
-  dl {
-    display: grid;
-    grid-template-columns: max-content auto;
-    gap: var(--space-1) var(--space-4);
-    align-items: center;
-  }
-  dt {
+  .note {
     color: var(--text-muted);
-  }
-  dd {
-    font-variant-numeric: tabular-nums;
+    font-size: var(--text-sm);
+    text-wrap: pretty;
   }
   table {
-    margin-top: var(--space-2);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
+    border-collapse: collapse;
   }
   th,
   td {
-    padding: var(--space-0) var(--space-2);
+    padding: var(--space-1) var(--space-2);
     text-align: left;
   }
   thead th {
     color: var(--text-muted);
+    font-size: var(--text-xs);
     font-weight: 500;
   }
-  tr.unused {
-    color: var(--text-muted);
+  tbody th {
+    font-weight: 500;
   }
-  ul {
+
+  /* Summary band: three tiles split by hairlines. */
+  .summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tile {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+  }
+  /* Phone: the two counts share a row, ability spans the next. */
+  .tile:nth-child(2) {
+    border-left: 1px solid var(--border);
+  }
+  .tile:nth-child(3) {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+  }
+  .tile dt {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .figure {
+    font-size: var(--text-xl);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .sub,
+  .none {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .none {
+    font-size: var(--text-sm);
+  }
+  .ratings {
     display: grid;
     gap: var(--space-1);
   }
-  .count,
-  .note {
-    color: var(--text-muted);
+  .rating {
+    display: grid;
+    grid-template-columns: 8rem auto auto;
+    justify-content: start;
+    align-items: center;
+    gap: var(--space-2);
   }
-  .note {
-    margin-top: var(--space-2);
+  .rating-label {
     font-size: var(--text-sm);
   }
-  .bar {
-    display: inline-block;
-    height: 0.6em;
-    margin-left: var(--space-1);
-    border-radius: 1px;
-    vertical-align: middle;
+  .rating-figure {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 48rem) {
+    .summary {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+    }
+    .tile:nth-child(3) {
+      grid-column: auto;
+      border-top: 0;
+      border-left: 1px solid var(--border);
+    }
+  }
+
+  /* Body: coverage leads; age and playing time beside it on a wide screen. */
+  .body {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .side {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
+  }
+  @media (min-width: 64rem) {
+    .body {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--space-7);
+    }
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin-top: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Coverage */
+  /* Hugs its content, so a group's status stays near its name on a wide screen. */
+  .coverage table {
+    min-width: min(100%, 28rem);
+    margin-block: var(--space-2);
+  }
+  .coverage tbody tr {
+    border-top: 1px solid var(--border);
+  }
+  .coverage tbody th,
+  .coverage td:last-child {
+    white-space: nowrap;
+  }
+  .pips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    min-height: 1.25rem;
+  }
+  .pip {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--pip);
+    border-radius: 50%;
     &[data-tone='gold'] {
-      background: var(--star-gold);
+      --pip: var(--star-gold);
     }
     &[data-tone='grey'] {
-      background: var(--star-grey);
+      --pip: var(--star-grey);
     }
+    &[data-natural] {
+      background: var(--pip);
+    }
+  }
+  .zero {
+    color: var(--text-muted);
+  }
+  tr.unused {
+    color: var(--text-muted);
+    & .pips {
+      opacity: 0.55;
+    }
+  }
+  td.problem {
+    color: var(--error);
+    font-weight: 600;
+  }
+
+  /* Age profile */
+  .histogram {
+    display: flex;
+    gap: 2px;
+    margin-top: var(--space-2);
+  }
+  .column {
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 2rem;
+    gap: var(--space-1);
+  }
+  .stack {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+    height: 8.25rem;
+    padding-top: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .total {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    color: var(--text-muted);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+  }
+  .stack > .segment:first-of-type {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+  .age {
+    color: var(--text-muted);
+    font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .segment[data-tone='gold'],
+  .swatch[data-tone='gold'] {
+    background: var(--star-gold);
+  }
+  .segment[data-tone='grey'],
+  .swatch[data-tone='grey'] {
+    background: var(--star-grey);
+  }
+
+  /* Playing time: FM's order, zeros kept so the shape is stable. */
+  .playing-time {
+    width: 100%;
+  }
+  .playing-time th,
+  .playing-time td {
+    padding-block: 2px;
+  }
+  .playing-time th {
+    padding-left: 0;
+  }
+  .playing-time td {
+    width: 1%;
+    text-align: right;
+  }
+  .playing-time tr.unset {
+    border-top: 1px solid var(--border);
+  }
+
+  /* Nationalities */
+  .nations {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: var(--space-1) var(--space-4);
+  }
+  .count {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
   }
 </style>

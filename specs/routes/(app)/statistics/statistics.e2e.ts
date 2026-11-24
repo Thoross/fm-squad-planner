@@ -40,12 +40,12 @@ test('a keyboard user reaches the squad statistics', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/statistics$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Squad statistics')
-  const headcount = page.getByRole('region', { name: 'Headcount' })
-  await expect(headcount).toContainText('Players 1')
+  const summary = page.getByRole('region', { name: 'Summary' })
+  await expect(summary).toContainText('At the club 1')
   await expect(page.getByRole('img', { name: 'avg 3.0 · 1 player' })).toBeVisible()
   const coverage = page.getByRole('region', { name: 'Position coverage' })
   // Covering one first-team player; no best position, so natural to none.
-  await expect(coverage.getByRole('row', { name: /Centre-Back/ })).toHaveText(
-    /Centre-Back\s*1\s*0\s*0\s*0/,
+  await expect(coverage.getByRole('row', { name: /Centre-Back/ })).toContainText(
+    '1 first team (0 natural), 0 youth (0 natural)',
   )
 })
