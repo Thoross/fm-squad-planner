@@ -9,7 +9,7 @@
   "selected": "The highlighted option in a listbox, the selected table row, the chosen depth slot. Ticket 03.",
   "chrome-bg": "The shell header band. Ticket 03.",
   "chrome-text": "Text and the account circle on chrome-bg. 14:1 / 16.6:1. Ticket 03.",
-  "star-gold": "FM's gold: first-team current ability, and potential up to the floor. Not a palette colour. Ticket 03.",
+  "star-gold": "FM's gold: first-team current ability, and potential up to the floor. Not a palette colour. Brighter than FM's in dark, to stay 1.3:1 from star-grey in a half star. Ticket 03.",
   "star-grey": "FM's grey: youth-scaled current ability, and potential headroom. Same grey for both, told apart by column. Darker than FM's in light, lighter in dark, to stay 1.75:1 from star-hollow (ADR 0016 §7.3). Ticket 03.",
   "star-hollow": "The outline of an empty star, lavender in both themes. 3:1 or better on bg, surface, surface-2 and selected. Ticket 03.",
   "space-0": "Dense tables: cell padding block, gap between stars.",

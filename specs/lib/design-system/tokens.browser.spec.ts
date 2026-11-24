@@ -25,7 +25,7 @@ const EXPECTED: Record<Theme, Record<string, string>> = {
     '--text': '#fdfcdc',
     '--text-muted': '#cdd0bc',
     '--accent': '#a7a5c6',
-    '--star-gold': '#e3b341',
+    '--star-gold': '#f2c94f',
     '--star-grey': '#abb2ba',
     '--star-hollow': '#7882ac',
   },
@@ -55,6 +55,14 @@ describe('the colour tokens', () => {
     expect(
       contrast(tokenIn(theme, '--star-grey'), tokenIn(theme, '--star-hollow')),
     ).toBeGreaterThanOrEqual(1.75)
+  })
+
+  // A half star is gold on one side and headroom grey on the other, so the
+  // split has to show at 12px.
+  it.each(THEMES)('keep star gold and headroom grey apart in %s', (theme) => {
+    expect(
+      contrast(tokenIn(theme, '--star-gold'), tokenIn(theme, '--star-grey')),
+    ).toBeGreaterThanOrEqual(1.3)
   })
 
   // An empty star is only its outline, a graphic (WCAG 1.4.11): 3:1 on every
