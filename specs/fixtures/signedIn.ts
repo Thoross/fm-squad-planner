@@ -20,13 +20,16 @@ export interface SignedIn {
 }
 
 // Pass `subject` to sign an existing caller in again, against another Db.
+// `options` reaches the app as appWithIssuer takes it, and `claims` the token.
 export const signIn = async (
   db: Db,
   issuer: TestIssuer,
   subject = `kp_${randomUUID()}`,
+  options: Parameters<typeof appWithIssuer>[2] & { claims?: Record<string, unknown> } = {},
 ): Promise<SignedIn> => {
-  const token = await issuer.sign({ sub: subject })
-  const app = appWithIssuer(db, issuer)
+  const { claims = {}, ...appOptions } = options
+  const token = await issuer.sign({ ...claims, sub: subject })
+  const app = appWithIssuer(db, issuer, appOptions)
   return {
     subject,
     call: async (path, init = {}) =>

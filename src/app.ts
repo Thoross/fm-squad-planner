@@ -15,6 +15,8 @@ import { createVerifier } from './auth/verifier.js'
 import { createSaves } from './services/saves/index.js'
 import { createActiveSave } from './services/active-save/index.js'
 import { createCapacityCheck } from './services/capacity-check/index.js'
+import { createAccount } from './services/account/index.js'
+import { createKindeManagement } from './kinde/management.js'
 
 // Builds the app without starting a listener. src/index.ts serves it, and tests
 // call app.request() on it directly.
@@ -46,6 +48,9 @@ export function createApp(
   // One token verifier, and so one JWKS cache, for the instance (ADR 0015 §3).
   // Without auth config it is undefined and every bearer is refused.
   const verifier = config.auth && createVerifier(config.auth, now)
+  // One Management API client, and so one cached token, for the instance (ADR
+  // 0019 §3). Without Kinde config it is undefined.
+  const kinde = config.kinde && createKindeManagement(config.kinde, now)
 
   app.onError(errorHandler(log, reportNeonQuota))
   app.notFound((c) => bareNotFound(c, true))
@@ -66,6 +71,7 @@ export function createApp(
   api.route('/saves', createSaves(db, limiting))
   api.route('/active-save', createActiveSave(db))
   api.route('/capacity-check', createCapacityCheck(db))
+  api.route('/account', createAccount(db, kinde, log))
   mountApiRoutes?.(api)
   app.route('/v1', api)
 

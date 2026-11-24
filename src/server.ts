@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.js'
 import { assertSafeRole } from './db/assert-role.js'
 import { createDb } from './db/client.js'
-import { missingAppConfig, readAppConfig } from './http/config.js'
+import { missingAppConfig, missingKindeConfig, readAppConfig } from './http/config.js'
 import { invalidLimits } from './limits.js'
 import type { Logger } from './logger/index.js'
 import { errorMessage } from './utils/errorMessage.js'
@@ -33,6 +33,11 @@ export async function startServer(env: NodeJS.ProcessEnv, log: Logger): Promise<
   // the warning here is the only signal of the misconfiguration.
   for (const name of missingAppConfig(env)) {
     log.warning(`${name} is not set; requests fail closed`, { kind: 'config' })
+  }
+  // ADR 0018 §3: without the Kinde credential a deletion still succeeds, and
+  // the sweep deletes the identity within its day.
+  for (const name of missingKindeConfig(env)) {
+    log.warning(`${name} is not set; identity deletes are left to the sweep`, { kind: 'config' })
   }
   // ADR 0023 §10: an unreadable limit keeps its default, so it does not stop
   // the boot either.

@@ -8,6 +8,7 @@
 // 401. src/index.ts logs what is missing.
 
 import type { AuthConfig } from '../auth/verifier.js'
+import type { KindeConfig } from '../kinde/management.js'
 import { readLimits, type Limits } from '../limits.js'
 
 export type OriginSecrets = {
@@ -29,6 +30,11 @@ export type AppConfig = {
   readonly auth?: AuthConfig
   // Every rate limit's figure (ADR 0023 §10), read from the environment once.
   readonly limits: Limits
+  // The API's Kinde Management API credential (ADR 0016 §3, ADR 0019 §3).
+  // Undefined unless all three values are set. Without it an account
+  // deletion still commits and answers 204, and the sweep deletes the
+  // identity later (ADR 0018 §3).
+  readonly kinde?: KindeConfig
 }
 
 const AUTH_VARIABLES = ['AUTH_ISSUER', 'AUTH_AUDIENCE', 'AUTH_JWKS_URL'] as const
@@ -37,6 +43,18 @@ const readAuth = (env: NodeJS.ProcessEnv): AuthConfig | undefined => {
   const { AUTH_ISSUER: issuer, AUTH_AUDIENCE: audience, AUTH_JWKS_URL: jwksUrl } = env
   if (!issuer || !audience || !jwksUrl) return undefined
   return { issuer, audience, jwksUrl }
+}
+
+// KINDE_URL is the environment's Kinde domain, https://<subdomain>.kinde.com,
+// and KINDE_CLIENT_ID its M2M application: non-secret, in deploy/ (ADR 0024
+// §8). KINDE_CLIENT_SECRET is a secret, read from the environment until the
+// API reads its bundle from a mounted file (ADR 0024 §1).
+const KINDE_VARIABLES = ['KINDE_URL', 'KINDE_CLIENT_ID', 'KINDE_CLIENT_SECRET'] as const
+
+const readKinde = (env: NodeJS.ProcessEnv): KindeConfig | undefined => {
+  const { KINDE_URL: url, KINDE_CLIENT_ID: clientId, KINDE_CLIENT_SECRET: clientSecret } = env
+  if (!url || !clientId || !clientSecret) return undefined
+  return { url, clientId, clientSecret }
 }
 
 const readAllowedOrigins = (env: NodeJS.ProcessEnv): string[] =>
@@ -55,6 +73,7 @@ export function readAppConfig(env: NodeJS.ProcessEnv): AppConfig {
     allowedOrigins: readAllowedOrigins(env),
     auth: readAuth(env),
     limits: readLimits(env),
+    kinde: readKinde(env),
   }
 }
 
@@ -65,4 +84,10 @@ export function missingAppConfig(env: NodeJS.ProcessEnv): string[] {
   if (readAllowedOrigins(env).length === 0) missing.push('ALLOWED_ORIGINS')
   for (const name of AUTH_VARIABLES) if (!env[name]) missing.push(name)
   return missing
+}
+
+// The Kinde values the environment does not set. Requests do not fail closed
+// on these: the identity's delete is left to the sweep.
+export function missingKindeConfig(env: NodeJS.ProcessEnv): string[] {
+  return KINDE_VARIABLES.filter((name) => !env[name])
 }

@@ -19,6 +19,9 @@ const pipelineEnv = {
   AUTH_ISSUER: 'https://issuer.example.test',
   AUTH_AUDIENCE: 'https://api.example.test',
   AUTH_JWKS_URL: 'https://issuer.example.test/.well-known/jwks.json',
+  KINDE_URL: 'https://fmsp.kinde.example.test',
+  KINDE_CLIENT_ID: 'client-id',
+  KINDE_CLIENT_SECRET: 'client-secret',
 }
 
 describe('startServer', () => {
@@ -62,6 +65,9 @@ describe('startServer', () => {
         'AUTH_ISSUER is not set; requests fail closed',
         'AUTH_AUDIENCE is not set; requests fail closed',
         'AUTH_JWKS_URL is not set; requests fail closed',
+        'KINDE_URL is not set; identity deletes are left to the sweep',
+        'KINDE_CLIENT_ID is not set; identity deletes are left to the sweep',
+        'KINDE_CLIENT_SECRET is not set; identity deletes are left to the sweep',
       ],
     )
     const res = await fetch(`http://127.0.0.1:${running.port}/healthz`)

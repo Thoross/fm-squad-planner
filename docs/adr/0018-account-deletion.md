@@ -60,6 +60,12 @@ known limit of "in fact".
   could not be verified anyway.
 - The typed-confirmation friction belongs to the client's account screens
   (ticket 32 and the client map).
+- **The refusal's kind is `malformed`, not `invalid`** (server v1 ticket 14).
+  ADR 0032 §1, which came later, keeps `invalid` for the `BatchResult`
+  outcome and gives every request that is a client bug, not a user conflict,
+  `422 malformed` with the error envelope. A missing confirmation is that
+  kind of request. Any body other than an object whose `confirm` is
+  `"delete-account"` gets it, and nothing is deleted.
 
 ### 3. The sequence
 
@@ -71,6 +77,18 @@ known limit of "in fact".
    timeout of about 5 seconds, using the API's Management API credential
    (ADR 0016). On success, set the outbox row's `identity_deleted_at = now()`.
    On failure or timeout, leave it null for the sweep.
+   *As built (server v1 ticket 14):* `delete_own_account()` returns the
+   deleted subject, or null if the account was already gone, in which case
+   there is no Kinde call. It also deletes the account's `rate_counters`
+   rows, which are keyed by `users.id` and have no foreign key (ADR 0023 §9).
+   The Kinde success is recorded through `record_identity_deleted(subject)`,
+   a definer function granted to `app`, since the `users` row is gone by
+   then. It only sets a null `identity_deleted_at`, so it never moves the
+   sweep's purge clock. The 5-second timeout covers the token mint and the
+   delete together. Without the Kinde config (`KINDE_URL`,
+   `KINDE_CLIENT_ID`, `KINDE_CLIENT_SECRET`), the call is skipped as if
+   Kinde had failed. A failure is logged with kind `kinde`, or `outbox` if
+   recording it failed, and the `users.id`, never the subject.
 3. **Respond `204` either way.** "Your data is deleted" is true from the commit.
    A Kinde outage must not make a completed deletion look like it failed.
 4. A failure before or during the commit is an ordinary `5xx` that changed
@@ -199,7 +217,9 @@ later. That makes it a configuration check, not a design question.
 
 - **The shared package** gains `DeleteAccountRequest`
   (`{confirm: "delete-account"}`). There is no new error kind, since `422
-  invalid` and `401 unauthenticated` already exist.
+  malformed` (ADR 0032, see section 2) and `401 unauthenticated` already
+  exist. Until the package ships the schema, the server checks the body
+  itself.
 - **The client** (via the client map and ticket 32) owns the deletion dialog
   with its export-first step and typed confirmation, the every-save export
   loop, the final screen, and dropping the in-memory remote save on `204`.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { missingAppConfig, readAppConfig } from '@/http/config.ts'
+import { missingAppConfig, missingKindeConfig, readAppConfig } from '@/http/config.ts'
 import { DEFAULT_LIMITS } from '@/limits.ts'
 
 const auth = {
@@ -20,6 +20,7 @@ describe('readAppConfig', () => {
         jwksUrl: 'https://auth.example.test/.well-known/jwks',
       },
       limits: DEFAULT_LIMITS,
+      kinde: undefined,
     })
   })
 
@@ -46,11 +47,39 @@ describe('readAppConfig', () => {
       allowedOrigins: [],
       auth: undefined,
       limits: DEFAULT_LIMITS,
+      kinde: undefined,
     })
   })
 
   it('reads the limit figures from the environment', () => {
     expect(readAppConfig({ ...base, NEW_ACCOUNTS_PER_DAY: '80' }).limits.newAccounts.max).toBe(80)
+  })
+})
+
+const kinde = {
+  KINDE_URL: 'https://fmsp.kinde.example',
+  KINDE_CLIENT_ID: 'client-id',
+  KINDE_CLIENT_SECRET: 'client-secret',
+}
+
+describe('the Kinde Management API credential', () => {
+  it('reads the domain, client ID and secret', () => {
+    expect(readAppConfig({ ...base, ...kinde }).kinde).toEqual({
+      url: 'https://fmsp.kinde.example',
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+    })
+    expect(missingKindeConfig({ ...base, ...kinde })).toEqual([])
+  })
+
+  it.each(Object.keys(kinde))('leaves it unset, and names it, when %s is missing', (name) => {
+    const env = { ...base, ...kinde, [name]: '' }
+    expect(readAppConfig(env).kinde).toBeUndefined()
+    expect(missingKindeConfig(env)).toEqual([name])
+  })
+
+  it('is not part of what makes requests fail closed', () => {
+    expect(missingAppConfig(base)).toEqual([])
   })
 })
 
