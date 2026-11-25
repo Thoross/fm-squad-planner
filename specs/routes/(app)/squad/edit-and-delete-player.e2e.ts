@@ -11,7 +11,7 @@ async function withAPlayer(page: Page, name: string) {
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(page).toHaveURL(/\/squad$/)
 
-  await page.getByRole('button', { name: 'Add player' }).click()
+  await page.getByRole('button', { name: 'Add a player…' }).click()
   await page.keyboard.type(name)
   await page.keyboard.press('Enter')
   await page.getByRole('slider', { name: 'Current ability' }).focus()
@@ -24,12 +24,14 @@ async function withAPlayer(page: Page, name: string) {
   await expect(page.getByRole('dialog')).toBeHidden()
 }
 
-// Editing a player (ADR 0006's edit entry): open them from the squad list,
-// change what FM reports, save, and the change survives a reload.
+// Editing a player (ADR 0006's edit entry): pick them in the squad list, open
+// the editor from their panel, change what FM reports, save, and the change
+// survives a reload.
 test('an edited player keeps the change after a reload', async ({ page }) => {
   await withAPlayer(page, 'Marc Guéhi')
 
   await page.getByRole('button', { name: 'Marc Guéhi', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit player…' }).click()
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.getByRole('spinbutton', { name: 'Age', exact: true }).fill('25')
   await page.getByRole('combobox', { name: 'Best position' }).click()
@@ -44,6 +46,7 @@ test('an edited player keeps the change after a reload', async ({ page }) => {
   await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
   await page.getByRole('button', { name: 'Marc Guéhi', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit player…' }).click()
   await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toHaveValue('25')
   await expect(page.getByRole('combobox', { name: 'Best position' })).toHaveValue('DC')
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Captain material')
@@ -54,15 +57,15 @@ test('a deleted player is gone after a reload', async ({ page }) => {
   await withAPlayer(page, 'Leaving Soon')
 
   await page.getByRole('button', { name: 'Leaving Soon', exact: true }).click()
-  await page.getByRole('button', { name: 'Delete player…' }).click()
+  await page.getByRole('button', { name: 'Delete…' }).click()
   const confirm = page.getByRole('alertdialog', { name: 'Delete Leaving Soon?' })
   await expect(confirm).toContainText('Leaving Soon is in no depth slots.')
   await confirm.getByRole('button', { name: 'Delete player' }).click()
 
-  await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByText('No players yet.')).toBeVisible()
+  await expect(confirm).toBeHidden()
+  await expect(page.getByText('No players yet', { exact: true })).toBeVisible()
   // Reloading mid-write would load the save from before the change.
   await expect(page.getByText('Saving…')).toBeHidden()
   await page.reload()
-  await expect(page.getByText('No players yet.')).toBeVisible()
+  await expect(page.getByText('No players yet', { exact: true })).toBeVisible()
 })

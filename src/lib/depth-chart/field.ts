@@ -31,6 +31,14 @@ export const GROUP_STYLE: Readonly<Record<PositionGroup, { band: Band; shape: Sh
   Striker: { band: 'attack', shape: 'triangle' },
 }
 
+/** Each shape in a 24-unit box, centred. */
+export const SHAPE_PATHS: Readonly<Record<Shape, string>> = {
+  square: 'M3 3h18v18H3z',
+  circle: 'M12 2a10 10 0 1 0 0.001 0z',
+  diamond: 'M12 1l11 11-11 11L1 12z',
+  triangle: 'M12 2l11 20H1z',
+}
+
 export interface FieldSpot {
   readonly positionId: string
   readonly code: string

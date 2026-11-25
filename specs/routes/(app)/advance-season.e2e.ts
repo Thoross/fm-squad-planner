@@ -24,7 +24,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await expect(page).toHaveURL(/\/$/)
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Add player' }).click()
+  await page.getByRole('button', { name: 'Add a player…' }).click()
   await page.keyboard.type('Marc Guéhi')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('spinbutton', { name: 'Age' })).toBeFocused()

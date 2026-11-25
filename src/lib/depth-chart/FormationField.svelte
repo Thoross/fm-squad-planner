@@ -4,19 +4,11 @@
      so it is hidden from screen readers, which read the grid instead. -->
 <script lang="ts">
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
-  import { fieldOf, type Shape } from './field.ts'
+  import { fieldOf, SHAPE_PATHS } from './field.ts'
 
   let { save, formationId }: { save: SaveBundle; formationId: string } = $props()
 
   const rows = $derived(fieldOf(save, formationId))
-
-  /** Each shape in a 24-unit box, centred. */
-  const PATHS: Record<Shape, string> = {
-    square: 'M3 3h18v18H3z',
-    circle: 'M12 2a10 10 0 1 0 0.001 0z',
-    diamond: 'M12 1l11 11-11 11L1 12z',
-    triangle: 'M12 2l11 20H1z',
-  }
 </script>
 
 <div
@@ -35,7 +27,7 @@
             title={spot.group}
           >
             <svg viewBox="0 0 24 24" class="size-7" style:color={`var(--band-${spot.band})`}>
-              <path d={PATHS[spot.shape]} fill="currentColor" />
+              <path d={SHAPE_PATHS[spot.shape]} fill="currentColor" />
             </svg>
             <span class="font-mono text-[0.625rem] font-semibold">{spot.code}</span>
             <span class="w-full truncate text-xs {spot.first ? '' : 'text-muted-foreground'}">

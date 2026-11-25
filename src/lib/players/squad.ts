@@ -37,6 +37,9 @@ export interface OccupiedSlot {
   /** `4-4-2 DCR #1`: the formation, the position and the rank. */
   readonly label: string
   readonly formationPositionId: string
+  readonly formationId: string
+  readonly formationName: string
+  readonly slotCode: SlotCode
   readonly rank: number
 }
 
@@ -64,6 +67,9 @@ export function depthSlotsOf(save: SaveBundle, playerId: string): OccupiedSlot[]
       id: slot.id,
       label: `${formation.name} ${position.slot_code} #${slot.rank}`,
       formationPositionId: slot.formation_position_id,
+      formationId: formation.id,
+      formationName: formation.name,
+      slotCode: position.slot_code as SlotCode,
       rank: slot.rank,
     }))
 }

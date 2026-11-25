@@ -82,7 +82,7 @@ test('leaving an uncommitted review asks to discard it', async ({ page }) => {
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await confirm.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(/\/squad$/)
-  await expect(page.getByText('No players yet.')).toBeVisible()
+  await expect(page.getByText('No players yet', { exact: true })).toBeVisible()
 })
 
 // The AI path (ADR 0022): copy the prompt, then paste the fenced JSON the AI

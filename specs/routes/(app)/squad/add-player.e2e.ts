@@ -13,7 +13,7 @@ test('a player added by keyboard is listed and survives a reload', async ({ page
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(page).toHaveURL(/\/squad$/)
 
-  await page.getByRole('button', { name: 'Add player' }).click()
+  await page.getByRole('button', { name: 'Add a player…' }).click()
   await expect(page.getByRole('combobox', { name: 'Find or add a player' })).toBeFocused()
   await page.keyboard.type('Marc Guéhi')
   await page.keyboard.press('Enter')

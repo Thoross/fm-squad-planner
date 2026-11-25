@@ -102,7 +102,7 @@
 <Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <Button variant="outline" {...props}>Sign a player</Button>
+      <Button variant="outline" size="sm" {...props}>Sign a player…</Button>
     {/snippet}
   </Dialog.Trigger>
   <Dialog.Content

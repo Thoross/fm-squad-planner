@@ -98,7 +98,7 @@
 <Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <Button {...props}>Add player</Button>
+      <Button size="sm" {...props}>Add a player…</Button>
     {/snippet}
   </Dialog.Trigger>
   <!-- Tall enough from the start for the search's list, so it never scrolls

@@ -11,7 +11,7 @@ test('a keyboard user reaches the squad statistics', async ({ page }) => {
   await expect(page).toHaveURL(/\/import$/)
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
 
-  await page.getByRole('button', { name: 'Add player' }).click()
+  await page.getByRole('button', { name: 'Add a player…' }).click()
   await page.keyboard.type('Marc Guéhi')
   await page.keyboard.press('Enter')
   await page.getByRole('slider', { name: 'Current ability' }).focus()

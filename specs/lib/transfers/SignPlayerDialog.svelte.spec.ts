@@ -59,7 +59,7 @@ const picker = () => named('combobox', 'Target to sign')
 function open(save: SaveBundle) {
   load(save)
   render(SignPlayerDialog, { props: { clubId: clubId() } })
-  return userEvent.click(named('button', 'Sign a player'))
+  return userEvent.click(named('button', 'Sign a player…'))
 }
 
 const planned = () =>
@@ -217,7 +217,7 @@ describe('the form', () => {
     ])
 
     // A signed target is no longer offered.
-    await userEvent.click(named('button', 'Sign a player'))
+    await userEvent.click(named('button', 'Sign a player…'))
     await userEvent.click(picker())
     await expect.element(page.getByRole('option', { name: /Marc Guéhi/ })).not.toBeInTheDocument()
   })
@@ -243,7 +243,7 @@ describe('the form', () => {
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 
-    await userEvent.click(named('button', 'Sign a player'))
+    await userEvent.click(named('button', 'Sign a player…'))
     await expect.element(page.getByRole('status')).toHaveTextContent('')
     await userEvent.keyboard('marc{Enter}')
     await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(null)
