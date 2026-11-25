@@ -4,7 +4,7 @@
      sit, Home and End go to the first and last, and Enter or a click selects
      a card (`aria-pressed`). Delete and Backspace do nothing, so the pitch has
      no destructive key. Each card shows the first choice and a badge of the
-     worst finding there, or the available cover. Every card is a drop target
+     worst finding there, or the available cover, and from 1200px its roles. Every card is a drop target
      that places at #1, and a card with a first choice is a drag source (ADR
      0007 §2), for the page's drag to read. -->
 <script lang="ts">
@@ -21,6 +21,7 @@
   import { cardId } from './grid.ts'
   import { chartOf } from './operations.ts'
   import { inPosition } from './place.ts'
+  import { roleShort } from './role-short.ts'
 
   let {
     save,
@@ -47,6 +48,7 @@
   const lines = $derived(pitchOf(save, formationId))
   const chart = $derived(chartOf(save, formationId))
   const players = $derived(new Map(save.players.map((p) => [p.id, p])))
+  const positions = $derived(new Map(save.formation_positions.map((fp) => [fp.id, fp])))
   const tagsOf = $derived(tagsFor(save, registration))
   const name = (id: string) => players.get(id)!.name
   const roving = $derived(
@@ -72,6 +74,7 @@
         {@const slots = inPosition(chart, spot.positionId)}
         {@const first = slots[0] === undefined ? undefined : players.get(slots[0].player_id)!}
         {@const here = findings.get(spot.positionId) ?? []}
+        {@const position = positions.get(spot.positionId)!}
         {@const cover = slots.filter((s) => players.get(s.player_id)!.ownership !== 'loaned_out')}
         <PositionCard
           id={cardId(spot.positionId)}
@@ -80,6 +83,9 @@
           severity={worstOf(here)}
           cover={cover.length}
           badgeLabel={badgeLabel(here, cover.length, name)}
+          roles={[position.in_possession_role, position.out_of_possession_role]
+            .filter((role) => role !== null)
+            .map((role) => ({ short: roleShort(role), name: role }))}
           player={first && {
             name: first.name,
             nation: (first.nationality ?? undefined) as NationCode | undefined,

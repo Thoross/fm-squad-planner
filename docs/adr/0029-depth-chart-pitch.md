@@ -50,20 +50,28 @@ space, so the condition can't be met. Ranks move to a panel below the pitch.
   with no formation draws a bare pitch with ADR 0019 §6's "Pick a shape" over
   it, and has no selection or panel.
 
-### 3. The position panel's Depth column holds the ranks
+### 3. The position panel holds the ranks
 
-- There is **one Select per configured rank** (ADR 0005): #1 is *First choice*,
-  the rest *Cover*. An empty Select is a configured rank nobody fills.
-- **+ Add #N** raises the configured depth by one. N is always the next rank,
-  and the control is hidden at `MAX_DEPTH`.
-- **Clearing a Select takes that player out.** The players below move up, and
-  the depth is unchanged.
-- **Remove #N**, on the last row only, lowers the depth. A player on that rank
-  falls off the bottom and stays in the squad. This replaces the separate depth
-  control.
-- **Add as #N** in *Also natural at <slot>* fills the first empty rank, or adds
-  a rank when all are full, so it never pushes anyone off. N names the rank it
-  fills.
+Amended 2026-11-25 to follow the Screens canvas's depth chart. The panel stacks
+Roles, Depth and the add list, and its header reads the position's findings.
+
+- **One card per configured rank.** #1 is *First choice*, the rest *Cover*.
+  A filled rank shows the player, their flag, up to two tags, CA and PA, and
+  **Move up**, **Move down** and **Remove**. An empty rank is a dashed card
+  that says *Nobody assigned*.
+- **Remove takes that player out.** The players below move up, the depth is
+  unchanged, and the player stays in the squad.
+- **− Remove empty spot** lowers the depth, and only while the last rank is
+  empty, so it never pushes anyone off. **+ Add a backup spot** raises it and
+  is disabled at `MAX_DEPTH`. Beside Depth the panel reads the configured
+  depth as spots, `2 spots: first choice + 1 backup`. This replaces + Add #N
+  and Remove #N.
+- **Add as #N**, in *Also natural at <slot>*, fills the first empty rank. While
+  every rank is filled it is not offered, and the list says to remove a player
+  or add a backup spot. **Show the whole squad** lists everyone not already there,
+  natural players first, the rest marked *not natural here*.
+- After each of these, focus moves to the control that carries on from it, so
+  a keyboard user is never dropped on the page.
 
 ### 4. Depth risk on the pitch
 

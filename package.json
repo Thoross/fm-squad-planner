@@ -25,7 +25,7 @@
     "@fontsource-variable/domine": "^5.3.0",
     "@fontsource-variable/national-park": "^5.3.0",
     "@fontsource/nova-mono": "^5.3.0",
-    "@thoross/fm-squad-planner-design-system": "0.4.0",
+    "@thoross/fm-squad-planner-design-system": "0.5.0",
     "@thoross/fm-squad-planner-shared": "0.5.0"
   },
   "devDependencies": {

@@ -55,8 +55,8 @@ test('a season advanced is undone, and the undo survives a reload until used', a
     .getByRole('group', { name: 'Depth chart' })
     .getByRole('button', { name: /^GK / })
     .click()
-  await page.getByRole('combobox', { name: '#1 First choice' }).fill('Marc')
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Show the whole squad' }).click()
+  await page.getByRole('button', { name: 'Add as #1, Marc Guéhi at GK' }).click()
   const slot = page
     .getByRole('group', { name: 'Depth chart' })
     .getByRole('button', { name: /^GK .*Marc Guéhi/ })

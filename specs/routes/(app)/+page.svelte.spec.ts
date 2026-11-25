@@ -502,10 +502,15 @@ describe('the depth chart', () => {
     })
   }
 
-  /** Pick `name` in the panel's Select labelled `label`. */
-  async function pick(label: string, name: string) {
-    await userEvent.click(panel().getByRole('combobox', { name: label }))
-    await userEvent.keyboard(`${name}{Enter}`)
+  /** Add the player whose name starts `name` at the panel's next rank, from the whole squad. */
+  async function add(name: string) {
+    const whole = panel().getByRole('button', { name: 'Show the whole squad' })
+    if (whole.query()) {
+      await whole.click()
+    }
+    await panel()
+      .getByRole('button', { name: new RegExp(`^Add as #\\d+, ${name}`) })
+      .click()
   }
 
   it('selects the first finding’s position on open, the first in sort order', async () => {
@@ -601,68 +606,95 @@ describe('the depth chart', () => {
     await expect.element(panel()).toHaveAccessibleName('AMC · Attacking Midfield')
   })
 
-  it('fills, clears, adds and removes ranks in the panel, announcing each', async () => {
+  it('adds, moves and removes players and ranks in the panel, announcing each', async () => {
     await chart()
     await card('AMC').click()
 
-    await pick('#1 First choice', 'Alan')
+    await add('Alan')
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    await pick('#2 Cover', 'Bob')
+    await expect
+      .element(panel().getByRole('button', { name: 'Remove Alan Able from AMC' }))
+      .toHaveFocus()
+    await add('Bob')
     await expect.element(announced()).toHaveTextContent('Bob Baker placed at AMC #2.')
     expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
+    // Full: no Add as, and no − Rank, which would push someone off.
+    await expect
+      .element(panel().getByText('Depth is full. Remove a player, or add a backup spot.'))
+      .toBeVisible()
+    await expect
+      .element(panel().getByRole('button', { name: /^− Remove empty spot/ }))
+      .toBeDisabled()
 
-    await panel().getByRole('button', { name: 'Clear #1 First choice' }).click()
+    await panel().getByRole('button', { name: 'Move up, Bob Baker to #1' }).click()
+    await expect.element(announced()).toHaveTextContent('Bob Baker now AMC #1, Alan Able #2.')
+    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
+    // Move up is disabled at #1, so focus stays with Bob on Move down.
+    await expect
+      .element(panel().getByRole('button', { name: 'Move down, Bob Baker to #2' }))
+      .toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(announced()).toHaveTextContent('Bob Baker now AMC #2, Alan Able #1.')
+    // Move down is disabled at the last rank, so focus stays with Bob on Move up.
+    await expect
+      .element(panel().getByRole('button', { name: 'Move up, Bob Baker to #1' }))
+      .toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
+
+    await panel().getByRole('button', { name: 'Remove Bob Baker from AMC' }).click()
     await expect
       .element(announced())
       .toHaveTextContent(
-        'Alan Able taken out of AMC #1. Bob Baker moved up one. Now unassigned — still in the squad.',
+        'Bob Baker taken out of AMC #1. Alan Able moved up one. Now unassigned — still in the squad.',
       )
-    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
+    expect(doc().players.map((p) => p.name)).toContain('Bob Baker')
+    await expect
+      .element(panel().getByRole('button', { name: 'Remove Alan Able from AMC' }))
+      .toHaveFocus()
+    await panel().getByRole('button', { name: 'Remove Alan Able from AMC' }).click()
+    await expect.element(panel().getByText('Nobody assigned').first()).toBeVisible()
+    expect(document.activeElement?.id).toBe('panel-1-empty')
 
-    await panel().getByRole('button', { name: '+ Add #3' }).click()
+    await panel().getByRole('button', { name: '+ Add a backup spot at AMC, now 2 spots' }).click()
     await expect.element(announced()).toHaveTextContent('AMC now has 3 slots.')
-    await expect.element(panel().getByRole('combobox', { name: '#3 Cover' })).toBeVisible()
-    // Only the last row can be removed.
-    expect(
-      panel()
-        .getByRole('button', { name: /^Remove/ })
-        .elements(),
-    ).toHaveLength(1)
-    await panel().getByRole('button', { name: 'Remove #3' }).click()
+    await panel().getByRole('button', { name: '− Remove empty spot at AMC, now 3 spots' }).click()
     await expect.element(announced()).toHaveTextContent('AMC now has 2 slots.')
-
-    await pick('#2 Cover', 'Alan')
-    await panel().getByRole('button', { name: 'Remove #2' }).click()
-    await expect
-      .element(announced())
-      .toHaveTextContent(
-        'AMC now has 1 slot. Alan Able fell off the bottom of AMC — still in the squad.',
-      )
-    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
-    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
-    expect(
-      panel()
-        .getByRole('button', { name: /^Remove/ })
-        .query(),
-    ).toBeNull()
+    await expect.element(panel().getByText('2 spots: first choice + 1 backup')).toBeVisible()
+    await panel().getByRole('button', { name: '− Remove empty spot at AMC, now 2 spots' }).click()
+    await expect.element(panel().getByText('1 spot: first choice only')).toBeVisible()
   })
 
-  it('hides + Add at the most ranks a position can have', async () => {
+  it('disables + Add a backup spot at the most ranks a position can have', async () => {
     await chart()
     await card('AMC').click()
-    for (let depth = 3; depth <= MAX_DEPTH; depth++) {
+    for (let depth = 2; depth < MAX_DEPTH; depth++) {
       await panel()
-        .getByRole('button', { name: `+ Add #${depth}` })
+        .getByRole('button', { name: `+ Add a backup spot at AMC, now ${depth} spots` })
         .click()
     }
     await expect
-      .element(panel().getByRole('combobox', { name: `#${MAX_DEPTH} Cover` }))
+      .element(panel().getByText(`${MAX_DEPTH} spots: first choice + ${MAX_DEPTH - 1} backups`))
       .toBeVisible()
-    expect(
-      panel()
-        .getByRole('button', { name: /^\+ Add/ })
-        .query(),
-    ).toBeNull()
+    await expect
+      .element(panel().getByRole('button', { name: /^\+ Add a backup spot/ }))
+      .toBeDisabled()
+  })
+
+  it('offers the whole squad on request, marking who is out of position and where they sit', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), card('ST'))
+    await card('AMC').click()
+    const list = panel().getByRole('region', { name: 'Also natural at AMC' })
+    expect(list.getByRole('button', { name: /^Add as #\d+, Bob Baker/ }).query()).toBeNull()
+
+    await list.getByRole('button', { name: 'Show the whole squad' }).click()
+
+    const whole = panel().getByRole('region', { name: 'Add from the squad' })
+    await expect.element(whole.getByText('ST (C) (not natural here) · ST #1')).toBeVisible()
+    await whole.getByRole('button', { name: 'Natural players only' }).click()
+    await expect.element(list).toBeVisible()
   })
 
   it('adds a natural player as the next rank from Also natural at', async () => {
@@ -671,25 +703,32 @@ describe('the depth chart', () => {
     const natural = panel().getByRole('region', { name: 'Also natural at AMC' })
     await expect.element(natural).toBeVisible()
 
-    await natural.getByRole('button', { name: 'Add Alan Able as #1' }).click()
+    await natural.getByRole('button', { name: 'Add as #1, Alan Able at AMC' }).click()
 
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     expect(slotsAt('AMC')).toEqual(['Alan Able'])
-    await expect.element(natural.getByText('Nobody else plays AMC naturally.')).toBeVisible()
+    await expect
+      .element(
+        natural.getByText(
+          'Nobody else in the squad is natural at AMC. Show the whole squad to add someone out of position.',
+        ),
+      )
+      .toBeVisible()
   })
 
-  it('counts the selected position’s findings in the panel', async () => {
+  it('reads the selected position’s findings in the panel', async () => {
     keepSquad()
     await chart()
     activeSave.edit([{ op: 'update', entity: 'player', row: { ...doc().players[0], age: 31 } }])
     await card('AMC').click()
-    await pick('#1 First choice', 'Alan')
+    await add('Alan')
 
     // Alone and 31: no backup, and no successor.
-    await expect.element(panel().getByText('2 findings')).toBeVisible()
+    await expect.element(panel().getByText(/Warning: No backup for Alan Able\./)).toBeVisible()
+    await expect.element(panel().getByText(/Warning: Alan Able is 31/)).toBeVisible()
   })
 
-  it('flags an also-natural player, and offers no Add as when the ranks are at the most', async () => {
+  it('flags an also-natural player, and offers no Add as when every rank is filled', async () => {
     keepSquad()
     await chart()
     activeSave.edit([
@@ -698,6 +737,10 @@ describe('the depth chart', () => {
     await card('AMC').click()
     const natural = panel().getByRole('region', { name: 'Also natural at AMC' })
     await expect.element(natural.getByRole('img', { name: 'England' })).toBeVisible()
+    await natural.getByRole('button', { name: 'Add as #1, Alan Able at AMC' }).click()
+    const ranks = panel().getByRole('region', { name: 'Depth' })
+    await expect.element(ranks.getByRole('img', { name: 'England' })).toBeVisible()
+    await panel().getByRole('button', { name: 'Remove Alan Able from AMC' }).click()
 
     // Fill AMC to the most ranks with other players: nowhere left for Alan.
     const amc = doc().formation_positions.find(
@@ -735,10 +778,10 @@ describe('the depth chart', () => {
     ])
 
     await expect
-      .element(panel().getByRole('combobox', { name: `#${MAX_DEPTH} Cover` }))
+      .element(panel().getByText('Depth is full. Remove a player to add another.'))
       .toBeVisible()
     await expect.element(natural.getByText('Alan Able')).toBeVisible()
-    expect(natural.getByRole('button').query()).toBeNull()
+    expect(natural.getByRole('button', { name: /^Add / }).query()).toBeNull()
   })
 
   it('shows the first choice, their tags and the worst finding on the card', async () => {
@@ -747,7 +790,7 @@ describe('the depth chart', () => {
       { op: 'update', entity: 'player', row: { ...doc().players[0], counts_as_foreign: null } },
     ])
     await card('AMC').click()
-    await pick('#1 First choice', 'Alan')
+    await add('Alan')
 
     const unknown = 'Registered, and foreign status is unknown'
     await expect.element(card('AMC').getByRole('img', { name: unknown })).toHaveTextContent('F?')
@@ -757,7 +800,7 @@ describe('the depth chart', () => {
     const row = page.getByRole('option', { name: /^Alan Able/ })
     await expect.element(row.getByRole('img', { name: unknown })).toBeVisible()
 
-    await pick('#2 Cover', 'Bob')
+    await add('Bob')
     await expect
       .element(card('AMC').getByRole('img', { name: '2 deep, no issues' }))
       .toHaveTextContent('2')
@@ -769,7 +812,7 @@ describe('the depth chart', () => {
     await expect.element(risk.getByText('11 findings')).toBeVisible()
 
     await card('AMC').click()
-    await pick('#1 First choice', 'Alan')
+    await add('Alan')
 
     await expect
       .element(risk.getByRole('button', { name: /AMC No backup for Alan Able/ }))
@@ -835,10 +878,10 @@ describe('the depth chart', () => {
   it('announces nothing for a refused operation, and says why', async () => {
     await chart()
     await card('AMC').click()
-    await pick('#1 First choice', 'Alan')
+    await add('Alan')
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     activeSave.reloading = true
-    await panel().getByRole('button', { name: 'Clear #1 First choice' }).click()
+    await panel().getByRole('button', { name: 'Remove Alan Able from AMC' }).click()
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('The save is reloading. Try again in a moment.')
