@@ -125,6 +125,8 @@ export type { RegistrationStatus } from './design-system/RegistrationLimit.svelt
 export { default as RegistrationRow } from './design-system/RegistrationRow.svelte'
 export { default as ShellHeader } from './design-system/ShellHeader.svelte'
 export { default as ShellHeaderAccount } from './design-system/ShellHeaderAccount.svelte'
+export { default as ShellHeaderClubButton } from './design-system/ShellHeaderClubButton.svelte'
+export { default as ShellHeaderContext } from './design-system/ShellHeaderContext.svelte'
 export { default as ShellHeaderEnd } from './design-system/ShellHeaderEnd.svelte'
 export { default as ShellHeaderNav } from './design-system/ShellHeaderNav.svelte'
 export { default as SlotChip } from './design-system/SlotChip.svelte'

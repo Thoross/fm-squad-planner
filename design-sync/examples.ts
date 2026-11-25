@@ -1092,20 +1092,15 @@ export const examples: Record<string, Example> = {
     group: 'Layout',
     height: 120,
     summary:
-      'The navy shell header: the club and season, the club switcher and season actions, the screens, then the theme, Save menu and account.',
+      'The navy shell header: the club and season, the screens, then the save status, season actions, theme, save menu and account. On a phone the screens take a row of their own.',
     stories: [
       {
         name: 'Single club',
         nodes: [
           {
             c: 'ShellHeader',
-            props: { context: 'Club A · 2025/26' },
             children: [
-              {
-                c: 'Button',
-                props: { variant: 'outline', size: 'sm' },
-                children: 'Advance Season',
-              },
+              { c: 'ShellHeaderContext', props: { club: 'Club A', season: '2025/26' } },
               {
                 c: 'ShellHeaderNav',
                 props: {
@@ -1114,14 +1109,24 @@ export const examples: Record<string, Example> = {
                     { label: 'Squad', href: '#squad' },
                     { label: 'Statistics', href: '#statistics' },
                     { label: 'Transfers', href: '#transfers' },
+                    { label: 'Budget', href: '#budget' },
                   ],
                 },
               },
               {
                 c: 'ShellHeaderEnd',
                 children: [
+                  {
+                    c: 'Button',
+                    props: { variant: 'outline', size: 'sm' },
+                    children: 'Advance Season',
+                  },
                   { c: 'ThemeSwitch' },
-                  { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Save menu' },
+                  {
+                    c: 'Button',
+                    props: { variant: 'outline', size: 'sm' },
+                    children: 'Save menu ▾',
+                  },
                   { c: 'ShellHeaderAccount', props: { initials: 'BB' } },
                 ],
               },
@@ -1134,18 +1139,11 @@ export const examples: Record<string, Example> = {
         nodes: [
           {
             c: 'ShellHeader',
-            props: { context: 'Club B · 2026/27' },
             children: [
-              { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Clubs' },
               {
-                c: 'Button',
-                props: { variant: 'outline', size: 'sm' },
-                children: 'Advance Season',
-              },
-              {
-                c: 'Button',
-                props: { variant: 'outline', size: 'sm' },
-                children: 'Undo Advance Season: Club B, 2025/26',
+                c: 'ShellHeaderContext',
+                props: { club: 'Club B', season: '2026/27' },
+                children: [{ c: 'ShellHeaderClubButton', props: { club: 'Club B' } }],
               },
               {
                 c: 'ShellHeaderNav',
@@ -1159,8 +1157,22 @@ export const examples: Record<string, Example> = {
               {
                 c: 'ShellHeaderEnd',
                 children: [
+                  {
+                    c: 'Button',
+                    props: { variant: 'outline', size: 'sm' },
+                    children: 'Advance Season',
+                  },
+                  {
+                    c: 'Button',
+                    props: { variant: 'outline', size: 'sm' },
+                    children: 'Undo Advance Season: Club B, 2025/26',
+                  },
                   { c: 'ThemeSwitch' },
-                  { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Save menu' },
+                  {
+                    c: 'Button',
+                    props: { variant: 'outline', size: 'sm' },
+                    children: 'Save menu ▾',
+                  },
                   { c: 'ShellHeaderAccount', props: { initials: 'BB' } },
                 ],
               },
@@ -1173,8 +1185,15 @@ export const examples: Record<string, Example> = {
         nodes: [
           {
             c: 'ShellHeader',
-            props: { context: 'Club A · 2025/26', banner: 'You left Club A on 30/6/2026.' },
             children: [
+              {
+                c: 'ShellHeaderContext',
+                props: {
+                  club: 'Club A',
+                  season: '2025/26',
+                  banner: 'You left Club A on 30/6/2026.',
+                },
+              },
               {
                 c: 'ShellHeaderNav',
                 props: { items: [{ label: 'Depth chart', href: '#chart', current: true }] },

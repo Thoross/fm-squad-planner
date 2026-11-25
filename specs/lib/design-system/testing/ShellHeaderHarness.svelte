@@ -1,17 +1,32 @@
 <script lang="ts">
+  import { Button } from '#lib/components/ui/button/index.ts'
   import ShellHeader from '#lib/design-system/ShellHeader.svelte'
   import ShellHeaderAccount from '#lib/design-system/ShellHeaderAccount.svelte'
+  import ShellHeaderClubButton from '#lib/design-system/ShellHeaderClubButton.svelte'
+  import ShellHeaderContext from '#lib/design-system/ShellHeaderContext.svelte'
   import ShellHeaderEnd from '#lib/design-system/ShellHeaderEnd.svelte'
   import ShellHeaderNav from '#lib/design-system/ShellHeaderNav.svelte'
 
-  let { banner, bare = false }: { banner?: string; bare?: boolean } = $props()
+  let {
+    banner,
+    bare = false,
+    switcher = false,
+    undo = false,
+  }: { banner?: string; bare?: boolean; switcher?: boolean; undo?: boolean } = $props()
 </script>
 
 {#if bare}
-  <ShellHeader context="Club A · 2025/26" />
+  <ShellHeader />
   <ShellHeaderEnd />
 {:else}
-  <ShellHeader context="Club A · 2025/26" {banner}>
+  <ShellHeader>
+    {#if switcher}
+      <ShellHeaderContext club="Club A" season="2025/26">
+        <ShellHeaderClubButton club="Club A" />
+      </ShellHeaderContext>
+    {:else}
+      <ShellHeaderContext club="Club A" season="2025/26" {banner} />
+    {/if}
     <ShellHeaderNav
       items={[
         { label: 'Depth chart', href: '#chart', current: true },
@@ -19,6 +34,12 @@
       ]}
     />
     <ShellHeaderEnd>
+      {#if undo}
+        <Button variant="outline" size="sm">Advance Season</Button>
+        <Button variant="outline" size="sm">
+          Undo Advance Season: Wolverhampton Wanderers, 2027/28
+        </Button>
+      {/if}
       <ShellHeaderAccount initials="BB" />
       <ShellHeaderAccount initials="JD" label="Account: Jo Doe" />
     </ShellHeaderEnd>

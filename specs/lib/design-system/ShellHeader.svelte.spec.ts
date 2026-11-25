@@ -1,5 +1,6 @@
 // The shell header: a navy band whose context line names the club and season,
 // its controls drawn dark, the current screen marked, and the account last.
+// Narrower than 768px the nav takes its own row and scrolls inside it.
 import { page } from 'vitest/browser'
 import { afterEach, describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
@@ -50,9 +51,45 @@ describe('the shell header', () => {
     expect(last.parentElement!.lastElementChild).toBe(last)
   })
 
-  it('draws with nothing but its context', async () => {
+  it('puts the club switcher in the club name’s place', async () => {
+    render(ShellHeaderHarness, { switcher: true })
+
+    const button = page.getByRole('button', { name: 'Club A', exact: true })
+    await expect.element(button).toHaveTextContent('Club A ▾')
+    expect(page.getByText('Club A', { exact: true }).elements()).toHaveLength(1)
+  })
+
+  it('marks the current screen with an underline alone', async () => {
+    render(ShellHeaderHarness)
+
+    const current = page.getByRole('link', { name: 'Depth chart' }).element()
+    expect(getComputedStyle(current).textDecorationLine).toBe('underline')
+    expect(getComputedStyle(current).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
+  it('gives the nav its own row on a phone, scrolling inside it', async () => {
+    await page.viewport(375, 700)
+    render(ShellHeaderHarness)
+
+    const nav = page.getByRole('navigation', { name: 'Screens' }).element()
+    const club = page.getByText('Club A', { exact: true }).element()
+    expect(nav.getBoundingClientRect().top).toBeGreaterThan(club.getBoundingClientRect().bottom)
+    expect(getComputedStyle(nav).overflowX).toBe('auto')
+    await page.viewport(1280, 720)
+  })
+
+  it('never scrolls the page sideways on a phone, even with the undo label', async () => {
+    await page.viewport(375, 700)
+    render(ShellHeaderHarness, { undo: true })
+
+    await expect.element(page.getByText(/^Undo Advance Season/)).toBeVisible()
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+    await page.viewport(1280, 720)
+  })
+
+  it('draws with nothing in it', async () => {
     render(ShellHeaderHarness, { bare: true })
 
-    await expect.element(page.getByText('Club A · 2025/26')).toBeVisible()
+    await expect.element(page.getByRole('banner')).toBeInTheDocument()
   })
 })

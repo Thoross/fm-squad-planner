@@ -6,7 +6,7 @@ import Example from './Example.svelte'
 const meta = {
   title: "ShellHeader",
   component: Example,
-  parameters: { docs: { description: { component: "The navy shell header: the club and season, the club switcher and season actions, the screens, then the theme, Save menu and account." } } },
+  parameters: { docs: { description: { component: "The navy shell header: the club and season, the screens, then the save status, season actions, theme, save menu and account. On a phone the screens take a row of their own." } } },
 } satisfies Meta<typeof Example>
 
 export default meta
