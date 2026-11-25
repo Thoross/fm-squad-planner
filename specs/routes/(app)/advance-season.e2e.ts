@@ -68,7 +68,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await advance.getByRole('button', { name: 'Advance Season' }).click()
   await expect(advance).toBeHidden()
 
-  await expect(page.getByText('Leyton Orient · 2026/27')).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2026\/27/)
   await expect(slot).toBeVisible()
   const undo = page.getByRole('button', { name: 'Undo Advance Season: Leyton Orient, 2026/27' })
   await expect(undo).toBeVisible()
@@ -90,14 +90,14 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await expect(confirm).toContainText('Leyton Orient goes back to 2025/26')
   await confirm.getByRole('button', { name: 'Undo', exact: true }).click()
 
-  await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   await expect(row).toContainText('24')
   await expect(undo).toBeHidden()
   await page.getByRole('link', { name: 'Depth chart' }).click()
   await expect(slot).toBeVisible()
 
   await reload(page)
-  await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   await expect(slot).toBeVisible()
   await expect(undo).toBeHidden()
   await page.getByRole('link', { name: 'Squad', exact: true }).click()

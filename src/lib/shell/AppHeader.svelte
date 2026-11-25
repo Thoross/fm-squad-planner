@@ -1,10 +1,11 @@
 <!-- The shell header (ADR 0009 §12): a context line that always names the club
-     and the active season, screen navigation, the theme switch (spec story
-     172), the active club's season actions, and the save/account menu. Advance
+     and the active season, screen navigation, then the save status, the
+     active club's season actions, the theme switch (spec story 172) and the
+     save menu, which holds Import beside save settings. Advance
      Season is hidden for a past club, which says when the manager left it
      (§5); the labelled undo shows while the club's snapshot exists (ADR 0004
-     §6). A journeyman save has a club switcher ending in *Take over a new
-     club…*; a single-club save has take over in the save menu, behind the
+     §6). In a journeyman save the club name is the club switcher, ending
+     in *Take over a new club…*; a single-club save has take over in the save menu, behind the
      dialog's confirm (§6). Built from the design system's ShellHeader; the
      account button (ShellHeaderAccount) comes with ticket 30. Squad
      statistics have their own screen beside the squad (ADR 0018). -->
@@ -12,6 +13,8 @@
   import { resolve } from '$app/paths'
   import {
     ShellHeader,
+    ShellHeaderClubButton,
+    ShellHeaderContext,
     ShellHeaderEnd,
     ShellHeaderNav,
     ThemeSwitch,
@@ -33,14 +36,7 @@
     { href: resolve('/(app)/statistics'), label: 'Statistics' },
     { href: resolve('/(app)/transfers'), label: 'Transfers' },
     { href: resolve('/(app)/budget'), label: 'Budget' },
-    { href: resolve('/(app)/import'), label: 'Import' },
   ]
-
-  const context = $derived(
-    [save.activeClub?.name, save.activeSeason?.label]
-      .filter((part) => part !== undefined)
-      .join(' · '),
-  )
 
   // The shell renders the header only over a loaded save.
   const journeyman = $derived(save.current!.document.save.save_type === 'journeyman')
@@ -65,34 +61,37 @@
   }
 </script>
 
-<ShellHeader {context} banner={leftBanner ?? undefined}>
-  {#if journeyman}
-    <DropdownMenu.Root bind:open={switching}>
-      <DropdownMenu.Trigger>
-        {#snippet child({ props })}
-          <Button variant="outline" size="sm" {...props}>Clubs</Button>
-        {/snippet}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start">
-        <DropdownMenu.RadioGroup bind:value={() => save.activeClub?.id ?? '', pickClub}>
-          {#each clubs as club (club.id)}
-            <DropdownMenu.RadioItem value={club.id}>{club.name}</DropdownMenu.RadioItem>
-          {/each}
-        </DropdownMenu.RadioGroup>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item onSelect={() => (takingOver = true)}>
-          Take over a new club…
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-    {#if switchRefused}
-      <p role="alert">{switchRefused}</p>
-    {/if}
+{#snippet switcher()}
+  <DropdownMenu.Root bind:open={switching}>
+    <DropdownMenu.Trigger>
+      {#snippet child({ props })}
+        <ShellHeaderClubButton club={save.activeClub?.name ?? 'Clubs'} {...props} />
+      {/snippet}
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Content align="start">
+      <DropdownMenu.RadioGroup bind:value={() => save.activeClub?.id ?? '', pickClub}>
+        {#each clubs as club (club.id)}
+          <DropdownMenu.RadioItem value={club.id}>{club.name}</DropdownMenu.RadioItem>
+        {/each}
+      </DropdownMenu.RadioGroup>
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item onSelect={() => (takingOver = true)}>
+        Take over a new club…
+      </DropdownMenu.Item>
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
+{/snippet}
+
+<ShellHeader>
+  <ShellHeaderContext
+    club={save.activeClub?.name ?? ''}
+    season={save.activeSeason?.label}
+    banner={leftBanner ?? undefined}
+    children={journeyman ? switcher : undefined}
+  />
+  {#if switchRefused}
+    <p role="alert">{switchRefused}</p>
   {/if}
-  {#if save.activeClub && save.activeClub.tenure_end === null}
-    <AdvanceSeasonDialog {save} />
-  {/if}
-  <UndoAdvanceDialog {save} />
   <ShellHeaderNav
     items={screens.map((screen) => ({ ...screen, current: pathname === screen.href }))}
   />
@@ -105,11 +104,17 @@
         <Button variant="outline" size="sm" onclick={() => save.retry()}>Retry</Button>
       </p>
     {/if}
+    {#if save.activeClub && save.activeClub.tenure_end === null}
+      <AdvanceSeasonDialog {save} />
+    {/if}
+    <UndoAdvanceDialog {save} />
     <ThemeSwitch />
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>
         {#snippet child({ props })}
-          <Button variant="outline" size="sm" {...props}>Save menu</Button>
+          <Button variant="outline" size="sm" {...props}>
+            Save menu <span aria-hidden="true">▾</span>
+          </Button>
         {/snippet}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
@@ -117,6 +122,11 @@
           <DropdownMenu.Item>
             {#snippet child({ props })}
               <a href={resolve('/(app)/settings')} {...props}>Save settings</a>
+            {/snippet}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a href={resolve('/(app)/import')} {...props}>Import</a>
             {/snippet}
           </DropdownMenu.Item>
           <DropdownMenu.Item>

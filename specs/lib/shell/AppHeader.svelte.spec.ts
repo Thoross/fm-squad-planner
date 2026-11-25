@@ -21,6 +21,15 @@ describe('the shell header', () => {
     await expect.element(page.getByText('Test United', { exact: true })).toBeVisible()
   })
 
+  it('draws with no club named while none is active', async () => {
+    const bundle = newSave()
+    bundle.save.active_club_id = null
+    render(AppHeader, { save: loaded(bundle), pathname: '/' })
+
+    await expect.element(page.getByRole('navigation', { name: 'Screens' })).toBeVisible()
+    expect(page.getByText('Test United').query()).toBeNull()
+  })
+
   it('navigates between screens, marking the current one', async () => {
     render(AppHeader, { save: loaded(), pathname: '/squad' })
 
@@ -33,7 +42,6 @@ describe('the shell header', () => {
       '/statistics',
       '/transfers',
       '/budget',
-      '/import',
     ])
     await expect
       .element(nav.getByRole('link', { name: 'Squad' }))
@@ -51,6 +59,9 @@ describe('the shell header', () => {
     await expect
       .element(page.getByRole('menuitem', { name: 'Save settings' }))
       .toHaveAttribute('href', '/settings')
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Import' }))
+      .toHaveAttribute('href', '/import')
     await expect
       .element(page.getByRole('menuitem', { name: 'New save' }))
       .toHaveAttribute('href', '/new')
@@ -89,7 +100,7 @@ describe('the shell header', () => {
       bundle.clubs[0].tenure_end = '2027-01-12'
       render(AppHeader, { save: loaded(bundle), pathname: '/' })
 
-      await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
+      await expect.element(page.getByText('You left Test United on 12 Jan 2027')).toBeVisible()
       expect(page.getByRole('button', { name: 'Advance Season' }).query()).toBeNull()
     })
 
@@ -150,7 +161,7 @@ describe('the shell header', () => {
     it('hides the club switcher in a single-club save, offering take over in the save menu', async () => {
       render(AppHeader, { save: loaded(), pathname: '/' })
 
-      expect(page.getByRole('button', { name: 'Clubs' }).query()).toBeNull()
+      expect(page.getByRole('button', { name: 'Test United' }).query()).toBeNull()
       await page.getByRole('button', { name: 'Save menu' }).click()
       await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
 
@@ -158,12 +169,22 @@ describe('the shell header', () => {
       await expect.element(dialog.getByText(/makes it a journeyman save/)).toBeVisible()
     })
 
+    it('makes the club name the switcher in a journeyman save', async () => {
+      render(AppHeader, { save: loaded(journeyman().bundle), pathname: '/' })
+
+      await expect
+        .element(page.getByRole('button', { name: 'Test United', exact: true }))
+        .toHaveAttribute('aria-haspopup', 'menu')
+      const text = page.getByRole('banner').element().textContent!.replace(/\s+/g, ' ')
+      expect(text).toContain('Test United ▾ · 2026/27')
+    })
+
     it('lists a journeyman’s clubs, current first, then take over', async () => {
       const { bundle, ids } = journeyman()
       bundle.save.active_club_id = ids['Test United']
       render(AppHeader, { save: loaded(bundle), pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
 
       const items = page.getByRole('menuitemradio')
       expect(items.elements().map((item) => item.textContent?.trim())).toEqual([
@@ -185,7 +206,7 @@ describe('the shell header', () => {
       const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: true })
       render(AppHeader, { save, pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
       await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
 
       await expect
@@ -203,14 +224,14 @@ describe('the shell header', () => {
       const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: false, reason: 'reloading' })
       render(AppHeader, { save, pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
       await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
       await expect
         .element(page.getByRole('alert'))
         .toHaveTextContent('Your save is reloading. Switch club again in a moment.')
 
       edit.mockReturnValue({ ok: true })
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
       await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
       await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
     })
@@ -225,7 +246,7 @@ describe('the shell header', () => {
       })
       render(AppHeader, { save, pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
       await page.getByRole('menuitemradio', { name: 'Oldham' }).click()
 
       await expect
@@ -240,7 +261,7 @@ describe('the shell header', () => {
       const edit = vi.spyOn(save, 'edit')
       render(AppHeader, { save, pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Now City', exact: true }).click()
       await page.getByRole('menuitemradio', { name: 'Now City' }).click()
 
       expect(edit).not.toHaveBeenCalled()
@@ -253,7 +274,7 @@ describe('the shell header', () => {
       const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: true })
       render(AppHeader, { save, pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Clubs', exact: true }).click()
       expect(
         page
           .getByRole('menuitemradio')
@@ -280,7 +301,7 @@ describe('the shell header', () => {
       const { bundle } = journeyman()
       render(AppHeader, { save: loaded(bundle), pathname: '/' })
 
-      await page.getByRole('button', { name: 'Clubs' }).click()
+      await page.getByRole('button', { name: 'Test United', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
 
       const dialog = page.getByRole('dialog', { name: 'Take over a new club' })

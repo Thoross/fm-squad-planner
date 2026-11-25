@@ -37,7 +37,7 @@ test('an exported save imports back as a new save', async ({ page }) => {
   await confirm.getByRole('button', { name: 'Import and replace' }).click()
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   await page.reload()
   await expect(page.getByRole('tab', { name: '4-2-3-1' })).toHaveAttribute('aria-selected', 'true')
 
@@ -62,7 +62,7 @@ test('a file that is not a save is refused, and the save is kept', async ({ page
 
   await expect(page.getByText('This file isn’t an FM Squad Planner save.')).toBeVisible()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
-  await expect(page.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
 })
 
 // Setup offers the import too, as Restore from a file…, so a save moves to a browser that has none.
@@ -86,7 +86,7 @@ test('a save exported in one browser imports into another from setup', async ({
   await (await chooser).setFiles(exported.path)
 
   await expect(other).toHaveURL(/\/$/)
-  await expect(other.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
+  await expect(other.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   await expect(other.getByRole('alertdialog')).toHaveCount(0)
   await context.close()
 })

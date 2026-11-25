@@ -59,7 +59,8 @@ test('an imported squad lands on the squad screen, and survives a reload', async
   await expect(page.getByRole('button', { name: 'Marc Guéhi', exact: true })).toBeVisible()
 
   // The same file again proposes no changes.
-  await page.getByRole('link', { name: 'Import', exact: true }).click()
+  await page.getByRole('button', { name: 'Save menu' }).click()
+  await page.getByRole('menuitem', { name: 'Import' }).click()
   await page.getByLabel('Squad file').setInputFiles({
     name: 'squad.csv',
     mimeType: 'text/csv',

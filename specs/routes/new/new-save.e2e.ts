@@ -18,7 +18,7 @@ test('a new save survives a reload with no network call', async ({ page }) => {
   await page.getByRole('button', { name: 'Start planning' }).click()
 
   await expect(page).toHaveURL(/\/import$/)
-  await expect(page.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
 
   const offOrigin: string[] = []
   page.on('request', (request) => {
@@ -29,7 +29,7 @@ test('a new save survives a reload with no network call', async ({ page }) => {
   await page.reload()
 
   await expect(page).toHaveURL(/\/import$/)
-  await expect(page.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
+  await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   expect(offOrigin).toEqual([])
 })
 

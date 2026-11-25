@@ -23,7 +23,7 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await page.getByLabel('Build it by hand').check()
   await page.getByRole('button', { name: 'Start planning' }).click()
   await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Clubs' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Leyton Orient', exact: true })).toBeHidden()
 
   await page.getByRole('button', { name: 'Save menu' }).click()
   await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
@@ -38,16 +38,17 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await expect(dialog).toBeHidden()
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByText('Wrexham · 2025/26')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Wrexham', exact: true })).toBeVisible()
+  await expect(page.getByText('· 2025/26')).toBeVisible()
   await expect(page.getByRole('tab', { name: '4-4-2' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeVisible()
 
   await reload(page)
-  await page.getByRole('button', { name: 'Clubs' }).click()
+  await page.getByRole('button', { name: 'Wrexham', exact: true }).click()
   await expect(page.getByRole('menuitemradio')).toHaveText(['Wrexham', 'Leyton Orient'])
   await page.getByRole('menuitemradio', { name: 'Leyton Orient' }).click()
 
-  await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Leyton Orient', exact: true })).toBeVisible()
   await expect(page.getByText('You left Leyton Orient on 15 Jul 2025')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeHidden()
 
