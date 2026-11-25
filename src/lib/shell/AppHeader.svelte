@@ -5,11 +5,17 @@
      (§5); the labelled undo shows while the club's snapshot exists (ADR 0004
      §6). A journeyman save has a club switcher ending in *Take over a new
      club…*; a single-club save has take over in the save menu, behind the
-     dialog's confirm (§6). The account button comes with ticket 30. Squad
+     dialog's confirm (§6). Built from the design system's ShellHeader; the
+     account button (ShellHeaderAccount) comes with ticket 30. Squad
      statistics have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { ThemeSwitch } from '@thoross/fm-squad-planner-design-system'
+  import {
+    ShellHeader,
+    ShellHeaderEnd,
+    ShellHeaderNav,
+    ThemeSwitch,
+  } from '@thoross/fm-squad-planner-design-system'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
@@ -59,63 +65,46 @@
   }
 </script>
 
-<header class="header">
-  <p class="context">{context}</p>
-  {#if leftBanner}
-    <p class="left">{leftBanner}</p>
-  {/if}
+<ShellHeader {context} banner={leftBanner ?? undefined}>
   {#if journeyman}
-    <div data-theme="dark">
-      <DropdownMenu.Root bind:open={switching}>
-        <DropdownMenu.Trigger>
-          {#snippet child({ props })}
-            <Button variant="outline" size="sm" {...props}>Clubs</Button>
-          {/snippet}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="start">
-          <DropdownMenu.RadioGroup bind:value={() => save.activeClub?.id ?? '', pickClub}>
-            {#each clubs as club (club.id)}
-              <DropdownMenu.RadioItem value={club.id}>{club.name}</DropdownMenu.RadioItem>
-            {/each}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item onSelect={() => (takingOver = true)}>
-            Take over a new club…
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-    </div>
+    <DropdownMenu.Root bind:open={switching}>
+      <DropdownMenu.Trigger>
+        {#snippet child({ props })}
+          <Button variant="outline" size="sm" {...props}>Clubs</Button>
+        {/snippet}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start">
+        <DropdownMenu.RadioGroup bind:value={() => save.activeClub?.id ?? '', pickClub}>
+          {#each clubs as club (club.id)}
+            <DropdownMenu.RadioItem value={club.id}>{club.name}</DropdownMenu.RadioItem>
+          {/each}
+        </DropdownMenu.RadioGroup>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item onSelect={() => (takingOver = true)}>
+          Take over a new club…
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
     {#if switchRefused}
       <p role="alert">{switchRefused}</p>
     {/if}
   {/if}
-  <div class="season-actions" data-theme="dark">
-    {#if save.activeClub && save.activeClub.tenure_end === null}
-      <AdvanceSeasonDialog {save} />
-    {/if}
-    <UndoAdvanceDialog {save} />
-  </div>
-  <nav aria-label="Screens">
-    <ul>
-      {#each screens as screen (screen.href)}
-        <li>
-          <a href={screen.href} aria-current={pathname === screen.href ? 'page' : undefined}>
-            {screen.label}
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </nav>
-  {#if save.saving === 'saving'}
-    <p class="saving" role="status">Saving…</p>
-  {:else if save.saving === 'held'}
-    <p class="saving" role="status">
-      Not saved yet.
-      <Button variant="outline" size="sm" onclick={() => save.retry()}>Retry</Button>
-    </p>
+  {#if save.activeClub && save.activeClub.tenure_end === null}
+    <AdvanceSeasonDialog {save} />
   {/if}
-  <!-- The chrome is navy in both themes, so its controls draw as dark. -->
-  <div class="controls" data-theme="dark">
+  <UndoAdvanceDialog {save} />
+  <ShellHeaderNav
+    items={screens.map((screen) => ({ ...screen, current: pathname === screen.href }))}
+  />
+  <ShellHeaderEnd>
+    {#if save.saving === 'saving'}
+      <p class="text-sm" role="status">Saving…</p>
+    {:else if save.saving === 'held'}
+      <p class="flex items-center gap-2 text-sm" role="status">
+        Not saved yet.
+        <Button variant="outline" size="sm" onclick={() => save.retry()}>Retry</Button>
+      </p>
+    {/if}
     <ThemeSwitch />
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>
@@ -143,43 +132,6 @@
         </DropdownMenu.Group>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
-  </div>
-</header>
+  </ShellHeaderEnd>
+</ShellHeader>
 <TakeOverDialog {save} bind:open={takingOver} />
-
-<style>
-  .header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-4);
-    background: var(--chrome-bg);
-    color: var(--chrome-text);
-  }
-  .context {
-    font-weight: 600;
-  }
-  .left {
-    font-style: italic;
-  }
-  nav ul {
-    display: flex;
-    gap: var(--space-3);
-  }
-  .header a {
-    color: inherit;
-  }
-  [aria-current='page'] {
-    font-weight: 600;
-  }
-  .season-actions,
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .controls {
-    margin-left: auto;
-  }
-</style>

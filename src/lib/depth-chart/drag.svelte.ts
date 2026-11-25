@@ -74,7 +74,9 @@ export class Drag {
     const onpointerdown = (event: PointerEvent) => {
       const at = event.target as Element
       const source = at.closest<HTMLElement>('[data-drag]')
-      if (!event.isPrimary || event.button !== 0 || at.closest(OWN_GESTURE) || source === null) {
+      // A source that is itself a button (a position card) still drags.
+      const own = at.closest(OWN_GESTURE)
+      if (!event.isPrimary || event.button !== 0 || source === null || (own && own !== source)) {
         return
       }
       press = {

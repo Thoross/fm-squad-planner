@@ -1,7 +1,8 @@
-// The depth chart's formation tabs (ADR 0019 §§6–9) over the one active save,
+// The depth chart screen (ADR 0029, with ADR 0019 §§6–9): its formation tabs,
+// the pitch, the position panel and the drags, over the one active save,
 // booted on a scripted store so every edit goes through the real queue.
 import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
@@ -10,6 +11,7 @@ import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import { openGridOnArrival } from '#lib/shell/arrival.ts'
 import { addFormation } from '#lib/formations/edits.ts'
 import { PRESETS } from '#lib/formations/presets.ts'
+import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
 import Page from '../../../src/routes/(app)/+page.svelte'
 import { appliedFor, type ScriptedStore } from '../../lib/save/testing/scripted-store'
 import { named } from '../../lib/players/testing/named.ts'
@@ -81,11 +83,20 @@ async function given(...names: string[]) {
 }
 
 const tab = (name: string) => named('tab', name)
+/** The formations' tabs, without the trailing "+". */
 const tabNames = () =>
   page
     .getByRole('tab')
     .elements()
+    .filter((el) => el.getAttribute('aria-label') !== 'Add a formation')
     .map((el) => el.textContent.trim())
+/** The pitch's cards' slot codes, in the order a screen reader meets them. */
+const cardCodes = () =>
+  page
+    .getByRole('group', { name: 'Depth chart' })
+    .getByRole('button')
+    .elements()
+    .map((el) => el.querySelector('[data-slot="slot-chip"]')!.textContent.trim())
 const activeName = () => activeSave.activeFormation?.name
 const gridDialog = () => page.getByRole('dialog', { name: 'New formation' })
 
@@ -94,6 +105,9 @@ describe('a club with no formation', () => {
     render(Page)
 
     await expect.element(page.getByText('Pick a shape')).toBeVisible()
+    // The bare pitch is drawn under it, with no cards and no panel.
+    expect(document.querySelector('[data-slot="pitch"]')).not.toBeNull()
+    expect(document.querySelector('[data-slot="position-card"]')).toBeNull()
     const choices = page.getByRole('group', { name: 'Presets' }).getByRole('button')
     expect(choices.elements().map((el) => el.textContent.trim())).toEqual([
       ...PRESETS.map((p) => p.name),
@@ -109,13 +123,8 @@ describe('a club with no formation', () => {
 
     await expect.element(tab('4-2-3-1')).toHaveAttribute('aria-selected', 'true')
     expect(activeName()).toBe('4-2-3-1')
-    expect(
-      page
-        .getByRole('grid', { name: 'Depth chart' })
-        .getByRole('rowheader')
-        .elements()
-        .map((cell) => cell.textContent.trim()),
-    ).toEqual('GK DL DCL DCR DR DML DMR AML AMC AMR ST'.split(' '))
+    // The pitch reads attack first, each line left to right.
+    expect(cardCodes()).toEqual('ST AML AMC AMR DML DMR DL DCL DCR DR GK'.split(' '))
     expect(store.sent).toHaveLength(1)
   })
 
@@ -171,25 +180,27 @@ describe('the formation tabs', () => {
     expect(store.sent).toEqual([])
   })
 
-  it('moves between tabs with the arrow keys, Home and End', async () => {
+  it('moves focus along the tabs with the arrows, and opens one on Enter or Space only', async () => {
     await given('4-4-2', '4-2-3-1', '3-4-3')
     render(Page)
     await tab('4-4-2').click()
+    await drain()
 
     await userEvent.keyboard('{ArrowRight}')
     await expect.element(tab('4-2-3-1')).toHaveFocus()
+    expect(activeName()).toBe('4-4-2')
+    expect(store.sent).toEqual([])
+    await userEvent.keyboard('{Enter}')
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('aria-selected', 'true')
     expect(activeName()).toBe('4-2-3-1')
-    await userEvent.keyboard('{End}')
+
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    // The "+" is last in the arrow order.
+    await expect.element(named('tab', 'Add a formation')).toHaveFocus()
+    await userEvent.keyboard('{ArrowLeft}')
     await expect.element(tab('3-4-3')).toHaveFocus()
-    await userEvent.keyboard('{ArrowRight}')
+    await userEvent.keyboard(' ')
     expect(activeName()).toBe('3-4-3')
-    await userEvent.keyboard('{ArrowLeft}')
-    expect(activeName()).toBe('4-2-3-1')
-    await userEvent.keyboard('{Home}')
-    expect(activeName()).toBe('4-4-2')
-    await userEvent.keyboard('{ArrowLeft}')
-    await userEvent.keyboard('x')
-    expect(activeName()).toBe('4-4-2')
   })
 
   it('offers the first tab when none is active', async () => {
@@ -202,15 +213,16 @@ describe('the formation tabs', () => {
     await expect
       .element(page.getByText('Pick a tab to make it the active formation.'))
       .toBeVisible()
+    // With none open, bits-ui's Tabs leave every tab reachable.
     await expect.element(tab('4-4-2')).toHaveAttribute('tabindex', '0')
-    await expect.element(tab('4-2-3-1')).toHaveAttribute('tabindex', '-1')
+    await expect.element(tab('4-2-3-1')).toHaveAttribute('tabindex', '0')
   })
 
   it('appends a formation from "+", opens it and makes it active', async () => {
     await given('4-4-2')
     render(Page)
 
-    await named('button', 'New formation').click()
+    await named('tab', 'Add a formation').click()
     await gridDialog().getByRole('button', { name: '5-3-2 (wing-backs)' }).click()
     await page.getByLabelText('Name', { exact: true }).fill('Back five')
     await named('button', 'Save formation').click()
@@ -436,9 +448,15 @@ describe('deleting a formation', () => {
 })
 
 describe('the depth chart', () => {
-  const cell = (name: string) => named('gridcell', name)
+  // Wide enough for the squad list to sit beside the pitch, so a drag's source
+  // and target are on screen together.
+  beforeEach(() => page.viewport(1440, 1100))
+  const pitch = () => page.getByRole('group', { name: 'Depth chart' })
+  /** The position card for a slot code. */
+  const card = (code: string) => pitch().getByRole('button', { name: new RegExp(`^${code} `) })
+  const cardEl = (code: string) => card(code).element() as HTMLElement
+  const panel = () => page.getByRole('region', { name: / · / })
   const announced = () => page.getByTestId('announcer')
-  const idOf = (name: string) => doc().players.find((p) => p.name === name)!.id
   const slotsAt = (code: string) => {
     const position = doc().formation_positions.find(
       (fp) => fp.slot_code === code && fp.formation_id === club().active_formation_id,
@@ -470,63 +488,297 @@ describe('the depth chart', () => {
     ])
     await given('4-2-3-1')
     render(Page)
-    await expect.element(page.getByRole('grid', { name: 'Depth chart' })).toBeVisible()
+    await expect.element(pitch()).toBeVisible()
   }
 
-  const focus = (name: string) => (cell(name).element() as HTMLElement).focus()
+  /** The store reloads what the screen shows, so put the squad back after the test. */
+  function keepSquad() {
+    const { players, player_positions } = doc()
+    onTestFinished(() => {
+      // Slots first: none may point at a player the squad no longer has.
+      doc().depth_slots = []
+      doc().players = players
+      doc().player_positions = player_positions
+    })
+  }
 
-  it('fills a slot from the slot side: Enter, then pick from Who plays AMC #1?', async () => {
+  /** Pick `name` in the panel's Select labelled `label`. */
+  async function pick(label: string, name: string) {
+    await userEvent.click(panel().getByRole('combobox', { name: label }))
+    await userEvent.keyboard(`${name}{Enter}`)
+  }
+
+  it('selects the first finding’s position on open, the first in sort order', async () => {
     await chart()
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}')
-    const picker = page.getByRole('dialog', { name: 'Who plays AMC #1?' })
-    await expect.element(picker).toBeVisible()
-    const options = picker.getByRole('option').elements()
-    expect(options.map((o) => o.textContent.replace(/\s+/g, ' ').trim())).toEqual([
-      'Alan Able unassigned',
-      'Bob Baker out of position · unassigned',
+
+    await expect.element(card('GK')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(card('ST')).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(panel()).toHaveAccessibleName('GK · Goalkeeper')
+  })
+
+  it('selects the first position in sort order when there are no findings', async () => {
+    keepSquad()
+    await given('4-2-3-1')
+    // Two like-for-like 24-year-olds in every position: no risk anywhere.
+    const pair = ['Cover One', 'Cover Two'].map((name) =>
+      ENTITY_SCHEMAS.player.parse({
+        id: crypto.randomUUID(),
+        club_id: club().id,
+        name,
+        age: 24,
+        current_ability_stars: 3,
+        current_ability_scale: 'first_team',
+        potential_floor: 3,
+        potential_ceiling: 4,
+      }),
+    )
+    const positions = doc().formation_positions.filter(
+      (fp) => fp.formation_id === club().active_formation_id,
+    )
+    activeSave.edit([
+      ...pair.map((row) => ({
+        op: 'create' as const,
+        entity: 'player' as const,
+        row,
+        positions: [],
+      })),
+      ...positions.flatMap((fp) =>
+        pair.map((player, index) => ({
+          op: 'create' as const,
+          entity: 'depth_slot' as const,
+          row: ENTITY_SCHEMAS.depth_slot.parse({
+            id: crypto.randomUUID(),
+            formation_position_id: fp.id,
+            player_id: player.id,
+            rank: index + 1,
+          }),
+        })),
+      ),
     ])
+    render(Page)
+
+    await expect.element(page.getByText('No depth risks in this formation.')).toBeVisible()
+    await expect.element(card('GK')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(panel()).toHaveAccessibleName('GK · Goalkeeper')
+  })
+
+  it('is one Tab stop: arrows move by where cards sit, Enter selects, Delete does nothing', async () => {
+    await chart()
+    const tabbable = pitch()
+      .getByRole('button')
+      .elements()
+      .filter((el) => el.getAttribute('tabindex') === '0')
+    expect(tabbable).toEqual([cardEl('GK')])
+
+    cardEl('GK').focus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(card('DCL')).toHaveFocus()
+    await expect.element(card('DCL')).toHaveAttribute('tabindex', '0')
+    await expect.element(card('GK')).toHaveAttribute('tabindex', '-1')
+    await userEvent.keyboard('{ArrowUp}{ArrowRight}')
+    await expect.element(card('DMR')).toHaveFocus()
+    // Moving focus selects nothing.
+    await expect.element(card('GK')).toHaveAttribute('aria-pressed', 'true')
+
     await userEvent.keyboard('{Enter}')
+    await expect.element(card('DMR')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(panel()).toHaveAccessibleName('DMR · Defensive Midfield')
+
+    await drain()
+    await userEvent.keyboard('{Delete}{Backspace}')
+    expect(store.sent).toEqual([])
+    await expect.element(card('DMR')).toHaveFocus()
+  })
+
+  it('selects a finding’s position, moving focus to its card', async () => {
+    await chart()
+
+    await page.getByRole('button', { name: /AMC Nobody is assigned/ }).click()
+
+    await expect.element(card('AMC')).toHaveFocus()
+    await expect.element(card('AMC')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(card('AMC')).toHaveAttribute('tabindex', '0')
+    await expect.element(panel()).toHaveAccessibleName('AMC · Attacking Midfield')
+  })
+
+  it('fills, clears, adds and removes ranks in the panel, announcing each', async () => {
+    await chart()
+    await card('AMC').click()
+
+    await pick('#1 First choice', 'Alan')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    await pick('#2 Cover', 'Bob')
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at AMC #2.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
+
+    await panel().getByRole('button', { name: 'Clear #1 First choice' }).click()
+    await expect
+      .element(announced())
+      .toHaveTextContent(
+        'Alan Able taken out of AMC #1. Bob Baker moved up one. Now unassigned — still in the squad.',
+      )
+    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
+
+    await panel().getByRole('button', { name: '+ Add #3' }).click()
+    await expect.element(announced()).toHaveTextContent('AMC now has 3 slots.')
+    await expect.element(panel().getByRole('combobox', { name: '#3 Cover' })).toBeVisible()
+    // Only the last row can be removed.
+    expect(
+      panel()
+        .getByRole('button', { name: /^Remove/ })
+        .elements(),
+    ).toHaveLength(1)
+    await panel().getByRole('button', { name: 'Remove #3' }).click()
+    await expect.element(announced()).toHaveTextContent('AMC now has 2 slots.')
+
+    await pick('#2 Cover', 'Alan')
+    await panel().getByRole('button', { name: 'Remove #2' }).click()
+    await expect
+      .element(announced())
+      .toHaveTextContent(
+        'AMC now has 1 slot. Alan Able fell off the bottom of AMC — still in the squad.',
+      )
+    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
+    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
+    expect(
+      panel()
+        .getByRole('button', { name: /^Remove/ })
+        .query(),
+    ).toBeNull()
+  })
+
+  it('hides + Add at the most ranks a position can have', async () => {
+    await chart()
+    await card('AMC').click()
+    for (let depth = 3; depth <= MAX_DEPTH; depth++) {
+      await panel()
+        .getByRole('button', { name: `+ Add #${depth}` })
+        .click()
+    }
+    await expect
+      .element(panel().getByRole('combobox', { name: `#${MAX_DEPTH} Cover` }))
+      .toBeVisible()
+    expect(
+      panel()
+        .getByRole('button', { name: /^\+ Add/ })
+        .query(),
+    ).toBeNull()
+  })
+
+  it('adds a natural player as the next rank from Also natural at', async () => {
+    await chart()
+    await card('AMC').click()
+    const natural = panel().getByRole('region', { name: 'Also natural at AMC' })
+    await expect.element(natural).toBeVisible()
+
+    await natural.getByRole('button', { name: 'Add Alan Able as #1' }).click()
 
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     expect(slotsAt('AMC')).toEqual(['Alan Able'])
-    await expect.element(cell('AMC #1, Alan Able, 3 first team')).toHaveFocus()
+    await expect.element(natural.getByText('Nobody else plays AMC naturally.')).toBeVisible()
   })
 
-  it('shows each player’s registration tags in the chart and the squad list', async () => {
+  it('counts the selected position’s findings in the panel', async () => {
+    keepSquad()
+    await chart()
+    activeSave.edit([{ op: 'update', entity: 'player', row: { ...doc().players[0], age: 31 } }])
+    await card('AMC').click()
+    await pick('#1 First choice', 'Alan')
+
+    // Alone and 31: no backup, and no successor.
+    await expect.element(panel().getByText('2 findings')).toBeVisible()
+  })
+
+  it('flags an also-natural player, and offers no Add as when the ranks are at the most', async () => {
+    keepSquad()
+    await chart()
+    activeSave.edit([
+      { op: 'update', entity: 'player', row: { ...doc().players[0], nationality: 'GB-ENG' } },
+    ])
+    await card('AMC').click()
+    const natural = panel().getByRole('region', { name: 'Also natural at AMC' })
+    await expect.element(natural.getByRole('img', { name: 'England' })).toBeVisible()
+
+    // Fill AMC to the most ranks with other players: nowhere left for Alan.
+    const amc = doc().formation_positions.find(
+      (fp) => fp.slot_code === 'AMC' && fp.formation_id === club().active_formation_id,
+    )!
+    const fillers = Array.from({ length: MAX_DEPTH }, (_, index) =>
+      ENTITY_SCHEMAS.player.parse({
+        id: crypto.randomUUID(),
+        club_id: club().id,
+        name: `Filler ${index + 1}`,
+        current_ability_stars: 3,
+        current_ability_scale: 'first_team',
+        potential_floor: 3,
+        potential_ceiling: 4,
+      }),
+    )
+    activeSave.edit([
+      { op: 'update', entity: 'formation_position', row: { ...amc, depth: MAX_DEPTH } },
+      ...fillers.map((row) => ({
+        op: 'create' as const,
+        entity: 'player' as const,
+        row,
+        positions: [],
+      })),
+      ...fillers.map((player, index) => ({
+        op: 'create' as const,
+        entity: 'depth_slot' as const,
+        row: ENTITY_SCHEMAS.depth_slot.parse({
+          id: crypto.randomUUID(),
+          formation_position_id: amc.id,
+          player_id: player.id,
+          rank: index + 1,
+        }),
+      })),
+    ])
+
+    await expect
+      .element(panel().getByRole('combobox', { name: `#${MAX_DEPTH} Cover` }))
+      .toBeVisible()
+    await expect.element(natural.getByText('Alan Able')).toBeVisible()
+    expect(natural.getByRole('button').query()).toBeNull()
+  })
+
+  it('shows the first choice, their tags and the worst finding on the card', async () => {
     await chart()
     activeSave.edit([
       { op: 'update', entity: 'player', row: { ...doc().players[0], counts_as_foreign: null } },
     ])
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}')
-    await userEvent.keyboard('{Enter}')
+    await card('AMC').click()
+    await pick('#1 First choice', 'Alan')
 
     const unknown = 'Registered, and foreign status is unknown'
-    const slot = cell('AMC #1, Alan Able, 3 first team, registered, and foreign status is unknown')
-    await expect.element(slot.getByRole('img', { name: unknown })).toHaveTextContent('F?')
+    await expect.element(card('AMC').getByRole('img', { name: unknown })).toHaveTextContent('F?')
+    const badge = card('AMC').getByRole('img', { name: 'Warning: No backup for Alan Able.' })
+    await expect.element(badge).toHaveTextContent('!')
+    await expect.element(card('ST').getByRole('img', { name: /^Critical/ })).toHaveTextContent('0')
     const row = page.getByRole('option', { name: /^Alan Able/ })
     await expect.element(row.getByRole('img', { name: unknown })).toBeVisible()
-    expect(page.getByRole('grid').getByRole('combobox').query()).toBeNull()
+
+    await pick('#2 Cover', 'Bob')
+    await expect
+      .element(card('AMC').getByRole('img', { name: '2 deep, no issues' }))
+      .toHaveTextContent('2')
   })
 
-  it('shows the open tab’s depth risk, as the chart changes', async () => {
+  it('shows the open tab’s depth risk, one row per finding, as the chart changes', async () => {
     await chart()
     const risk = page.getByRole('region', { name: 'Depth risk' })
-    await expect.element(risk).toBeVisible()
-    expect(risk.getByText('Critical: Nobody is assigned.').elements()).toHaveLength(11)
+    await expect.element(risk.getByText('11 findings')).toBeVisible()
 
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}')
-    await userEvent.keyboard('{Enter}')
+    await card('AMC').click()
+    await pick('#1 First choice', 'Alan')
 
-    await expect.element(risk.getByText('Warning: No backup for Alan Able.')).toBeVisible()
-    expect(risk.getByText('Critical: Nobody is assigned.').elements()).toHaveLength(10)
+    await expect
+      .element(risk.getByRole('button', { name: /AMC No backup for Alan Able/ }))
+      .toBeVisible()
+    expect(risk.getByRole('button', { name: /Nobody is assigned/ }).elements()).toHaveLength(10)
   })
 
   it('fills a slot from the player side: Place <name> at…, natural first', async () => {
     await chart()
-    focus('ST #1, empty')
     const row = named('option', 'Bob Baker, unassigned')
     ;(row.element() as HTMLElement).focus()
     await userEvent.keyboard('{Enter}')
@@ -539,73 +791,16 @@ describe('the depth chart', () => {
     expect(slotsAt('ST')).toEqual(['Bob Baker'])
     await expect.element(named('option', 'Bob Baker, ST #1')).toHaveFocus()
     // The best role pre-filled the striker's in-possession role.
-    focus('ST #1, Bob Baker, 3 first team')
+    await card('ST').click()
     await expect
-      .element(page.getByRole('combobox', { name: 'In-possession role' }))
+      .element(panel().getByRole('combobox', { name: 'In possession' }))
       .toHaveValue('Poacher')
   })
 
-  it('inserts, reorders with Alt+arrows and takes out with Delete, announcing each', async () => {
+  it('sets the selected position’s roles', async () => {
     await chart()
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}{Enter}')
-    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    focus('AMC #1, Alan Able, 3 first team')
-    await userEvent.keyboard('{Enter}')
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect
-      .element(announced())
-      .toHaveTextContent('Bob Baker placed at AMC #1. Alan Able moved down one.')
-    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
-
-    focus('AMC #2, Alan Able, 3 first team')
-    await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
-    await expect.element(announced()).toHaveTextContent('Alan Able now AMC #1, Bob Baker #2.')
-    expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
-
-    focus('AMC #1, Alan Able, 3 first team')
-    await userEvent.keyboard('{Delete}')
-    await expect
-      .element(announced())
-      .toHaveTextContent(
-        'Alan Able taken out of AMC #1. Bob Baker moved up one. Now unassigned — still in the squad.',
-      )
-    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
-    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
-  })
-
-  it('says a player placed on their own slot was already there, writing nothing', async () => {
-    await chart()
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}{Enter}')
-    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    await drain()
-    focus('AMC #1, Alan Able, 3 first team')
-    await userEvent.keyboard('{Enter}{Enter}')
-    await expect.element(announced()).toHaveTextContent('Alan Able was already at AMC #1.')
-    expect(store.sent).toHaveLength(0)
-  })
-
-  it('announces nothing for a refused operation, and says why', async () => {
-    await chart()
-    focus('AMC #1, empty')
-    await userEvent.keyboard('{Enter}{Enter}')
-    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    activeSave.reloading = true
-    focus('AMC #1, Alan Able, 3 first team')
-    await userEvent.keyboard('{Delete}')
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('The save is reloading. Try again in a moment.')
-    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    expect(slotsAt('AMC')).toEqual(['Alan Able'])
-  })
-
-  it('sets the focused position’s roles and depth', async () => {
-    await chart()
-    focus('AMR #1, empty')
-    await expect.element(page.getByRole('heading', { name: /AMR/ })).toBeVisible()
-    await userEvent.click(page.getByRole('combobox', { name: 'Out-of-possession role' }))
+    await card('AMR').click()
+    await userEvent.click(panel().getByRole('combobox', { name: 'Out of possession' }))
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() =>
       expect(
@@ -614,9 +809,41 @@ describe('the depth chart', () => {
         )!.out_of_possession_role,
       ).toBe('Inside Outlet Winger'),
     )
-    await userEvent.click(page.getByRole('button', { name: 'More slots' }))
-    await expect.element(cell('AMR #3, empty')).toBeVisible()
-    await expect.element(announced()).toHaveTextContent('AMR now has 3 slots.')
+    await userEvent.click(panel().getByRole('combobox', { name: 'In possession' }))
+    await userEvent.keyboard('{Enter}')
+    await vi.waitFor(() =>
+      expect(
+        doc().formation_positions.find(
+          (fp) => fp.slot_code === 'AMR' && fp.formation_id === club().active_formation_id,
+        )!.in_possession_role,
+      ).not.toBeNull(),
+    )
+  })
+
+  it('says a player placed on their own slot was already there, writing nothing', async () => {
+    await chart()
+    await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), card('ST'))
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at ST #1.')
+    await drain()
+
+    await userEvent.dragAndDrop(named('option', 'Bob Baker, ST #1'), card('ST'))
+
+    await expect.element(announced()).toHaveTextContent('Bob Baker was already at ST #1.')
+    expect(store.sent).toEqual([])
+  })
+
+  it('announces nothing for a refused operation, and says why', async () => {
+    await chart()
+    await card('AMC').click()
+    await pick('#1 First choice', 'Alan')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    activeSave.reloading = true
+    await panel().getByRole('button', { name: 'Clear #1 First choice' }).click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The save is reloading. Try again in a moment.')
+    await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
   })
 
   /** An element's centre, in client coordinates. */
@@ -640,7 +867,9 @@ describe('the depth chart', () => {
   async function carry(from: Element, to: Element | null) {
     const start = centre(from)
     pointer('pointerdown', from, start)
-    pointer('pointermove', window, to === null ? { clientX: 0, clientY: 0 } : centre(to))
+    // Off every target: the title, never a card wherever the page has scrolled.
+    const off = page.getByRole('heading', { name: 'Depth chart', level: 1 }).element()
+    pointer('pointermove', window, centre(to ?? off))
     await expect.element(page.getByTestId('drag-label')).toBeVisible()
     return page.getByTestId('drag-label')
   }
@@ -654,23 +883,24 @@ describe('the depth chart', () => {
   const row = (name: string) => named('option', name).element()
   const squadList = () => page.getByRole('listbox', { name: 'Squad' }).element()
 
-  it('drags a squad row onto a slot, a real drag through the browser', async () => {
+  it('drags a squad row onto a card, placing at #1, a real drag through the browser', async () => {
     await chart()
-    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), card('AMC'))
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     expect(slotsAt('AMC')).toEqual(['Alan Able'])
-    // The click after the drag opened no picker.
+    // The click after the drag opened no picker and selected nothing.
     expect(page.getByRole('dialog').elements()).toHaveLength(0)
+    await expect.element(card('GK')).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('labels the drag with what the drop will do, then inserts and announces it', async () => {
+  it('labels the drag with what the drop will do, then inserts at #1 and announces it', async () => {
     await chart()
-    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), card('AMC'))
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     const bob = row('Bob Baker, unassigned')
     const label = await carry(bob, null)
     await expect.element(label).toHaveTextContent('Bob Baker')
-    const target = cell('AMC #1, Alan Able, 3 first team').element()
+    const target = cardEl('AMC')
     pointer('pointermove', window, centre(target))
     await expect
       .element(label)
@@ -684,43 +914,26 @@ describe('the depth chart', () => {
     expect(page.getByRole('dialog').elements()).toHaveLength(0)
   })
 
-  it('copies a slotted player to another position and reorders within one, focus following', async () => {
+  it('copies a card’s first choice to another card, focus following', async () => {
     await chart()
-    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
-    await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), cell('AMC #2, empty'))
-    await expect.element(announced()).toHaveTextContent('Bob Baker placed at AMC #2.')
+    await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), card('AMC'))
+    await expect.element(announced()).toHaveTextContent('Bob Baker placed at AMC #1.')
     // A squad row keeps focus, as its picker gives it back.
-    await expect.element(named('option', 'Bob Baker, AMC #2')).toHaveFocus()
+    await expect.element(named('option', 'Bob Baker, AMC #1')).toHaveFocus()
 
-    await userEvent.dragAndDrop(
-      cell('AMC #2, Bob Baker, 3 first team, out of position'),
-      cell('ST #1, empty'),
-    )
+    await userEvent.dragAndDrop(card('AMC'), card('ST'))
     await expect.element(announced()).toHaveTextContent('Bob Baker placed at ST #1.')
     expect(slotsAt('ST')).toEqual(['Bob Baker'])
-    expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
-    await expect.element(cell('ST #1, Bob Baker, 3 first team')).toHaveFocus()
-
-    await userEvent.dragAndDrop(
-      cell('AMC #2, Bob Baker, 3 first team, out of position'),
-      cell('AMC #1, Alan Able, 3 first team'),
-    )
-    await expect
-      .element(announced())
-      .toHaveTextContent(
-        'Bob Baker was already in AMC, so this reorders them. Bob Baker now AMC #1, Alan Able #2.',
-      )
-    expect(slotsAt('AMC')).toEqual(['Bob Baker', 'Alan Able'])
-    // Focus follows the player to their new rank, as Alt+← would.
-    await expect.element(cell('AMC #1, Bob Baker, 3 first team, out of position')).toHaveFocus()
+    expect(slotsAt('AMC')).toEqual(['Bob Baker'])
+    await expect.element(card('ST')).toHaveFocus()
   })
 
   it('makes no edit for a refused drop, and says why', async () => {
     await chart()
-    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), card('AMC'))
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     activeSave.reloading = true
-    await userEvent.dragAndDrop(cell('AMC #1, Alan Able, 3 first team'), cell('ST #1, empty'))
+    await userEvent.dragAndDrop(card('AMC'), card('ST'))
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('The save is reloading. Try again in a moment.')
@@ -728,9 +941,9 @@ describe('the depth chart', () => {
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
   })
 
-  it('takes a slotted player out on a drop on the squad list, and ignores a row dropped back', async () => {
+  it('takes a card’s player out on a drop on the squad list, and ignores a row dropped back', async () => {
     await chart()
-    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), cell('AMC #1, empty'))
+    await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), card('AMC'))
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
     await drain()
 
@@ -740,11 +953,11 @@ describe('the depth chart', () => {
     release(alan, squadList())
     expect(store.sent).toHaveLength(0)
 
-    const slot = cell('AMC #1, Alan Able, 3 first team').element()
+    const amc = cardEl('AMC')
     await expect
-      .element(await carry(slot, squadList()))
+      .element(await carry(amc, squadList()))
       .toHaveTextContent('Alan Able taken out of AMC #1. Now unassigned — still in the squad.')
-    release(slot, squadList())
+    release(amc, squadList())
     await expect
       .element(announced())
       .toHaveTextContent('Alan Able taken out of AMC #1. Now unassigned — still in the squad.')
@@ -752,10 +965,21 @@ describe('the depth chart', () => {
     expect(doc().players.map((p) => p.name)).toContain('Alan Able')
   })
 
-  it('creates a missed player straight into the slot', async () => {
-    await chart()
-    focus('DCL #1, empty')
-    await userEvent.keyboard('{Enter}')
+  it('draws eleven empty cards and the Empty card for an empty squad', async () => {
+    keepSquad()
+    doc().players = []
+    doc().player_positions = []
+    await given('4-2-3-1')
+    render(Page)
+
+    await expect.element(pitch()).toBeVisible()
+    expect(pitch().getByText('Nobody assigned').elements()).toHaveLength(11)
+    await expect.element(page.getByText('Nobody is in the squad yet')).toBeVisible()
+    await expect.element(named('link', 'Import players…')).toHaveAttribute('href', '/import')
+    expect(page.getByRole('region', { name: 'Depth risk' }).query()).toBeNull()
+
+    // The first player, added from here, joins the club and the squad list.
+    await named('button', 'Add a player…').click()
     await userEvent.keyboard('Gabriel')
     await userEvent.click(page.getByRole('option', { name: /Create "Gabriel"/ }))
     await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
@@ -763,17 +987,12 @@ describe('the depth chart', () => {
     await userEvent.click(page.getByRole('slider', { name: /Current ability/ }))
     await userEvent.keyboard('4')
     await userEvent.click(page.getByRole('slider', { name: /Potential/ }).first())
-    await userEvent.keyboard('4{Enter}')
+    await userEvent.keyboard('4')
+    named('gridcell', 'DC, Centre-Back').element().focus()
+    await userEvent.keyboard('{Shift>} {/Shift}{Enter}')
 
-    await expect.element(announced()).toHaveTextContent('Gabriel placed at DCL #1.')
-    expect(slotsAt('DCL')).toEqual(['Gabriel'])
-    expect(doc().player_positions.filter((p) => p.player_id === idOf('Gabriel'))).toEqual([
-      { player_id: idOf('Gabriel'), slot_code: 'DC' },
-    ])
-    // A new player's foreign status is unknown until it is answered.
-    await expect
-      .element(cell('DCL #1, Gabriel, 4 first team, registered, and foreign status is unknown'))
-      .toHaveFocus()
+    await expect.element(page.getByRole('option', { name: /^Gabriel, unassigned/ })).toBeVisible()
+    expect(doc().players.find((p) => p.name === 'Gabriel')!.club_id).toBe(club().id)
   })
 })
 

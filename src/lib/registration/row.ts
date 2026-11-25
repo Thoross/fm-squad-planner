@@ -1,17 +1,20 @@
-// The registration row under the shell header (ADR 0024 §2): a box per limit
-// that has a value, Squad always, each with its count and a text marker. Pure,
-// so the words are tested in node.
+// The registration row under the shell header (ADR 0024 §2, ADR 0029 §6): one
+// limit per limit that has a value, Squad always, each with its count, how it
+// stands and a hint in plain words. Pure, so the words are tested in node.
+import type { RegistrationStatus } from '@thoross/fm-squad-planner-design-system'
 import type { LimitStatus, Registration } from './registration.ts'
-import { LIMITS, STATUS_WORDS, type Limit } from './season-fields.ts'
+import { LIMITS, type Limit } from './season-fields.ts'
 
 export interface RowBox {
   readonly key: Limit['key']
-  readonly label: string
-  /** `3+2?/4`, or the bare count for a Squad box with no limit. */
-  readonly count: string
-  /** `✓` passes, `?` is a maybe, `✕` is broken; nothing with no limit. */
-  readonly marker: '' | '✓' | '?' | '✕'
-  readonly status: LimitStatus
+  readonly name: string
+  readonly count: number
+  readonly unknown: number
+  readonly limit: number | null
+  readonly minimum: boolean
+  readonly status: RegistrationStatus
+  /** `7 places free`, `1 short`, `1 unknown`; empty with nothing to say. */
+  readonly hint: string
 }
 
 const SHORT_LABELS: Record<Limit['key'], string> = {
@@ -23,47 +26,51 @@ const SHORT_LABELS: Record<Limit['key'], string> = {
   loaned_out: 'Loan out',
 }
 
-const MARKERS: Record<LimitStatus, RowBox['marker']> = {
-  unset: '',
-  ok: '✓',
-  at: '✓',
-  maybe: '?',
-  over: '✕',
-  under: '✕',
+const STATUS: Record<LimitStatus, RegistrationStatus> = {
+  unset: 'unset',
+  ok: 'ok',
+  at: 'ok',
+  maybe: 'maybe',
+  over: 'broken',
+  under: 'broken',
+}
+
+const places = (n: number) => (n === 1 ? '1 place' : `${n} places`)
+
+function hintOf(
+  limit: Limit,
+  { limit: value, count, unknown, status }: Registration[Limit['key']],
+) {
+  if (status === 'maybe' || (status === 'unset' && unknown > 0)) {
+    return `${unknown} unknown`
+  }
+  if (value === null) {
+    return ''
+  }
+  if (limit.kind === 'min') {
+    return count < value ? `${value - count} short` : 'Met'
+  }
+  if (count > value) {
+    return `${count - value} over`
+  }
+  return count === value ? 'No places free' : `${places(value - count)} free`
 }
 
 /** The limits that have a value, and Squad always. */
-function shownLimits(counted: Registration): Limit[] {
-  return LIMITS.filter((limit) => limit.key === 'squad' || counted[limit.key].limit !== null)
-}
-
 export function rowBoxes(counted: Registration): RowBox[] {
-  return shownLimits(counted).map((limit) => {
-    const limitCount = counted[limit.key]
-    const unknown = limitCount.unknown > 0 ? `+${limitCount.unknown}?` : ''
-    const ofLimit = limitCount.limit === null ? '' : `/${limitCount.limit}`
-    return {
-      key: limit.key,
-      label: SHORT_LABELS[limit.key],
-      count: `${limitCount.count}${unknown}${ofLimit}`,
-      marker: MARKERS[limitCount.status],
-      status: limitCount.status,
-    }
-  })
-}
-
-/** What the row, one control, is named: every box, in words. */
-export function rowName(counted: Registration): string {
-  const boxes = shownLimits(counted).map((limit) => {
-    const limitCount = counted[limit.key]
-    const unknown = limitCount.unknown > 0 ? ` and ${limitCount.unknown} unknown` : ''
-    const label = SHORT_LABELS[limit.key]
-    if (limitCount.status === 'unset') {
-      return `${label} ${limitCount.count}${unknown}`
-    }
-    const ofLimit =
-      limit.kind === 'min' ? `, at least ${limitCount.limit}` : ` of ${limitCount.limit}`
-    return `${label} ${limitCount.count}${unknown}${ofLimit}, ${STATUS_WORDS[limitCount.status]}`
-  })
-  return `Registration, opens season settings: ${boxes.join('; ')}`
+  return LIMITS.filter((limit) => limit.key === 'squad' || counted[limit.key].limit !== null).map(
+    (limit) => {
+      const limitCount = counted[limit.key]
+      return {
+        key: limit.key,
+        name: SHORT_LABELS[limit.key],
+        count: limitCount.count,
+        unknown: limitCount.unknown,
+        limit: limitCount.limit,
+        minimum: limit.kind === 'min',
+        status: STATUS[limitCount.status],
+        hint: hintOf(limit, limitCount),
+      }
+    },
+  )
 }

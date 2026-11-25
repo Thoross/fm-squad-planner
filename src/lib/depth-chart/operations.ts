@@ -6,7 +6,16 @@ import type { DepthSlot, FormationPosition, SaveBundle } from '@thoross/fm-squad
 import { inPossessionRolesOf } from '@thoross/fm-squad-planner-shared/catalogue'
 import { bare, positionsOf } from '#lib/formations/edits.ts'
 import type { Edit } from '#lib/save/write-queue.ts'
-import { inPosition, nudge, placeAt, setDepth, takeOut, type Chart, type Move } from './place.ts'
+import {
+  inPosition,
+  nudge,
+  placeAt,
+  setDepth,
+  takeOut,
+  type Chart,
+  type Move,
+  type OnFull,
+} from './place.ts'
 
 /** A new row's id. */
 const newId = (): string => crypto.randomUUID()
@@ -147,9 +156,10 @@ export function place(
   playerId: string,
   rank: number,
   mint: () => string = newId,
+  onFull: OnFull = 'fall_off',
 ): ChartAction {
   const before = chartOf(save, formationId)
-  const result = placeAt(before, positionId, playerId, rank)
+  const result = placeAt(before, positionId, playerId, rank, { onFull })
   const words = wordsFor(save, positionId)
   const code = words.position.slot_code
   // The first choice sets the position's role: a backup placed below does not.
@@ -181,6 +191,20 @@ export function place(
       shifted(words, down, 'down') +
       fell(words, result.fellOff === null ? [] : [result.fellOff]),
   }
+}
+
+/**
+ * *Add as #N* (ADR 0029 §3): place a player in the first empty rank, or in a
+ * new rank when every one is full, so nobody falls off.
+ */
+export function addAsNext(
+  save: SaveBundle,
+  formationId: string,
+  positionId: string,
+  playerId: string,
+): ChartAction {
+  const rank = inPosition(chartOf(save, formationId), positionId).length + 1
+  return place(save, formationId, positionId, playerId, rank, newId, 'grow')
 }
 
 /** Where a player still sits in a formation: `DCR #1, ST #2`. */

@@ -51,10 +51,15 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await expect(row).toContainText('24')
 
   await page.getByRole('link', { name: 'Depth chart' }).click()
-  await page.getByRole('gridcell', { name: 'GK #1, empty', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Player' }).fill('Marc')
+  await page
+    .getByRole('group', { name: 'Depth chart' })
+    .getByRole('button', { name: /^GK / })
+    .click()
+  await page.getByRole('combobox', { name: '#1 First choice' }).fill('Marc')
   await page.keyboard.press('Enter')
-  const slot = page.getByRole('gridcell', { name: /^GK #1, Marc Guéhi/ })
+  const slot = page
+    .getByRole('group', { name: 'Depth chart' })
+    .getByRole('button', { name: /^GK .*Marc Guéhi/ })
   await expect(slot).toBeVisible()
 
   await page.getByRole('button', { name: 'Advance Season', exact: true }).click()

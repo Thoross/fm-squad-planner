@@ -65,8 +65,17 @@
 </script>
 
 {#snippet group(label: string, id: string, members: readonly SquadRow[])}
-  <div role="group" aria-labelledby={id} class="grid gap-0.5">
-    <div {id} role="presentation" class="pt-2 text-xs font-semibold text-muted-foreground">
+  <!-- One column beside the pitch; a multi-column grid when it wraps below. -->
+  <div
+    role="group"
+    aria-labelledby={id}
+    class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-3 gap-y-0.5"
+  >
+    <div
+      {id}
+      role="presentation"
+      class="col-span-full pt-2 text-xs font-semibold text-muted-foreground"
+    >
       {label}
     </div>
     {#each members as row (row.id)}
@@ -109,7 +118,7 @@
     role="listbox"
     aria-label="Squad"
     tabindex="-1"
-    class="grid rounded-md data-[drop-over]:ring-2 data-[drop-over]:ring-primary"
+    class="grid content-start rounded-md data-[drop-over]:ring-2 data-[drop-over]:ring-primary"
     data-drop={dropKey({ kind: 'squad' })}
     {onkeydown}
   >

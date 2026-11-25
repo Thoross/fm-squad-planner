@@ -47,7 +47,7 @@ describe('the shell layout', () => {
     activeSave.status = 'ready'
     render(Layout, { children, params: {}, data: {} })
 
-    const row = page.getByRole('link', { name: /^Registration, opens season settings/ })
+    const row = page.getByRole('group', { name: 'Registration' })
     await expect.element(row).toBeVisible()
     expect(page.getByRole('banner').element().nextElementSibling).toBe(row.element())
   })
@@ -60,7 +60,7 @@ describe('the shell layout', () => {
     render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('banner')).toBeVisible()
-    expect(page.getByRole('link', { name: /^Registration/ }).query()).toBeNull()
+    expect(page.getByRole('group', { name: 'Registration' }).query()).toBeNull()
   })
 
   it('nudges for a backup when the browser may clear the save', async () => {

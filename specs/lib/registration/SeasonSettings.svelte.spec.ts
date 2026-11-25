@@ -343,7 +343,7 @@ describe('the season picker', () => {
     await userEvent.keyboard('2026{Enter}')
     await expect.element(page.getByText(/a past season/)).toBeVisible()
 
-    const row = page.getByRole('link', { name: /^Registration/ })
+    const row = page.getByRole('link', { name: 'Season settings' })
     const target = row.element().getAttribute('href')!.split('#')[1]!
     expect(document.getElementById(target)).toBe(
       page.getByRole('region', { name: 'Season settings' }).element(),

@@ -50,7 +50,11 @@
     gap: var(--space-2);
     color: var(--text-muted);
   }
+  /* At most 1680px of content, centred, with a 16px gutter. */
   .screen {
+    width: 100%;
+    max-width: 1680px;
+    margin-inline: auto;
     display: grid;
     gap: var(--space-2);
     align-content: start;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import {
+  addAsNext,
   changeDepth,
   chartOf,
   place,
@@ -190,6 +191,24 @@ describe('reorder', () => {
   it('does nothing at the end of the position', () => {
     const save = slotted(squad.save, AMR, [ethan, saka])
     expect(reorder(save, formationId, AMR, ethan, -1)).toEqual({ edits: [], announcement: '' })
+  })
+})
+
+describe('addAsNext', () => {
+  it('fills the first empty rank', () => {
+    const save = slotted(squad.save, AMC, [kai])
+    const { edits, announcement } = addAsNext(save, formationId, AMC, martin)
+    expect(order(after(save, edits), AMC)).toEqual([kai, martin])
+    expect(announcement).toBe('Martin Ødegaard placed at AMC #2.')
+  })
+
+  it('adds a rank when every one is full, so nobody falls off', () => {
+    const save = slotted(squad.save, AMC, [kai, ethan])
+    const { edits, announcement } = addAsNext(save, formationId, AMC, martin)
+    const added = after(save, edits)
+    expect(order(added, AMC)).toEqual([kai, ethan, martin])
+    expect(added.formation_positions.find((fp) => fp.id === AMC)!.depth).toBe(3)
+    expect(announcement).toBe('Martin Ødegaard placed at AMC #3.')
   })
 })
 

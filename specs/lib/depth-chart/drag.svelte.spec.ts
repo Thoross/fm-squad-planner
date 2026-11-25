@@ -20,6 +20,7 @@ beforeEach(() => {
         <div id="slider" role="slider" style="height:10px"></div>
         <input id="input" style="height:10px" />
       </div>
+      <button id="card" data-drag="c" style="height:40px">card</button>
       <div id="target" data-drop="t" style="height:40px"></div>
       <div id="plain" style="height:40px"></div>
     </div>
@@ -118,6 +119,11 @@ describe('a drag', () => {
     dragTo(id, centre('target'))
     expect(drag.dragging).toBe(false)
     expect(ondrop).not.toHaveBeenCalled()
+  })
+
+  it('starts from a source that is itself a button, such as a position card', () => {
+    dragTo('card', centre('target'))
+    expect(ondrop).toHaveBeenCalledWith('c', 't')
   })
 
   it('never starts outside a source, or from a secondary button or pointer', () => {

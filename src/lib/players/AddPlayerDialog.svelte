@@ -17,7 +17,16 @@
   import { isDirty, type PlayerDraft } from './draft.ts'
   import type { PlayerWithPositions, SquadMember } from './squad.ts'
 
-  let { squad, clubId }: { squad: readonly SquadMember[]; clubId: string } = $props()
+  let {
+    squad,
+    clubId,
+    variant = 'default',
+  }: {
+    squad: readonly SquadMember[]
+    clubId: string
+    /** The trigger's look; the depth chart's empty squad draws it outline. */
+    variant?: 'default' | 'outline'
+  } = $props()
 
   const SEARCH_ID = 'add-player-search'
 
@@ -98,7 +107,7 @@
 <Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <Button size="sm" {...props}>Add a player…</Button>
+      <Button size="sm" {variant} {...props}>Add a player…</Button>
     {/snippet}
   </Dialog.Trigger>
   <!-- Tall enough from the start for the search's list, so it never scrolls

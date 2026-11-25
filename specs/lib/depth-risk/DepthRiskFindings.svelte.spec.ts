@@ -1,14 +1,31 @@
-// The open tab's depth-risk findings, worded (spec stories 78–83), in real Chromium.
+// The open tab's depth-risk findings, worded (spec stories 78–83) and drawn as
+// one Finding row each (ADR 0029 §4), in real Chromium.
 import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import '../../../src/routes/layout.css'
 import DepthRiskFindings from '#lib/depth-risk/DepthRiskFindings.svelte'
+import { depthRisk, formationSlice } from '#lib/depth-risk/depth-risk.ts'
 import { chartSave, slotted } from '../depth-chart/testing/chart-save'
 
+/** Each row as `Warning: DL No backup for Lone.`: the badge's name, then the row's words. */
 const findings = () =>
-  [...document.querySelectorAll('dd')].map((dd) => dd.textContent?.replace(/\s+/g, ' ').trim())
+  page
+    .getByRole('region', { name: 'Depth risk' })
+    .getByRole('button')
+    .elements()
+    .map((row) => {
+      const badge = row.querySelector('[data-slot="depth-badge"]')!.getAttribute('aria-label')
+      return `${badge}: ${row.lastElementChild!.textContent!.replace(/\s+/g, ' ').trim()}`
+    })
+
+const onselect = vi.fn()
+
+function show(save: SaveBundle, formationId: string, emptySquad = false) {
+  const found = depthRisk(formationSlice(save, formationId))
+  render(DepthRiskFindings, { save, findings: found, emptySquad, onselect })
+}
 
 /** The 4-2-3-1 with every position but `kept` filled by `Filler` and `Cover`. */
 function chart(
@@ -23,7 +40,7 @@ function chart(
       save = slotted(save, position.id, [built.idOf('Filler'), built.idOf('Cover')])
     }
   }
-  render(DepthRiskFindings, { save, formationId: built.formationId })
+  show(save, built.formationId)
   return built
 }
 
@@ -39,14 +56,13 @@ describe('the depth-risk findings', () => {
       slotted(save, at('ST').id, [idOf('Away')]),
     )
     await expect.element(page.getByRole('heading', { name: 'Depth risk' })).toBeVisible()
-    expect(findings()).toEqual(['Critical: Everyone assigned is loaned out.'])
-    expect(document.querySelector('dt')?.textContent).toBe('ST')
+    expect(findings()).toEqual(['Critical: ST Everyone assigned is loaned out.'])
   })
 
   it('word an empty position', () => {
     const built = chartSave([])
-    render(DepthRiskFindings, { save: built.save, formationId: built.formationId })
-    expect(findings()[0]).toBe('Critical: Nobody is assigned.')
+    show(built.save, built.formationId)
+    expect(findings()[0]).toBe('Critical: GK Nobody is assigned.')
     expect(findings()).toHaveLength(11)
   })
 
@@ -69,9 +85,9 @@ describe('the depth-risk findings', () => {
         ),
     )
     expect(findings()).toEqual([
-      'Warning: No backup for Lone.',
-      'Warning: No backup for Solo: 1 other is loaned out.',
-      'Warning: No backup for Cover: 2 others are loaned out.',
+      'Warning: GK No backup for Lone.',
+      'Warning: DL No backup for Solo: 1 other is loaned out.',
+      'Warning: DR No backup for Cover: 2 others are loaned out.',
     ])
   })
 
@@ -93,9 +109,9 @@ describe('the depth-risk findings', () => {
         ),
     )
     expect(findings()).toEqual([
-      'Warning: First choice Hurt is injured.',
-      'Warning: First choice Absent is out long-term.',
-      'Warning: First choice Gone is loaned out.',
+      'Warning: GK First choice Hurt is injured.',
+      'Warning: DL First choice Absent is out long-term.',
+      'Warning: DR First choice Gone is loaned out.',
     ])
   })
 
@@ -118,9 +134,30 @@ describe('the depth-risk findings', () => {
         ),
     )
     expect(findings()).toEqual([
-      'Warning: Veteran is 31, and nobody 26 or under is behind them.',
-      'Warning: Filler, the best backup, is 1.5★ below Star.',
-      'Note: Kid, the best backup, is youth-scaled, so can’t be compared with Cover.',
+      'Warning: DL Veteran is 31, and nobody 26 or under is behind them.',
+      'Warning: DR Filler, the best backup, is 1.5★ below Star.',
+      'Note: ST Kid, the best backup, is youth-scaled, so can’t be compared with Cover.',
     ])
+  })
+
+  it('count findings, not positions, in the description', async () => {
+    const built = chartSave([['Lone', [], { age: 34 }]])
+    show(slotted(built.save, built.at('GK').id, [built.idOf('Lone')]), built.formationId)
+    // GK has two warnings, and each other position one critical.
+    await expect.element(page.getByText('12 findings')).toBeVisible()
+  })
+
+  it('hand a clicked finding’s position to the screen', async () => {
+    const built = chartSave([])
+    show(built.save, built.formationId)
+    await page.getByRole('button', { name: /DL Nobody is assigned/ }).click()
+    expect(onselect).toHaveBeenCalledWith(built.at('DL').id)
+  })
+
+  it('give way to one Alert for an empty squad', async () => {
+    const built = chartSave([])
+    show(built.save, built.formationId, true)
+    await expect.element(page.getByText('Nobody is in the squad yet')).toBeVisible()
+    expect(page.getByRole('region', { name: 'Depth risk' }).query()).toBeNull()
   })
 })

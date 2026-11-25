@@ -1,19 +1,19 @@
-<!-- The depth chart (ADR 0019 §§6–9). The active club's formations are tabs in
-     tab order, and the selected tab is the active formation: switching tab
-     moves `active_formation_id`. "+" at the end opens the grid dialog, and
-     saving appends the new tab, opens it and makes it active. The open tab can
-     be renamed, moved left or right, and deleted behind a confirm that names
-     who leaves its chart, and its shape changed in the grid dialog, players on
-     removed positions carried to added ones (ADR 0019 §8). A club with no formation is asked to pick a shape:
-     a preset, or *Custom…* for the grid dialog. The open tab's panel holds
-     the depth chart (ADR 0007): the grid and the squad list, the two Tab stops
-     a keyboard user fills it from, the picker either one opens, the roles and
-     depth of the position under the cursor, its depth-risk findings (ADR 0012
-     §8) and the field view. A mouse, pen
-     or touch user can drag players between slots and from the squad list
-     instead (ADR 0007 §2), to the same operations. One polite live region
-     says what each operation did, a drop included. Players carry their
-     registration tags in both, read-only (ADR 0024 §§3–4). -->
+<!-- The depth chart (ADR 0029, with ADR 0019 §§6–9 and ADR 0012), top to
+     bottom: the title with the open tab's actions (rename, change shape, move
+     left or right, delete behind a confirm that names who leaves its chart),
+     the formation tabs, the Depth risk card, the pitch with the squad list
+     beside it, and the selected position's panel. The tabs activate on Enter,
+     Space or a click only, because opening one moves `active_formation_id`;
+     the trailing "+" opens the grid dialog, and saving appends the new tab,
+     opens it and makes it active. A club with no formation gets a bare pitch
+     with "Pick a shape" over it: a preset, or *Custom…* for the grid dialog.
+     The selected position is the screen's own, and always set: on open and on
+     a tab switch it is the first finding's position, otherwise the first in
+     `sort_order`; a finding or a card selects another. A mouse, pen or touch
+     user can drag players onto a card, which places at #1, or onto the squad
+     list, which takes them out (ADR 0007 §2). One polite live region says what
+     each operation did, a drop included. Players carry their registration
+     tags, read-only (ADR 0024 §§3–4). -->
 <script lang="ts">
   import PlusIcon from '@lucide/svelte/icons/plus'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
@@ -25,26 +25,22 @@
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import FormationDialog from '#lib/formations/FormationDialog.svelte'
-  import DepthChart from '#lib/depth-chart/DepthChart.svelte'
+  import { Pitch } from '@thoross/fm-squad-planner-design-system'
+  import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
+  import * as Tabs from '@thoross/fm-squad-planner-design-system/ui/tabs'
+  import { resolve } from '$app/paths'
   import DepthRiskFindings from '#lib/depth-risk/DepthRiskFindings.svelte'
-  import FormationField from '#lib/depth-chart/FormationField.svelte'
+  import { depthRisk, formationSlice, groupByPosition } from '#lib/depth-risk/depth-risk.ts'
   import PickerDialog from '#lib/depth-chart/PickerDialog.svelte'
-  import PositionSettings from '#lib/depth-chart/PositionSettings.svelte'
+  import PositionPanel from '#lib/depth-chart/PositionPanel.svelte'
+  import PositionPitch from '#lib/depth-chart/PositionPitch.svelte'
   import SquadList from '#lib/depth-chart/SquadList.svelte'
-  import { cellId, squadRowId, type Cursor } from '#lib/depth-chart/grid.ts'
+  import { cardId, squadRowId } from '#lib/depth-chart/grid.ts'
+  import AddPlayerDialog from '#lib/players/AddPlayerDialog.svelte'
   import { Drag } from '#lib/depth-chart/drag.svelte.ts'
   import { dropAction, parseDrag, parseDrop } from '#lib/depth-chart/drop.ts'
-  import {
-    changeDepth,
-    place,
-    takeOutOfSlot,
-    reorder,
-    setRole,
-    type ChartAction,
-  } from '#lib/depth-chart/operations.ts'
-  import { playerOptions, slotOf, slotOptions } from '#lib/depth-chart/pickers.ts'
-  import type { PlayerWithPositions } from '#lib/players/squad.ts'
-  import { applyEdits } from '#lib/save/write-queue.ts'
+  import { place, type ChartAction } from '#lib/depth-chart/operations.ts'
+  import { slotOf, slotOptions } from '#lib/depth-chart/pickers.ts'
   import { takeGridOnArrival } from '#lib/shell/arrival.ts'
   import {
     addFormation,
@@ -100,27 +96,16 @@
     return result
   }
 
-  async function select(id: string) {
-    if (id !== open?.id) {
+  /** The "+" tab's value: opening it opens the grid dialog, not a tab. */
+  const NEW_TAB = 'new-formation'
+
+  function openTab(id: string) {
+    if (id === NEW_TAB) {
+      creating = true
+    } else {
+      // bits-ui only reports a change, never the open tab picked again.
       run(switchFormation(club, id))
     }
-    await tick()
-    document.getElementById(`formation-tab-${id}`)?.focus()
-  }
-
-  function onkeydown(event: KeyboardEvent) {
-    const at = tabs.findIndex((f) => f.id === open?.id)
-    const to = {
-      ArrowLeft: Math.max(at - 1, 0),
-      ArrowRight: Math.min(at + 1, tabs.length - 1),
-      Home: 0,
-      End: tabs.length - 1,
-    }[event.key]
-    if (to === undefined) {
-      return
-    }
-    event.preventDefault()
-    void select(tabs[to].id)
   }
 
   function startRename() {
@@ -141,16 +126,47 @@
     }
   }
 
-  /** The chart's roving cell and the squad list's roving row. */
-  let cursor: Cursor = $state({ row: 0, col: 0 })
+  // Read only under an open tab.
+  const positions = $derived(positionsOf(save, open!.id))
+  /** The open tab's findings (ADR 0012 §8), not only the active formation's. */
+  const findings = $derived(depthRisk(formationSlice(save, open!.id)))
+  const findingsAt = $derived(groupByPosition(findings))
+  const emptySquad = $derived(!save.players.some((p) => p.club_id === club.id))
+
+  /** The position picked on this tab, kept on the screen only (ADR 0029 §2). */
+  let picked: { formationId: string; positionId: string } | null = $state(null)
+  const selected = $derived.by(() => {
+    if (picked?.formationId === open!.id && positions.some((p) => p.id === picked!.positionId)) {
+      return picked.positionId
+    }
+    // Every formation has eleven positions (ADR 0019), so there is a first.
+    return findings[0]?.formation_position_id ?? positions[0].id
+  })
+  // Pin the opening choice, so a finding resolved in the panel doesn't move it.
+  $effect(() => {
+    if (open !== null && picked?.positionId !== selected) {
+      picked = { formationId: open.id, positionId: selected }
+    }
+  })
+  const selectedPosition = $derived(positions.find((p) => p.id === selected))
+
+  /** The pitch's roving card and the squad list's roving row. */
+  let cursor: string | null = $state(null)
   let squadCurrent: string | null = $state(null)
   /** What the one live region last said. */
   let announcement = $state('')
 
-  type Picker =
-    | { readonly kind: 'slot'; readonly positionId: string; readonly rank: number }
-    | { readonly kind: 'player'; readonly playerId: string }
-  let picker: Picker | null = $state(null)
+  /** A finding selects its position, and focus moves to its card (ADR 0029 §2). */
+  async function selectFromFinding(positionId: string) {
+    picked = { formationId: open!.id, positionId }
+    cursor = positionId
+    await tick()
+    const card = document.getElementById(cardId(positionId))!
+    card.focus()
+    card.scrollIntoView({ block: 'center' })
+  }
+
+  let picker: { readonly playerId: string } | null = $state(null)
   let picking = $state(false)
 
   /** Say it, even when it is what was said last. */
@@ -169,42 +185,15 @@
     return result
   }
 
-  const openSlot = (positionId: string, rank: number) => {
-    picker = { kind: 'slot', positionId, rank }
-    picking = true
-  }
-
   const openPlayer = (playerId: string) => {
-    picker = { kind: 'player', playerId }
+    picker = { playerId }
     picking = true
   }
 
-  /** The picker's words and options, from whichever side opened it. */
+  /** *Place <name> at…*'s words and options, from the squad list (ADR 0007 §1). */
   const pickerView = $derived.by(() => {
     if (picker === null || open === null) {
       return null
-    }
-    if (picker.kind === 'slot') {
-      const { positionId, rank } = picker
-      const code = positionsOf(save, open.id).find((p) => p.id === positionId)!.slot_code
-      return {
-        title: `Who plays ${code} #${rank}?`,
-        label: 'Player',
-        options: playerOptions(save, open.id, positionId),
-        returnFocus: cellId(positionId, rank),
-        onpick: (playerId: string) => act(place(save, open.id, positionId, playerId, rank)),
-        create: {
-          slotCode: code,
-          clubId: club.id,
-          onsave: ({ player, positions }: PlayerWithPositions) => {
-            const created: Edit = { op: 'create', entity: 'player', row: player, positions }
-            // The save is reactive state, which only a snapshot can be copied from.
-            const withPlayer = applyEdits($state.snapshot(save), [created])
-            const placed = place(withPlayer, open.id, positionId, player.id, rank)
-            return act({ ...placed, edits: [created, ...placed.edits] })
-          },
-        },
-      }
     }
     const { playerId } = picker
     const name = save.players.find((p) => p.id === playerId)!.name
@@ -217,7 +206,6 @@
         const { positionId, rank } = slotOf(key)
         act(place(save, open.id, positionId, playerId, rank))
       },
-      create: undefined,
     }
   })
 
@@ -241,19 +229,16 @@
       if (action === null || !act(action).ok) {
         return
       }
-      // Focus ends where the keyboard leaves it. A slot dropped on a slot
-      // follows its player, as Alt+arrows do. A squad row keeps focus, as its
-      // picker returns it there, and a slot taken out keeps it, as Delete does.
-      // The row moves group when its player is first placed, so it is focused again.
+      // A squad row keeps focus, as its picker gives it back; the row moves
+      // group when its player is first placed, so it is focused again. A card
+      // dropped on a card follows its player there.
       if (from.kind === 'player') {
         await tick()
         document.getElementById(squadRowId(from.playerId))!.focus()
       } else if (to.kind === 'slot') {
+        cursor = to.positionId
         await tick()
-        const landed = save.depth_slots.find(
-          (s) => s.formation_position_id === to.positionId && s.player_id === from.playerId,
-        )!
-        document.getElementById(cellId(to.positionId, landed.rank))!.focus()
+        document.getElementById(cardId(to.positionId))!.focus()
       }
     },
   })
@@ -266,136 +251,145 @@
   <title>Depth chart · FM Squad Planner</title>
 </svelte:head>
 
-<h1 class="text-xl font-semibold">Depth chart</h1>
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <h1 class="text-xl font-semibold">Depth chart</h1>
+  {#if open}
+    <div class="flex flex-wrap gap-2">
+      <Button variant="secondary" size="sm" onclick={startRename}>Rename…</Button>
+      <Button variant="secondary" size="sm" onclick={() => (reshaping = true)}>Change shape…</Button
+      >
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={tabs[0].id === open.id}
+        onclick={() => run(moveFormation(save, open.id, -1))}>Move left</Button
+      >
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={tabs.at(-1)!.id === open.id}
+        onclick={() => run(moveFormation(save, open.id, 1))}>Move right</Button
+      >
+      <Button variant="outline" size="sm" onclick={() => ((refusal = ''), (deleting = true))}>
+        Delete…
+      </Button>
+    </div>
+  {/if}
+</div>
 
 {#if refusal}
   <p class="text-sm text-destructive" role="alert">{refusal}</p>
 {/if}
 
 {#if tabs.length === 0}
-  <Empty.Root class="border border-dashed">
-    <Empty.Header>
-      <Empty.Title>Pick a shape</Empty.Title>
-      <Empty.Description>
-        {`${club.name} has no formation yet. Start from a preset, or pick eleven positions yourself.`}
-      </Empty.Description>
-    </Empty.Header>
-    <Empty.Content>
-      <div role="group" aria-label="Presets" class="flex flex-wrap justify-center gap-1.5">
-        {#each PRESETS as preset (preset.name)}
-          <Button
-            variant="outline"
-            size="sm"
-            onclick={() => run(addFormation(save, club, preset.name, preset.slots))}
-          >
-            {preset.name}
-          </Button>
-        {/each}
-        <Button size="sm" onclick={() => (creating = true)}>Custom…</Button>
-      </div>
-    </Empty.Content>
-  </Empty.Root>
-{:else}
-  <div class="flex flex-wrap items-end gap-1 border-b border-border">
-    <div
-      role="tablist"
-      aria-label="Formations"
-      class="flex flex-wrap gap-1"
-      tabindex="-1"
-      {onkeydown}
-    >
-      {#each tabs as formation (formation.id)}
-        {@const selected = formation.id === open?.id}
-        <button
-          type="button"
-          role="tab"
-          id={`formation-tab-${formation.id}`}
-          aria-selected={selected}
-          aria-controls={selected ? 'formation-panel' : undefined}
-          tabindex={selected || (open === null && formation === tabs[0]) ? 0 : -1}
-          class="-mb-px cursor-pointer rounded-t-md border border-transparent px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground aria-selected:border-border aria-selected:border-b-(--bg) aria-selected:bg-(--bg) aria-selected:text-foreground"
-          onclick={() => select(formation.id)}
-        >
-          {formation.name}
-        </button>
-      {/each}
+  <!-- A bare pitch, the presets over it (ADR 0019 §6). -->
+  <div class="relative">
+    <Pitch aria-hidden="true" class="min-h-[34rem]" />
+    <div class="absolute inset-0 grid place-items-center p-4">
+      <Empty.Root class="max-w-xl rounded-xl border bg-background shadow-(--shadow-raised)">
+        <Empty.Header>
+          <Empty.Title>Pick a shape</Empty.Title>
+          <Empty.Description>
+            {`${club.name} has no formation yet. Start from a preset, or pick eleven positions yourself.`}
+          </Empty.Description>
+        </Empty.Header>
+        <Empty.Content>
+          <div role="group" aria-label="Presets" class="flex flex-wrap justify-center gap-1.5">
+            {#each PRESETS as preset (preset.name)}
+              <Button
+                variant="outline"
+                size="sm"
+                onclick={() => run(addFormation(save, club, preset.name, preset.slots))}
+              >
+                {preset.name}
+              </Button>
+            {/each}
+            <Button size="sm" onclick={() => (creating = true)}>Custom…</Button>
+          </div>
+        </Empty.Content>
+      </Empty.Root>
     </div>
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label="New formation"
-      onclick={() => (creating = true)}
-    >
-      <PlusIcon />
-    </Button>
   </div>
-
-  {#if open}
-    {@const positions = positionsOf(save, open.id)}
-    {@const focused = positions[Math.min(cursor.row, positions.length - 1)]}
-    <div
-      id="formation-panel"
-      role="tabpanel"
-      aria-labelledby={`formation-tab-${open.id}`}
-      class="grid gap-3 pt-2"
-    >
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onclick={startRename}>Rename…</Button>
-        <Button variant="outline" size="sm" onclick={() => (reshaping = true)}>Change shape…</Button
+{:else}
+  <Tabs.Root bind:value={() => open?.id ?? '', openTab} activationMode="manual">
+    <Tabs.List aria-label="Formations">
+      {#each tabs as formation (formation.id)}
+        <Tabs.Trigger value={formation.id} id={`formation-tab-${formation.id}`}>
+          {formation.name}
+        </Tabs.Trigger>
+      {/each}
+      <Tabs.Trigger value={NEW_TAB} aria-label="Add a formation">
+        <PlusIcon aria-hidden="true" />
+      </Tabs.Trigger>
+    </Tabs.List>
+    {#if open}
+      <Tabs.Content value={open.id} class="grid gap-4">
+        <DepthRiskFindings {save} {findings} {emptySquad} onselect={selectFromFinding} />
+        <!-- The squad list sits beside the pitch on wide screens and wraps below it. -->
+        <div
+          class="grid content-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(240px,320px)]"
+          {@attach drag.attach}
         >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={tabs[0].id === open.id}
-          onclick={() => run(moveFormation(save, open.id, -1))}>Move left</Button
-        >
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={tabs.at(-1)!.id === open.id}
-          onclick={() => run(moveFormation(save, open.id, 1))}>Move right</Button
-        >
-        <Button variant="destructive" size="sm" onclick={() => ((refusal = ''), (deleting = true))}>
-          Delete…
-        </Button>
-      </div>
-      <div class="grid gap-4 lg:grid-cols-[auto_minmax(14rem,18rem)]" {@attach drag.attach}>
-        <div class="grid content-start gap-3">
-          <DepthChart
-            {save}
-            formationId={open.id}
-            bind:cursor
-            registration={activeSave.registration}
-            onopen={openSlot}
-            onreorder={(positionId, playerId, by) =>
-              act(reorder(save, open.id, positionId, playerId, by))}
-            onremove={(positionId, playerId) =>
-              act(takeOutOfSlot(save, open.id, positionId, playerId))}
-          />
-          <!-- The roles and depth of the position under the chart's cursor. -->
-          <PositionSettings
-            position={focused}
-            onrole={(kind, key) => run(setRole(save, focused.id, kind, key))}
-            ondepth={(depth) => act(changeDepth(save, open.id, focused.id, depth))}
-          />
+          <!-- Below 640px four cards don't fit side by side, so the pitch scrolls. -->
+          <div
+            class="overflow-x-auto"
+            {@attach (node) => {
+              node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
+            }}
+          >
+            <div class="min-w-[600px] sm:min-w-0">
+              <PositionPitch
+                {save}
+                formationId={open.id}
+                findings={findingsAt}
+                {selected}
+                bind:cursor
+                registration={activeSave.registration}
+                onselect={(positionId) => (picked = { formationId: open.id, positionId })}
+              />
+            </div>
+          </div>
+          {#if emptySquad}
+            <Card.Root>
+              <Card.Content>
+                <Empty.Root>
+                  <Empty.Header>
+                    <Empty.Title>The squad is empty</Empty.Title>
+                    <Empty.Description>
+                      Import your squad from FM, or add players one at a time.
+                    </Empty.Description>
+                  </Empty.Header>
+                  <Empty.Content class="flex-row justify-center gap-2">
+                    <Button size="sm" href={resolve('/(app)/import')}>Import players…</Button>
+                    <AddPlayerDialog squad={[]} clubId={club.id} variant="outline" />
+                  </Empty.Content>
+                </Empty.Root>
+              </Card.Content>
+            </Card.Root>
+          {:else}
+            <SquadList
+              {save}
+              formationId={open.id}
+              bind:current={squadCurrent}
+              registration={activeSave.registration}
+              onopen={openPlayer}
+            />
+          {/if}
         </div>
-        <div class="grid content-start gap-3">
-          <SquadList
-            {save}
-            formationId={open.id}
-            bind:current={squadCurrent}
-            registration={activeSave.registration}
-            onopen={openPlayer}
-          />
-          <FormationField {save} formationId={open.id} />
-          <!-- The open tab's findings, not only the active formation's (ADR 0012 §8). -->
-          <DepthRiskFindings {save} formationId={open.id} />
-        </div>
-      </div>
-    </div>
-  {:else}
-    <p class="pt-2 text-sm text-muted-foreground">Pick a tab to make it the active formation.</p>
-  {/if}
+        <PositionPanel
+          {save}
+          formationId={open.id}
+          position={selectedPosition!}
+          findings={findingsAt.get(selected) ?? []}
+          registration={activeSave.registration}
+          {act}
+          run={(edits) => run(edits)}
+        />
+      </Tabs.Content>
+    {:else}
+      <p class="pt-2 text-sm text-muted-foreground">Pick a tab to make it the active formation.</p>
+    {/if}
+  </Tabs.Root>
 {/if}
 
 <p class="sr-only" role="status" aria-live="polite" data-testid="announcer">{announcement}</p>
@@ -421,7 +415,6 @@
     options={pickerView.options}
     onpick={pickerView.onpick}
     returnFocus={pickerView.returnFocus}
-    create={pickerView.create}
   />
 {/if}
 

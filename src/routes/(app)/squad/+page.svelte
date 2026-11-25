@@ -176,9 +176,8 @@
 {#snippet flag(member: SquadMember)}
   {@const nation = member.nation && nationOf(member.nation)}
   {#if nation}
-    <span role="img" aria-label={nation.name} title={nation.name} class="inline-flex leading-0">
-      <Flag code={nation.code} />
-    </span>
+    <!-- Flag names its nation itself (design system 0.3.0). -->
+    <Flag code={nation.code} />
   {/if}
 {/snippet}
 
