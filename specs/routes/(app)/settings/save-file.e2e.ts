@@ -65,7 +65,7 @@ test('a file that is not a save is refused, and the save is kept', async ({ page
   await expect(page.getByRole('banner')).toContainText('Leyton Orient · 2025/26')
 })
 
-// Setup offers the import too, so a save moves to a browser that has none.
+// Setup offers the import too, as Restore from a file…, so a save moves to a browser that has none.
 test('a save exported in one browser imports into another from setup', async ({
   page,
   browser,
@@ -81,7 +81,9 @@ test('a save exported in one browser imports into another from setup', async ({
   const other = await context.newPage()
   await other.goto('/')
   await expect(other).toHaveURL(/\/new$/)
-  await other.getByLabel('Import a save').setInputFiles(exported.path)
+  const chooser = other.waitForEvent('filechooser')
+  await other.getByRole('button', { name: 'Restore from a file…' }).click()
+  await (await chooser).setFiles(exported.path)
 
   await expect(other).toHaveURL(/\/$/)
   await expect(other.getByRole('banner')).toContainText('Leyton Orient · 2025/26')

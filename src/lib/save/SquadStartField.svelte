@@ -28,14 +28,6 @@
       {#each SQUAD_START_CHOICES as choice (choice.key)}
         <Field.Label {...{ for: `${prefix}squad-start-${choice.key}` }}>
           <Field.Field orientation="horizontal">
-            <Field.Content>
-              <Field.Title {...{ id: `${prefix}squad-start-${choice.key}-label` }}>
-                {choice.label}
-              </Field.Title>
-              <Field.Description {...{ id: `${prefix}squad-start-${choice.key}-hint` }}>
-                {choice.hint}
-              </Field.Description>
-            </Field.Content>
             <RadioGroup.Item
               {...{
                 value: choice.key,
@@ -44,6 +36,14 @@
                 'aria-describedby': `${prefix}squad-start-${choice.key}-hint`,
               }}
             />
+            <Field.Content>
+              <Field.Title {...{ id: `${prefix}squad-start-${choice.key}-label` }}>
+                {choice.label}
+              </Field.Title>
+              <Field.Description {...{ id: `${prefix}squad-start-${choice.key}-hint` }}>
+                {choice.hint}
+              </Field.Description>
+            </Field.Content>
           </Field.Field>
         </Field.Label>
       {/each}

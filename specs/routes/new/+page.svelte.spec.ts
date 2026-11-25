@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { goto } from '$app/navigation'
+import { downloadFile } from '#lib/save/download.ts'
 import { takeGridOnArrival } from '#lib/shell/arrival.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Page from '../../../src/routes/new/+page.svelte'
@@ -13,6 +14,7 @@ vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../testing/mock-active-save')).mockActiveSave(importOriginal),
 )
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
+vi.mock('#lib/save/download.ts', () => ({ downloadFile: vi.fn() }))
 
 const field = (name: string) => page.getByLabelText(name, { exact: true })
 // The date fields are pickers (ADR 0027): open one, then press a day in the
@@ -30,6 +32,7 @@ afterEach(() => {
   activeSave.replaceFailed = null
   vi.restoreAllMocks()
   vi.mocked(goto).mockClear()
+  vi.mocked(downloadFile).mockClear()
 })
 
 async function fillRequired() {
@@ -106,15 +109,37 @@ describe('the setup form', () => {
     await expect.element(field('Took charge')).toHaveTextContent('20 Jul 2025')
   })
 
-  it("lists what the save's checks refuse, and creates nothing", async () => {
+  it('says under each field what the checks refuse, focuses the first, and creates nothing', async () => {
     const create = vi.spyOn(activeSave, 'createSave')
     render(Page)
 
     await page.getByRole('button', { name: 'Start planning' }).click()
 
-    await expect.element(page.getByRole('alert')).toBeVisible()
-    expect(page.getByRole('alert').getByRole('listitem').elements().length).toBeGreaterThan(0)
+    await expect
+      .element(field('Manager name'))
+      .toHaveAccessibleDescription('A save needs a manager name.')
+    await expect.element(field('Manager name')).toHaveFocus()
+    await expect.element(field('Club name')).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(page.getByText('A save needs a club name.')).toBeVisible()
     expect(create).not.toHaveBeenCalled()
+
+    await field('Manager name').fill('Pep Ferguson')
+    expect(page.getByText('A save needs a manager name.').query()).toBeNull()
+  })
+
+  it('refuses a season that ends before it starts', async () => {
+    render(Page)
+    await fillRequired()
+    // The picker opens on June 2026: a year back, to end before 1 July 2025.
+    await field('Ends').click()
+    for (let month = 0; month < 12; month++) {
+      await page.getByRole('button', { name: 'Previous' }).click()
+    }
+    await page.getByRole('button', { name: /(^|\s)15 June 2025$/ }).click()
+
+    await page.getByRole('button', { name: 'Start planning' }).click()
+
+    await expect.element(page.getByText('A season ends after it starts.')).toBeVisible()
   })
 
   it('creates the save in one go and goes to import by default', async () => {
@@ -222,15 +247,16 @@ describe('the setup form', () => {
     await expect.element(page.getByText("Your save couldn't be created. Try again.")).toBeVisible()
   })
 
-  it('points at the save this browser already holds instead of making another', async () => {
+  it('names the save this browser already holds, and keeps the form', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     render(Page)
 
-    await expect.element(page.getByText('Load an existing save')).toBeVisible()
-    await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/')
-    expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()
+    await expect
+      .element(page.getByText('This browser already has a save: Test United · 2026/27'))
+      .toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Export it first' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Start planning' })).toBeVisible()
   })
 
   it('starts a new save in place of the held one, once the replace is confirmed', async () => {
@@ -240,11 +266,10 @@ describe('the setup form', () => {
     const create = vi.spyOn(activeSave, 'createSave')
     render(Page)
 
-    await page.getByRole('button', { name: 'Start a new save instead' }).click()
-    await expect.element(page.getByRole('heading', { name: 'Replace your save?' })).toBeVisible()
-    await page.getByRole('button', { name: 'Start a new save' }).click()
     await fillRequired()
     await page.getByRole('button', { name: 'Start planning' }).click()
+    await expect.element(page.getByRole('heading', { name: 'Replace your save?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Replace save' }).click()
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/import'))
     expect(replace).toHaveBeenCalledWith(
@@ -256,13 +281,16 @@ describe('the setup form', () => {
   it('keeps the held save when the replace is cancelled', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
+    const replace = vi.spyOn(activeSave, 'replaceSave')
     render(Page)
 
-    await page.getByRole('button', { name: 'Start a new save instead' }).click()
+    await fillRequired()
+    await page.getByRole('button', { name: 'Start planning' }).click()
     await page.getByRole('button', { name: 'Cancel' }).click()
 
-    await expect.element(page.getByText('Load an existing save')).toBeVisible()
-    expect(page.getByRole('button', { name: 'Start planning' }).query()).toBeNull()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+    expect(goto).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -293,18 +321,62 @@ describe('the setup form', () => {
     expect(page.getByRole('alert').query()).toBeNull()
   })
 
-  it('offers to import a save file instead of setting one up', async () => {
+  it('asks for a season name', async () => {
     render(Page)
+    await fillRequired()
+    await field('Season').fill('')
 
-    await expect.element(page.getByLabelText('Import a save')).toBeVisible()
+    await page.getByRole('button', { name: 'Start planning' }).click()
+
+    await expect.element(field('Season')).toHaveAccessibleDescription('A season needs a name.')
+    await expect.element(field('Season')).toHaveFocus()
   })
 
-  it('offers no import while it points at the held save', async () => {
+  it('exports the held save from the notice', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     render(Page)
 
-    await expect.element(page.getByText('Load an existing save')).toBeVisible()
-    expect(page.getByLabelText('Import a save').query()).toBeNull()
+    await page.getByRole('button', { name: 'Export it first' }).click()
+
+    expect(downloadFile).toHaveBeenCalledOnce()
+  })
+
+  it('closes the confirm and explains when the replace lost the old save', async () => {
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+    vi.spyOn(activeSave, 'replaceSave').mockImplementation(() => {
+      activeSave.current = null
+      activeSave.status = 'empty'
+      activeSave.replaceFailed = 'full'
+      return Promise.resolve({ ok: false, reason: 'unavailable' })
+    })
+    render(Page)
+    await fillRequired()
+
+    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Replace save' }).click()
+
+    await expect
+      .element(page.getByText('Your old save was deleted, but the new one wasn’t stored.'))
+      .toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+    expect(page.getByText("Your save couldn't be created. Try again.").query()).toBeNull()
+  })
+
+  it('says why a restored file was refused, and that nothing changed', async () => {
+    const { container } = await render(Page)
+
+    const input = page.elementLocator(container.querySelector('input[type="file"]')!)
+    await userEvent.upload(input, new File(['not json'], 'save.json'))
+
+    await expect.element(page.getByText('This file can’t be restored')).toBeVisible()
+    await expect.element(page.getByText(/Nothing changed\.$/)).toBeVisible()
+  })
+
+  it('offers to restore a save file instead of setting one up', async () => {
+    render(Page)
+
+    await expect.element(page.getByRole('button', { name: 'Restore from a file…' })).toBeVisible()
   })
 })

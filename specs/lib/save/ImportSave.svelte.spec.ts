@@ -165,13 +165,18 @@ describe('import', () => {
     expect(goto).not.toHaveBeenCalled()
   })
 
-  it('replaces at once when setup already confirmed the replace', async () => {
-    render(ImportSave, { confirmed: true })
+  it('restores from a button in setup, confirming the replace', async () => {
+    const { container } = await render(ImportSave, { restore: true })
 
-    await upload(exportSave(newSave(), NOW).contents)
+    const file = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    const choose = vi.spyOn(file, 'click').mockImplementation(() => {})
+    await page.getByRole('button', { name: 'Restore from a file…' }).click()
+    expect(choose).toHaveBeenCalledOnce()
+    const input = page.elementLocator(file)
+    await userEvent.upload(input, new File([exportSave(newSave(), NOW).contents], 'save.json'))
+    await page.getByRole('button', { name: 'Replace and restore' }).click()
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'))
-    expect(confirm().query()).toBeNull()
     expect(store.deleteSave).toHaveBeenCalledWith(held.save.id, 0)
   })
 })

@@ -2,7 +2,8 @@
      checked whole before anything is asked; only a valid one reaches local
      mode's replace confirm (ADR 0009 §10), and only when a save is held and the
      user hasn't already agreed to replace it. Used in save settings, and in
-     setup, where there may be no save at all. Account mode's capacity check
+     setup as *Restore from a file…*, where there may be no save at all and the
+     page shows the refusal. Account mode's capacity check
      comes with ticket 32. -->
 <script lang="ts">
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -10,19 +11,23 @@
   import { resolve } from '$app/paths'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { activeSave } from './active-save.svelte'
   import ReplaceSaveDialog from './ReplaceSaveDialog.svelte'
   import { readSaveFile, refusalMessages } from './save-file'
 
   let {
-    confirmed = false,
+    restore = false,
+    problems = $bindable([]),
   }: {
-    /** The user already agreed to replace the held save, as setup asks first. */
-    confirmed?: boolean
+    /** Setup's look: a *Restore from a file…* button; the page shows `problems`. */
+    restore?: boolean
+    /** Why the last file was refused, if it was. */
+    problems?: readonly string[]
   } = $props()
 
-  let problems: readonly string[] = $state([])
+  let picker: HTMLInputElement | null = $state(null)
   let pending: SaveBundle | null = null
   let confirming = $state(false)
 
@@ -42,7 +47,7 @@
     }
     problems = []
     pending = read.bundle
-    if (activeSave.current !== null && !confirmed) {
+    if (activeSave.current !== null) {
       confirming = true
       return
     }
@@ -72,12 +77,29 @@
   }
 </script>
 
-<Field.Field>
-  <Field.Label for="import_save">Import a save</Field.Label>
-  <Input id="import_save" type="file" accept=".json,application/json" onchange={pick} />
-  <Field.Description>An imported file always starts a new save.</Field.Description>
-</Field.Field>
-{#if problems.length > 0}
+{#if restore}
+  <div class="flex flex-col items-start gap-1">
+    <Button variant="outline" onclick={() => picker?.click()}>Restore from a file…</Button>
+    <span class="text-xs text-muted-foreground">A restored file always starts a new save.</span>
+    <!-- The button picks the file, so the input stays out of the tab order. -->
+    <input
+      bind:this={picker}
+      class="sr-only"
+      type="file"
+      accept=".json,application/json"
+      tabindex="-1"
+      aria-hidden="true"
+      onchange={pick}
+    />
+  </div>
+{:else}
+  <Field.Field>
+    <Field.Label for="import_save">Import a save</Field.Label>
+    <Input id="import_save" type="file" accept=".json,application/json" onchange={pick} />
+    <Field.Description>An imported file always starts a new save.</Field.Description>
+  </Field.Field>
+{/if}
+{#if problems.length > 0 && !restore}
   <Alert.Root variant="destructive">
     <Alert.Title>This file can’t be imported:</Alert.Title>
     <Alert.Description>
@@ -93,6 +115,6 @@
 <ReplaceSaveDialog
   save={activeSave}
   bind:open={confirming}
-  action="Import and replace"
+  action={restore ? 'Replace and restore' : 'Import and replace'}
   onconfirm={store}
 />
