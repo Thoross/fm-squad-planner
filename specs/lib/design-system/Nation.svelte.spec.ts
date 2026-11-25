@@ -32,9 +32,12 @@ describe('dense', () => {
 })
 
 describe('the flag', () => {
-  it('is decorative', async () => {
+  it('is decorative, because the name is beside it', async () => {
     await render(Nation, { code: 'BR' })
     await expect.poll(() => flag()?.getAttribute('alt')).toBe('')
+    const box = document.querySelector('[data-slot="flag"]')!
+    expect(box.getAttribute('aria-hidden')).toBe('true')
+    expect(box.hasAttribute('title')).toBe(false)
   })
 
   it('is left out for a code the catalogue does not hold, which is shown as it is', async () => {

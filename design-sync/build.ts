@@ -186,6 +186,10 @@ const dark = new Map(decls(block(tokensCss, "[data-theme='dark'] {")).map((d) =>
 if (dark.size === 0) {
   throw new Error("tokens.css: no [data-theme='dark'] block found; dark tokens would equal light")
 }
+// A dark block pasted from the light one matches, so check the values too.
+if (light.every((d) => dark.get(d.name) === d.value)) {
+  throw new Error("tokens.css: the [data-theme='dark'] block repeats the light values")
+}
 const usage = (name: string) => notes[name] ?? `From tokens.css (--${name}).`
 const isColour = (value: string) => /^(#|rgb|hsl|oklch)/.test(value)
 

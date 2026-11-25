@@ -74,6 +74,22 @@ export const examples: Record<string, Example> = {
         ],
       },
       {
+        name: 'Wrapping',
+        nodes: [
+          {
+            tag: 'div',
+            class: 'max-w-64',
+            children: [
+              {
+                c: 'Button',
+                props: { variant: 'outline', wrap: true },
+                children: 'A label long enough to wrap onto a second line, such as a finding.',
+              },
+            ],
+          },
+        ],
+      },
+      {
         name: 'Sizes',
         nodes: [
           row(
@@ -135,7 +151,7 @@ export const examples: Record<string, Example> = {
         nodes: [
           {
             c: 'Tabs',
-            props: { value: '442' },
+            props: { value: '442', activationMode: 'manual' },
             children: [
               {
                 c: 'TabsList',
@@ -144,6 +160,11 @@ export const examples: Record<string, Example> = {
                   { c: 'TabsTrigger', props: { value: '442' }, children: '4-4-2' },
                   { c: 'TabsTrigger', props: { value: '4231' }, children: '4-2-3-1' },
                   { c: 'TabsTrigger', props: { value: '433', disabled: true }, children: '4-3-3' },
+                  {
+                    c: 'TabsTrigger',
+                    props: { value: 'new', 'aria-label': 'Add a formation' },
+                    children: '+',
+                  },
                 ],
               },
               { c: 'TabsContent', props: { value: '442' }, children: '11 positions · 2 deep.' },
@@ -968,6 +989,396 @@ export const examples: Record<string, Example> = {
             { c: 'Nation', props: { code: 'NO' } },
             { c: 'Nation', props: { code: 'BR', dense: true } },
           ),
+        ],
+      },
+    ],
+  },
+  Flag: {
+    group: 'Nations',
+    height: 64,
+    summary:
+      'A nation’s flag, named by the nation; decorative beside its name. Pale flags cast shadow-flag in light.',
+    stories: [
+      {
+        name: 'Pale flags',
+        nodes: [
+          row(
+            { c: 'Flag', props: { code: 'GB-ENG' } },
+            { c: 'Flag', props: { code: 'JP' } },
+            { c: 'Flag', props: { code: 'FI' } },
+            { c: 'Flag', props: { code: 'NL' } },
+          ),
+        ],
+      },
+    ],
+  },
+  Tag: {
+    group: 'Status',
+    height: 64,
+    summary:
+      'A registration tag beside a player’s name; its meaning is the name and tooltip, and dashed means unknown.',
+    stories: [
+      {
+        name: 'Values',
+        nodes: [
+          row(
+            { c: 'Tag', props: { text: 'U21·Yth', meaning: 'Exempt: under 21, youth contract' } },
+            { c: 'Tag', props: { text: 'Out', meaning: 'Exempt: loaned out' } },
+            { c: 'Tag', props: { text: 'F', meaning: 'Registered and counts as foreign' } },
+            {
+              c: 'Tag',
+              props: { text: 'F?', meaning: 'Registered, and foreign status is unknown' },
+            },
+            { c: 'Tag', props: { text: 'age?', meaning: 'Counted because the age is unknown' } },
+          ),
+        ],
+      },
+    ],
+  },
+  RegistrationRow: {
+    group: 'Status',
+    height: 120,
+    summary:
+      'The registration row under the header: one card per limit, and Season settings, its only control.',
+    stories: [
+      {
+        name: 'Statuses',
+        nodes: [
+          {
+            c: 'RegistrationRow',
+            props: { settingsHref: '#season-settings' },
+            children: [
+              { c: 'RegistrationLimit', props: { name: 'Squad', count: 24 } },
+              {
+                c: 'RegistrationLimit',
+                props: {
+                  name: 'Foreign',
+                  count: 10,
+                  limit: 17,
+                  status: 'ok',
+                  hint: '7 places free',
+                },
+              },
+              {
+                c: 'RegistrationLimit',
+                props: {
+                  name: 'HG club',
+                  count: 3,
+                  limit: 4,
+                  minimum: true,
+                  status: 'broken',
+                  hint: '1 short',
+                },
+              },
+              {
+                c: 'RegistrationLimit',
+                props: {
+                  name: 'HG nation',
+                  count: 3,
+                  unknown: 1,
+                  limit: 4,
+                  minimum: true,
+                  status: 'maybe',
+                  hint: '1 unknown',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  ShellHeader: {
+    group: 'Layout',
+    height: 120,
+    summary:
+      'The navy shell header: the club and season, the club switcher and season actions, the screens, then the theme, Save menu and account.',
+    stories: [
+      {
+        name: 'Single club',
+        nodes: [
+          {
+            c: 'ShellHeader',
+            props: { context: 'Club A · 2025/26' },
+            children: [
+              {
+                c: 'Button',
+                props: { variant: 'outline', size: 'sm' },
+                children: 'Advance Season',
+              },
+              {
+                c: 'ShellHeaderNav',
+                props: {
+                  items: [
+                    { label: 'Depth chart', href: '#chart', current: true },
+                    { label: 'Squad', href: '#squad' },
+                    { label: 'Statistics', href: '#statistics' },
+                    { label: 'Transfers', href: '#transfers' },
+                  ],
+                },
+              },
+              {
+                c: 'ShellHeaderEnd',
+                children: [
+                  { c: 'ThemeSwitch' },
+                  { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Save menu' },
+                  { c: 'ShellHeaderAccount', props: { initials: 'BB' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'Journeyman with undo',
+        nodes: [
+          {
+            c: 'ShellHeader',
+            props: { context: 'Club B · 2026/27' },
+            children: [
+              { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Clubs' },
+              {
+                c: 'Button',
+                props: { variant: 'outline', size: 'sm' },
+                children: 'Advance Season',
+              },
+              {
+                c: 'Button',
+                props: { variant: 'outline', size: 'sm' },
+                children: 'Undo Advance Season: Club B, 2025/26',
+              },
+              {
+                c: 'ShellHeaderNav',
+                props: {
+                  items: [
+                    { label: 'Depth chart', href: '#chart', current: true },
+                    { label: 'Squad', href: '#squad' },
+                  ],
+                },
+              },
+              {
+                c: 'ShellHeaderEnd',
+                children: [
+                  { c: 'ThemeSwitch' },
+                  { c: 'Button', props: { variant: 'outline', size: 'sm' }, children: 'Save menu' },
+                  { c: 'ShellHeaderAccount', props: { initials: 'BB' } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'Past club',
+        nodes: [
+          {
+            c: 'ShellHeader',
+            props: { context: 'Club A · 2025/26', banner: 'You left Club A on 30/6/2026.' },
+            children: [
+              {
+                c: 'ShellHeaderNav',
+                props: { items: [{ label: 'Depth chart', href: '#chart', current: true }] },
+              },
+              { c: 'ShellHeaderEnd', children: [{ c: 'ThemeSwitch' }] },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  DepthBadge: {
+    group: 'Pitch',
+    height: 64,
+    summary:
+      'A position’s status pill: its available cover, or the worst finding’s symbol (0 critical, ! warning, i note).',
+    stories: [
+      {
+        name: 'States',
+        nodes: [
+          row(
+            { c: 'DepthBadge', props: { cover: 2, label: '2 deep, no issues' } },
+            {
+              c: 'DepthBadge',
+              props: { severity: 'critical', label: 'Critical: nobody available at GK' },
+            },
+            {
+              c: 'DepthBadge',
+              props: { severity: 'warning', label: 'Warning: nobody covers Rhys Fenwick' },
+            },
+            {
+              c: 'DepthBadge',
+              props: {
+                severity: 'note',
+                label: 'Note: the backup is youth-scaled, not comparable with Marcus Hale',
+              },
+            },
+          ),
+        ],
+      },
+    ],
+  },
+  SlotChip: {
+    group: 'Pitch',
+    height: 64,
+    summary: 'A formation position’s code, as FM spells it, in its line’s band colour.',
+    stories: [
+      {
+        name: 'Bands',
+        nodes: [
+          row(
+            { c: 'SlotChip', props: { code: 'GK', band: 'keeper' } },
+            { c: 'SlotChip', props: { code: 'DL', band: 'defence' } },
+            { c: 'SlotChip', props: { code: 'MCR', band: 'midfield' } },
+            { c: 'SlotChip', props: { code: 'ST', band: 'attack' } },
+          ),
+        ],
+      },
+    ],
+  },
+  PositionCard: {
+    group: 'Pitch',
+    height: 180,
+    summary:
+      'One formation position on the pitch: the slot, its depth badge, the first choice with flag and tags, and their CA and PA.',
+    stories: [
+      {
+        name: 'States',
+        nodes: [
+          row(
+            {
+              c: 'PositionCard',
+              props: {
+                code: 'DL',
+                band: 'defence',
+                severity: 'warning',
+                badgeLabel: '1 warning: nobody covers Rhys Fenwick',
+                player: {
+                  name: 'Rhys Fenwick',
+                  nation: 'GB-WLS',
+                  tags: [{ text: 'U21·Yth', meaning: 'Exempt: under 21, youth contract' }],
+                  currentAbility: { kind: 'current_ability', stars: 3, scale: 'youth' },
+                  potential: { kind: 'potential_ability', floor: 3, ceiling: 4.5 },
+                },
+              },
+            },
+            {
+              c: 'PositionCard',
+              props: {
+                code: 'ST',
+                band: 'attack',
+                cover: 2,
+                selected: true,
+                badgeLabel: '2 deep, no issues',
+                player: {
+                  name: 'Marcus Hale',
+                  nation: 'GB-ENG',
+                  tags: [{ text: 'F?', meaning: 'Registered, and foreign status is unknown' }],
+                  currentAbility: { kind: 'current_ability', stars: 4, scale: 'first_team' },
+                  potential: { kind: 'potential_ability', floor: 4, ceiling: 4 },
+                },
+              },
+            },
+            {
+              c: 'PositionCard',
+              props: {
+                code: 'GK',
+                band: 'keeper',
+                severity: 'critical',
+                badgeLabel: 'Critical: nobody available at GK',
+              },
+            },
+          ),
+        ],
+      },
+    ],
+  },
+  Finding: {
+    group: 'Pitch',
+    height: 160,
+    summary:
+      'One depth-risk finding: a wrapping outline button with its badge, the position and one sentence. Selects the position.',
+    stories: [
+      {
+        name: 'Severities',
+        nodes: [
+          stack(
+            {
+              c: 'Finding',
+              props: { severity: 'critical', position: 'GK', text: 'Nobody available at GK.' },
+            },
+            {
+              c: 'Finding',
+              props: {
+                severity: 'warning',
+                position: 'DL',
+                text: 'No #2: nobody covers Rhys Fenwick.',
+              },
+            },
+            {
+              c: 'Finding',
+              props: {
+                severity: 'note',
+                position: 'ST',
+                text: 'The backup is youth-scaled, not comparable with Marcus Hale.',
+              },
+            },
+          ),
+        ],
+      },
+    ],
+  },
+  Pitch: {
+    group: 'Pitch',
+    height: 560,
+    summary:
+      'The depth chart’s pitch: striped grass and markings, with one PitchLine per line of position cards, attack at the top.',
+    stories: [
+      {
+        name: 'Lines',
+        nodes: [
+          {
+            c: 'Pitch',
+            props: { 'aria-label': 'Depth chart' },
+            children: [
+              {
+                c: 'PitchLine',
+                children: [
+                  {
+                    c: 'PositionCard',
+                    props: { code: 'ST', band: 'attack', cover: 1, badgeLabel: '1 deep' },
+                  },
+                ],
+              },
+              {
+                c: 'PitchLine',
+                children: ['ML', 'MCL', 'MCR', 'MR'].map((code) => ({
+                  c: 'PositionCard',
+                  props: { code, band: 'midfield', cover: 2, badgeLabel: '2 deep' },
+                })),
+              },
+              {
+                c: 'PitchLine',
+                children: ['DL', 'DCL', 'DCR', 'DR'].map((code) => ({
+                  c: 'PositionCard',
+                  props: { code, band: 'defence', cover: 2, badgeLabel: '2 deep' },
+                })),
+              },
+              {
+                c: 'PitchLine',
+                children: [
+                  {
+                    c: 'PositionCard',
+                    props: {
+                      code: 'GK',
+                      band: 'keeper',
+                      severity: 'critical',
+                      badgeLabel: 'Critical: nobody available at GK',
+                    },
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     ],

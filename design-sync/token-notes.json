@@ -21,7 +21,7 @@
   "space-6": "Gap between screen regions.",
   "space-7": "Empty-state padding, header height.",
   "star-sm": "Stars in dense lists and the select's option rows. Even sizes only, so a half star splits on a whole pixel. Ticket 03.",
-  "star-md": "Stars in the squad table and on the depth chart. Ticket 03.",
+  "star-md": "Stars in the squad table. Ticket 03.",
   "star-lg": "Stars in the player detail and the star sliders. Ticket 03.",
   "//": "Usage notes carried from the hand-written design system artifact (ticket 03), for tokens the code still defines. A token missing here takes the comment above it in tokens.css.",
   "border-strong": "The palette lavender: edges of controls (shadcn input) and raised cards. Plain dividers stay border.",
@@ -39,5 +39,7 @@
   "pitch": "The depth chart's grass, first stripe. 3:1 or better against bg, the fill of a position card. Not the PositionsGrid picker, which stays on surface-2.",
   "pitch-alt": "The grass's second stripe, 3:1 or better against bg.",
   "pitch-edge": "The pitch's outer edge.",
-  "pitch-line": "The pitch markings: halfway line, centre circle, boxes. Decorative."
+  "pitch-line": "The pitch markings: halfway line, centre circle, boxes. Decorative.",
+  "star-16": "Stars on the depth chart's position cards. Named by its size, so any screen may use it. Even sizes only.",
+  "shadow-flag": "A flag's edge in light mode, so pale flags (England, Japan, Finland) keep it on bg and raised. None in dark, where flags read on navy."
 }

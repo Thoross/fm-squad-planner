@@ -22,7 +22,7 @@
     aria-label={dense ? nation.name : undefined}
     title={dense ? nation.name : undefined}
   >
-    <Flag code={nation.code} />
+    <Flag code={nation.code} decorative />
     <span>{dense ? nation.short : nation.name}</span>
   </span>
 {/if}

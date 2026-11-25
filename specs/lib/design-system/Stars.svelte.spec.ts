@@ -128,6 +128,7 @@ describe('sizes', () => {
   it.each([
     ['sm', 12],
     ['md', 14],
+    ['16', 16],
     ['lg', 20],
   ] as const)('draws %s stars %spx square', async (size, px) => {
     await render(Stars, { rating: { kind: 'current_ability', stars: 1, scale: 'youth' }, size })

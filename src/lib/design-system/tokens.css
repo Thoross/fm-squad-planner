@@ -69,6 +69,10 @@
   --pitch-alt: #6a944d;
   --pitch-edge: #557d3d;
   --pitch-line: rgb(255 255 255 / 0.55);
+
+  /* A flag's edge. Pale flags (England, Japan, Finland) lose it on `bg` and
+     `raised`, so in light a flag casts this. Dark has none: flags read on navy. */
+  --shadow-flag: 0 1px 3px rgb(27 38 79 / 0.35), 0 0 1px rgb(27 38 79 / 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -102,6 +106,7 @@
     --pitch-alt: #548049;
     --pitch-edge: #6a9a5e;
     --pitch-line: rgb(255 255 255 / 0.35);
+    --shadow-flag: none;
   }
 }
 
@@ -135,6 +140,7 @@
   --pitch-alt: #548049;
   --pitch-edge: #6a9a5e;
   --pitch-line: rgb(255 255 255 / 0.35);
+  --shadow-flag: none;
 }
 
 :root {
@@ -149,8 +155,10 @@
   --space-7: 48px;
 
   /* Star sizes. Even only, so a half star splits on a whole pixel. Nothing
-     draws stars at any other size. */
+     draws stars at any other size. `--star-16` is named by its size, so any
+     screen can use it; the depth chart's position cards do. */
   --star-sm: 12px;
   --star-md: 14px;
+  --star-16: 16px;
   --star-lg: 20px;
 }

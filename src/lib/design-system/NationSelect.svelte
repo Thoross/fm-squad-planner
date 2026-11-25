@@ -32,5 +32,5 @@
 </script>
 
 <Select {id} {label} options={OPTIONS} bind:value {...errorState}>
-  {#snippet lead(option)}<Flag code={option.key} />{/snippet}
+  {#snippet lead(option)}<Flag code={option.key} decorative />{/snippet}
 </Select>

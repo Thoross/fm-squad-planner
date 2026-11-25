@@ -17,7 +17,12 @@ export const Variants: Story = {
   args: { nodes: examples.Button.stories[0].nodes },
 }
 
+export const Wrapping: Story = {
+  name: "Wrapping",
+  args: { nodes: examples.Button.stories[1].nodes },
+}
+
 export const Sizes: Story = {
   name: "Sizes",
-  args: { nodes: examples.Button.stories[1].nodes },
+  args: { nodes: examples.Button.stories[2].nodes },
 }

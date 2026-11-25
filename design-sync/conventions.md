@@ -61,11 +61,11 @@ The components are Svelte 5, compiled into `components/bundle.js` with Svelte it
 
 ### Stars
 
-Draw ratings with the `Stars` component only, as FM does: `star-gold`, `star-grey` and `star-hollow`, at `sm`, `md` or `lg`. Grey means youth scale in the current-ability column and headroom in the potential column. Every rating's short form is its accessible name.
+Draw ratings with the `Stars` component only, as FM does: `star-gold`, `star-grey` and `star-hollow`, at `sm` 12px, `md` 14px, `16` 16px (the depth chart's position cards) or `lg` 20px. Grey means youth scale in the current-ability column and headroom in the potential column. Every rating's short form is its accessible name.
 
 ### Positions
 
-Positions are picked with `PositionsGrid`, FM's tactics-screen layout. The formation field view colours its four bands with `band-keeper`, `band-defence`, `band-midfield` and `band-attack`, and gives each its own shape, so colour is never the only cue.
+Positions are picked with `PositionsGrid`, FM's tactics-screen layout. The pitch's `SlotChip`s colour its four lines with `band-keeper`, `band-defence`, `band-midfield` and `band-attack`, and the code is always the text, so colour is never the only cue.
 
 ### Type
 
@@ -79,13 +79,13 @@ Positions are picked with `PositionsGrid`, FM's tactics-screen layout. The forma
 
 - A 4px grid (`space-1` to `space-7`, Tailwind's `1` to `12`) with a 2px step for dense tables. Page gutter 16px; dialogs 24px.
 - Controls are 32px (`h-8`, the shadcn default size); inside table rows 24px (`size: "xs"`).
-- Radii are small: `rounded-sm` 3px, `rounded-md` and `rounded-lg` 6px (controls), `rounded-xl` 8px (cards).
-- **Borders, not shadows.** Only a raised card (`shadow-raised`) and floating things cast a shadow.
+- Radii are small: `rounded-sm` 3px, `rounded-md` and `rounded-lg` 6px (controls), `rounded-xl` 8px (cards). `rounded-full` is for the account button and status pills (`DepthBadge`) only.
+- **Borders, not shadows.** Only a raised card (`shadow-raised`), floating things, and flags cast a shadow. In light mode a flag takes `shadow-flag`, so pale flags (England, Japan, Finland) keep their edge on `bg` and `card`. Dark mode has none: flags already read on navy.
 
 ### Focus and states
 
 - Every control shows the `ring` (the accent) on `:focus-visible`.
-- Grids, sliders and the depth chart are **one Tab stop each**, moved with arrow keys.
+- Grids, sliders, tab lists and the depth chart's pitch are **one Tab stop each**, moved with arrow keys. Formation tabs activate manually (`activationMode: "manual"`): Enter, Space or a click opens one, because opening a tab is a stored write.
 
 ### Motion and theme
 

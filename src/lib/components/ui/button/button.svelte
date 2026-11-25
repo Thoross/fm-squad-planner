@@ -45,6 +45,8 @@
     WithElementRef<HTMLAnchorAttributes> & {
       variant?: ButtonVariant
       size?: ButtonSize
+      /** Lets the label wrap, for a button that holds a sentence (a depth-risk finding). */
+      wrap?: boolean
     }
 </script>
 
@@ -53,6 +55,7 @@
     class: className,
     variant = 'default',
     size = 'default',
+    wrap = false,
     ref = $bindable(null),
     href = undefined,
     type = 'button',
@@ -66,7 +69,11 @@
   <a
     bind:this={ref}
     data-slot="button"
-    class={cn(buttonVariants({ variant, size }), className)}
+    class={cn(
+      buttonVariants({ variant, size }),
+      wrap && 'h-auto py-1.5 text-left whitespace-normal',
+      className,
+    )}
     href={disabled ? undefined : href}
     aria-disabled={disabled}
     role={disabled ? 'link' : undefined}
@@ -79,7 +86,11 @@
   <button
     bind:this={ref}
     data-slot="button"
-    class={cn(buttonVariants({ variant, size }), className)}
+    class={cn(
+      buttonVariants({ variant, size }),
+      wrap && 'h-auto py-1.5 text-left whitespace-normal',
+      className,
+    )}
     {type}
     {disabled}
     {...restProps}

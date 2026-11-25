@@ -6,8 +6,8 @@
 <script lang="ts" module>
   import type { StarHalf } from '#lib/ratings/display.ts'
 
-  /** `sm` 12px dense, `md` 14px squad table, `lg` 20px detail. No other sizes. */
-  export type StarSize = 'sm' | 'md' | 'lg'
+  /** `sm` 12px dense, `md` 14px squad table, `16` 16px position cards, `lg` 20px detail. No other sizes. */
+  export type StarSize = 'sm' | 'md' | '16' | 'lg'
 
   /** The paint for each kind of half star. Youth and headroom are the same grey. */
   export const FILL: Record<StarHalf, string> = {
@@ -40,7 +40,7 @@
   const starIndexes = [0, 1, 2, 3, 4] as const
 </script>
 
-<span class={`stars size ${size}`} aria-hidden="true">
+<span class={`stars size ${size === '16' ? 's16' : size}`} aria-hidden="true">
   {#each starIndexes as star (star)}
     <svg viewBox="0 0 24 24" bind:this={stars[star]}>
       {#if star === 0}
@@ -76,6 +76,10 @@
     }
     &.md {
       --size: var(--star-md);
+      --gap: var(--space-0);
+    }
+    &.s16 {
+      --size: var(--star-16);
       --gap: var(--space-0);
     }
     &.lg {
