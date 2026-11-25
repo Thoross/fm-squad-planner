@@ -1258,7 +1258,7 @@ export const examples: Record<string, Example> = {
     group: 'Pitch',
     height: 180,
     summary:
-      'One formation position on the pitch: the slot, its depth badge, the first choice with flag and tags, and their CA and PA.',
+      'One formation position on the pitch: the slot, its roles from 1200px, its depth badge, the first choice with flag and tags, and their CA and PA.',
     stories: [
       {
         name: 'States',
@@ -1271,6 +1271,10 @@ export const examples: Record<string, Example> = {
                 band: 'defence',
                 severity: 'warning',
                 badgeLabel: '1 warning: nobody covers Rhys Fenwick',
+                roles: [
+                  { short: 'IFB', name: 'Inside Full-Back' },
+                  { short: 'PFB', name: 'Pressing Full-Back' },
+                ],
                 player: {
                   name: 'Rhys Fenwick',
                   nation: 'GB-WLS',

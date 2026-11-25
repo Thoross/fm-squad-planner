@@ -42,6 +42,22 @@ describe('a position card', () => {
     await expect.element(page.getByRole('img', { name: 'Wales' })).toBeInTheDocument()
   })
 
+  it('shows its roles beside the slot from 1200px wide, short for the eye and full when read', async () => {
+    const roles = [
+      { short: 'IF', name: 'Inside Forward' },
+      { short: 'TW', name: 'Tracking Winger' },
+    ]
+    await page.viewport(1200, 600)
+    render(PositionCard, { code: 'AML', band: 'attack', badgeLabel: '1 deep', roles, player })
+
+    const role = card().getByTitle('Inside Forward')
+    await expect.element(role).toBeVisible()
+    expect(role.element().textContent).toContain('IF')
+    expect(card().element().textContent).toContain('Tracking Winger')
+    await page.viewport(1199, 600)
+    await expect.element(role).not.toBeVisible()
+  })
+
   it('shows two tags at most', async () => {
     render(PositionCard, { code: 'DL', band: 'defence', badgeLabel: '1 deep', player })
 

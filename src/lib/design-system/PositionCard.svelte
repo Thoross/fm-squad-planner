@@ -1,6 +1,7 @@
 <!-- One formation position on the depth chart's pitch (client ADR 0029 §1): a
      button, which the app makes part of the pitch's one Tab stop. It shows
-     the slot code and the depth badge, then the first choice's name, flag and
+     the slot code, its roles' short forms from 1200px wide, and the depth badge, then the
+     first choice's name, flag and
      up to two tags, and their current ability and potential. No #2: cover
      lives in the position panel. Pressed while selected. An empty position
      is dashed and says "Nobody assigned". From 1200px wide it is 240px,
@@ -36,6 +37,7 @@
     severity = 'none',
     cover = 0,
     badgeLabel,
+    roles = [],
     player,
     selected = false,
     ref = $bindable(null),
@@ -48,6 +50,12 @@
     cover?: number
     /** The badge's accessible name: every finding here, worst first. */
     badgeLabel: string
+    /**
+     * The position's roles, in possession then out of it, set ones only:
+     * FM's short form (`OCB`) for the eye, the full name for a screen reader
+     * and the tooltip. Shown from 1200px.
+     */
+    roles?: readonly { short: string; name: string }[]
     /** The first choice, or none while nobody is assigned. */
     player?: PositionCardPlayer
     selected?: boolean
@@ -79,9 +87,22 @@
   )}
   {...rest}
 >
-  <span class="flex items-center justify-between gap-2">
+  <span class="flex items-center gap-2">
     <SlotChip {code} {band} />
-    <DepthBadge {severity} {cover} label={badgeLabel} />
+    {#if roles.length > 0}
+      <span
+        class="hidden min-w-0 flex-1 gap-1.5 truncate text-xs font-semibold text-muted-foreground min-[1200px]:flex"
+      >
+        {#each roles as role, i (i)}
+          {#if i > 0}<span aria-hidden="true">·</span>{/if}
+          <span title={role.name}>
+            <span aria-hidden="true">{`${role.short}`}</span>
+            <span class="sr-only">{`${role.name}`}</span>
+          </span>
+        {/each}
+      </span>
+    {/if}
+    <span class="ml-auto shrink-0"><DepthBadge {severity} {cover} label={badgeLabel} /></span>
   </span>
   {#if player}
     <span class="flex min-w-0 items-center gap-1.5">

@@ -6,7 +6,7 @@ import Example from './Example.svelte'
 const meta = {
   title: "PositionCard",
   component: Example,
-  parameters: { docs: { description: { component: "One formation position on the pitch: the slot, its depth badge, the first choice with flag and tags, and their CA and PA." } } },
+  parameters: { docs: { description: { component: "One formation position on the pitch: the slot, its roles from 1200px, its depth badge, the first choice with flag and tags, and their CA and PA." } } },
 } satisfies Meta<typeof Example>
 
 export default meta
