@@ -4,8 +4,8 @@
      first choice's name, flag and
      up to two tags, and their current ability and potential. No #2: cover
      lives in the position panel. Pressed while selected. An empty position
-     is dashed and says "Nobody assigned". From 1200px wide it is 240px,
-     centred in its pitch column; below that it fills the column. -->
+     is dashed and says "Nobody assigned". It fills its pitch column up
+     to 240px, centred in it. -->
 <script lang="ts" module>
   import type { NationCode } from '@thoross/fm-squad-planner-shared/catalogue'
   import type { Rating } from '#lib/ratings/display.ts'
@@ -78,7 +78,7 @@
   data-slot="position-card"
   aria-pressed={selected}
   class={cn(
-    'grid w-full min-w-0 content-start gap-1.5 justify-self-center rounded-xl border border-input bg-background px-3.5 py-3 text-left text-foreground outline-none min-[1200px]:w-60',
+    'grid w-full max-w-60 min-w-0 content-start gap-1.5 justify-self-center rounded-xl border border-input bg-background px-3.5 py-3 text-left text-foreground outline-none',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     'aria-pressed:border-ring aria-pressed:ring-2 aria-pressed:ring-ring',
     severity === 'critical' && 'border-destructive',

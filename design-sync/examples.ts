@@ -1368,22 +1368,42 @@ export const examples: Record<string, Example> = {
                 children: [
                   {
                     c: 'PositionCard',
-                    props: { code: 'ST', band: 'attack', cover: 1, badgeLabel: '1 deep' },
+                    props: {
+                      code: 'ST',
+                      band: 'attack',
+                      cover: 1,
+                      badgeLabel: '1 deep',
+                      style: 'grid-column: 7 / span 3',
+                    },
                   },
                 ],
               },
               {
                 c: 'PitchLine',
-                children: ['ML', 'MCL', 'MCR', 'MR'].map((code) => ({
+                // Each in its column of five (three tracks each); the centre column is the gap.
+                children: ['ML', 'MCL', 'MCR', 'MR'].map((code, i) => ({
                   c: 'PositionCard',
-                  props: { code, band: 'midfield', cover: 2, badgeLabel: '2 deep' },
+                  props: {
+                    code,
+                    band: 'midfield',
+                    cover: 2,
+                    badgeLabel: '2 deep',
+                    style: `grid-column: ${[1, 4, 10, 13][i]} / span 3`,
+                  },
                 })),
               },
               {
                 c: 'PitchLine',
-                children: ['DL', 'DCL', 'DCR', 'DR'].map((code) => ({
+                // Each in its column of five (three tracks each); the centre column is the gap.
+                children: ['DL', 'DCL', 'DCR', 'DR'].map((code, i) => ({
                   c: 'PositionCard',
-                  props: { code, band: 'defence', cover: 2, badgeLabel: '2 deep' },
+                  props: {
+                    code,
+                    band: 'defence',
+                    cover: 2,
+                    badgeLabel: '2 deep',
+                    style: `grid-column: ${[1, 4, 10, 13][i]} / span 3`,
+                  },
                 })),
               },
               {
@@ -1396,6 +1416,7 @@ export const examples: Record<string, Example> = {
                       band: 'keeper',
                       severity: 'critical',
                       badgeLabel: 'Critical: nobody available at GK',
+                      style: 'grid-column: 7 / span 3',
                     },
                   },
                 ],

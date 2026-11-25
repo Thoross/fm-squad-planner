@@ -1,5 +1,5 @@
-// The pitch: grass with hidden markings, its lines of position cards centred,
-// and more room between the lines on wide screens.
+// The pitch: grass with hidden markings, its lines of position cards each in
+// its own of FM's five columns, and more room between the lines on wide screens.
 import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
@@ -12,17 +12,24 @@ describe('the pitch', () => {
 
     const pitch = page.getByLabelText('Pitch', { exact: true }).element()
     expect(pitch.querySelector('.markings')!.getAttribute('aria-hidden')).toBe('true')
-    await expect.element(page.getByRole('button')).toHaveLength(5)
+    await expect.element(page.getByRole('button')).toHaveLength(6)
   })
 
-  it('centres a lone position in the middle, a quarter of the width', async () => {
+  it('puts each position in its column of five, gaps left empty', async () => {
     render(PitchHarness)
 
     const [line] = document.querySelectorAll<HTMLElement>('[data-slot="pitch-line"]')
-    const striker = line.querySelector('button')!.getBoundingClientRect()
     const box = line.getBoundingClientRect()
-    expect(Math.abs(striker.left + striker.width / 2 - (box.left + box.width / 2))).toBeLessThan(2)
-    expect(striker.width).toBeLessThan(box.width / 4 + 1)
+    const centres = [...line.querySelectorAll('button')].map((card) => {
+      const r = card.getBoundingClientRect()
+      return (r.left + r.width / 2 - box.left) / box.width
+    })
+    // ML in the first column, ST in the third: a fifth of the width apart, twice.
+    expect(centres[0]).toBeLessThan(0.15)
+    expect(Math.abs(centres[1] - 0.5)).toBeLessThan(0.01)
+    expect(line.querySelector('button')!.getBoundingClientRect().width).toBeLessThan(
+      box.width / 5 + 1,
+    )
   })
 
   it('draws a bare pitch, and empty lines', async () => {

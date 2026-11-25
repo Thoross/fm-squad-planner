@@ -1,16 +1,14 @@
-<!-- One line of a formation on the Pitch, its positions left to right. Each
-     position takes a quarter of the pitch's width and the line is centred, so
-     a lone goalkeeper or striker sits in the middle. A line of five shares the
-     width. -->
+<!-- One line of a formation on the Pitch, its positions left to right. The
+     line is FM's five columns, each split into three tracks, so a position
+     spans three tracks and the app can place it a third of a column off its
+     column (`style="grid-column: 7 / span 3"` is the centre). A lone ML sits
+     on the left flank and a GK in the middle. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
   let { children }: { children?: Snippet } = $props()
 </script>
 
-<div
-  data-slot="pitch-line"
-  class="grid [grid-auto-columns:minmax(0,calc((100%-3*var(--space-4))/4))] grid-flow-col justify-center gap-x-4"
->
+<div data-slot="pitch-line" class="grid grid-cols-15 gap-x-4">
   {@render children?.()}
 </div>
