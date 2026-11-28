@@ -80,6 +80,7 @@
           id={cardId(spot.positionId)}
           code={spot.code}
           band={spot.band}
+          style={`grid-column: ${spot.track} / span 3`}
           severity={worstOf(here)}
           cover={cover.length}
           badgeLabel={badgeLabel(here, cover.length, name)}

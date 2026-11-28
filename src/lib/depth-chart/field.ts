@@ -5,7 +5,7 @@
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { PositionGroup } from '@thoross/fm-squad-planner-shared/catalogue'
 import { positionsOf } from '#lib/formations/edits.ts'
-import { PITCH } from '@thoross/fm-squad-planner-design-system'
+import { PITCH } from '@thoross/fm-squad-planner-design-system/values'
 
 export type Band = 'keeper' | 'defence' | 'midfield' | 'attack'
 export type Shape = 'square' | 'circle' | 'diamond' | 'triangle'
@@ -43,17 +43,24 @@ export interface PitchSpot {
   readonly positionId: string
   readonly code: string
   readonly band: Band
+  /** Its first grid track on the PitchLine: FM's five columns, three tracks each. */
+  readonly track: number
 }
 
 /**
  * A formation laid out as FM's tactics screen: one line per `PITCH` row the
- * formation uses, attack first, each line's positions left to right.
+ * formation uses, attack first, each line's positions left to right in their
+ * columns. With the centre column empty, the side-of-centre ones move a third
+ * of a column in, so a back four or a pair of strikers is evenly spaced.
  */
 export function pitchOf(save: SaveBundle, formationId: string): PitchSpot[][] {
   const positions = new Map(positionsOf(save, formationId).map((p) => [p.slot_code, p]))
-  return PITCH.map((row) =>
-    row.flatMap((code) => {
+  return PITCH.map((row) => {
+    // Every PITCH row has a centre code.
+    const centreEmpty = !positions.has(row[2]!)
+    return row.flatMap((code, column) => {
       const position = code === null ? undefined : positions.get(code)
+      const inward = centreEmpty ? ([0, 1, 0, -1, 0] as const)[column] : 0
       return position === undefined
         ? []
         : [
@@ -61,17 +68,17 @@ export function pitchOf(save: SaveBundle, formationId: string): PitchSpot[][] {
               positionId: position.id,
               code: position.slot_code,
               band: GROUP_STYLE[position.position_group].band,
+              track: column * 3 + 1 + inward,
             },
           ]
-    }),
-  ).filter((line) => line.length > 0)
+    })
+  }).filter((line) => line.length > 0)
 }
 
 /**
  * Where an arrow, Home or End takes focus from `positionId` (ADR 0029 §1):
  * ←/→ along its line, ↑/↓ to the card in the next line nearest where this one
- * sits (each line is centred, so a card sits at its index less half the
- * line's length; a tie goes left), Home and End to the first and last card.
+ * sits (by its track; a tie goes left), Home and End to the first and last card.
  * Edges stay put. Other keys: `null`.
  */
 export function pitchMove(
@@ -81,13 +88,12 @@ export function pitchMove(
 ): string | null {
   const row = lines.findIndex((line) => line.some((spot) => spot.positionId === positionId))
   const col = lines[row].findIndex((spot) => spot.positionId === positionId)
-  const x = (line: readonly PitchSpot[], index: number) => index - (line.length - 1) / 2
   const nearestIn = (to: number) => {
     const line = lines[Math.max(0, Math.min(lines.length - 1, to))]
-    const at = x(lines[row], col)
+    const at = lines[row][col].track
     let best = 0
-    line.forEach((_, index) => {
-      if (Math.abs(x(line, index) - at) < Math.abs(x(line, best) - at)) {
+    line.forEach((spot, index) => {
+      if (Math.abs(spot.track - at) < Math.abs(line[best].track - at)) {
         best = index
       }
     })

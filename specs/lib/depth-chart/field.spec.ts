@@ -29,8 +29,23 @@ describe('pitchOf', () => {
   })
 
   it('gives each position its group’s band', () => {
-    expect(lines[1][2]).toEqual({ positionId: squad.at('AMR').id, code: 'AMR', band: 'attack' })
+    expect(lines[1][2]).toEqual({
+      positionId: squad.at('AMR').id,
+      code: 'AMR',
+      band: 'attack',
+      track: 13,
+    })
     expect(lines[4][0].band).toBe('keeper')
+  })
+
+  it('places each position in its column, side-of-centre ones moved in when the centre is empty', () => {
+    expect(lines.map((line) => line.map((spot) => spot.track))).toEqual([
+      [7],
+      [1, 7, 13],
+      [5, 9],
+      [1, 5, 9, 13],
+      [7],
+    ])
   })
 })
 

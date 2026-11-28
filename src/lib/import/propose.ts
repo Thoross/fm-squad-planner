@@ -30,7 +30,10 @@ import {
   sameCurrentAbility,
   type RatedCurrentAbility,
 } from '#lib/ratings/compare.ts'
-import { currentAbilityText, potentialAbilityText } from '@thoross/fm-squad-planner-design-system'
+import {
+  currentAbilityText,
+  potentialAbilityText,
+} from '@thoross/fm-squad-planner-design-system/values'
 import type { FileRow } from './decode.ts'
 import { nearMatch } from './near-match.ts'
 
