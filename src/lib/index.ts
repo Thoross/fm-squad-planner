@@ -157,11 +157,4 @@ export type { Rating } from './ratings/display.ts'
 // rating the way Stars does, so each lives here once.
 export { describedBy } from './design-system/error-state.ts'
 export { submitOnEnter } from './design-system/submit-on-enter.ts'
-export { PITCH } from './positions/pitch.ts'
-export {
-  currentAbilityText,
-  notAveragedText,
-  oneDecimal,
-  potentialAbilityText,
-  starFigure,
-} from './ratings/display.ts'
+export * from './values.ts'

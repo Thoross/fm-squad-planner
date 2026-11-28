@@ -22,6 +22,11 @@
       "svelte": "./src/lib/index.ts",
       "default": "./src/lib/index.ts"
     },
+    "./values": {
+      "types": "./src/lib/values.ts",
+      "svelte": "./src/lib/values.ts",
+      "default": "./src/lib/values.ts"
+    },
     "./ui/*": {
       "types": "./src/lib/components/ui/*/index.ts",
       "svelte": "./src/lib/components/ui/*/index.ts",
