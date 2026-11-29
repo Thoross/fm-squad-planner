@@ -1,18 +1,17 @@
-# @thoross/fm-squad-planner-shared
+# FM Squad Planner Shared
 
-The rules both halves of **FM Squad Planner** apply: the closed vocabularies,
-the entity types, the FM role catalogue, and the Group A and Group B
-validators.
-
-Consumed by [`fm-squad-planner-client`](https://github.com/Thoross/fm-squad-planner-client)
-and [`fm-squad-planner-server`](https://github.com/Thoross/fm-squad-planner-server).
-Private, published to GitHub Packages.
+`@thoross/fm-squad-planner-shared` defines the data types, validation rules,
+Football Manager role catalogue, and import format used by FM Squad Planner.
+It lets the [client](https://github.com/Thoross/fm-squad-planner-client)
+validate local saves in the browser and the
+[server](https://github.com/Thoross/fm-squad-planner-server) apply the same
+rules to API writes. The compiled TypeScript package is private and published
+to GitHub Packages.
 
 ## Why this exists
 
-The design note says validation lives in one place _and_ that local mode works
-with no account and no network. Client ADR 0001 resolves that as **one home per
-rule**:
+The [shared validation ADR](https://github.com/Thoross/fm-squad-planner-client/blob/main/docs/adr/0001-shared-seam.md)
+defines where each group of rules runs.
 
 | Group | Test                    | Where it lives                |
 | ----- | ----------------------- | ----------------------------- |
@@ -28,12 +27,13 @@ DDL guarantees integrity** as the backstop.
 ## Install
 
 ```sh
-npm install @thoross/fm-squad-planner-shared@0.3.0
+npm install --save-exact "@thoross/fm-squad-planner-shared@VERSION"
 ```
 
-Both consumers **pin exactly, no `^`** — two deployments install at different
-times, and a range lets the two halves apply different rule sets. A CI job here
-checks that both pin the same version.
+Replace `VERSION` with the release you need. The client and server pin the
+same exact version so they apply the same rules even when they deploy at
+different times. The [consumer pins workflow](.github/workflows/consumer-pins.yml)
+checks for drift.
 
 The scope resolves through a committed `.npmrc` in each consumer:
 
@@ -154,10 +154,8 @@ watcher here, because the package ships **compiled** output:
 npm run watch
 ```
 
-A link is local state and is never committed, so CI, Vercel and the container
-build always install the published artifact. The residual risk is that a link
-is invisible: **`mise run unlink` before testing a deploy** has to become
-habit.
+CI and deployment builds install published packages. Run `mise run unlink`
+in the consumer before checking a deploy so it uses the pinned release.
 
 ## Commands
 
@@ -188,5 +186,5 @@ scope.
 Node is pinned in `mise.toml`. With [mise](https://mise.jdx.dev):
 
 ```sh
-mise install && npm install && mise run setup
+mise install && npm ci && mise run setup
 ```
