@@ -1,16 +1,21 @@
-# fm-squad-planner-design-system
+# FM Squad Planner Design System
 
-FM Squad Planner's design system: the colour, type and spacing tokens, the
-shadcn-svelte primitives pointed at them, and the domain components (stars,
-the positions grid, the one select, nations, the date picker). It also builds
-the mirror of all of it that Claude Design uses.
+Shared Svelte components and styles for [FM Squad Planner](https://github.com/Thoross/fm-squad-planner-client).
+The package provides design tokens, shadcn-svelte primitives, and Football
+Manager components such as star ratings, the positions grid, and nation
+selection. Storybook shows the components in both themes, and the Claude
+Design mirror exposes the same examples to designers.
 
-Moved out of `fm-squad-planner-client`, where the components were first
-written (ADR 0027 there). The client installs it from GitHub Packages and pins
-an exact version (client ADR 0028), so a change is made here, published, and
-picked up by bumping that pin.
+The client pins an exact version from GitHub Packages. See the
+[client's design system ADR](https://github.com/Thoross/fm-squad-planner-client/blob/main/docs/adr/0028-design-system-package.md)
+for the package boundary and upgrade workflow.
 
 ## Using it
+
+Install the version pinned by the app from GitHub Packages. The
+`@thoross` scope uses `https://npm.pkg.github.com`. Local installs need a
+classic GitHub personal access token with `read:packages` in your user-level
+`~/.npmrc` and access to the private package.
 
 The package ships its Svelte and TypeScript source, and the app compiles it.
 
@@ -38,18 +43,20 @@ An app keeps the package out of Vite's `optimizeDeps` (the flags are an
 - `src/lib/design-system/`: the domain components.
 - `src/lib/index.ts`: the package root. `./ui/<name>` exports each primitive
   on its own.
-- `specs/`: the specs, in Vitest browser mode, at 100% coverage of
-  everything but the primitives.
+- `specs/`: Vitest specs in Chromium and Node. The coverage check excludes
+  the vendor primitives.
 - `stories/`: Storybook stories, generated from `design-sync/examples.ts`.
-- `design-sync/`: the Claude Design mirror. See its README.
+- `design-sync/`: the Claude Design mirror. See the [mirror README](design-sync/README.md).
 
 ## Commands
 
 ```bash
 mise install            # Node 26
-npm install             # needs a GitHub Packages token for @thoross/*
+npm ci                  # needs GitHub Packages access for @thoross/*
+npx playwright install chromium  # first-time browser test setup
 npm run storybook       # the components, in both themes
 npm run check           # svelte-check
+npm run lint            # Prettier check
 npm test                # the specs
 npm run test:coverage   # the specs, failing below 100% coverage
 npm run mirror          # build the Claude Design mirror into mirror/project
