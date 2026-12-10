@@ -281,3 +281,119 @@ describe.skipIf(!appUrl || !ownerUrl)('DELETE /v1/account', () => {
     expect(logged).not.toContain('delete-account')
   })
 })
+
+// POST /v1/account/password-change (ADR 0019 §2): no body, a Kinde PATCH that
+// sets is_password_reset_requested, and 204. Kinde failing fails the request
+// with the ordinary transient 503, and nothing local changes.
+describe.skipIf(!appUrl || !ownerUrl)('POST /v1/account/password-change', () => {
+  let db: Db
+  let issuer: TestIssuer
+  let kinde: KindeStub
+  const subjects: string[] = []
+  let owner: pg.Client
+
+  const user = async (
+    options: { kindeConfig?: null; log?: ReturnType<typeof captureLog>['log'] } = {},
+  ): Promise<SignedIn> => {
+    const caller = await signIn(db, issuer, undefined, {
+      claims: { email: EMAIL },
+      ...(options.log === undefined ? {} : { log: options.log }),
+      config: options.kindeConfig === null ? {} : { kinde: stubConfig(kinde) },
+    })
+    subjects.push(caller.subject)
+    return caller
+  }
+
+  const changePassword = (caller: SignedIn) =>
+    caller.call('/v1/account/password-change', { method: 'POST' })
+
+  const unavailable = {
+    error: { kind: 'unavailable', message: 'identity provider unavailable' },
+  }
+
+  beforeAll(async () => {
+    db = createDb(appUrl!)
+    owner = new pg.Client({ connectionString: ownerUrl })
+    await owner.connect()
+    issuer = await startTestIssuer()
+    kinde = await startKindeStub()
+  })
+
+  beforeEach(() => {
+    kinde.setApi('ok')
+    kinde.setToken('ok')
+    kinde.calls.length = 0
+  })
+
+  afterAll(async () => {
+    await owner.query('delete from users where subject = any($1::text[])', [subjects])
+    await owner.end()
+    await db.close()
+    await issuer.close()
+    await kinde.close()
+  })
+
+  it('asks Kinde to reset the caller’s password and answers 204', async () => {
+    const caller = await user()
+
+    const res = await changePassword(caller)
+
+    expect(res.status).toBe(204)
+    expect(await res.text()).toBe('')
+    expect(kinde.calls).toEqual([
+      expect.objectContaining({
+        method: 'PATCH',
+        path: '/api/v1/user',
+        query: { id: caller.subject },
+      }),
+    ])
+    expect(JSON.parse(kinde.calls[0]!.body)).toEqual({ is_password_reset_requested: true })
+  })
+
+  it.each(['fail', 'hang'] as const)(
+    'answers 503 when Kinde’s call does not succeed (%s), and the caller stays signed in',
+    async (mode) => {
+      const caller = await user()
+      kinde.setApi(mode)
+
+      const res = await changePassword(caller)
+
+      expect(res.status).toBe(503)
+      expect(await res.json()).toEqual(unavailable)
+      expect((await caller.call('/v1/saves')).status).toBe(200)
+    },
+  )
+
+  it('answers 503 when the token mint fails, and calls nothing', async () => {
+    const caller = await user()
+    kinde.setToken('fail')
+
+    expect((await changePassword(caller)).status).toBe(503)
+    expect(kinde.calls).toEqual([])
+  })
+
+  it('answers 503 with no Kinde config', async () => {
+    const caller = await user({ kindeConfig: null })
+
+    const res = await changePassword(caller)
+
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual(unavailable)
+  })
+
+  it('logs no subject and no email, whatever Kinde does', async () => {
+    const { log, lines } = captureLog()
+    const subjectsSeen: string[] = []
+    for (const mode of ['ok', 'fail', 'hang'] as const) {
+      kinde.setApi(mode)
+      const caller = await user({ log })
+      subjectsSeen.push(caller.subject)
+      await changePassword(caller)
+    }
+
+    expect(lines).toContainEqual(expect.objectContaining({ severity: 'WARNING', kind: 'kinde' }))
+    const logged = JSON.stringify(lines)
+    for (const subject of subjectsSeen) expect(logged).not.toContain(subject)
+    expect(logged).not.toContain(EMAIL)
+  })
+})

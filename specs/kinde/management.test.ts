@@ -55,6 +55,28 @@ describe('createKindeManagement', () => {
     ])
   })
 
+  it('asks Kinde for a password reset on the user named by the subject', async () => {
+    const kinde = createKindeManagement(stubConfig(stub))
+
+    expect(await kinde.requestPasswordReset('kp_one')).toBe(true)
+    expect(stub.calls).toEqual([
+      expect.objectContaining({
+        method: 'PATCH',
+        path: '/api/v1/user',
+        query: { id: 'kp_one' },
+        authorization: 'Bearer stub-token-1',
+        contentType: 'application/json',
+      }),
+    ])
+    expect(JSON.parse(stub.calls[0]!.body)).toEqual({ is_password_reset_requested: true })
+  })
+
+  it('answers false when Kinde refuses the password reset', async () => {
+    const kinde = createKindeManagement(stubConfig(stub))
+    stub.setApi('fail')
+    expect(await kinde.requestPasswordReset('kp_one')).toBe(false)
+  })
+
   it('reuses the cached token until shortly before it expires', async () => {
     const clock = movableClock('2026-11-23T12:00:00Z')
     stub.setExpiresIn(3600)

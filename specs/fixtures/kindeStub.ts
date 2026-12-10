@@ -14,6 +14,7 @@ export interface StubRequest {
   path: string
   query: Record<string, string>
   authorization: string | undefined
+  contentType: string | undefined
   body: string
 }
 
@@ -61,6 +62,7 @@ export async function startKindeStub(): Promise<KindeStub> {
         path: url.pathname,
         query: Object.fromEntries(url.searchParams),
         authorization: req.headers.authorization,
+        contentType: req.headers['content-type'],
         body: await readBody(req),
       }
       const answer = (mode: StubMode, ok: () => void) => {

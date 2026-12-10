@@ -64,6 +64,7 @@ export function bearerAuth(
     if (resolution.refusal !== undefined) return rateLimited(c, resolution.refusal)
 
     c.set('userId', resolution.userId)
+    c.set('subject', subject)
     await next()
   }
 }

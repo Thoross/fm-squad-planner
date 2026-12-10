@@ -36,7 +36,8 @@ export const rateLimited = (c: Context, refusal: Refusal) => {
 // The API group's admission step runs before any route handler, so it reads
 // the declarations of the routes the request matched. Nothing matches on a
 // path: the route's own registration says what it costs.
-export type AccountLimitKey = 'batches' | 'createSave' | 'capacityCheck'
+export type AccountLimitKey =
+  'batches' | 'createSave' | 'capacityCheck' | 'passwordChangePerHour' | 'passwordChangePerDay'
 
 const declared = new WeakMap<Handler, readonly AccountLimitKey[]>()
 

@@ -93,7 +93,10 @@ opaque and `app` cannot list them. Only `sweeper` can list.
 
 ADR 0014's daily sweep runs as a **Cloud Run Job**, triggered by Cloud
 Scheduler, connecting as `sweeper`. It holds its own Kinde Management API
-credential. The API holds one too, for the outbox call after a self-delete.
+credential. The API holds one too, for the outbox call after a self-delete
+and for starting a password change (ADR 0019 §2), so it carries the
+`delete:users` and `update:users` scopes. The sweep's needs only
+`delete:users`.
 
 Rejected: the sweep as an API endpoint that Cloud Scheduler calls with OIDC.
 That puts enumeration inside the process this ADR keeps it out of.

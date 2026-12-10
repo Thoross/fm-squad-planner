@@ -1,8 +1,9 @@
 import { Hono } from 'hono'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
-import { malformed } from '../../http/envelope.js'
+import { errorEnvelope, malformed } from '../../http/envelope.js'
 import { jsonBody } from '../../http/jsonBody.js'
+import { countedAs } from '../../http/rate-limit.js'
 import type { KindeManagement } from '../../kinde/management.js'
 import type { Logger } from '../../logger/index.js'
 import { deleteOwnAccount, recordIdentityDeleted } from './delete.js'
@@ -11,7 +12,8 @@ import { deleteOwnAccount, recordIdentityDeleted } from './delete.js'
 // so the bearer step has run and c.get('userId') is the caller.
 //
 // `kinde` is undefined when the environment sets no Kinde config. A deletion
-// then leaves the identity's delete to the sweep, as a Kinde outage does.
+// then leaves the identity's delete to the sweep, as a Kinde outage does, and
+// a password change answers 503, as it does when Kinde fails.
 
 // ADR 0018 §2's confirmation. The shared package's DeleteAccountRequest is
 // not released yet, so the server checks it here. TODO(shared): use the
@@ -56,6 +58,23 @@ export const createAccount = (db: Db, kinde: KindeManagement | undefined, log: L
     if (subject !== null) await deleteIdentity(userId, subject)
     return c.body(null, 204)
   })
+
+  // POST /v1/account/password-change, no body → 204 (ADR 0019 §2). Kinde asks
+  // for a new password at the next sign-in, and the client sends the user
+  // there. Unlike the deletion, a Kinde failure fails the request: nothing
+  // local has happened, so there is nothing to finish later. It opens no
+  // transaction of its own, and setting the flag twice does no harm.
+  account.post(
+    '/password-change',
+    countedAs('passwordChangePerHour', 'passwordChangePerDay'),
+    async (c) => {
+      if (kinde === undefined || !(await kinde.requestPasswordReset(c.get('subject')))) {
+        log.warning('password change not started', { kind: 'kinde', user_id: c.get('userId') })
+        return errorEnvelope(c, 503, 'unavailable', 'identity provider unavailable')
+      }
+      return c.body(null, 204)
+    },
+  )
 
   return account
 }

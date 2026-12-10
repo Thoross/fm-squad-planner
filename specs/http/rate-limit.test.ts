@@ -174,6 +174,33 @@ describe.skipIf(!appUrl || !ownerUrl)('rate limits on the API group', { timeout:
       expect((await check()).status).toBe(204)
     })
 
+    // No Kinde config, so each admitted change answers 503: the count is
+    // taken at admission, before the handler runs.
+    it('allows 3 password changes an hour and refuses the 4th', async () => {
+      clock.set('2102-01-06T09:40:00Z')
+      const call = caller(app())
+      const change = () => call('/v1/account/password-change', { method: 'POST' })
+
+      expect(new Set(await times(3, change))).toEqual(new Set([503]))
+      await expectRefusal(await change(), 'password_change', 'account', 20 * 60)
+      clock.set('2102-01-06T10:00:00Z')
+      expect((await change()).status).toBe(503)
+    })
+
+    it('allows 5 password changes a day and refuses the 6th', async () => {
+      clock.set('2102-01-07T09:00:00Z')
+      const call = caller(app())
+      const change = () => call('/v1/account/password-change', { method: 'POST' })
+
+      expect(new Set(await times(3, change))).toEqual(new Set([503]))
+      clock.set('2102-01-07T10:00:00Z')
+      expect(new Set(await times(2, change))).toEqual(new Set([503]))
+      clock.set('2102-01-07T23:00:00Z')
+      await expectRefusal(await change(), 'password_change', 'account', 60 * 60)
+      clock.set('2102-01-08T00:00:00Z')
+      expect((await change()).status).toBe(503)
+    })
+
     it('refuses an over-limit 12 MiB request before reading its body', async () => {
       clock.set('2102-01-05T12:00:00Z')
       const target = app({ createSave: withMax(DEFAULT_LIMITS.createSave, 0) })

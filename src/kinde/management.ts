@@ -24,6 +24,9 @@ export interface KindeConfig {
 export interface KindeManagement {
   // DELETE /api/v1/user?id=<subject>. True only on Kinde's 2xx.
   deleteUser(subject: string): Promise<boolean>
+  // PATCH /api/v1/user?id=<subject> setting is_password_reset_requested, so
+  // Kinde asks for a new password at the next sign-in (ADR 0019 §2).
+  requestPasswordReset(subject: string): Promise<boolean>
 }
 
 export const KINDE_TIMEOUT_MS = 5000
@@ -66,14 +69,18 @@ export function createKindeManagement(
     return cached.value
   }
 
-  const call = async (method: string, path: string): Promise<boolean> => {
+  const call = async (method: string, path: string, body?: unknown): Promise<boolean> => {
     const signal = AbortSignal.timeout(timeoutMs)
     try {
       const token = await mint(signal)
       if (token === undefined) return false
       const res = await fetch(`${base}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal,
       })
       // Drain the body so the connection can be reused.
@@ -85,8 +92,12 @@ export function createKindeManagement(
     }
   }
 
+  const userPath = (subject: string) =>
+    `/api/v1/user?${new URLSearchParams({ id: subject }).toString()}`
+
   return {
-    deleteUser: (subject) =>
-      call('DELETE', `/api/v1/user?${new URLSearchParams({ id: subject }).toString()}`),
+    deleteUser: (subject) => call('DELETE', userPath(subject)),
+    requestPasswordReset: (subject) =>
+      call('PATCH', userPath(subject), { is_password_reset_requested: true }),
   }
 }
