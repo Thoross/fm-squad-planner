@@ -1,0 +1,6 @@
+{
+  "threshold": "1",
+  "reporters": ["console", "html"],
+  "output": "report",
+  "ignore": ["package*.json", "/specs/**/*.json"]
+}

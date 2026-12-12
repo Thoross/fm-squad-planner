@@ -1,0 +1,207 @@
+{
+  "inPossessionRoles": {
+    "Goalkeeper": [
+      "Ball-Playing Goalkeeper",
+      "Goalkeeper",
+      "No-Nonsense Goalkeeper"
+    ],
+    "Centre-Back": [
+      "Advanced Centre-Back",
+      "Ball-Playing Centre-Back",
+      "Centre-Back",
+      "No-Nonsense Centre-Back",
+      "Overlapping Centre-Back",
+      "Wide Centre-Back"
+    ],
+    "Full-Back": [
+      "Full-Back",
+      "Inside Full-Back",
+      "Inside Wing-Back",
+      "Playmaking Wing-Back",
+      "Wing-Back"
+    ],
+    "Wing-Back": [
+      "Advanced Wing-Back",
+      "Inside Wing-Back",
+      "Playmaking Wing-Back",
+      "Wing-Back"
+    ],
+    "Defensive Midfield": [
+      "Defensive Midfielder",
+      "Deep-Lying Playmaker",
+      "Box-to-Box Midfielder",
+      "Half Back",
+      "Box-to-Box Playmaker"
+    ],
+    "Central Midfield": [
+      "Central Midfielder",
+      "Advanced Playmaker",
+      "Attacking Midfielder",
+      "Channel Midfielder",
+      "Midfield Playmaker",
+      "Wide Central Midfielder"
+    ],
+    "Wide Midfield": [
+      "Inside Winger",
+      "Playmaking Winger",
+      "Wide Central Midfielder",
+      "Wide Midfielder",
+      "Winger"
+    ],
+    "Attacking Midfield": [
+      "Attacking Midfielder",
+      "Advanced Playmaker",
+      "Free Role",
+      "Second Striker",
+      "Channel Midfielder"
+    ],
+    "Winger": [
+      "Inside Forward",
+      "Inside Winger",
+      "Playmaking Winger",
+      "Wide Forward",
+      "Winger"
+    ],
+    "Striker": [
+      "Centre Forward",
+      "Channel Forward",
+      "Deep-Lying Forward",
+      "False Nine",
+      "Poacher",
+      "Target Forward"
+    ]
+  },
+  "outOfPossessionRoles": {
+    "Goalkeeper": [
+      "Goalkeeper",
+      "Line-Holding Keeper",
+      "Sweeper Keeper"
+    ],
+    "Centre-Back": [
+      "Centre-Back",
+      "Covering Centre-Back",
+      "Covering Wide Centre-Back",
+      "Stopping Centre-Back",
+      "Stopping Wide Centre-Back"
+    ],
+    "Full-Back": [
+      "Full-Back",
+      "Holding Full-Back",
+      "Pressing Full-Back"
+    ],
+    "Wing-Back": [
+      "Wing-Back",
+      "Holding Wing-Back",
+      "Pressing Wing-Back"
+    ],
+    "Defensive Midfield": [
+      "Defensive Midfielder",
+      "Dropping Defensive Midfielder",
+      "Pressing Defensive Midfielder",
+      "Screening Defensive Midfielder",
+      "Wide Covering Defensive Midfielder"
+    ],
+    "Central Midfield": [
+      "Central Midfielder",
+      "Pressing Central Midfielder",
+      "Screening Central Midfielder",
+      "Wide Covering Central Midfielder"
+    ],
+    "Wide Midfield": [
+      "Tracking Wide Midfielder",
+      "Wide Outlet Wide Midfielder",
+      "Wide Midfielder"
+    ],
+    "Attacking Midfield": [
+      "Attacking Midfielder",
+      "Central Outlet Attacking Midfielder",
+      "Tracking Attacking Midfielder"
+    ],
+    "Winger": [
+      "Inside Outlet Winger",
+      "Tracking Winger",
+      "Wide Outlet Winger",
+      "Winger"
+    ],
+    "Striker": [
+      "Centre Forward",
+      "Central Outlet Centre Forward",
+      "Splitting Outlet Centre Forward",
+      "Tracking Centre Forward"
+    ]
+  },
+  "slotCodeToPositionGroup": {
+    "GK": [
+      "Goalkeeper"
+    ],
+    "DC": [
+      "Centre-Back"
+    ],
+    "DCR": [
+      "Centre-Back"
+    ],
+    "DCL": [
+      "Centre-Back"
+    ],
+    "DR": [
+      "Full-Back"
+    ],
+    "DL": [
+      "Full-Back"
+    ],
+    "WBR": [
+      "Wing-Back"
+    ],
+    "WBL": [
+      "Wing-Back"
+    ],
+    "DM": [
+      "Defensive Midfield"
+    ],
+    "DMR": [
+      "Defensive Midfield"
+    ],
+    "DML": [
+      "Defensive Midfield"
+    ],
+    "MC": [
+      "Central Midfield"
+    ],
+    "MCR": [
+      "Central Midfield"
+    ],
+    "MCL": [
+      "Central Midfield"
+    ],
+    "MR": [
+      "Wide Midfield"
+    ],
+    "ML": [
+      "Wide Midfield"
+    ],
+    "AMC": [
+      "Attacking Midfield"
+    ],
+    "AMCR": [
+      "Attacking Midfield"
+    ],
+    "AMCL": [
+      "Attacking Midfield"
+    ],
+    "AMR": [
+      "Winger"
+    ],
+    "AML": [
+      "Winger"
+    ],
+    "ST": [
+      "Striker"
+    ],
+    "STR": [
+      "Striker"
+    ],
+    "STL": [
+      "Striker"
+    ]
+  }
+}

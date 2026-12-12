@@ -1,0 +1,4 @@
+name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,best_position,best_role,age,nationality,playing_time,contract_expiry,contract_type,ownership,homegrown_status,counts_as_foreign,transfer_value_low,transfer_value_high,wage_amount,wage_period,hierarchy
+David Raya,GK,4,first_team,4,4,GK,SK,31,ES,star_player,2028-06-30,,,,true,30000000,38000000,120000,per_week,highly_influential
+José Gómez,DCR;DCL;WBR,3.5,first_team,3.5,4,,,24,AR,,,,on_loan,,,,,,,
+"Callum ""Cal"" O'Neill",ST,1.5,youth,3,4.5,,"AF, PF",17,GB-NIR,,,youth,,trained_at_club,false,,,,,
