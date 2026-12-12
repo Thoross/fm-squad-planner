@@ -1,0 +1,86 @@
+# dev
+.yarn/
+!.yarn/releases
+.vscode/*
+!.vscode/launch.json
+!.vscode/*.code-snippets
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf
+
+# deps
+node_modules/
+
+# env
+.env
+.env.production
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# misc
+.DS_Store
+.vitest
+# build output
+dist/
+coverage/
+
+# ---------------------------------------------------------------------------
+# Agent local state
+# ---------------------------------------------------------------------------
+
+# Transient checkouts created by subagents working in isolation. Never shared,
+# and committing one would nest a second copy of the repo inside itself.
+.claude/worktrees/
+
+# Machine-local settings. Shared project settings (.claude/settings.json) and
+# agent definitions (.claude/agents/) are deliberately NOT ignored, so they can
+# be committed and shared.
+.claude/settings.local.json
+
+# MCP server wiring. Which MCP servers a session connects to is a local choice
+# about the operator's tooling, not a property of the codebase, so it is not
+# shared. Was tracked until 2026-11-07; untracked deliberately, not by accident.
+.mcp.json
+
+# ---------------------------------------------------------------------------
+# Wayfinder: nothing to ignore here, on purpose
+# ---------------------------------------------------------------------------
+# The wayfinder map, its tickets, the generated TRACKER.md, wayfinder-status.py
+# and the coordination note all live OUTSIDE this repo, in the shared Obsidian
+# vault:
+#
+#     $FM_VAULT/
+#
+# Git therefore never sees them and they need no ignore rule. That location is
+# deliberate: both repos' sessions reach the tracker by one path, and it is not
+# version-controlled. See docs/agents/issue-tracker.md.
+#
+# Research findings under docs/research/ ARE version-controlled on purpose:
+# they are the evidence resolved tickets link to, captured on a
+# research/<name> branch. Do not add them here.
+
+# ---------------------------------------------------------------------------
+# OS noise
+# ---------------------------------------------------------------------------
+.DS_Store
+
+# ---------------------------------------------------------------------------
+# Secrets and local environment
+# ---------------------------------------------------------------------------
+# Supabase connection details and keys live in Vercel environment variables as
+# the source of truth, pulled locally with `vercel env pull`. Never commit a
+# pulled file: the API's secret key (sb_secret_...) would be in it.
+.env
+.env.*
+!.env.example
+
+# Shared with the client repo and local tooling
+.claude/skills
+skills-lock.json

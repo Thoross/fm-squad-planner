@@ -1,0 +1,9 @@
+-- Seed data for the local databases. `mise run db` applies it to both `fmsp`
+-- and `fmsp_dev` after the migrations, as the owner role, so RLS does not
+-- apply. It runs on every `mise run db`, against a database that may already
+-- hold it, so every statement must be safe to repeat (`on conflict do nothing`).
+--
+-- Nothing to seed yet. The catalogue's rows come from migration 0004, and a
+-- development save needs a `users` row, which the sign-in path (ticket 06) creates.
+--
+-- The specs must not depend on any row here. Each spec creates its own data.
