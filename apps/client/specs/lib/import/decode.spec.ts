@@ -1,6 +1,6 @@
 // Decoding a picked file (ADR 0014 §1): the extension picks the adapter, an
 // adapter only converts, and validation runs once after whichever ran.
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { ADAPTERS, decodeFile, type ImportAdapter } from '#lib/import/decode.ts'
 
 const HEADER =

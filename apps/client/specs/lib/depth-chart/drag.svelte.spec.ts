@@ -1,7 +1,7 @@
 // The depth chart's drag (ADR 0007 §2): hand-rolled pointer events, a 5px
 // threshold, drop targets hit-tested by `[data-drop]`, and the click after a
 // drag swallowed. Driven with real pointer events in Chromium.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { flushSync } from 'svelte'
 import { Drag } from '#lib/depth-chart/drag.svelte.ts'
 

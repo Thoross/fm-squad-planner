@@ -1,7 +1,7 @@
 // The local store over real IndexedDB in Chromium (ADR 0020 §1): the shared
 // conformance spec first, then what only the local store has — migrations,
 // blocked storage, and what `deleteSave` clears from `meta`.
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { isStorageError, type StorageErrorKind } from '@thoross/fm-squad-planner-shared'
 import { LOCAL_DB_NAME, META_KEYS, openLocalStore } from '#lib/storage/local.ts'
 import { MIGRATIONS, type MigrationChain } from '#lib/storage/local/migrations.ts'

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { scriptedStore } from '../testing/scripted-store'
 import { createActiveSave } from '#lib/save/active-save.svelte.ts'
 import { created, onLocal, onScripted } from '../testing/activeSaveFixtures'

@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vitest/config'
-import { playwright } from '@vitest/browser-playwright'
+import { defineConfig, lazyPlugins } from 'vite-plus'
+import { playwright } from 'vite-plus/test/browser-playwright'
 import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
 
@@ -15,15 +15,29 @@ export default defineConfig({
     // compiles (ADR 0028), and its flags are an `import.meta.glob` that only
     // Vite's own transform expands, so the package is never pre-bundled. Its
     // dependencies are, up front: found mid-run, Vite reloads the browser-mode
-    // test page and a spec file times out.
+    // test page and a spec file times out. It is a workspace, so they resolve
+    // from the root node_modules by their own names.
     include: [
-      '@thoross/fm-squad-planner-design-system > bits-ui',
-      '@thoross/fm-squad-planner-design-system > tailwind-variants',
-      '@thoross/fm-squad-planner-design-system > cn',
-      '@thoross/fm-squad-planner-design-system > @internationalized/date',
+      'bits-ui',
+      'tailwind-variants',
+      'cn',
+      '@internationalized/date',
+      'zod',
+      '@lucide/svelte/icons/calendar',
+      '@lucide/svelte/icons/check',
+      '@lucide/svelte/icons/chevron-down',
+      '@lucide/svelte/icons/chevron-left',
+      '@lucide/svelte/icons/chevron-right',
+      '@lucide/svelte/icons/chevron-up',
+      '@lucide/svelte/icons/circle',
+      '@lucide/svelte/icons/loader-2',
+      '@lucide/svelte/icons/minus',
+      '@lucide/svelte/icons/monitor',
+      '@lucide/svelte/icons/moon',
+      '@lucide/svelte/icons/sun',
     ],
   },
-  plugins: [
+  plugins: lazyPlugins(() => [
     tailwindcss(),
     sveltekit({
       compilerOptions: {
@@ -35,7 +49,7 @@ export default defineConfig({
       // The API is a separate deployment, so nothing here needs a server.
       adapter: adapter({ fallback: 'index.html' }),
     }),
-  ],
+  ]),
   test: {
     expect: { requireAssertions: true },
     // The design system ships source (ADR 0028). Left to Node, a node-project

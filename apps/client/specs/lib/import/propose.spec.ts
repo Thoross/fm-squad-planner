@@ -1,7 +1,7 @@
 // The import's proposal (ADR 0014 §§2–4, 9; server ADR 0008 §§6–7): matching
 // by normalised name with nationality then age breaking ties, the four groups,
 // the diff of only what changes, and the user's decisions over all of it.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   FIELD_LABELS,
   UNDECIDED,

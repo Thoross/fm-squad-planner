@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vite-plus/test'
 import {
   club,
   doc,
@@ -18,7 +18,7 @@ import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import Page from '../../../../src/routes/(app)/+page.svelte'
 import { shared } from '../../../utils/mocks.ts'
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
@@ -63,7 +63,7 @@ const chart = async () => {
     },
   ])
   await given(store, activeSave, '4-2-3-1')
-  render(Page)
+  await render(Page)
   await expect.element(pitch()).toBeVisible()
 }
 
@@ -141,7 +141,7 @@ describe('the depth chart', () => {
         })),
       ),
     ])
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('No depth risks in this formation.')).toBeVisible()
     await expect.element(card('GK')).toHaveAttribute('aria-pressed', 'true')
@@ -608,7 +608,7 @@ describe('the depth chart', () => {
     doc(activeSave).players = []
     doc(activeSave).player_positions = []
     await given(store, activeSave, '4-2-3-1')
-    render(Page)
+    await render(Page)
 
     await expect.element(pitch()).toBeVisible()
     expect(pitch().getByText('Nobody assigned').elements()).toHaveLength(11)

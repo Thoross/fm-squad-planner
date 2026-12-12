@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { Linter } from 'eslint'
 import guardrails, { localStorePaths } from '../../eslint-rules/index.js'
 

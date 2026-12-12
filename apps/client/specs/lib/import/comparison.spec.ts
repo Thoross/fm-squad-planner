@@ -2,7 +2,7 @@
 // select that changes a resolved row's target (§3). Both are plain data built
 // from the proposal and the club slice, so the answers are tested here and
 // the component only draws them.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   comparisonOf,
   importsAsOf,

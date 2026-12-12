@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import '#lib/design-system/tokens.css'
 import { contrast, luminance, tokenIn } from './testing/colour.ts'
 

@@ -2,7 +2,7 @@
 // fixture for every stored version, and the property that any valid document
 // at any supported version migrates deterministically to one the latest
 // validators accept.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import fc from 'fast-check'
 import {
   CURRENT_ABILITY_SCALES,

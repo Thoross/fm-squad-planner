@@ -1,7 +1,7 @@
 // The setup form (ADR 0009 §7) over a stubbed active save: what it asks, its
 // defaults, and what it does with the answer.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { goto } from '$app/navigation'
 import { downloadFile } from '#lib/save/download.ts'
@@ -42,7 +42,7 @@ async function fillRequired() {
 
 async function startManualSetup() {
   const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
-  render(Page)
+  await render(Page)
   await fillRequired()
   await page.getByRole('radio', { name: 'Build it by hand' }).click()
   return create
@@ -55,7 +55,7 @@ async function chooseFormation(formation: string) {
 
 describe('the setup form', () => {
   it('defaults to a single-club FM26 save in an English 2025/26 season', async () => {
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByRole('heading', { level: 1 }))
@@ -69,7 +69,7 @@ describe('the setup form', () => {
   })
 
   it('switches between the save types, and offers each game', async () => {
-    render(Page)
+    await render(Page)
 
     await page.getByRole('radio', { name: 'Journeyman' }).click()
     await page.getByRole('radio', { name: 'Single club' }).click()
@@ -80,7 +80,7 @@ describe('the setup form', () => {
   })
 
   it('moves the season and the tenure with the game until they are edited', async () => {
-    render(Page)
+    await render(Page)
 
     await game('FM27').click()
     await expect.element(field('Season')).toHaveValue('2026/27')
@@ -93,7 +93,7 @@ describe('the setup form', () => {
   })
 
   it('keeps the game when the picked one is pressed again', async () => {
-    render(Page)
+    await render(Page)
 
     await game('FM26').click()
 
@@ -102,7 +102,7 @@ describe('the setup form', () => {
   })
 
   it('keeps an edited season end when the game changes', async () => {
-    render(Page)
+    await render(Page)
 
     await pickDate('Ends', '15 June 2026')
     await game('FM27').click()
@@ -111,7 +111,7 @@ describe('the setup form', () => {
   })
 
   it('moves the tenure with the season start until the tenure is edited', async () => {
-    render(Page)
+    await render(Page)
 
     await pickDate('Starts', '15 July 2025')
     await expect.element(field('Took charge')).toHaveTextContent('15 Jul 2025')
@@ -124,7 +124,7 @@ describe('the setup form', () => {
 
   it('says under each field what the checks refuse, focuses the first, and creates nothing', async () => {
     const create = vi.spyOn(activeSave, 'createSave')
-    render(Page)
+    await render(Page)
 
     await page.getByRole('button', { name: 'Start planning' }).click()
 
@@ -141,7 +141,7 @@ describe('the setup form', () => {
   })
 
   it('refuses a season that ends before it starts', async () => {
-    render(Page)
+    await render(Page)
     await fillRequired()
     // The picker opens on June 2026: a year back, to end before 1 July 2025.
     await field('Ends').click()
@@ -157,7 +157,7 @@ describe('the setup form', () => {
 
   it('creates the save in one go and goes to import by default', async () => {
     const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
-    render(Page)
+    await render(Page)
     await fillRequired()
     await page.getByRole('radio', { name: 'Journeyman' }).click()
 
@@ -172,7 +172,7 @@ describe('the setup form', () => {
   })
 
   it('asks how the squad will start, importing from FM unless told otherwise', async () => {
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByRole('group', { name: 'How will you start the squad?' }))
@@ -222,7 +222,7 @@ describe('the setup form', () => {
         },
       ],
     })
-    render(Page)
+    await render(Page)
     await fillRequired()
 
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -234,7 +234,7 @@ describe('the setup form', () => {
 
   it('says it is creating the save while the store works', async () => {
     vi.spyOn(activeSave, 'createSave').mockReturnValue(new Promise(() => {}))
-    render(Page)
+    await render(Page)
     await fillRequired()
 
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -244,7 +244,7 @@ describe('the setup form', () => {
 
   it('says when the save could not be created', async () => {
     vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: false, reason: 'unavailable' })
-    render(Page)
+    await render(Page)
     await fillRequired()
 
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -255,7 +255,7 @@ describe('the setup form', () => {
   it('names the save this browser already holds, and keeps the form', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByText('This browser already has a save: Test United · 2026/27'))
@@ -269,7 +269,7 @@ describe('the setup form', () => {
     activeSave.status = 'ready'
     const replace = vi.spyOn(activeSave, 'replaceSave').mockResolvedValue({ ok: true })
     const create = vi.spyOn(activeSave, 'createSave')
-    render(Page)
+    await render(Page)
 
     await fillRequired()
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -287,7 +287,7 @@ describe('the setup form', () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     const replace = vi.spyOn(activeSave, 'replaceSave')
-    render(Page)
+    await render(Page)
 
     await fillRequired()
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -306,7 +306,7 @@ describe('the setup form', () => {
     async (reason, why) => {
       activeSave.status = 'empty'
       activeSave.replaceFailed = reason
-      render(Page)
+      await render(Page)
 
       const alert = page.getByRole('alert')
       await expect.element(alert).toBeVisible()
@@ -320,14 +320,14 @@ describe('the setup form', () => {
   )
 
   it('says nothing of a replace when none failed', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(field('Manager name')).toBeVisible()
     expect(page.getByRole('alert').query()).toBeNull()
   })
 
   it('asks for a season name', async () => {
-    render(Page)
+    await render(Page)
     await fillRequired()
     await field('Season').fill('')
 
@@ -340,7 +340,7 @@ describe('the setup form', () => {
   it('exports the held save from the notice', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
-    render(Page)
+    await render(Page)
 
     await page.getByRole('button', { name: 'Export it first' }).click()
 
@@ -356,7 +356,7 @@ describe('the setup form', () => {
       activeSave.replaceFailed = 'full'
       return Promise.resolve({ ok: false, reason: 'unavailable' })
     })
-    render(Page)
+    await render(Page)
     await fillRequired()
 
     await page.getByRole('button', { name: 'Start planning' }).click()
@@ -380,7 +380,7 @@ describe('the setup form', () => {
   })
 
   it('offers to restore a save file instead of setting one up', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByRole('button', { name: 'Restore from a file…' })).toBeVisible()
   })

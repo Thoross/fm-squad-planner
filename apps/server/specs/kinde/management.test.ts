@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createKindeManagement } from '@/kinde/management.ts'
 import { movableClock } from '../fixtures/clock.ts'
 import { startKindeStub, stubConfig, type KindeStub } from '../fixtures/kindeStub.ts'

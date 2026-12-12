@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { createApp } from '@/app.ts'
 import { createLogger } from '@/logger/index.ts'
 import type { Db } from '@/db/client.ts'

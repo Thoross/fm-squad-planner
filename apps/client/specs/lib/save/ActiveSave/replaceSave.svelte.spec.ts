@@ -1,5 +1,5 @@
 import { newSave } from '#specs/fixtures/newSave.ts'
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vite-plus/test'
 import { created, getOpened, onLocal, onScripted } from '../testing/activeSaveFixtures'
 import { openLocalStore } from '#lib/storage/local.ts'
 import { appliedFor } from '../testing/scripted-store'

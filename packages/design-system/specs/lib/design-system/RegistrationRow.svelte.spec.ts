@@ -1,7 +1,7 @@
 // The registration row: each limit a plain group named by its whole state, and
 // a Season settings link as the row's only control.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import RegistrationLimit from '#lib/design-system/RegistrationLimit.svelte'
@@ -12,7 +12,7 @@ const meter = () => document.querySelector<HTMLElement>('[data-slot="meter"]')
 describe('the registration row', () => {
   it('has one control, the Season settings link', async () => {
     const onSettings = vi.fn((event: MouseEvent) => event.preventDefault())
-    render(RegistrationRowHarness, { onSettings })
+    await render(RegistrationRowHarness, { onSettings })
 
     const row = page.getByRole('group', { name: 'Registration' }).element()
     expect(row.querySelectorAll('a, button, [tabindex]')).toHaveLength(1)
@@ -23,7 +23,7 @@ describe('the registration row', () => {
   })
 
   it('names a limit with no value by its count alone', async () => {
-    render(RegistrationRowHarness)
+    await render(RegistrationRowHarness)
 
     await expect.element(page.getByRole('group', { name: 'Squad: 24.' })).toBeInTheDocument()
     await expect
@@ -32,7 +32,7 @@ describe('the registration row', () => {
   })
 
   it('draws with no limits', async () => {
-    render(RegistrationRowHarness, { bare: true })
+    await render(RegistrationRowHarness, { bare: true })
 
     await expect.element(page.getByRole('link', { name: 'Season settings' })).toBeVisible()
   })
@@ -40,7 +40,7 @@ describe('the registration row', () => {
 
 describe('a registration limit', () => {
   it('reads a broken minimum in words, in red, with an ✕', async () => {
-    render(RegistrationLimit, {
+    await render(RegistrationLimit, {
       name: 'HG club',
       count: 3,
       limit: 4,
@@ -56,7 +56,7 @@ describe('a registration limit', () => {
   })
 
   it('dashes a maybe and counts the unknown players', async () => {
-    render(RegistrationLimit, {
+    await render(RegistrationLimit, {
       name: 'Foreign',
       count: 16,
       unknown: 1,

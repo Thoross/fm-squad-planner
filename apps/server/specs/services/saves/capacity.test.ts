@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { createDb, type Db, type Tx } from '@/db/client.ts'
 import { STORAGE_CAP } from '@/limits.ts'

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { WEEKS_PER_YEAR, inPeriod, wageBill } from '#lib/wage-budget/wage-bill.ts'
 import { clubRows } from '#specs/fixtures/clubRows.ts'
 

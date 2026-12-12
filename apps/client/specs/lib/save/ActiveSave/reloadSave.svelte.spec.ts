@@ -1,5 +1,5 @@
 import { StorageError, type LoadedSave, type SaveSummary } from '@thoross/fm-squad-planner-shared'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { onScripted, stamped } from '../testing/activeSaveFixtures'
 import { flushPromises } from '#specs/utils/flushPromises.ts'
 import { player } from '#specs/fixtures/utils.ts'

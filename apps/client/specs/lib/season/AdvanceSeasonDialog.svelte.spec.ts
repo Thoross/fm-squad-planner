@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import type { Batch, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
@@ -9,15 +9,15 @@ import { storedSave } from '#specs/fixtures/storedSave.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
 
 /** A loaded save whose dialog builds over `doc` and records what it commits. */
-function harness(doc: SaveBundle = storedSave()) {
+async function harness(doc: SaveBundle = storedSave()) {
   const save: ActiveSave = loaded(doc)
   vi.spyOn(save, 'settledDocument').mockResolvedValue(structuredClone(doc))
   const commit = vi.spyOn(save, 'commit').mockReturnValue({ ok: true })
-  render(AdvanceSeasonDialog, { save })
+  await render(AdvanceSeasonDialog, { save })
   return { save, doc, commit }
 }
 
-const committed = (commit: ReturnType<typeof harness>['commit']): Batch => commit.mock.calls[0][0]
+const committed = (commit: Awaited<ReturnType<typeof harness>>['commit']): Batch => commit.mock.calls[0][0]
 
 async function open() {
   await page.getByRole('button', { name: 'Advance Season' }).click()
@@ -32,7 +32,7 @@ describe('Advance Season', () => {
       wage_budget: 90000,
       wage_budget_period: 'per_week',
     })
-    harness(doc)
+    await harness(doc)
 
     const dialog = await open()
 
@@ -52,7 +52,7 @@ describe('Advance Season', () => {
   it('offers the previous season’s registration limits and toggles to edit', async () => {
     const doc = storedSave()
     Object.assign(doc.seasons[0], { squad_max: 25, counts_u21: false })
-    const { commit } = harness(doc)
+    const { commit } = await harness(doc)
 
     const dialog = await open()
     const limits = dialog.getByRole('button', { name: 'Registration limits' })
@@ -77,7 +77,7 @@ describe('Advance Season', () => {
   })
 
   it('advances on one confirmation, staying put', async () => {
-    const { commit, doc, save } = harness()
+    const { commit, doc, save } = await harness()
 
     const dialog = await open()
     await dialog.getByRole('button', { name: 'Advance Season' }).click()
@@ -99,7 +99,7 @@ describe('Advance Season', () => {
   })
 
   it('takes the answers given', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
 
     const dialog = await open()
     await dialog.getByLabelText('Season', { exact: true }).fill('Year 2')
@@ -126,7 +126,7 @@ describe('Advance Season', () => {
       wage_budget: 90000,
       wage_budget_period: 'per_week',
     })
-    const { commit } = harness(doc)
+    const { commit } = await harness(doc)
 
     const dialog = await open()
     await dialog.getByLabelText('League').fill(' ')
@@ -139,7 +139,7 @@ describe('Advance Season', () => {
   })
 
   it('takes new dates and keeps the dialog open on a refusal, saying why', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
     commit.mockReturnValue({
       ok: false,
       reason: 'invalid',
@@ -172,7 +172,7 @@ describe('Advance Season', () => {
   })
 
   it('says when the edit could not be made while the save reloads', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
     commit.mockReturnValue({ ok: false, reason: 'reloading' })
 
     const dialog = await open()
@@ -186,7 +186,7 @@ describe('Advance Season', () => {
   it('flags contracts lapsed by the new season, removing nobody', async () => {
     const doc = storedSave()
     doc.players[0].contract_expiry = '2027-06-30'
-    harness(doc)
+    await harness(doc)
 
     const dialog = await open()
 
@@ -202,7 +202,7 @@ describe('Advance Season', () => {
     doc.clubs[0].name = 'Club A'
     const created = { ...doc.seasons[0], id: crypto.randomUUID(), label: '2027/28' }
     doc.seasons.push(created)
-    const { save } = harness(doc)
+    const { save } = await harness(doc)
     save.snapshot = snapshotFor(doc.clubs[0], created)
 
     const dialog = await open()
@@ -213,7 +213,7 @@ describe('Advance Season', () => {
   })
 
   it('cancels without advancing', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
 
     await open()
     await userEvent.keyboard('{Escape}')

@@ -1,5 +1,5 @@
-import { userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import CurrentAbilityField from '#lib/design-system/CurrentAbilityField.svelte'

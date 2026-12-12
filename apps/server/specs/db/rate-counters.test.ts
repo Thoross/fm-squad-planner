@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { createDb, type Db } from '@/db/client.ts'
 import { addReadBytes, GLOBAL_KEY, hitLimits, ipKey, refusalAmong } from '@/db/rate-counters.ts'
 import { DEFAULT_LIMITS, type Limit } from '@/limits.ts'

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { DEFAULT_MAX_AGE_MS, MAX_MAX_AGE_MS, maxAgeMs } from '@/auth/jwks.ts'
 
 // How the JWKS cache reads Cache-Control. The cache itself is covered through

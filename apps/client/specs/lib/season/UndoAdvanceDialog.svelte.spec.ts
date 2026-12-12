@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import type { Batch, SaveBundle, Snapshot } from '@thoross/fm-squad-planner-shared'
 import UndoAdvanceDialog from '#lib/season/UndoAdvanceDialog.svelte'
@@ -10,7 +10,7 @@ import { id } from '#specs/fixtures/utils.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
 
 /** Club A advanced once, with a plan on the created season, loaded with its undo. */
-function harness() {
+async function harness() {
   const before = storedSave()
   before.clubs[0].name = 'Club A'
   const batch = advanceSeason(before, advanceDefaults(before, before.clubs[0].id))
@@ -35,7 +35,7 @@ function harness() {
   save.snapshot = snapshot
   vi.spyOn(save, 'settledDocument').mockResolvedValue(structuredClone(doc))
   const commit = vi.spyOn(save, 'commit').mockReturnValue({ ok: true })
-  render(UndoAdvanceDialog, { save })
+  await render(UndoAdvanceDialog, { save })
   return { save, doc, snapshot, commit }
 }
 
@@ -52,21 +52,21 @@ async function confirmUndo() {
 
 describe('Undo Advance Season', () => {
   it('is labelled with its club and season', async () => {
-    harness()
+    await harness()
 
     await expect.element(page.getByRole('button', { name: UNDO })).toBeVisible()
   })
 
   it('shows nothing without an undo', async () => {
     const save = loaded(storedSave())
-    render(UndoAdvanceDialog, { save })
+    await render(UndoAdvanceDialog, { save })
 
     expect(page.getByRole('button').query()).toBeNull()
     await expect.poll(() => document.body.textContent).not.toContain('Undo')
   })
 
   it('confirms first, naming what the undo batch removes, starting on Cancel', async () => {
-    harness()
+    await harness()
 
     await openUndo()
 
@@ -88,7 +88,7 @@ describe('Undo Advance Season', () => {
   })
 
   it('sends the very batch the confirm was built from', async () => {
-    const { commit, snapshot } = harness()
+    const { commit, snapshot } = await harness()
 
     await confirmUndo()
 
@@ -105,7 +105,7 @@ describe('Undo Advance Season', () => {
   })
 
   it('keeps the confirm open and says why when the undo is refused', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
     commit.mockReturnValue({ ok: false, reason: 'reloading' })
 
     await confirmUndo()
@@ -116,7 +116,7 @@ describe('Undo Advance Season', () => {
   })
 
   it('cancels without undoing', async () => {
-    const { commit } = harness()
+    const { commit } = await harness()
 
     await openUndo()
     await expect.element(page.getByRole('alertdialog')).toBeVisible()

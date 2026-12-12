@@ -1,7 +1,7 @@
 // The transfer planner, in Chromium over the one active save and a scripted
 // store, so every edit goes through the real queue.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import type { Batch } from '@thoross/fm-squad-planner-shared'
@@ -50,7 +50,7 @@ async function choose(name: string, text: string) {
 
 describe('a season with no plan', () => {
   it('offers to start one, and nothing else', async () => {
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect.element(page.getByText('No transfer plan for 2027/28')).toBeVisible()
     expect(page.getByRole('table').query()).toBeNull()
@@ -58,7 +58,7 @@ describe('a season with no plan', () => {
   })
 
   it('starts an empty plan, which shows both tables in full', async () => {
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.click(named('button', 'Start a plan for 2027/28'))
 
@@ -72,7 +72,7 @@ describe('a season with no plan', () => {
   })
 
   it('says a past season’s plan can still be started', async () => {
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Season', '2026')
 
@@ -86,7 +86,7 @@ describe('a season with no plan', () => {
 
   it('points to season settings while the club has no active season', async () => {
     doc().clubs[0]!.active_season_id = null
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect
       .element(page.getByRole('link', { name: 'Set one up in season settings' }))
@@ -98,7 +98,7 @@ describe('a season with no plan', () => {
 describe('plan notes', () => {
   it('writes the notes as they are typed', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.type(named('textbox', 'Plan notes'), 'Sell before buying')
 
@@ -110,7 +110,7 @@ describe('plan notes', () => {
 describe('the sell list', () => {
   it('adds a player from the select at its foot, at Medium', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Add a player to sell', 'Alan')
 
@@ -133,7 +133,7 @@ describe('the sell list', () => {
         sales: [{ player: 'Alan Able' }, { player: 'Bob Baker' }],
       }),
     )
-    render(TransferPlanner)
+    await render(TransferPlanner)
     await expect
       .poll(() => rowsOf('Sell').map((r) => r.slice(0, 9)))
       .toEqual(['Alan Able', 'Bob Baker'])
@@ -152,14 +152,14 @@ describe('the sell list', () => {
     const alan = save.players.find((p) => p.name === 'Alan Able')!
     save.player_positions = [{ player_id: alan.id, slot_code: 'DC' }]
     load(save)
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect.poll(() => rowsOf('Sell')[0]).toContain('Centre-Back · 24 · 2,000 p/w')
   })
 
   it('writes nothing when the same priority is picked again', async () => {
     load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Priority for Alan Able', 'Medium')
 
@@ -169,7 +169,7 @@ describe('the sell list', () => {
 
   it('writes a sale’s notes, and removes it with ×', async () => {
     load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.type(named('textbox', 'Notes for Alan Able'), 'Offers over 2m')
     await expect.poll(() => doc().transfer_plan_sales[0]!.notes).toBe('Offers over 2m')
@@ -181,7 +181,7 @@ describe('the sell list', () => {
   })
   it('puts a removed sale back, notes and all, with Undo', async () => {
     load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
     await userEvent.type(named('textbox', 'Notes for Alan Able'), 'Offers over 2m')
     await expect.poll(() => doc().transfer_plan_sales[0]?.notes).toBe('Offers over 2m')
 
@@ -196,7 +196,7 @@ describe('the sell list', () => {
 
   it('puts nothing back on Undo once the removed player is picked again', async () => {
     load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.click(named('button', 'Remove Alan Able'))
     await expect.element(page.getByText('Removed Alan Able from the sell list.')).toBeVisible()
@@ -212,7 +212,7 @@ describe('the sell list', () => {
 describe('the buy list', () => {
   it('adds a target from the blank row on Enter, and returns focus to its Target cell', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
     const name = named('textbox', 'New target name')
 
     await userEvent.type(name, 'Ann Target{Enter}')
@@ -229,7 +229,7 @@ describe('the buy list', () => {
 
   it('adds a target that is only a position, shown by its group and role', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('New target position group', 'Centre-Back')
     await choose('New target role', 'Ball-Playing')
@@ -249,7 +249,7 @@ describe('the buy list', () => {
 
   it('adds nothing without a name or a group', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.type(named('textbox', 'New target name'), '   {Enter}')
 
@@ -270,7 +270,7 @@ describe('the buy list', () => {
         ],
       }),
     )
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect.element(page.getByText('Pick a group first').first()).toBeVisible()
     expect(named('combobox', 'Role for Ann Target').query()).toBeNull()
@@ -286,7 +286,7 @@ describe('the buy list', () => {
 
   it('refuses to clear the last of a target’s name and group', async () => {
     load(withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Ann Target' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
     const name = named('textbox', 'Name for Ann Target')
 
     await userEvent.clear(name)
@@ -310,7 +310,7 @@ describe('the buy list', () => {
         targets: [{ name: 'Ann Target', priority: 'high' }, { name: 'Ben Target' }],
       }),
     )
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Priority for Ben Target', 'High')
 
@@ -326,7 +326,7 @@ describe('the buy list', () => {
 
   it('refuses to clear the group of a target with no name, saying why', async () => {
     load(withPlan(plannerSave(), '2027/28', { targets: [{ position_group: 'Striker' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
     // The empty name cell reads as the target's position.
     await expect
       .element(named('textbox', 'Name for Striker'))
@@ -351,7 +351,7 @@ describe('the buy list', () => {
         targets: [{ name: 'Cy Back', position_group: 'Centre-Back' }],
       }),
     )
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Role for Cy Back', 'Wide')
     await expect
@@ -369,7 +369,7 @@ describe('the buy list', () => {
 
   it('clears the blank row’s role', async () => {
     load(withPlan(plannerSave(), '2027/28'))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('New target position group', 'Centre-Back')
     await choose('New target role', 'Wide')
@@ -400,7 +400,7 @@ describe('signed targets', () => {
 
   it('are hidden by default, and counted on the toggle', async () => {
     load(signedSave())
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect.element(named('checkbox', 'Show signed (2)')).not.toBeChecked()
     await expect.element(named('textbox', 'Name for Ann Target')).toBeVisible()
@@ -409,7 +409,7 @@ describe('signed targets', () => {
 
   it('read their date and the player, linked, or that the player has since gone', async () => {
     load(signedSave())
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await userEvent.click(named('checkbox', 'Show signed (2)'))
 
@@ -430,7 +430,7 @@ describe('signed targets', () => {
     const save = signedSave()
     save.transfer_plan_targets = save.transfer_plan_targets.filter((t) => t.signed_at !== null)
     load(save)
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await expect.element(page.getByText('Every target is signed')).toBeVisible()
     await expect.element(named('textbox', 'New target name')).toBeVisible()
@@ -455,13 +455,13 @@ describe('signing a target', () => {
       .elements()
       .map((button) => button.getAttribute('aria-label'))
 
-  function renderSigningPlan() {
+  async function renderSigningPlan() {
     load(signingSave())
-    render(TransferPlanner)
+    await render(TransferPlanner)
   }
 
   it('is offered on each outstanding row, named for its target', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('checkbox', 'Show signed (1)'))
 
@@ -471,7 +471,7 @@ describe('signing a target', () => {
 
   it('is not offered on a past season’s plan', async () => {
     load(withPlan(plannerSave(), '2026/27', { targets: [{ name: 'Last Year' }] }))
-    render(TransferPlanner)
+    await render(TransferPlanner)
 
     await choose('Season', '2026')
 
@@ -480,7 +480,7 @@ describe('signing a target', () => {
   })
 
   it('opens the sign entry on the target, landing on Age', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
 
@@ -489,7 +489,7 @@ describe('signing a target', () => {
   })
 
   it('opens a position-only target on Name', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Striker · Poacher'))
 
@@ -497,7 +497,7 @@ describe('signing a target', () => {
   })
 
   it('goes back to the row’s Sign… on Esc, saving nothing', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
     await userEvent.keyboard('24{Escape}')
@@ -508,7 +508,7 @@ describe('signing a target', () => {
   })
 
   it('goes back to the row’s Sign… when the dialog is closed', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
     await userEvent.click(named('button', 'Close'))
@@ -518,7 +518,7 @@ describe('signing a target', () => {
   })
 
   it('makes the player and marks the target signed in one batch', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
@@ -528,7 +528,7 @@ describe('signing a target', () => {
   })
 
   it('moves focus to the next outstanding row once the signed one leaves the list', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
     await submitWithRatings()
@@ -538,7 +538,7 @@ describe('signing a target', () => {
   })
 
   it('moves focus to the blank row when no outstanding row is left', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Striker · Poacher'))
     await userEvent.keyboard('Ryan Striker')
@@ -548,7 +548,7 @@ describe('signing a target', () => {
   })
 
   it('returns focus to the row while signed rows are shown', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
 
     await userEvent.click(named('checkbox', 'Show signed (1)'))
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
@@ -559,7 +559,7 @@ describe('signing a target', () => {
   })
 
   it('refuses a target signed while the form was open', async () => {
-    renderSigningPlan()
+    await renderSigningPlan()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))

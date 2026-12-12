@@ -4,7 +4,7 @@
  * Both are mistakes the client map already recorded as easy to make, which is
  * why the accessor exists at all rather than consumers reading the JSON.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   BASE_POSITIONS,
   CATALOGUE_COUNTS,

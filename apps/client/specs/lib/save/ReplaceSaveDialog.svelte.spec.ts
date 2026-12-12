@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { downloadFile } from '#lib/save/download.ts'
 import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
@@ -11,15 +11,15 @@ afterEach(() => vi.mocked(downloadFile).mockClear())
 
 const dialog = () => page.getByRole('alertdialog')
 
-function open(onconfirm: () => Promise<string | null> = () => Promise.resolve(null)) {
+async function open(onconfirm: () => Promise<string | null> = () => Promise.resolve(null)) {
   const save = loaded()
-  render(ReplaceSaveDialog, { save, open: true, action: 'Import and replace', onconfirm })
+  await render(ReplaceSaveDialog, { save, open: true, action: 'Import and replace', onconfirm })
   return save
 }
 
 describe('the replace confirm', () => {
   it('names what will be lost, and that an account keeps both', async () => {
-    open()
+    await open()
 
     await expect.element(dialog()).toBeVisible()
     await expect.element(page.getByRole('heading', { name: 'Replace your save?' })).toBeVisible()
@@ -32,7 +32,7 @@ describe('the replace confirm', () => {
 
   it('opens on Cancel, which keeps the save', async () => {
     const onconfirm = vi.fn(() => Promise.resolve(null))
-    open(onconfirm)
+    await open(onconfirm)
 
     await expect.element(page.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -42,7 +42,7 @@ describe('the replace confirm', () => {
   })
 
   it('exports the save first, and stays open', async () => {
-    const save = open()
+    const save = await open()
 
     await page.getByRole('button', { name: 'Export it first' }).click()
 
@@ -55,7 +55,7 @@ describe('the replace confirm', () => {
 
   it('replaces on confirm, then closes', async () => {
     const onconfirm = vi.fn(() => Promise.resolve(null))
-    open(onconfirm)
+    await open(onconfirm)
 
     await page.getByRole('button', { name: 'Import and replace' }).click()
 
@@ -64,7 +64,7 @@ describe('the replace confirm', () => {
   })
 
   it('stays open and says why when the replace was refused', async () => {
-    open(() => Promise.resolve('Try again.'))
+    await open(() => Promise.resolve('Try again.'))
 
     await page.getByRole('button', { name: 'Import and replace' }).click()
 
@@ -74,7 +74,7 @@ describe('the replace confirm', () => {
 
   it('can’t be confirmed twice while it replaces', async () => {
     let finish!: (refusal: string | null) => void
-    open(() => new Promise((resolve) => (finish = resolve)))
+    await open(() => new Promise((resolve) => (finish = resolve)))
 
     await page.getByRole('button', { name: 'Import and replace' }).click()
 

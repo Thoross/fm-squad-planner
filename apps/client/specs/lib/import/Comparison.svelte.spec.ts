@@ -1,8 +1,8 @@
 // The comparison component (ADR 0016 §2) in real Chromium: a table when there
 // is something to compare, its caption alone when there isn't, and every
 // answer handed back as it was given.
-import { page } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import Comparison from '#lib/import/Comparison.svelte'
 import type { Comparison as ComparisonData } from '#lib/import/comparison.ts'

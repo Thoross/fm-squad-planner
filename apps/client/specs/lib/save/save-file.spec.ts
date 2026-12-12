@@ -2,7 +2,7 @@
 // the file name, and the import's order — parse, check, migrate, fresh ids,
 // validate — with an invalid file refused whole.
 import { formatRejection, validateSave, type SaveBundle } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   SAVE_FILE_FORMAT,
   exportSave,

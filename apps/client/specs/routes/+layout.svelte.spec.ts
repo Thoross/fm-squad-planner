@@ -1,6 +1,6 @@
-import { page } from 'vitest/browser'
+import { page } from 'vite-plus/test/browser'
 import { createRawSnippet } from 'svelte'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Layout from '../../src/routes/+layout.svelte'
@@ -17,13 +17,13 @@ afterEach(() => {
 
 describe('the root layout', () => {
   it('renders the page inside it', async () => {
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByText('The page itself')).toBeVisible()
   })
 
-  it('gives the document the app icon', () => {
-    render(Layout, { children, params: {}, data: {} })
+  it('gives the document the app icon', async () => {
+    await render(Layout, { children, params: {}, data: {} })
 
     expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toMatch(
       /favicon.*\.svg/,
@@ -44,7 +44,7 @@ describe('the root layout', () => {
   })
 
   it('shows the blocking screen in place of the page when storage is blocked', async () => {
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
     activeSave.status = 'blocked'
 
     await expect
@@ -54,7 +54,7 @@ describe('the root layout', () => {
   })
 
   it('puts the outdated overlay over the page', async () => {
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
     activeSave.status = 'outdated'
 
     await expect

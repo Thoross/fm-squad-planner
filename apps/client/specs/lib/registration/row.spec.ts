@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { LimitCount, Registration } from '#lib/registration/registration.ts'
 import { rowBoxes } from '#lib/registration/row.ts'
 

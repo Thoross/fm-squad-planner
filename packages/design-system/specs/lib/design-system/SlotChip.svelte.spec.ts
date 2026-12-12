@@ -1,6 +1,6 @@
 // A slot chip: the code as text, in its band's colour.
-import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import SlotChip from '#lib/design-system/SlotChip.svelte'
@@ -10,7 +10,7 @@ describe('a slot chip', () => {
   it.each(['keeper', 'defence', 'midfield', 'attack'] as const)(
     'draws a %s code in its band colour',
     async (band) => {
-      render(SlotChip, { code: 'MCR', band })
+      await render(SlotChip, { code: 'MCR', band })
 
       const chip = page.getByText('MCR').element()
       const probe = document.createElement('i')

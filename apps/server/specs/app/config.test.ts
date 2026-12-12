@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { missingAppConfig, missingKindeConfig, readAppConfig } from '@/http/config.ts'
 import { DEFAULT_LIMITS } from '@/limits.ts'
 

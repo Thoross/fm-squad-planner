@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { soundSave } from '../fixtures/save.js'
 import { saveSchema } from '../../src/entities.js'
 import { loadedSaveSchema, saveSummarySchema } from '../../src/storage.js'

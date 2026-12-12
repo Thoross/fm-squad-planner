@@ -1,6 +1,6 @@
-import { page } from 'vitest/browser'
+import { page } from 'vite-plus/test/browser'
 import { createRawSnippet } from 'svelte'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Layout from '../../../src/routes/(app)/+layout.svelte'
@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe('the shell layout', () => {
   it('waits while the save opens', async () => {
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('status')).toHaveTextContent('Opening your save…')
     expect(page.getByText('The screen').query()).toBeNull()
@@ -33,7 +33,7 @@ describe('the shell layout', () => {
   it('renders the screen under the header once ready', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('banner')).toBeVisible()
     await expect.element(page.getByRole('main')).toHaveTextContent('The screen')
@@ -45,7 +45,7 @@ describe('the shell layout', () => {
   it('shows the registration row directly under the header', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     const row = page.getByRole('group', { name: 'Registration' })
     await expect.element(row).toBeVisible()
@@ -57,7 +57,7 @@ describe('the shell layout', () => {
     bundle.clubs[0]!.active_season_id = null
     activeSave.current = { revision: 0, document: bundle }
     activeSave.status = 'ready'
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('banner')).toBeVisible()
     expect(page.getByRole('group', { name: 'Registration' }).query()).toBeNull()
@@ -67,7 +67,7 @@ describe('the shell layout', () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     activeSave.backupNudge = true
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('alert', { name: 'Backup' })).toBeVisible()
   })
@@ -75,20 +75,20 @@ describe('the shell layout', () => {
   it('keeps the screen under the overlay when the save turns out outdated', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'outdated'
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('main')).toHaveTextContent('The screen')
   })
 
   it('waits under the overlay when the save was outdated at boot', async () => {
     activeSave.status = 'outdated'
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
 
     await expect.element(page.getByRole('status')).toHaveTextContent('Opening your save…')
   })
 
   it('sends a visitor with no save to setup', async () => {
-    render(Layout, { children, params: {}, data: {} })
+    await render(Layout, { children, params: {}, data: {} })
     activeSave.status = 'empty'
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/new', { replaceState: true }))

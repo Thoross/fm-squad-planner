@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { validateBatch, validateSaveAfterBatch, type Batch } from '../../src/storage.js'
 import type { SaveBundle } from '../../src/entities.js'
 import { batch, persisted, persistedRow } from '../fixtures/storageUtils.js'

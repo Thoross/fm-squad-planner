@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { POSITION_GROUPS } from '@thoross/fm-squad-planner-shared/catalogue'
 import { GROUP_STYLE, pitchMove, pitchOf } from '#lib/depth-chart/field.ts'
 import { chartSave } from './testing/chart-save'

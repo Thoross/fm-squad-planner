@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { deleteSaveConflictSchema, type SaveSummary } from '@thoross/fm-squad-planner-shared'
 import { createDb, type Db } from '@/db/client.ts'
 import { fullSave, newSave } from '../../fixtures/saveDocument.ts'

@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { ENTITY_SCHEMAS, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
@@ -8,8 +8,8 @@ import { season, snapshotFor } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
 
-function renderHeader(save = loaded(), pathname = '/') {
-  render(AppHeader, { save, pathname })
+async function renderHeader(save = loaded(), pathname = '/') {
+  await render(AppHeader, { save, pathname })
 }
 
 function pastClub() {
@@ -47,7 +47,7 @@ async function openTakeOver(menu: string) {
 
 describe('the shell header', () => {
   it('names the club and the active season', async () => {
-    renderHeader()
+    await renderHeader()
 
     await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
   })
@@ -55,7 +55,7 @@ describe('the shell header', () => {
   it('names the club alone when it has no active season', async () => {
     const bundle = newSave()
     bundle.clubs[0].active_season_id = null
-    renderHeader(loaded(bundle))
+    await renderHeader(loaded(bundle))
 
     await expect.element(page.getByText('Test United', { exact: true })).toBeVisible()
   })
@@ -63,14 +63,14 @@ describe('the shell header', () => {
   it('draws with no club named while none is active', async () => {
     const bundle = newSave()
     bundle.save.active_club_id = null
-    renderHeader(loaded(bundle))
+    await renderHeader(loaded(bundle))
 
     await expect.element(page.getByRole('navigation', { name: 'Screens' })).toBeVisible()
     expect(page.getByText('Test United').query()).toBeNull()
   })
 
   it('navigates between screens, marking the current one', async () => {
-    renderHeader(loaded(), '/squad')
+    await renderHeader(loaded(), '/squad')
 
     const nav = page.getByRole('navigation', { name: 'Screens' })
     const links = nav.getByRole('link')
@@ -91,7 +91,7 @@ describe('the shell header', () => {
   })
 
   it('opens the save menu', async () => {
-    renderHeader()
+    await renderHeader()
 
     await openMenu('Save menu')
 
@@ -109,7 +109,7 @@ describe('the shell header', () => {
   it('says when it is saving, and offers a retry when a change is held', async () => {
     const save = loaded()
     const retry = vi.spyOn(save, 'retry').mockImplementation(() => {})
-    renderHeader(save)
+    await renderHeader(save)
     expect(document.querySelector('[role="status"]')).toBeNull()
 
     save.saving = 'saving'
@@ -123,33 +123,33 @@ describe('the shell header', () => {
   })
 
   it('offers the theme switch', async () => {
-    renderHeader()
+    await renderHeader()
 
     await expect.element(page.getByRole('button', { name: /^Theme:/ })).toBeVisible()
   })
   describe('season actions', () => {
     it('offer Advance Season for the active club', async () => {
-      renderHeader()
+      await renderHeader()
 
       await expect.element(page.getByRole('button', { name: 'Advance Season' })).toBeVisible()
     })
 
     it('hide Advance Season for a past club', async () => {
-      renderHeader(loaded(pastClub()))
+      await renderHeader(loaded(pastClub()))
 
       await expect.element(page.getByText('You left Test United on 12 Jan 2027')).toBeVisible()
       expect(page.getByRole('button', { name: 'Advance Season' }).query()).toBeNull()
     })
 
     it('keep a past club’s undo', async () => {
-      renderHeader(withUndo(pastClub()))
+      await renderHeader(withUndo(pastClub()))
 
       await expect.element(undoSeasonButton()).toBeVisible()
     })
 
     it('show the labelled undo while a snapshot exists, and drop it once there is none', async () => {
       const save = withUndo()
-      renderHeader(save)
+      await renderHeader(save)
 
       const undo = undoSeasonButton()
       await expect.element(undo).toBeVisible()
@@ -182,9 +182,9 @@ describe('the shell header', () => {
       return { bundle, ids }
     }
 
-    function mockClubSwitch(save: ActiveSave, result: EditResult) {
+    async function mockClubSwitch(save: ActiveSave, result: EditResult) {
       const edit = vi.spyOn(save, 'edit').mockReturnValue(result)
-      renderHeader(save)
+      await renderHeader(save)
       return edit
     }
 
@@ -193,7 +193,7 @@ describe('the shell header', () => {
     }
 
     it('hides the club switcher in a single-club save, offering take over in the save menu', async () => {
-      renderHeader()
+      await renderHeader()
 
       expect(page.getByRole('button', { name: 'Test United' }).query()).toBeNull()
       const dialog = await openTakeOver('Save menu')
@@ -201,7 +201,7 @@ describe('the shell header', () => {
     })
 
     it('makes the club name the switcher in a journeyman save', async () => {
-      renderHeader(loaded(journeyman().bundle))
+      await renderHeader(loaded(journeyman().bundle))
 
       await expect
         .element(page.getByRole('button', { name: 'Test United', exact: true }))
@@ -213,7 +213,7 @@ describe('the shell header', () => {
     it('lists a journeyman’s clubs, current first, then take over', async () => {
       const { bundle, ids } = journeyman()
       bundle.save.active_club_id = ids['Test United']
-      renderHeader(loaded(bundle))
+      await renderHeader(loaded(bundle))
 
       await openMenu('Test United')
 
@@ -233,7 +233,7 @@ describe('the shell header', () => {
 
     it('switches club as one edit to the save’s pointer, closing the menu', async () => {
       const { bundle, ids } = journeyman()
-      const edit = mockClubSwitch(loaded(bundle), { ok: true })
+      const edit = await mockClubSwitch(loaded(bundle), { ok: true })
 
       await chooseClub('Oldham')
 
@@ -246,7 +246,7 @@ describe('the shell header', () => {
 
     it('says so when a switch is refused while the save reloads, until one goes through', async () => {
       const { bundle } = journeyman()
-      const edit = mockClubSwitch(loaded(bundle), { ok: false, reason: 'reloading' })
+      const edit = await mockClubSwitch(loaded(bundle), { ok: false, reason: 'reloading' })
 
       await chooseClub('Oldham')
       await expect
@@ -260,7 +260,7 @@ describe('the shell header', () => {
 
     it('shows what the save refuses in a switch', async () => {
       const { bundle } = journeyman()
-      mockClubSwitch(loaded(bundle), {
+      await mockClubSwitch(loaded(bundle), {
         ok: false,
         reason: 'invalid',
         rejections: [{ message: 'That club is not in this save.' } as never],
@@ -277,7 +277,7 @@ describe('the shell header', () => {
       bundle.save.active_club_id = ids['Now City']
       const save = loaded(bundle)
       const edit = vi.spyOn(save, 'edit')
-      renderHeader(save)
+      await renderHeader(save)
 
       await chooseClub('Now City', 'Now City')
 
@@ -287,7 +287,7 @@ describe('the shell header', () => {
     it('checks no club when none is active, and switches to the one picked', async () => {
       const { bundle, ids } = journeyman()
       bundle.save.active_club_id = null
-      const edit = mockClubSwitch(loaded(bundle), { ok: true })
+      const edit = await mockClubSwitch(loaded(bundle), { ok: true })
 
       await openMenu('Clubs')
       expect(
@@ -302,7 +302,7 @@ describe('the shell header', () => {
     })
 
     it('keeps take over out of a journeyman’s save menu', async () => {
-      renderHeader(loaded(journeyman().bundle))
+      await renderHeader(loaded(journeyman().bundle))
 
       await openMenu('Save menu')
 
@@ -312,7 +312,7 @@ describe('the shell header', () => {
 
     it('opens take over from the switcher, with no confirm step, and closes it', async () => {
       const { bundle } = journeyman()
-      renderHeader(loaded(bundle))
+      await renderHeader(loaded(bundle))
 
       const dialog = await openTakeOver('Test United')
       await expect.element(dialog.getByLabelText('Club name')).toBeVisible()
@@ -322,13 +322,13 @@ describe('the shell header', () => {
     })
 
     it('says when the manager left the active club', async () => {
-      renderHeader(loaded(pastClub()))
+      await renderHeader(loaded(pastClub()))
 
       await expect.element(page.getByText('You left Test United on 12 Jan 2027')).toBeVisible()
     })
 
     it('shows no banner while the manager is in post', async () => {
-      renderHeader()
+      await renderHeader()
 
       await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
       expect(page.getByText(/You left/).query()).toBeNull()

@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import type { Batch } from '@thoross/fm-squad-planner-shared'
 import { applyToBundle, CASCADES, COLLECTION } from '@/services/saves/apply.ts'
 import { fullSave } from '../../fixtures/saveDocument.ts'

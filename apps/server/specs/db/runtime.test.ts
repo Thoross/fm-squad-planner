@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { createDb, type Db } from '@/db/client.ts'
 
 // These connect as the runtime roles, so RLS and grants apply the way they will

@@ -5,7 +5,7 @@ import {
   type Batch,
   type SaveBundle,
 } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   advanceDefaults,
   advanceSeason,

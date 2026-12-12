@@ -10,9 +10,9 @@ import {
 } from '#specs/fixtures/(app)/+page/utils.ts'
 import { named } from '#specs/lib/players/testing/named.ts'
 import Page from '../../../../src/routes/(app)/+page.svelte'
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../../../utils/mocks.ts')).mockActiveSave(importOriginal),
@@ -29,7 +29,7 @@ afterEach(resetStore(store))
 
 describe('a club with no formation', () => {
   it('asks for a shape: the ten presets and Custom…', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('Pick a shape')).toBeVisible()
     // The bare pitch is drawn under it, with no cards and no panel.
@@ -44,7 +44,7 @@ describe('a club with no formation', () => {
   })
 
   it('makes a picked preset its first, active formation', async () => {
-    render(Page)
+    await render(Page)
 
     await named('button', '4-2-3-1').click()
 
@@ -56,7 +56,7 @@ describe('a club with no formation', () => {
   })
 
   it('opens the grid dialog from Custom…', async () => {
-    render(Page)
+    await render(Page)
 
     await named('button', 'Custom…').click()
     await expect.element(gridDialog(page)).toBeVisible()
@@ -74,7 +74,7 @@ describe('a club with no formation', () => {
     await userEvent.keyboard('{Escape}')
     await first.unmount()
 
-    render(Page)
+    await render(Page)
     await expect.element(page.getByText('Pick a shape')).toBeVisible()
     await expect.element(gridDialog(page)).not.toBeInTheDocument()
   })

@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { downloadFile } from '#lib/save/download.ts'
 import BackupNudge from '#lib/shell/BackupNudge.svelte'
@@ -12,8 +12,8 @@ afterEach(() => vi.mocked(downloadFile).mockClear())
 const nudge = () => page.getByRole('alert', { name: 'Backup' })
 
 describe('the backup nudge', () => {
-  it('shows nothing while the browser keeps the save', () => {
-    render(BackupNudge, { save: loaded() })
+  it('shows nothing while the browser keeps the save', async () => {
+    await render(BackupNudge, { save: loaded() })
 
     expect(nudge().query()).toBeNull()
   })
@@ -21,7 +21,7 @@ describe('the backup nudge', () => {
   it('exports a backup, then goes', async () => {
     const save = loaded()
     save.backupNudge = true
-    render(BackupNudge, { save })
+    await render(BackupNudge, { save })
 
     await expect.element(nudge()).toBeVisible()
     expect(nudge().element().textContent).toContain(
@@ -38,7 +38,7 @@ describe('the backup nudge', () => {
   it('goes when dismissed, exporting nothing', async () => {
     const save = loaded()
     save.backupNudge = true
-    render(BackupNudge, { save })
+    await render(BackupNudge, { save })
 
     await page.getByRole('button', { name: 'Dismiss' }).click()
 

@@ -1,8 +1,8 @@
 // A settings section: a titled region whose heading level says its scope, with
 // an optional sentence on what it governs, and its controls beside them.
-import { page } from 'vitest/browser'
+import { page } from 'vite-plus/test/browser'
 import { createRawSnippet } from 'svelte'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import SettingsSection from '#lib/design-system/SettingsSection.svelte'
 
@@ -10,7 +10,7 @@ const children = createRawSnippet(() => ({ render: () => '<p>The controls</p>' }
 
 describe('a settings section', () => {
   it('is a region named by an h2, with its description and controls', async () => {
-    render(SettingsSection, {
+    await render(SettingsSection, {
       id: 'save',
       title: 'Save',
       description: 'Applies to every club and season in this save.',
@@ -29,7 +29,7 @@ describe('a settings section', () => {
   })
 
   it('takes an h3 inside a scoped group, and needs no description', async () => {
-    render(SettingsSection, { id: 'limits', title: 'Registration limits', level: 3, children })
+    await render(SettingsSection, { id: 'limits', title: 'Registration limits', level: 3, children })
 
     await expect
       .element(page.getByRole('heading', { level: 3, name: 'Registration limits' }))

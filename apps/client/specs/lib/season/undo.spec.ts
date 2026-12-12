@@ -4,7 +4,7 @@ import {
   type SaveBundle,
   type Snapshot,
 } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { advanceDefaults, advanceSeason } from '#lib/season/advance.ts'
 import {
   makesMoot,

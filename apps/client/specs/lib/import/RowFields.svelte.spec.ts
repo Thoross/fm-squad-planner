@@ -1,7 +1,7 @@
 // A row's fields in the detail pane (ADR 0016 §4) in real Chromium: each of
 // the create form's controls hands its change back as an edit.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import RowFields from '#lib/import/RowFields.svelte'

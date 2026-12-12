@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest'
+import { expect, vi, describe, it } from 'vite-plus/test'
 import {
   created,
   getBundleDetails,

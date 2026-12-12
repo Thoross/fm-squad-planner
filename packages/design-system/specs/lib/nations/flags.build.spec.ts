@@ -2,7 +2,7 @@
 // every flag as a file of its own and holds only their URLs, so a page fetches
 // the flags its images ask for and no others. The dev server never inlines, so
 // only a real build can show this.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { build, type Rolldown } from 'vite'
 import { NATION_COUNT, NATIONS } from '@thoross/fm-squad-planner-shared/catalogue'
 

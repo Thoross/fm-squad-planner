@@ -1,7 +1,7 @@
 // The ratings module is the only place that compares current ability (ADR
 // 0012 §2): across scales there is no difference to read, and sorting groups
 // first-team above youth, never interleaved.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import fc from 'fast-check'
 import type { CurrentAbilityScale } from '@thoross/fm-squad-planner-shared'
 import {

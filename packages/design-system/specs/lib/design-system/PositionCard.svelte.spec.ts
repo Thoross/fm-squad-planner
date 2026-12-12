@@ -1,7 +1,7 @@
 // A position card: a button that reads the position, its badge, the first
 // choice and their ratings, pressed while selected and dashed while empty.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import PositionCard from '#lib/design-system/PositionCard.svelte'
@@ -22,7 +22,7 @@ const card = () => page.getByRole('button')
 
 describe('a position card', () => {
   it('reads the position, the badge, the first choice and their ratings', async () => {
-    render(PositionCard, {
+    await render(PositionCard, {
       code: 'DL',
       band: 'defence',
       severity: 'warning',
@@ -48,7 +48,7 @@ describe('a position card', () => {
       { short: 'TW', name: 'Tracking Winger' },
     ]
     await page.viewport(1200, 600)
-    render(PositionCard, { code: 'AML', band: 'attack', badgeLabel: '1 deep', roles, player })
+    await render(PositionCard, { code: 'AML', band: 'attack', badgeLabel: '1 deep', roles, player })
 
     const role = card().getByTitle('Inside Forward')
     await expect.element(role).toBeVisible()
@@ -59,13 +59,13 @@ describe('a position card', () => {
   })
 
   it('shows two tags at most', async () => {
-    render(PositionCard, { code: 'DL', band: 'defence', badgeLabel: '1 deep', player })
+    await render(PositionCard, { code: 'DL', band: 'defence', badgeLabel: '1 deep', player })
 
     expect(document.querySelectorAll('[data-slot="tag"]')).toHaveLength(2)
   })
 
   it('leaves out the flag and tags a player has none of', async () => {
-    render(PositionCard, {
+    await render(PositionCard, {
       code: 'GK',
       band: 'keeper',
       badgeLabel: '1 deep',
@@ -77,7 +77,7 @@ describe('a position card', () => {
   })
 
   it('says nobody is assigned, dashed, with a critical edge', async () => {
-    render(PositionCard, {
+    await render(PositionCard, {
       code: 'GK',
       band: 'keeper',
       severity: 'critical',
@@ -96,7 +96,7 @@ describe('a position card', () => {
 
   it('is pressed while selected, and passes events through', async () => {
     const onclick = vi.fn()
-    render(PositionCard, {
+    await render(PositionCard, {
       code: 'ST',
       band: 'attack',
       badgeLabel: '1 deep',

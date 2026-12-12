@@ -61,3 +61,4 @@ report
 # Wayfinder's map, tickets, TRACKER.md and status script live outside this repo
 # in the shared Obsidian vault, so git never sees them. Research findings under
 # docs/research/ ARE version-controlled on purpose. See docs/agents/issue-tracker.md.
+.vitest/

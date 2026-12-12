@@ -1,5 +1,5 @@
 import { testClient } from 'hono/testing'
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vite-plus/test'
 import probe from '@/services/probe/index.ts'
 
 const { createDb } = vi.hoisted(() => ({ createDb: vi.fn() }))

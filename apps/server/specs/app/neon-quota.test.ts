@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vite-plus/test'
 import type { Hono } from 'hono'
 import { createApp } from '@/app.ts'
 import type { Db } from '@/db/client.ts'

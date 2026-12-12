@@ -1,7 +1,7 @@
 // A row's fields in the detail pane (ADR 0016 §4): the controls read the raw
 // row with the edits over it, each change is an edit, and a rejection goes
 // under the field that owns its column.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { validateCanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
 import { editOf, paneFieldOf, rowFieldsOf } from '#lib/import/row-fields.ts'
 import { raw } from './testing/club'

@@ -2,7 +2,7 @@
  * The rejection shape — one shape for the local review screen and the API
  * error body, so the client never grows two code paths for one failure.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { formatRejection, formatRejections, rejection, rejectionsFor } from '../src/rejection.js'
 import { validateRecords } from '../src/validation/index.js'
 import { ids } from './fixtures/save.js'

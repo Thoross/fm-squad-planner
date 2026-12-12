@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { createDb, type Db } from '@/db/client.ts'
 import { captureLog } from '../../fixtures/captureLog.ts'
 import { startKindeStub, stubConfig, type KindeStub } from '../../fixtures/kindeStub.ts'

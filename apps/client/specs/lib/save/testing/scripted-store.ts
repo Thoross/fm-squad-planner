@@ -2,7 +2,7 @@
 // and failure paths. Reads are not scripted; the specs that need real ones use
 // the local store.
 import type { Batch, BatchResult, SaveStore } from '@thoross/fm-squad-planner-shared'
-import { vi } from 'vitest'
+import { vi } from 'vite-plus/test'
 
 export interface Sent {
   readonly batch: Batch

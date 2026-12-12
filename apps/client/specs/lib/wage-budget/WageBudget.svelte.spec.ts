@@ -1,7 +1,7 @@
 // The wage bill against the season's budget, in Chromium over the one active
 // save and a scripted store.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
@@ -31,7 +31,7 @@ const picker = () => page.getByRole('combobox', { name: 'Season' })
 
 describe('on the active season', () => {
   it('shows the bill, normalised into the budget’s period, against the budget', async () => {
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(picker()).toHaveValue('2027/28')
     await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
@@ -40,14 +40,14 @@ describe('on the active season', () => {
   })
 
   it('counts the players with no wage beside the total', async () => {
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(page.getByText('1 player has no wage and adds nothing')).toBeVisible()
     await expect.element(page.getByText('(Cara Amateur)')).toBeVisible()
   })
 
   it('includes loaned-out players by default, and leaves them out with the toggle', async () => {
-    render(WageBudget)
+    await render(WageBudget)
     await expect.element(loanedOut()).toBeChecked()
     await expect.element(page.getByText('1 loaned out: Dan Out')).toBeVisible()
 
@@ -63,7 +63,7 @@ describe('on the active season', () => {
     const cara = activeSave.current!.document.players.find((p) => p.name === 'Cara Amateur')!
     cara.wage_amount = 0
     cara.wage_period = 'per_week'
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
     expect(page.getByText(/no wage/).query()).toBeNull()
@@ -72,7 +72,7 @@ describe('on the active season', () => {
   it('says so when no player is loaned out', async () => {
     const dan = activeSave.current!.document.players.find((p) => p.name === 'Dan Out')!
     dan.ownership = 'owned'
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(page.getByText('No players are loaned out')).toBeVisible()
   })
@@ -80,7 +80,7 @@ describe('on the active season', () => {
   it('shows an overspend once the bill passes the budget', async () => {
     const season = activeSave.current!.document.seasons.find((s) => s.label === '2027/28')!
     season.wage_budget = 200000
-    render(WageBudget)
+    await render(WageBudget)
 
     const overspend = page.getByText('34,000 p/a over budget')
     await expect.element(overspend).toBeVisible()
@@ -88,7 +88,7 @@ describe('on the active season', () => {
   })
 
   it('recomputes as a player’s wage changes', async () => {
-    render(WageBudget)
+    await render(WageBudget)
     await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
 
     const alan = activeSave.current!.document.players.find((p) => p.name === 'Alan Able')!
@@ -101,7 +101,7 @@ describe('on the active season', () => {
     const season = activeSave.current!.document.seasons.find((s) => s.label === '2027/28')!
     season.wage_budget = null
     season.wage_budget_period = null
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(figure('Wage bill')).toHaveTextContent('4,500 p/w')
     await expect.element(page.getByText('No wage budget is set for 2027/28.')).toBeVisible()
@@ -112,7 +112,7 @@ describe('on the active season', () => {
 
   it('says there is no bill, rather than 0, while nobody is in the squad', async () => {
     activeSave.current!.document.players = []
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect
       .element(page.getByText('Nobody is in the squad yet, so there is no wage bill.'))
@@ -124,7 +124,7 @@ describe('on the active season', () => {
 
 describe('the season picker', () => {
   it('reads a past season’s budget, marked as past, with no bill against it', async () => {
-    render(WageBudget)
+    await render(WageBudget)
     const url = location.href
 
     await userEvent.click(picker())
@@ -145,14 +145,14 @@ describe('the season picker', () => {
     await expect.element(page.getByText(/a past season/)).toBeVisible()
 
     await first.unmount()
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.element(picker()).toHaveValue('2027/28')
   })
 
   it('shows nothing while the club has no active season', async () => {
     activeSave.current!.document.clubs[0]!.active_season_id = null
-    render(WageBudget)
+    await render(WageBudget)
 
     await expect.poll(() => document.body.textContent).toContain('no active season')
     expect(picker().query()).toBeNull()

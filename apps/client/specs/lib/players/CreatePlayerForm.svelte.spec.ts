@@ -1,7 +1,7 @@
 // The one create form (ADR 0006) in real Chromium: the Tab run, Enter and Esc,
 // the folded block, and refused saves.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
@@ -13,9 +13,9 @@ import { expectListUnclipped } from '#specs/utils/combobox.ts'
 
 const ok = { ok: true } as const
 
-function setUp(props: Partial<Omit<Parameters<typeof render>[1], 'events'>> = {}) {
+async function setUp(props: Partial<Omit<Parameters<typeof render>[1], 'events'>> = {}) {
   const events: FormEvents = { saved: [], backs: 0, escapesPast: 0, result: ok }
-  render(Harness, { props: { events, ...props } })
+  await render(Harness, { props: { events, ...props } })
   return events
 }
 
@@ -48,7 +48,7 @@ async function fillRequired() {
 
 describe('entry', () => {
   it('lands on Age with the name prefilled behind Shift+Tab', async () => {
-    setUp()
+    await setUp()
     await expect.element(age()).toHaveFocus()
     await userEvent.tab({ shift: true })
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
@@ -56,30 +56,30 @@ describe('entry', () => {
   })
 
   it('lands on Name when nothing was typed before Create', async () => {
-    setUp({ name: '' })
+    await setUp({ name: '' })
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
   })
 
   it('reopens a kept draft with the newly typed name', async () => {
-    setUp({ kept: { ...newDraft({ name: 'Marc' }), age: 24 }, name: 'Marc Guéhi' })
+    await setUp({ kept: { ...newDraft({ name: 'Marc' }), age: 24 }, name: 'Marc Guéhi' })
     await expect.element(age()).toHaveValue(24)
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
   })
 
   it('keeps a kept draft’s name when reopened with none typed', async () => {
-    setUp({ kept: { ...newDraft({ name: 'Marc' }), age: 24 }, name: '' })
+    await setUp({ kept: { ...newDraft({ name: 'Marc' }), age: 24 }, name: '' })
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc')
     await expect.element(age()).toHaveValue(24)
   })
 
   it('folds the contract section in the add entry', async () => {
-    setUp()
+    await setUp()
     await expect.element(block()).toHaveAttribute('aria-expanded', 'false')
     await expect.element(expiry()).not.toBeInTheDocument()
   })
 
   it('opens the contract section in the sign entry, its choices summed up above its fields', async () => {
-    setUp({ entry: 'sign' })
+    await setUp({ entry: 'sign' })
     await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
     await expect.element(summary('Full-time · Owned · Not homegrown')).toBeVisible()
     await expect.element(expiry()).toHaveTextContent('Pick a date')
@@ -90,7 +90,7 @@ describe('the sign entry', () => {
   const cell = (name: string) => named('gridcell', name)
 
   it('opens on a target’s name, position and role, landing on Age', async () => {
-    setUp({
+    await setUp({
       entry: 'sign',
       prefill: { name: 'Marc Guéhi', positions: ['DC'], bestRole: 'Ball-Playing Centre-Back' },
     })
@@ -104,12 +104,12 @@ describe('the sign entry', () => {
   })
 
   it('opens a position-only target on Name', async () => {
-    setUp({ entry: 'sign', prefill: { name: '', positions: ['ST'], bestRole: '' } })
+    await setUp({ entry: 'sign', prefill: { name: '', positions: ['ST'], bestRole: '' } })
     await expectEmptyNameFocused()
   })
 
   it('requires a position where the group left it open', async () => {
-    const events = setUp({ entry: 'sign', prefill: { name: 'Ben White', positions: [] } })
+    const events = await setUp({ entry: 'sign', prefill: { name: 'Ben White', positions: [] } })
     await fillRatings()
     await userEvent.keyboard('{Enter}')
     expect(events.saved).toHaveLength(0)
@@ -117,7 +117,7 @@ describe('the sign entry', () => {
   })
 
   it('has one save, since there is no blank form to add another to', async () => {
-    setUp({ entry: 'sign' })
+    await setUp({ entry: 'sign' })
     await expect.element(save()).toBeVisible()
     await expect.element(named('button', 'Save and add another player')).not.toBeInTheDocument()
   })
@@ -125,14 +125,14 @@ describe('the sign entry', () => {
 
 describe('the sections', () => {
   it("never clip a select's list, which lies over the section below", async () => {
-    setUp()
+    await setUp()
     await expectListUnclipped('Nationality', 200)
   })
 })
 
 describe('the Tab run', () => {
   it('is 12 stops from Age to Save, with the last two sections folded', async () => {
-    setUp()
+    await setUp()
     await expect.element(age()).toHaveFocus()
     const stops = [focused()]
     while (document.activeElement !== save().element() && stops.length < 20) {
@@ -157,7 +157,7 @@ describe('the Tab run', () => {
   })
 
   it("takes the block's fields once Enter opens it", async () => {
-    setUp()
+    await setUp()
     block().element().focus()
     await userEvent.keyboard('{Enter}')
     await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
@@ -179,7 +179,7 @@ describe('the Tab run', () => {
 
 describe('Enter', () => {
   it('saves from a text field, a slider, the Youth scale checkbox and the positions grid', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     // Focused, not clicked: a click on the stars sets the rating, and one on
     // the grid toggles a code.
@@ -196,7 +196,7 @@ describe('Enter', () => {
   })
 
   it('saves from the contract expiry, where Space opens the calendar instead', async () => {
-    const events = setUp({ entry: 'sign' })
+    const events = await setUp({ entry: 'sign' })
     await fillRequired()
     expiry().element().focus()
     await userEvent.keyboard('{Enter}')
@@ -210,7 +210,7 @@ describe('Enter', () => {
   })
 
   it('folds or unfolds a section from its header, without saving', async () => {
-    const events = setUp()
+    const events = await setUp()
     named('button', 'Ratings').element().focus()
     await userEvent.keyboard('{Enter}')
     await expect.element(named('button', 'Ratings')).toHaveAttribute('aria-expanded', 'false')
@@ -218,7 +218,7 @@ describe('Enter', () => {
   })
 
   it('does nothing on a closed select', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     await userEvent.click(named('combobox', 'Nationality'))
     await userEvent.keyboard('{Escape}')
@@ -227,7 +227,7 @@ describe('Enter', () => {
   })
 
   it('picks in an open select, without saving', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     await userEvent.click(named('combobox', 'Nationality'))
     await userEvent.keyboard('wales{Enter}')
@@ -238,7 +238,7 @@ describe('Enter', () => {
 
 describe('Esc', () => {
   it('goes back, and never past the form', async () => {
-    const events = setUp()
+    const events = await setUp()
     await userEvent.keyboard('2')
     await userEvent.keyboard('{Escape}')
     expect(events.backs).toBe(1)
@@ -247,7 +247,7 @@ describe('Esc', () => {
   })
 
   it('first closes an open select', async () => {
-    const events = setUp()
+    const events = await setUp()
     await userEvent.click(named('combobox', 'Nationality'))
     await userEvent.keyboard('{Escape}')
     expect(events.backs).toBe(0)
@@ -258,7 +258,7 @@ describe('Esc', () => {
 
 describe('saving', () => {
   it('hands over the player and positions the package accepted', async () => {
-    const events = setUp()
+    const events = await setUp()
     await userEvent.keyboard('24')
     await fillRequired()
     await userEvent.keyboard('{Enter}')
@@ -281,7 +281,7 @@ describe('saving', () => {
   })
 
   it("saves the block's choices, and its summary follows them", async () => {
-    const events = setUp({ entry: 'sign' })
+    const events = await setUp({ entry: 'sign' })
     await fillRequired()
     await userEvent.click(page.getByRole('checkbox', { name: 'Youth scale' }))
     for (const [label, typed] of [
@@ -312,7 +312,7 @@ describe('saving', () => {
   })
 
   it('asks for another player only from Save and add another player', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     await userEvent.click(named('button', 'Save and add another player'))
     await userEvent.click(save())
@@ -320,7 +320,7 @@ describe('saving', () => {
   })
 
   it('shows refusals under their fields and focuses the first', async () => {
-    const events = setUp()
+    const events = await setUp()
     await userEvent.keyboard('200{Enter}')
     expect(events.saved).toEqual([])
     await expect.element(age()).toHaveFocus()
@@ -343,7 +343,7 @@ describe('saving', () => {
   })
 
   it('refuses an empty position set, focusing the grid', async () => {
-    setUp()
+    await setUp()
     await fillRequired()
     named('gridcell', 'DC, Centre-Back').element().focus()
     await userEvent.keyboard('{Shift>} {/Shift}{Enter}')
@@ -354,7 +354,7 @@ describe('saving', () => {
   })
 
   it('opens the contract section before focusing a refused field inside it', async () => {
-    setUp()
+    await setUp()
     await fillRequired()
     block().element().focus()
     await userEvent.keyboard('{Enter}')
@@ -370,7 +370,7 @@ describe('saving', () => {
   })
 
   it("shows the save's own refusal above Save, and focuses Save", async () => {
-    const events = setUp()
+    const events = await setUp()
     events.result = {
       ok: false,
       reason: 'invalid',
@@ -399,7 +399,7 @@ describe('saving', () => {
   })
 
   it('shows a blank name and a negative wage under their fields', async () => {
-    setUp({ entry: 'sign' })
+    await setUp({ entry: 'sign' })
     await userEvent.fill(page.getByRole('textbox', { name: 'Name' }), ' ')
     await userEvent.fill(wage(), '-5')
     await userEvent.keyboard('{Enter}')
@@ -412,7 +412,7 @@ describe('saving', () => {
 
 describe('errors the save returns', () => {
   it('are tied to the selects they belong to', async () => {
-    const events = setUp()
+    const events = await setUp()
     const refused = (path: string, message: string) => ({
       entity: 'player' as const,
       id: null,
@@ -462,7 +462,7 @@ describe('errors the save returns', () => {
 
 describe('playing time', () => {
   it('offers the outfield list, and saves the pick', async () => {
-    const events = setUp({ entry: 'sign' })
+    const events = await setUp({ entry: 'sign' })
     await userEvent.click(named('combobox', 'Playing time'))
     await expect
       .element(page.getByRole('option', { name: 'Cup Goalkeeper' }))
@@ -489,7 +489,7 @@ describe('best position', () => {
       .map((option) => option.textContent?.trim())
 
   it('offers the base positions the grid covers, and is cleared when it stops covering one', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     named('gridcell', 'DM, Defensive Midfield').element().focus()
     await userEvent.keyboard(' ')
@@ -506,7 +506,7 @@ describe('best position', () => {
   })
 
   it('is saved as the player’s best position', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     await userEvent.click(best())
     await userEvent.keyboard('dc{Enter}')
@@ -518,7 +518,7 @@ describe('best position', () => {
 
 describe('current ability above potential', () => {
   it('is refused under Current ability, which takes focus', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('{End}')
@@ -534,7 +534,7 @@ describe('current ability above potential', () => {
   })
 
   it('is allowed on the youth scale', async () => {
-    const events = setUp()
+    const events = await setUp()
     await fillRequired()
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('{End}')
@@ -571,7 +571,7 @@ describe('the edit entry', () => {
   const name = () => page.getByRole('textbox', { name: 'Name' })
 
   it('opens on Name with every field the player has, every section open', async () => {
-    editing()
+    await editing()
     await expect.element(name()).toHaveFocus()
     await expect.element(name()).toHaveValue('Jordan Pickford')
     await expect.element(age()).toHaveValue(32)
@@ -602,7 +602,7 @@ describe('the edit entry', () => {
   })
 
   it('saves under the same id with one Save, and no add-another', async () => {
-    const events = editing()
+    const events = await editing()
     expect(named('button', 'Save and add another player').query()).toBeNull()
     await userEvent.click(named('combobox', 'Availability'))
     await userEvent.keyboard('available{Enter}')
@@ -627,7 +627,7 @@ describe('the edit entry', () => {
   })
 
   it('saves the typed transfer value, best role and availability note', async () => {
-    const events = editing()
+    const events = await editing()
     await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value from' }), '15000000')
     await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value to' }), '25000000')
     await userEvent.fill(page.getByRole('textbox', { name: 'Best role' }), 'GK')
@@ -642,7 +642,7 @@ describe('the edit entry', () => {
   })
 
   it('takes a new line in the notes, never a save', async () => {
-    const events = editing()
+    const events = await editing()
     await userEvent.click(page.getByRole('textbox', { name: 'Notes' }))
     await userEvent.keyboard('{End}{Enter}Sell in January')
     expect(events.saved).toEqual([])
@@ -652,7 +652,7 @@ describe('the edit entry', () => {
   })
 
   it('shows stored side slots on their base, and saves the bases', async () => {
-    const events = setUp({
+    const events = await setUp({
       entry: 'edit',
       player: {
         player: { ...stored, best_position: 'DC', playing_time: null },
@@ -670,7 +670,7 @@ describe('the edit entry', () => {
   })
 
   it('goes back on Esc', async () => {
-    const events = editing()
+    const events = await editing()
     await userEvent.keyboard('{Escape}')
     expect(events.backs).toBe(1)
   })

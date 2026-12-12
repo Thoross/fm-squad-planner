@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { BASE_POSITIONS, SLOT_CODES } from '@thoross/fm-squad-planner-shared/catalogue'
 import {
   BASE_PITCH,

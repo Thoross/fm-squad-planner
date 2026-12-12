@@ -6,7 +6,7 @@
  * user holds a complete save in the browser. If any of them needed the API,
  * local mode would be a degraded validator and the shared seam would not hold.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SaveBundle } from '../src/index.js'
 import { validateSave, validateSaveBundle } from '../src/validation/index.js'
 import { ids, outfieldPositionIds, soundSave } from './fixtures/save.js'

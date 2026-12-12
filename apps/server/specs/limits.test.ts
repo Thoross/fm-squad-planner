@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { DEFAULT_LIMITS, invalidLimits, readLimits } from '@/limits.ts'
 
 const MiB = 1024 * 1024

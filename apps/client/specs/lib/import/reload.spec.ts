@@ -1,6 +1,6 @@
 // A conflict's reload (ADR 0014 §8, ADR 0016 §6): what each row does before
 // and after, which rows the reload changed, and what changed elsewhere.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { propose, type Decisions } from '#lib/import/propose.ts'
 import {
   changedElsewhere,

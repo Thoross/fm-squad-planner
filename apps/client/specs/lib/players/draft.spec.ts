@@ -1,6 +1,6 @@
 // The create form's draft (ADR 0006): what it opens with, when it is dirty, and
 // how it becomes a player the shared package accepts.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { NationCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import {
   CHOICES,

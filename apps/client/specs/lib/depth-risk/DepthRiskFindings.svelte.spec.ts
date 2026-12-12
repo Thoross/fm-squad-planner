@@ -1,7 +1,7 @@
 // The open tab's depth-risk findings, worded (spec stories 78–83) and drawn as
 // one Finding row each (ADR 0029 §4), in real Chromium.
-import { page } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { flushSync } from 'svelte'
 import { render } from 'vitest-browser-svelte'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -34,13 +34,13 @@ function showAll(): void {
   flushSync()
 }
 
-function show(save: SaveBundle, formationId: string, emptySquad = false) {
+async function show(save: SaveBundle, formationId: string, emptySquad = false) {
   const found = depthRisk(formationSlice(save, formationId))
-  render(DepthRiskFindings, { save, findings: found, emptySquad, onselect })
+  await render(DepthRiskFindings, { save, findings: found, emptySquad, onselect })
 }
 
 /** The 4-2-3-1 with every position but `kept` filled by `Filler` and `Cover`. */
-function chart(
+async function chart(
   squad: Parameters<typeof chartSave>[0],
   fill: (c: ReturnType<typeof chartSave>) => SaveBundle,
 ) {
@@ -52,34 +52,34 @@ function chart(
       save = slotted(save, position.id, [built.idOf('Filler'), built.idOf('Cover')])
     }
   }
-  show(save, built.formationId)
+  await show(save, built.formationId)
   return built
 }
 
 describe('the depth-risk findings', () => {
   it('say so when there are none', async () => {
-    chart([], ({ save }) => save)
+    await chart([], ({ save }) => save)
     await expect.element(page.getByText('No depth risks in this formation.')).toBeVisible()
     expect(findings()).toEqual([])
   })
 
   it('word the critical findings under their position', async () => {
-    chart([['Away', [], { ownership: 'loaned_out' }]], ({ save, at, idOf }) =>
+    await chart([['Away', [], { ownership: 'loaned_out' }]], ({ save, at, idOf }) =>
       slotted(save, at('ST').id, [idOf('Away')]),
     )
     await expect.element(page.getByRole('heading', { name: 'Depth risk' })).toBeVisible()
     expect(findings()).toEqual(['Critical: ST Everyone assigned is loaned out.'])
   })
 
-  it('word an empty position', () => {
+  it('word an empty position', async () => {
     const built = chartSave([])
-    show(built.save, built.formationId)
+    await show(built.save, built.formationId)
     expect(findings()[0]).toBe('Critical: GK Nobody is assigned.')
     expect(findings()).toHaveLength(11)
   })
 
-  it('word no backup, with and without the loaned-out count', () => {
-    chart(
+  it('word no backup, with and without the loaned-out count', async () => {
+    await chart(
       [
         ['Lone', [], { age: 24 }],
         ['Solo', [], { age: 24 }],
@@ -103,8 +103,8 @@ describe('the depth-risk findings', () => {
     ])
   })
 
-  it('word an unavailable first choice, for each reason', () => {
-    chart(
+  it('word an unavailable first choice, for each reason', async () => {
+    await chart(
       [
         ['Hurt', [], { age: 24, availability: 'injured' }],
         ['Absent', [], { age: 24, availability: 'long_term_absent' }],
@@ -127,8 +127,8 @@ describe('the depth-risk findings', () => {
     ])
   })
 
-  it('word no successor, the drop-off and the not-comparable note', () => {
-    chart(
+  it('word no successor, the drop-off and the not-comparable note', async () => {
+    await chart(
       [
         ['Veteran', [], { age: 31 }],
         ['Older', [], { age: 29 }],
@@ -154,21 +154,21 @@ describe('the depth-risk findings', () => {
 
   it('count findings, not positions, in the description', async () => {
     const built = chartSave([['Lone', [], { age: 34 }]])
-    show(slotted(built.save, built.at('GK').id, [built.idOf('Lone')]), built.formationId)
+    await show(slotted(built.save, built.at('GK').id, [built.idOf('Lone')]), built.formationId)
     // GK has two warnings, and each other position one critical.
     await expect.element(page.getByText('12 findings')).toBeVisible()
   })
 
   it('hand a clicked finding’s position to the screen', async () => {
     const built = chartSave([])
-    show(built.save, built.formationId)
+    await show(built.save, built.formationId)
     await page.getByRole('button', { name: /DL Nobody is assigned/ }).click()
     expect(onselect).toHaveBeenCalledWith(built.at('DL').id)
   })
 
   it('give way to one Alert for an empty squad', async () => {
     const built = chartSave([])
-    show(built.save, built.formationId, true)
+    await show(built.save, built.formationId, true)
     await expect.element(page.getByText('Nobody is in the squad yet')).toBeVisible()
     expect(page.getByRole('region', { name: 'Depth risk' }).query()).toBeNull()
   })

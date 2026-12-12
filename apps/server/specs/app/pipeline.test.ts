@@ -1,4 +1,4 @@
-import { afterAll, describe, it, expect, vi } from 'vitest'
+import { afterAll, describe, it, expect, vi } from 'vite-plus/test'
 import type { Hono } from 'hono'
 import { createApp } from '@/app.ts'
 import { createLogger } from '@/logger/index.ts'

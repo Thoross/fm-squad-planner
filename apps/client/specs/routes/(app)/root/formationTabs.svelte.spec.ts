@@ -9,7 +9,7 @@ import {
   tab,
   tabNames,
 } from '#specs/fixtures/(app)/+page/utils.ts'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../../../utils/mocks.ts')).mockActiveSave(importOriginal),
@@ -19,7 +19,7 @@ import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
 import { render } from 'vitest-browser-svelte'
 import Page from '../../../../src/routes/(app)/+page.svelte'
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 
 const store: ScriptedStore = shared.store
@@ -31,7 +31,7 @@ afterEach(resetStore(store))
 describe('the formation tabs', () => {
   it('lists the formations in tab order with the active one open', async () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1')
-    render(Page)
+    await render(Page)
 
     expect(tabNames(page)).toEqual(['4-4-2', '4-2-3-1'])
     await expect.element(tab('4-4-2')).toHaveAttribute('aria-selected', 'true')
@@ -42,7 +42,7 @@ describe('the formation tabs', () => {
 
   it('moves the active formation when a tab is picked', async () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1')
-    render(Page)
+    await render(Page)
 
     await tab('4-2-3-1').click()
 
@@ -57,7 +57,7 @@ describe('the formation tabs', () => {
 
   it('moves focus along the tabs with the arrows, and opens one on Enter or Space only', async () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1', '3-4-3')
-    render(Page)
+    await render(Page)
     await tab('4-4-2').click()
     await drain(store)
 
@@ -83,7 +83,7 @@ describe('the formation tabs', () => {
     activeSave.edit([
       { op: 'update', entity: 'club', row: { ...club(activeSave), active_formation_id: null } },
     ])
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByText('Pick a tab to make it the active formation.'))
@@ -95,7 +95,7 @@ describe('the formation tabs', () => {
 
   it('appends a formation from "+", opens it and makes it active', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
 
     await named('tab', 'Add a formation').click()
     await gridDialog(page).getByRole('button', { name: '5-3-2 (wing-backs)' }).click()
@@ -109,7 +109,7 @@ describe('the formation tabs', () => {
 
   it('allows the same shape twice', async () => {
     await given(store, activeSave, '4-4-2', '4-4-2')
-    render(Page)
+    await render(Page)
 
     expect(tabNames(page)).toEqual(['4-4-2', '4-4-2'])
   })

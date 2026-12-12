@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
 import {
   activeName,
   club,
@@ -17,7 +17,7 @@ import { shared } from '../../../utils/mocks.ts'
 import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
 import { render } from 'vitest-browser-svelte'
 import Page from '../../../../src/routes/(app)/+page.svelte'
-import { page } from 'vitest/browser'
+import { page } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 
@@ -64,7 +64,7 @@ describe('deleting a formation', () => {
       },
     ])
     fillChart()
-    render(Page)
+    await render(Page)
 
     await named('button', 'Delete…').click()
     const confirm = page.getByRole('alertdialog')
@@ -100,7 +100,7 @@ describe('deleting a formation', () => {
         }),
       },
     ])
-    render(Page)
+    await render(Page)
 
     await named('button', 'Delete…').click()
     await expect
@@ -112,7 +112,7 @@ describe('deleting a formation', () => {
 
   it('returns to the empty state after the last formation', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
 
     await named('button', 'Delete…').click()
     await expect
@@ -126,7 +126,7 @@ describe('deleting a formation', () => {
 
   it('keeps the formation on Cancel', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
     await named('button', 'Delete…').click()
 
     await named('button', 'Cancel').click()
@@ -137,7 +137,7 @@ describe('deleting a formation', () => {
 
   it('keeps the confirm open when the delete is refused', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
     await named('button', 'Delete…').click()
 
     activeSave.reloading = true

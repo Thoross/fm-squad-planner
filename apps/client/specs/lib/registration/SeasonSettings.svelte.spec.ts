@@ -1,8 +1,8 @@
 // Season settings and the registration counter beside them (ADR 0024 §1), in
 // Chromium over the one active save and a scripted store, so edits go through
 // the real queue.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import type { Player, Season } from '@thoross/fm-squad-planner-shared'
@@ -77,7 +77,7 @@ async function enter(name: string, text: string): Promise<void> {
 
 describe('on the active season', () => {
   it('starts on the active season, with every field as stored', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2027/28')
     expect(page.getByText(/a past season/).query()).toBeNull()
@@ -92,7 +92,7 @@ describe('on the active season', () => {
   })
 
   it('shows each limit’s live count and status beside its input', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect.element(limit('Squad maximum')).toBeVisible()
     expect(countBeside('Squad maximum')).toBe('4 counted · ok')
@@ -104,7 +104,7 @@ describe('on the active season', () => {
   })
 
   it('names who each toggle exempts', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect
       .element(toggle('Under-21s count'))
@@ -113,7 +113,7 @@ describe('on the active season', () => {
   })
 
   it('recounts as a limit is edited, saving each change', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await enter('Squad maximum', '3')
     await expect.poll(() => countBeside('Squad maximum')).toBe('4 counted · over')
@@ -135,7 +135,7 @@ describe('on the active season', () => {
   })
 
   it('refuses a limit that is not a whole number, and clears the error on a good one', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await enter('Squad maximum', '2.5')
     await expect.element(page.getByText('Needs a whole number.')).toBeVisible()
@@ -149,7 +149,7 @@ describe('on the active season', () => {
   })
 
   it('shows no error for a change refused while the save reloads', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
     await expect.element(limit('Squad maximum')).toBeVisible()
 
     activeSave.reloading = true
@@ -161,7 +161,7 @@ describe('on the active season', () => {
   })
 
   it('recounts as a toggle changes', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await userEvent.click(toggle('Under-21s count'))
     await expect.element(toggle('Under-21s count')).toBeChecked()
@@ -183,7 +183,7 @@ describe('on the active season', () => {
   })
 
   it('saves the league, and a cleared one as none', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
     const league = page.getByRole('textbox', { name: 'League' })
 
     await userEvent.clear(league)
@@ -193,7 +193,7 @@ describe('on the active season', () => {
   })
 
   it('saves the wage budget with its period, and clears both together', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
     const periodBox = page.getByRole('combobox', { name: 'Budget period' })
 
     // A period picked before any budget waits for one, and saves nothing.
@@ -220,7 +220,7 @@ describe('on the active season', () => {
 
 describe('the last select on the screen', () => {
   it('never clips its list', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expectListUnclipped('Budget period', 40)
   })
@@ -228,7 +228,7 @@ describe('the last select on the screen', () => {
 
 describe('the Registered and Exempt lists', () => {
   it('list the registered squad and each exempt player’s reasons', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect.element(page.getByRole('heading', { name: 'Registered (4)' })).toBeVisible()
     await expect.element(page.getByRole('heading', { name: 'Exempt (2)' })).toBeVisible()
@@ -243,7 +243,7 @@ describe('the Registered and Exempt lists', () => {
   })
 
   it('answers an unknown foreign status in place with radios, which stay to show it', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
     const cara = page.getByRole('radiogroup', { name: 'Cara Unknown counts as foreign' })
     const radio = (name: string) => cara.getByRole('radio', { name, exact: true })
 
@@ -272,7 +272,7 @@ describe('the Registered and Exempt lists', () => {
 
 describe('the season picker', () => {
   it('views a past season’s limits and toggles with no counts, still editable', async () => {
-    render(SeasonSettings)
+    await render(SeasonSettings)
     const picker = page.getByRole('combobox', { name: 'Season' })
     const url = location.href
 
@@ -303,15 +303,15 @@ describe('the season picker', () => {
     await expect.element(page.getByText(/a past season/)).toBeVisible()
 
     await first.unmount()
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2027/28')
     expect(page.getByText(/a past season/).query()).toBeNull()
   })
 
   it('is where the registration row leads, and goes back to the active season when it is followed', async () => {
-    render(SeasonSettings)
-    render(RegistrationRow, { registration: activeSave.registration })
+    await render(SeasonSettings)
+    await render(RegistrationRow, { registration: activeSave.registration })
     await userEvent.click(page.getByRole('combobox', { name: 'Season' }))
     await userEvent.keyboard('2026{Enter}')
     await expect.element(page.getByText(/a past season/)).toBeVisible()
@@ -334,7 +334,7 @@ describe('the season picker', () => {
   it('shows nothing while the club has no active season', async () => {
     const club = activeSave.current!.document.clubs[0]!
     club.active_season_id = null
-    render(SeasonSettings)
+    await render(SeasonSettings)
 
     await expect.poll(() => document.body.textContent).not.toContain('Season settings')
   })

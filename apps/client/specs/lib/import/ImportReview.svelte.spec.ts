@@ -1,8 +1,8 @@
 // The import review (ADR 0016 §§1, 3, 5, 9) in real Chromium: the list's
 // keyboard contract, the tick, the diff and Keep, the CA/PA statement, and a
 // commit that waits and locks (ADR 0014 §8).
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'

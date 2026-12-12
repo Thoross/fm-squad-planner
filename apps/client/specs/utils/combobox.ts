@@ -1,5 +1,5 @@
-import { expect } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { expect } from 'vite-plus/test'
+import { page, userEvent } from 'vite-plus/test/browser'
 
 export async function expectListUnclipped(name: string, minHeight: number) {
   await userEvent.click(page.getByRole('combobox', { name, exact: true }))

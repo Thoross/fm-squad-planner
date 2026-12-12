@@ -1,6 +1,6 @@
 // The selector over real IndexedDB (ADR 0002 §9): a local save wins, and with
 // none the local store is handed over empty.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { LOCAL_DB_NAME, openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { selectStore } from '#lib/storage/selector.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'

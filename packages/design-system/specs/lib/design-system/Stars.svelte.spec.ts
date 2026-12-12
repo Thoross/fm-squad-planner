@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import Stars from '#lib/design-system/Stars.svelte'

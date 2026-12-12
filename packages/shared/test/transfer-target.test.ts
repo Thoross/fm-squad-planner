@@ -6,7 +6,7 @@
  * half names a target.
  */
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SHARED_PACKAGE_VERSION, targetDisplay } from '../src/index.js'
 import { validateRecord, validateSaveBundle } from '../src/validation/index.js'
 import { ids, soundSave } from './fixtures/save.js'

@@ -1,5 +1,5 @@
-import { expect, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
+import { expect, vi } from 'vite-plus/test'
+import { page, userEvent } from 'vite-plus/test/browser'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { named } from '#specs/lib/players/testing/named.ts'
 import { fillRatings } from '#specs/lib/players/testing/player-form.ts'

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { stamped } from '../testing/activeSaveFixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { scriptedStore } from '../testing/scripted-store'

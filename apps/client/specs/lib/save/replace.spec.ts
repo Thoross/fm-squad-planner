@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { whatWillBeLost } from '#lib/save/replace.ts'
 import { fullSave } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'

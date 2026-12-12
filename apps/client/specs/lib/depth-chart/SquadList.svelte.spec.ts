@@ -1,6 +1,6 @@
 // The squad list beside the chart (ADR 0007 §§1, 4), in real Chromium.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import SquadList from '#lib/depth-chart/SquadList.svelte'
@@ -98,7 +98,7 @@ describe('registration tags in the squad list', () => {
   const counted = registration(tagged.save.players, tagged.save.seasons[0]!)
 
   it('shows each row’s tags, read-only, and reads their meanings in the row’s name', async () => {
-    render(SquadList, {
+    await render(SquadList, {
       save: tagged.save,
       formationId: tagged.formationId,
       registration: counted,

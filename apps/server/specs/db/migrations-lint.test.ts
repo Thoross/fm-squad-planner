@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { MIGRATIONS_DIR } from '@/db/migrate.ts'
 
 // Expand/contract (ADR 0024 §3): a migration must be safe for the revision that is

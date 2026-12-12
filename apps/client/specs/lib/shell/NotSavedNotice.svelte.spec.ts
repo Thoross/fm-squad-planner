@@ -1,12 +1,12 @@
-import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
 import { loaded } from '#specs/fixtures/loaded.ts'
 
 describe('the not-saved notice', () => {
-  it('shows nothing while every change is saved', () => {
-    render(NotSavedNotice, { save: loaded() })
+  it('shows nothing while every change is saved', async () => {
+    await render(NotSavedNotice, { save: loaded() })
 
     expect(document.querySelector('[role="alert"]')).toBeNull()
   })
@@ -18,7 +18,7 @@ describe('the not-saved notice', () => {
   ] as const)('explains %s until dismissed', async (reason, words) => {
     const save = loaded()
     save.notSaved = reason
-    render(NotSavedNotice, { save })
+    await render(NotSavedNotice, { save })
 
     const alert = page.getByRole('alert')
     await expect.element(alert).toBeVisible()

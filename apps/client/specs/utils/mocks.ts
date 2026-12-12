@@ -1,4 +1,4 @@
-import { vi } from 'vitest'
+import { vi } from 'vite-plus/test'
 import type { Batch, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import {

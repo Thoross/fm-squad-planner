@@ -1,6 +1,6 @@
 // A nation shown anywhere (ADR 0013 §6), in real Chromium.
-import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import Nation from '#lib/design-system/Nation.svelte'

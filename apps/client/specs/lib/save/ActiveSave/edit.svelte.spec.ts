@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { created, onLocal, onScripted } from '../testing/activeSaveFixtures'
 import { player } from '#specs/fixtures/utils.ts'
 import { getTabs } from './utils'

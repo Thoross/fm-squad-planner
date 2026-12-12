@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
@@ -61,7 +61,7 @@ describe('the squad list', () => {
     const players = activeSave.current!.document.players
     const elsewhere = player(crypto.randomUUID(), 'At Another Club')
     activeSave.current!.document.players = [...players, elsewhere]
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByRole('table')).toBeVisible()
     expect(rowNames()).toEqual(['Alan Able', 'Bob Baker'])
@@ -72,7 +72,7 @@ describe('the squad list', () => {
   it('offers import when the squad is empty', async () => {
     const players = activeSave.current!.document.players
     activeSave.current!.document.players = []
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('No players yet', { exact: true })).toBeVisible()
     await expect
@@ -84,7 +84,7 @@ describe('the squad list', () => {
   it('shows an empty squad, and no Add player, before a save is loaded', async () => {
     const loaded = activeSave.current
     activeSave.current = null
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('No players yet', { exact: true })).toBeVisible()
     expect(named('button', 'Add a player…').query()).toBeNull()
@@ -94,7 +94,7 @@ describe('the squad list', () => {
 
 describe('adding a player', () => {
   it('unfolds the form from the Create row, and lists the saved player', async () => {
-    render(Page)
+    await render(Page)
     await create('Marc Guéhi')
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
 
@@ -129,7 +129,7 @@ describe('adding a player', () => {
   })
 
   it('saves and opens a blank form from Save and add another player', async () => {
-    render(Page)
+    await render(Page)
     await create('Jordan Pickford')
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('3')
@@ -148,7 +148,7 @@ describe('adding a player', () => {
   })
 
   it('opens the form from the Create link, on an empty Name', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Add a player…'))
     await expect.element(search()).toHaveFocus()
     await userEvent.click(named('button', 'Create a new player'))
@@ -159,7 +159,7 @@ describe('adding a player', () => {
   })
 
   it('offers no Create for a player already in the squad', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Add a player…'))
     await userEvent.keyboard('Alan Able{Enter}')
     await expect.element(status()).toHaveTextContent('Alan Able is already in the squad.')
@@ -167,7 +167,7 @@ describe('adding a player', () => {
   })
 
   it('goes back to the search on Esc, dropping a clean draft', async () => {
-    render(Page)
+    await render(Page)
     await create('Clean Slate')
     await userEvent.keyboard('{Escape}')
 
@@ -180,7 +180,7 @@ describe('adding a player', () => {
   })
 
   it('keeps a dirty draft, and restores it on the next Create with the new name', async () => {
-    render(Page)
+    await render(Page)
     await create('Jarrad')
     await userEvent.keyboard('24{Escape}')
 
@@ -195,7 +195,7 @@ describe('adding a player', () => {
   })
 
   it('keeps the form open when the save refuses the player', async () => {
-    render(Page)
+    await render(Page)
     await create('Reload Refused')
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('3')
@@ -215,7 +215,7 @@ describe('adding a player', () => {
   })
 
   it('drops the kept draft when the dialog closes', async () => {
-    render(Page)
+    await render(Page)
     await create('Jarrad')
     await userEvent.keyboard('24{Escape}')
     await userEvent.keyboard('{Escape}')
@@ -261,7 +261,7 @@ const confirm = (name: string) => page.getByRole('alertdialog', { name: `Delete 
 describe('editing a player', () => {
   it('opens the player from their panel, and saves the change in place', async () => {
     const jordan = stored('Jordan Pickford')
-    render(Page)
+    await render(Page)
     await openEditor('Jordan Pickford')
     const name = page.getByRole('textbox', { name: 'Name' })
     await expect.element(name).toHaveFocus()
@@ -285,7 +285,7 @@ describe('editing a player', () => {
 
   it('closes from its × without saving', async () => {
     stored('Cross Leaves')
-    render(Page)
+    await render(Page)
     await openEditor('Cross Leaves')
     await userEvent.fill(age(), '30')
     await userEvent.click(named('button', 'Close'))
@@ -296,7 +296,7 @@ describe('editing a player', () => {
 
   it('stays open when the save refuses the change', async () => {
     stored('Reload Kept')
-    render(Page)
+    await render(Page)
     await openEditor('Reload Kept')
     activeSave.reloading = true
     await userEvent.click(named('button', 'Save changes'))
@@ -309,7 +309,7 @@ describe('editing a player', () => {
 
   it('closes on Esc without saving', async () => {
     stored('Esc Leaves')
-    render(Page)
+    await render(Page)
     await openEditor('Esc Leaves')
     await userEvent.fill(age(), '30')
     await userEvent.keyboard('{Escape}')
@@ -320,7 +320,7 @@ describe('editing a player', () => {
 
   it('refuses a first-team current ability above potential with the package’s message', async () => {
     stored('Too Good')
-    render(Page)
+    await render(Page)
     await openEditor('Too Good')
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('{End}{Enter}')
@@ -334,7 +334,7 @@ describe('editing a player', () => {
 describe('deleting a player', () => {
   it('is its own action, whose confirm says when they are in no depth slot', async () => {
     stored('Not Slotted')
-    render(Page)
+    await render(Page)
     await openEditor('Not Slotted')
     await userEvent.click(named('button', 'Delete player…'))
 
@@ -353,7 +353,7 @@ describe('deleting a player', () => {
     const gone = stored('Slotted Keeper')
     inAFormation(gone)
     const slot = activeSave.current!.document.depth_slots.find((s) => s.player_id === gone.id)!
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Slotted Keeper'))
     await userEvent.click(panel().getByRole('button', { name: 'Delete…' }))
 
@@ -379,7 +379,7 @@ describe('the delete confirm', () => {
   it('counts and names every depth slot the player fills', async () => {
     const twice = stored('Two Slots')
     inAFormation(twice, ['GK', 'DR'])
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Two Slots'))
     await userEvent.click(panel().getByRole('button', { name: 'Delete…' }))
     await expect
@@ -396,7 +396,7 @@ describe('the delete confirm', () => {
 describe('a delete the save refuses', () => {
   it('keeps the confirm open, saying the save is reloading', async () => {
     stored('Reload Refused')
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Reload Refused'))
     await userEvent.click(panel().getByRole('button', { name: 'Delete…' }))
     activeSave.reloading = true
@@ -420,7 +420,7 @@ describe('a delete the save refuses', () => {
       ...doc.depth_slots,
       { ...gk, id: crypto.randomUUID(), player_id: behind.id, rank: 3 },
     ]
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Gap Below'))
     await userEvent.click(panel().getByRole('button', { name: 'Delete…' }))
     await userEvent.click(named('button', 'Delete player'))
@@ -439,7 +439,7 @@ describe('sorting by current ability', () => {
     stored('First Team Low', { current_ability_stars: 2, potential_floor: 2 })
     stored('Youth Low', { current_ability_stars: 1, current_ability_scale: 'youth' })
     stored('First Team High', { current_ability_stars: 4 })
-    render(Page)
+    await render(Page)
 
     const sort = named('button', 'Current ability')
     const header = page.getByRole('columnheader', { name: 'Current ability' })
@@ -480,7 +480,7 @@ describe('registration tags', () => {
     Object.assign(playerNamed('Alan Able'), { counts_as_foreign: true })
     Object.assign(playerNamed('Bob Baker'), { age: 19, counts_as_foreign: true })
     doc().seasons[0]!.counts_u21 = false
-    render(Page)
+    await render(Page)
 
     const alan = page.getByRole('row', { name: /Alan Able/ })
     const bob = page.getByRole('row', { name: /Bob Baker/ })
@@ -497,7 +497,7 @@ describe('registration tags', () => {
 
   it('answers an unknown foreign status in the panel, and the row’s tag follows', async () => {
     Object.assign(playerNamed('Alan Able'), { counts_as_foreign: false })
-    render(Page)
+    await render(Page)
 
     const bob = page.getByRole('row', { name: /Bob Baker/ })
     await expect
@@ -528,7 +528,7 @@ describe('registration tags', () => {
   it('says an exempt player takes no foreign place', async () => {
     Object.assign(playerNamed('Bob Baker'), { age: 19 })
     doc().seasons[0]!.counts_u21 = false
-    render(Page)
+    await render(Page)
 
     await userEvent.click(named('button', 'Bob Baker'))
     await expect.element(panel()).toMatchTextContent('Exempt: under 21: takes no foreign place.')
@@ -536,7 +536,7 @@ describe('registration tags', () => {
 
   it('shows no tags and no select without an active season to measure', async () => {
     doc().clubs[0]!.active_season_id = null
-    render(Page)
+    await render(Page)
 
     const bob = page.getByRole('row', { name: /Bob Baker/ })
     await expect.element(bob).toBeVisible()
@@ -548,7 +548,7 @@ describe('registration tags', () => {
   })
 
   it('writes nothing when the same answer is picked again', async () => {
-    render(Page)
+    await render(Page)
 
     await userEvent.click(named('button', 'Bob Baker'))
     await userEvent.click(foreign())
@@ -561,7 +561,7 @@ describe('registration tags', () => {
 
   it('leaves nothing behind once an unknown is answered No', async () => {
     Object.assign(playerNamed('Alan Able'), { counts_as_foreign: false })
-    render(Page)
+    await render(Page)
 
     await userEvent.click(named('button', 'Bob Baker'))
     await userEvent.click(foreign())
@@ -605,7 +605,7 @@ describe('the wage column', () => {
   it('shows each wage with the season’s period, and $0 for a player with none', async () => {
     Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
     doc().seasons[0]!.wage_budget_period = 'per_week'
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByRole('row', { name: /Alan Able/ }))
@@ -615,7 +615,7 @@ describe('the wage column', () => {
 
   it('shows a bare wage when the season sets no period', async () => {
     Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
-    render(Page)
+    await render(Page)
 
     const alan = page.getByRole('row', { name: /Alan Able/ })
     await expect.element(alan).toMatchTextContent(`$${(12000).toLocaleString()} Sell`)
@@ -630,7 +630,7 @@ describe('the Sell toggle', () => {
   useFreshSquadSave()
 
   it('puts a player on the active season’s plan, starting the plan in the same batch', async () => {
-    render(Page)
+    await render(Page)
     await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(sell('Alan Able'))
@@ -650,7 +650,7 @@ describe('the Sell toggle', () => {
   })
 
   it('takes the player off again, keeping the plan', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.click(sell('Alan Able'))
     await expect.element(sell('Alan Able')).toHaveAttribute('aria-pressed', 'true')
 
@@ -686,7 +686,7 @@ describe('signing a player', () => {
   })
 
   it('adds the signed target to the squad', async () => {
-    render(Page)
+    await render(Page)
 
     await userEvent.click(named('button', 'Sign a player…'))
     await userEvent.keyboard('marc{Enter}')
@@ -711,7 +711,7 @@ describe('arriving from an import', () => {
     await expect.element(page.getByRole('status')).not.toBeInTheDocument()
 
     screen.unmount()
-    render(Page)
+    await render(Page)
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(document.querySelector('[role="status"]')).toBeNull()
   })
@@ -740,7 +740,7 @@ describe('the bands, tabs and filter', () => {
   })
 
   it('groups the table by band, keeper first and the unplaced last', async () => {
-    render(Page)
+    await render(Page)
     await expect.element(page.getByRole('row', { name: /^Goalkeepers/ })).toBeVisible()
     expect(rowNames()).toEqual(['Gary Keeper', 'Sam Striker', 'No Place'])
     await expect.element(page.getByRole('row', { name: /^No position/ })).toBeVisible()
@@ -749,7 +749,7 @@ describe('the bands, tabs and filter', () => {
   })
 
   it('shows one band from its tab, and moves between tabs by arrow key', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.click(tab(/^Attackers/))
     expect(rowNames()).toEqual(['Sam Striker'])
 
@@ -768,7 +768,7 @@ describe('the bands, tabs and filter', () => {
   })
 
   it('filters by name, and says when nobody matches', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.fill(page.getByRole('searchbox', { name: 'Find a player' }), 'sam')
     expect(rowNames()).toEqual(['Sam Striker'])
     await userEvent.fill(page.getByRole('searchbox', { name: 'Find a player' }), 'zz ')
@@ -779,7 +779,7 @@ describe('the bands, tabs and filter', () => {
 describe('the player panel', () => {
   it('asks for a pick until a player is picked, then shows them', async () => {
     stored('Panel Keeper', { age: null, nationality: 'GB-ENG' })
-    render(Page)
+    await render(Page)
     await expect.element(panel()).toMatchTextContent('Pick a player to see their depth chart')
 
     await userEvent.click(named('button', 'Panel Keeper'))
@@ -803,7 +803,7 @@ describe('the player panel', () => {
       ...doc.depth_slots,
       { ...first, id: crypto.randomUUID(), player_id: backup.id, rank: 2 },
     ]
-    render(Page)
+    await render(Page)
 
     const row = page.getByRole('row').filter({ hasText: 'Chart Keeper' })
     await expect
@@ -836,7 +836,7 @@ describe('selling from the panel', () => {
   useFreshSquadSave()
 
   it('puts the player on the sell list, and the row and counts follow', async () => {
-    render(Page)
+    await render(Page)
     await userEvent.click(named('button', 'Alan Able'))
     await userEvent.click(panel().getByRole('button', { name: 'Sell' }))
 
@@ -862,7 +862,7 @@ describe('on a phone', () => {
     inAFormation(keeper)
     const doc = activeSave.current!.document
     doc.clubs[0]!.active_formation_id = doc.formations.at(-1)!.id
-    render(Page)
+    await render(Page)
     await expect
       .element(page.getByRole('listitem').filter({ hasText: 'Phone Keeper' }))
       .toMatchTextContent('#1 GK')
@@ -893,7 +893,7 @@ describe('on a phone', () => {
     const doc = activeSave.current!.document
     doc.players = doc.players.slice(0, 1)
     doc.clubs[0]!.active_season_id = null
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('1 player', { exact: true })).toBeVisible()
     await userEvent.click(named('button', 'Actions for Alan Able'))
@@ -905,7 +905,7 @@ describe('on a phone', () => {
 
   it('edits and sells from a card’s menu', async () => {
     stored('Menu Keeper')
-    render(Page)
+    await render(Page)
 
     await userEvent.click(named('button', 'Actions for Menu Keeper'))
     await userEvent.click(page.getByRole('menuitem', { name: 'Sell' }))

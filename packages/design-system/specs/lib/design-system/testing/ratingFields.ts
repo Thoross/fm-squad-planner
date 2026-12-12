@@ -1,5 +1,5 @@
 // Both rating fields in a form, and the queries their specs share.
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import type { ComponentProps } from 'svelte'
 import { render } from 'vitest-browser-svelte'
 import { FILL } from '#lib/design-system/StarRow.svelte'

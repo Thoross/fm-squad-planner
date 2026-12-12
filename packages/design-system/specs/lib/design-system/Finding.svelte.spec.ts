@@ -1,7 +1,7 @@
 // A depth-risk finding: a wrapping button named by its severity, its position
 // and its sentence.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import Finding from '#lib/design-system/Finding.svelte'
@@ -13,7 +13,7 @@ describe('a finding', () => {
     ['note', 'Note', 'i'],
   ] as const)('reads a %s finding in words', async (severity, word, symbol) => {
     const onclick = vi.fn()
-    render(Finding, {
+    await render(Finding, {
       severity,
       position: 'DL',
       text: 'No #2: nobody covers Rhys Fenwick.',
@@ -29,7 +29,7 @@ describe('a finding', () => {
   })
 
   it('wraps its sentence', async () => {
-    render(Finding, { severity: 'note', position: 'MC', text: 'A long sentence. '.repeat(20) })
+    await render(Finding, { severity: 'note', position: 'MC', text: 'A long sentence. '.repeat(20) })
 
     expect(getComputedStyle(page.getByRole('button').element()).whiteSpace).toBe('normal')
   })

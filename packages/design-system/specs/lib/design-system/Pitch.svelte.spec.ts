@@ -1,14 +1,14 @@
 // The pitch: grass with hidden markings, its lines of position cards each in
 // its own of FM's five columns, and more room between the lines on wide screens.
-import { page } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import PitchHarness from './testing/PitchHarness.svelte'
 
 describe('the pitch', () => {
   it('hides its markings and holds its cards', async () => {
-    render(PitchHarness)
+    await render(PitchHarness)
 
     const pitch = page.getByLabelText('Pitch', { exact: true }).element()
     expect(pitch.querySelector('.markings')!.getAttribute('aria-hidden')).toBe('true')
@@ -16,7 +16,7 @@ describe('the pitch', () => {
   })
 
   it('puts each position in its column of five, gaps left empty', async () => {
-    render(PitchHarness)
+    await render(PitchHarness)
 
     const [line] = document.querySelectorAll<HTMLElement>('[data-slot="pitch-line"]')
     const box = line.getBoundingClientRect()
@@ -33,7 +33,7 @@ describe('the pitch', () => {
   })
 
   it('draws a bare pitch, and empty lines', async () => {
-    render(PitchHarness, { empty: true })
+    await render(PitchHarness, { empty: true })
 
     await expect.element(page.getByLabelText('Bare pitch')).toBeInTheDocument()
     await expect.element(page.getByLabelText('Empty lines')).toBeInTheDocument()

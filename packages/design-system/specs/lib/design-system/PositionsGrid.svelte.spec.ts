@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import '../../../src/styles.css'

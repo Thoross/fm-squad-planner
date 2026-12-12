@@ -1,7 +1,7 @@
 // The grid dialog (ADR 0019 §§4, 7) on its own: what it offers, how the name
 // follows the grid, and when Save is refused.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import FormationDialog from '#lib/formations/FormationDialog.svelte'
@@ -21,14 +21,14 @@ const chosen = () =>
     .elements()
     .map((el) => el.dataset.code)
 
-function open(onsave = vi.fn((): EditResult => ({ ok: true }))) {
-  render(FormationDialog, { open: true, onsave })
+async function open(onsave = vi.fn((): EditResult => ({ ok: true }))) {
+  await render(FormationDialog, { open: true, onsave })
   return onsave
 }
 
 describe('the grid dialog', () => {
   it('opens on an empty grid with nothing to name or save', async () => {
-    open()
+    await open()
 
     await expect.element(dialog()).toBeVisible()
     await expect.element(nameField()).toHaveValue('')
@@ -37,7 +37,7 @@ describe('the grid dialog', () => {
   })
 
   it('lists the ten presets above the grid, and picking one fills it and names it', async () => {
-    open()
+    await open()
 
     const presets = page.getByRole('group', { name: 'Presets' }).getByRole('button')
     expect(presets.elements()).toHaveLength(10)
@@ -65,7 +65,7 @@ describe('the grid dialog', () => {
   })
 
   it('names a set no preset matches by its bands, and counts past eleven', async () => {
-    open()
+    await open()
     await preset('4-3-3 (flat three)').click()
 
     await cell('AML').click()
@@ -81,7 +81,7 @@ describe('the grid dialog', () => {
   })
 
   it('refuses eleven with no GK', async () => {
-    open()
+    await open()
     await preset('4-4-2').click()
     await cell('GK').click()
     await cell('MC').click()
@@ -91,7 +91,7 @@ describe('the grid dialog', () => {
   })
 
   it('keeps a typed name as the grid changes', async () => {
-    open()
+    await open()
     await preset('4-4-2').click()
 
     await nameField().fill('Plan A')
@@ -102,7 +102,7 @@ describe('the grid dialog', () => {
   })
 
   it('stays empty once cleared, follows the grid, and refills on the next change', async () => {
-    const onsave = open()
+    const onsave = await open()
     await preset('4-4-2').click()
     await nameField().fill('Plan A')
 
@@ -124,7 +124,7 @@ describe('the grid dialog', () => {
   })
 
   it('saves the name and the set, then closes', async () => {
-    const onsave = open()
+    const onsave = await open()
     await preset('4-4-2 diamond').click()
     await nameField().fill('Diamond')
 
@@ -138,7 +138,7 @@ describe('the grid dialog', () => {
   })
 
   it('saves from Enter in the name', async () => {
-    const onsave = open()
+    const onsave = await open()
     await preset('4-4-2').click()
     await nameField().click()
 
@@ -148,7 +148,7 @@ describe('the grid dialog', () => {
   })
 
   it('refuses Enter from the grid until the shape is right', async () => {
-    const onsave = open()
+    const onsave = await open()
     await cell('GK').click()
 
     await userEvent.keyboard('{Enter}')
@@ -158,7 +158,7 @@ describe('the grid dialog', () => {
   })
 
   it('saves the grid name for a Name of only spaces', async () => {
-    const onsave = open()
+    const onsave = await open()
     await preset('4-4-2').click()
     await nameField().fill('   ')
 
@@ -168,7 +168,7 @@ describe('the grid dialog', () => {
   })
 
   it('stays open and says why when the edit is refused', async () => {
-    const onsave = open(
+    const onsave = await open(
       vi
         .fn((): EditResult => ({ ok: false, reason: 'reloading' }))
         .mockReturnValueOnce(refusedFormationEdit()),

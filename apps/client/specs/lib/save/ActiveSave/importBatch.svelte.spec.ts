@@ -1,6 +1,6 @@
 import { id, player } from '#specs/fixtures/utils.ts'
 import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { created, onScripted } from '../testing/activeSaveFixtures'
 import { appliedFor } from '../testing/scripted-store'
 import { createActiveSave } from '#lib/save/active-save.svelte.ts'

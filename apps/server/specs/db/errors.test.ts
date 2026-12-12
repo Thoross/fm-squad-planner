@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { isForeignKeyViolation, isPrimaryKeyViolation } from '@/db/errors.ts'
 import { failure } from '../fixtures/failure.ts'
 

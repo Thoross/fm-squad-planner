@@ -1,5 +1,5 @@
 // Role short forms: every code FM26's squad export was seen to write.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { roleShort } from '#lib/depth-chart/role-short.ts'
 
 describe('a role’s short form', () => {

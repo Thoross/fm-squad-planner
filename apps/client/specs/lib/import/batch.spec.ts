@@ -1,6 +1,6 @@
 // What a commit sends (ADR 0014 §6), and how its rows are counted for the
 // header and the result notice (§8).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { validateBatch } from '@thoross/fm-squad-planner-shared'
 import {
   blockingText,

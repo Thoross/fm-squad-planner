@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
 import { applyEdits, checkEdits } from '#lib/save/write-queue.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'

@@ -1,7 +1,7 @@
 // The possible-match hint (ADR 0014 §5): three rules over normalised keys, at
 // most one hint, the closest first. Tested against real FM name pairs,
 // including pairs that must not hint.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   MAX_DISTANCE_LONG,
   MAX_DISTANCE_SHORT,

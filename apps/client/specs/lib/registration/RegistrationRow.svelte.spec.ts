@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
@@ -24,7 +24,7 @@ const link = () => page.getByRole('link', { name: 'Season settings' })
 
 describe('the registration row', () => {
   it('names each limit as a group that reads its whole state', async () => {
-    render(RegistrationRow, { registration: counted })
+    await render(RegistrationRow, { registration: counted })
 
     const row = page.getByRole('group', { name: 'Registration' })
     await expect
@@ -40,7 +40,7 @@ describe('the registration row', () => {
   })
 
   it('has the Season settings link as its only control', async () => {
-    render(RegistrationRow, { registration: counted })
+    await render(RegistrationRow, { registration: counted })
 
     await expect.element(link()).toHaveAttribute('href', '/settings#season-settings')
     expect(page.getByRole('link').elements()).toHaveLength(1)
@@ -48,7 +48,7 @@ describe('the registration row', () => {
   })
 
   it('takes one Tab stop', async () => {
-    render(RegistrationRow, { registration: counted })
+    await render(RegistrationRow, { registration: counted })
     const button = (text: string) => {
       const b = document.createElement('button')
       b.textContent = text
@@ -69,7 +69,7 @@ describe('the registration row', () => {
   })
 
   it('is not there with no active season to measure', async () => {
-    render(RegistrationRow, { registration: null })
+    await render(RegistrationRow, { registration: null })
 
     expect(page.getByRole('link').query()).toBeNull()
   })

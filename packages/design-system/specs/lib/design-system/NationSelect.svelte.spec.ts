@@ -1,6 +1,6 @@
 // The one select's country variant (ADR 0005 §3, ADR 0013) in real Chromium.
-import { page, userEvent } from 'vitest/browser'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import Harness from './testing/NationSelectHarness.svelte'

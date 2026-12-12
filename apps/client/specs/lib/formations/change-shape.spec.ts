@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { validateSaveAfterBatch, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import {

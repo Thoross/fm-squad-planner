@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import type { TokenVerifier } from '@/auth/verifier.ts'
 import { createDb, type Db } from '@/db/client.ts'
 import type { RateLimiting } from '@/http/rate-limit.ts'

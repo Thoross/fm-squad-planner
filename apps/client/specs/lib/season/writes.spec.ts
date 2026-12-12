@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { deleteOf, updateOf } from '#lib/season/writes.ts'
 import { storedSave } from '#specs/fixtures/storedSave.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'

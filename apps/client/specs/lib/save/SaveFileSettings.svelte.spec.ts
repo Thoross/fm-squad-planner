@@ -1,7 +1,7 @@
 // The save-file section in save settings over the one active save: export,
 // and the import field (its behaviour is ImportSave's spec).
-import { page } from 'vitest/browser'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { beforeEach, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { downloadFile } from '#lib/save/download.ts'
@@ -23,7 +23,7 @@ const { bundle: held } = shared
 beforeEach(() => activeSave.boot())
 
 it('downloads the save as a file', async () => {
-  render(SaveFileSettings)
+  await render(SaveFileSettings)
 
   await page.getByRole('button', { name: 'Export save' }).click()
 
@@ -36,7 +36,7 @@ it('downloads the save as a file', async () => {
 })
 
 it('offers to import a save', async () => {
-  render(SaveFileSettings)
+  await render(SaveFileSettings)
 
   await expect.element(page.getByLabelText('Import a save')).toBeVisible()
 })

@@ -1,6 +1,6 @@
 import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 import { advanceDefaults, advanceSeason } from '#lib/season/advance.ts'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from 'vite-plus/test'
 import { created, onLocal, onScripted } from '../testing/activeSaveFixtures'
 import { undoAdvance } from '#lib/season/undo.ts'
 import { id } from '#specs/fixtures/utils.ts'

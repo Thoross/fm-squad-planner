@@ -1,6 +1,6 @@
 // What a drop on the depth chart does (ADR 0007 §§2–3): every drop goes
 // through `placeAt` or a take-out, so a drag and the keyboard path agree.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { dropAction, dropKey, parseDrag, parseDrop, dragKey } from '#lib/depth-chart/drop.ts'
 import { chartSave, slotted } from './testing/chart-save'
 import { applyEdits } from '#lib/save/write-queue.ts'

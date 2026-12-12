@@ -3,7 +3,7 @@
 // pass the package's validators against the save as they leave it, and
 // survive a structuredClone round trip.
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   validateBatch,
   validateSaveAfterBatch,

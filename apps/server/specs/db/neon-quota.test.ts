@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import pg from 'pg'
 import { createPager } from '@/logger/pager.ts'
 import { createNeonQuotaReporter, neonQuotaCause } from '@/db/neon-quota.ts'

@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vite-plus/test'
 import { createLogger, requestLogger, type LogFields } from '@/logger/index.ts'
 
 const FIXED_TIME = new Date('2026-11-14T12:00:00Z')

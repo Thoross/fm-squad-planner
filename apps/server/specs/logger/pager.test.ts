@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createPager } from '@/logger/pager.ts'
 import { captureLog } from '../fixtures/captureLog.ts'
 import { movableClock } from '../fixtures/clock.ts'

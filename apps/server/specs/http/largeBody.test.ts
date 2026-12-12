@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { Hono } from 'hono'
 import { largeBodySlots } from '@/http/largeBody.ts'
 import { LARGE_BODY } from '@/limits.ts'

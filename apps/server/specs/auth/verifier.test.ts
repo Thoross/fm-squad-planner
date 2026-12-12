@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { generateKeyPair, SignJWT } from 'jose'
 import { JwksUnavailableError } from '@/auth/jwks.ts'
 import { createVerifier, type TokenVerifier } from '@/auth/verifier.ts'

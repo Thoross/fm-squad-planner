@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach } from 'vite-plus/test'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 import { loadFixture, mockActiveSave, settleWrites, shared } from '#specs/utils/mocks.ts'

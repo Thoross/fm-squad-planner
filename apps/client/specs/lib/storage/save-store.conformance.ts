@@ -3,7 +3,7 @@
 // 0009 and 0021. Every implementation runs it — the local store over real
 // IndexedDB, and the remote store over the real API image — so the two cannot
 // drift. It speaks only through `SaveStore`.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type {
   BatchResult,
   BatchWrite,

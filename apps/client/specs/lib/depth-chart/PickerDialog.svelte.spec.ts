@@ -1,8 +1,8 @@
 // The depth chart's pickers (ADR 0007 §1): the one select in a modal, opened
 // with its list open, and the player picker's Create row unfolding the create
 // form in place. In real Chromium.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import PickerDialog from '#lib/depth-chart/PickerDialog.svelte'

@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 
 // Catalog lints (ADR 0016 §6.1). They read pg_catalog of a database with the
 // real migrations applied, so they check the schema that will ship, not a

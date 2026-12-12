@@ -1,6 +1,6 @@
 // The batch applier as a pure function. The conformance spec covers what it
 // does through the store; this covers the one guard the store cannot reach.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { applyBatchToBundle, deleteFromBundle } from '#lib/storage/local/apply.ts'
 import { batch } from '../testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'

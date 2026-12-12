@@ -1,8 +1,8 @@
 // The shell header: a navy band whose context line names the club and season,
 // its controls drawn dark, the current screen marked, and the account last.
 // Narrower than 768px the nav takes its own row and scrolls inside it.
-import { page } from 'vitest/browser'
-import { afterEach, describe, expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
 import ShellHeaderHarness from './testing/ShellHeaderHarness.svelte'
@@ -12,7 +12,7 @@ afterEach(() => delete document.documentElement.dataset.theme)
 
 describe('the shell header', () => {
   it('names the club and season, and marks the current screen', async () => {
-    render(ShellHeaderHarness)
+    await render(ShellHeaderHarness)
 
     await expect.element(page.getByText('Club A · 2025/26')).toBeVisible()
     await expect
@@ -24,14 +24,14 @@ describe('the shell header', () => {
   })
 
   it('shows the past-club banner on the context line', async () => {
-    render(ShellHeaderHarness, { banner: 'You left Club A on 30/6/2027.' })
+    await render(ShellHeaderHarness, { banner: 'You left Club A on 30/6/2027.' })
 
     await expect.element(page.getByText('You left Club A on 30/6/2027.')).toBeVisible()
   })
 
   it('is navy in light, with its contents drawn dark', async () => {
     document.documentElement.dataset.theme = 'light'
-    render(ShellHeaderHarness)
+    await render(ShellHeaderHarness)
 
     const header = page.getByRole('banner').element()
     const probe = document.createElement('i')
@@ -43,7 +43,7 @@ describe('the shell header', () => {
   })
 
   it('names the account button, round and last', async () => {
-    render(ShellHeaderHarness)
+    await render(ShellHeaderHarness)
 
     await expect.element(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
     const last = page.getByRole('button', { name: 'Account: Jo Doe' }).element()
@@ -52,7 +52,7 @@ describe('the shell header', () => {
   })
 
   it('puts the club switcher in the club name’s place', async () => {
-    render(ShellHeaderHarness, { switcher: true })
+    await render(ShellHeaderHarness, { switcher: true })
 
     const button = page.getByRole('button', { name: 'Club A', exact: true })
     await expect.element(button).toHaveTextContent('Club A ▾')
@@ -60,7 +60,7 @@ describe('the shell header', () => {
   })
 
   it('marks the current screen with an underline alone', async () => {
-    render(ShellHeaderHarness)
+    await render(ShellHeaderHarness)
 
     const current = page.getByRole('link', { name: 'Depth chart' }).element()
     expect(getComputedStyle(current).textDecorationLine).toBe('underline')
@@ -69,7 +69,7 @@ describe('the shell header', () => {
 
   it('gives the nav its own row on a phone, scrolling inside it', async () => {
     await page.viewport(375, 700)
-    render(ShellHeaderHarness)
+    await render(ShellHeaderHarness)
 
     const nav = page.getByRole('navigation', { name: 'Screens' }).element()
     const club = page.getByText('Club A', { exact: true }).element()
@@ -80,7 +80,7 @@ describe('the shell header', () => {
 
   it('never scrolls the page sideways on a phone, even with the undo label', async () => {
     await page.viewport(375, 700)
-    render(ShellHeaderHarness, { undo: true })
+    await render(ShellHeaderHarness, { undo: true })
 
     await expect.element(page.getByText(/^Undo Advance Season/)).toBeVisible()
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
@@ -88,7 +88,7 @@ describe('the shell header', () => {
   })
 
   it('draws with nothing in it', async () => {
-    render(ShellHeaderHarness, { bare: true })
+    await render(ShellHeaderHarness, { bare: true })
 
     await expect.element(page.getByRole('banner')).toBeInTheDocument()
   })

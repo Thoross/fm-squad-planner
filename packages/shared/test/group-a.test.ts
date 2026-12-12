@@ -6,7 +6,7 @@
  * assertions are about *reporting* it before the write, which is what import's
  * partial-success behaviour depends on.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   abilityRejections,
   catalogueRejections,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { createIpCounter } from '@/http/ip-limit.ts'
 import { DEFAULT_LIMITS } from '@/limits.ts'
 import { movableClock } from '../fixtures/clock.ts'

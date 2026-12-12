@@ -23,5 +23,12 @@
     "esbuild": true,
     "workerd": true,
     "@parcel/watcher": true
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2"
+  },
+  "devDependencies": {
+    "vite-plus": "1.10.0"
   }
 }

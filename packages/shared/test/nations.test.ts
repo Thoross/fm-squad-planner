@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NATIONS, NATION_COUNT, isNationCode, nationOf } from '../src/catalogue/index.js'
 
 const flagsDir = join(

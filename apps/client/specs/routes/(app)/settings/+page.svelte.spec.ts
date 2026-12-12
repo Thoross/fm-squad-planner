@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
@@ -26,13 +26,13 @@ beforeEach(() => activeSave.boot())
 afterEach(() => settleWrites(activeSave, store))
 
 it('names the screen', async () => {
-  render(Page)
+  await render(Page)
 
   await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Save settings')
 })
 
 it('shows the active season’s settings beneath the save’s', async () => {
-  render(Page)
+  await render(Page)
 
   await expect
     .element(page.getByRole('heading', { level: 2, name: 'Season settings' }))
@@ -43,7 +43,7 @@ it('shows the active season’s settings beneath the save’s', async () => {
 it('shows only the heading while no save is loaded', async () => {
   const loaded = activeSave.current
   activeSave.current = null
-  render(Page)
+  await render(Page)
 
   await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(page.getByRole('combobox').query()).toBeNull()
@@ -52,7 +52,7 @@ it('shows only the heading while no save is loaded', async () => {
 
 describe('the save type', () => {
   it('shows the save’s type through the one select, which cannot be cleared', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(saveType()).toHaveValue('Single club')
     await expect
@@ -62,7 +62,7 @@ describe('the save type', () => {
   })
 
   it('can be changed to journeyman and back, saving each change', async () => {
-    render(Page)
+    await render(Page)
 
     await userEvent.click(saveType())
     await userEvent.keyboard('journ{Enter}')
@@ -88,7 +88,7 @@ describe('the save type', () => {
 
 describe('the game label', () => {
   it('is picked through the one select and saved', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(game()).toHaveValue('FM26')
     await userEvent.click(game())
@@ -102,7 +102,7 @@ describe('the game label', () => {
   })
 
   it('keeps the save’s season and type when it changes', async () => {
-    render(Page)
+    await render(Page)
     const before = saved()
 
     await userEvent.click(game())

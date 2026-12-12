@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { PRESETS } from '#lib/formations/presets.ts'
 import { CUSTOM_FORMATION } from '#lib/save/new-save.ts'

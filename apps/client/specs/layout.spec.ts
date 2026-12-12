@@ -3,7 +3,7 @@
 // would never run; this fails instead of letting it go quiet.
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 const root = path.resolve(import.meta.dirname, '..')
 const TEST_FILE = /\.(test|spec|e2e)\.[jt]s$/

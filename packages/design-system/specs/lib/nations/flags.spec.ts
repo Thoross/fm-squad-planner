@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { NATIONS } from '@thoross/fm-squad-planner-shared/catalogue'
 import { flagUrl } from '#lib/nations/flags.ts'
 

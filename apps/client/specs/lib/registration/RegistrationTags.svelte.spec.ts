@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser'
-import { expect, it } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
 import type { Tag } from '#lib/registration/tags.ts'
@@ -10,7 +10,7 @@ const tags: Tag[] = [
 ]
 
 it('shows each tag’s short text, named and titled by its meaning', async () => {
-  render(RegistrationTags, { tags })
+  await render(RegistrationTags, { tags })
 
   const foreign = page.getByRole('img', { name: 'Registered, and foreign status is unknown' })
   await expect.element(foreign).toHaveTextContent('F?')
@@ -23,7 +23,7 @@ it('shows each tag’s short text, named and titled by its meaning', async () =>
 })
 
 it('renders nothing for a player with no tags', async () => {
-  render(RegistrationTags, { tags: [] })
+  await render(RegistrationTags, { tags: [] })
 
   expect(page.getByRole('img').query()).toBeNull()
 })

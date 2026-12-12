@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { filterOptions, fold, type SelectOption } from '#lib/design-system/select-filter.ts'
 
 const squad: SelectOption[] = [

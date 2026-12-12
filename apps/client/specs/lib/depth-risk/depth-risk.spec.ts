@@ -1,5 +1,5 @@
 // Depth risk (ADR 0012): every rule and how they combine, over plain fixtures.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   ENTITY_SCHEMAS,
   type DepthSlot,

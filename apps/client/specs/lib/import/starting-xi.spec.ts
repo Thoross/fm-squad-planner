@@ -1,7 +1,7 @@
 // The starting eleven (ADR 0014 §7, ADR 0019 §§3–4): inference from the
 // marked rows, the formation they go into, what placement says it will do,
 // and the writes it adds to the import's one batch.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   validateBatch,
   validateSaveAfterBatch,

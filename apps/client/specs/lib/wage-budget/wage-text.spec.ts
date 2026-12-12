@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { headroomText, unwagedText, wageText } from '#lib/wage-budget/wage-text.ts'
 
 describe('wageText', () => {

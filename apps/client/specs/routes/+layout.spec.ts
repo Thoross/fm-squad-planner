@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import * as layout from '../../src/routes/+layout.ts'
 
 // A static SPA (ADR 0008): served as files, so nothing renders on a server

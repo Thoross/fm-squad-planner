@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { squadGroupsOf } from '#lib/depth-chart/grid.ts'
 import { chartSave, slotted } from './testing/chart-save'
 

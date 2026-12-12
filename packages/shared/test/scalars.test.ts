@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it } from 'vite-plus/test'
 import { nonEmptyTextSchema, nullable } from '../src/index.js'
 
 it('defaults omitted nullable fields to null and validates values that are supplied', () => {

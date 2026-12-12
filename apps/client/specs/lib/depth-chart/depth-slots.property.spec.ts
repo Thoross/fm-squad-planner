@@ -4,7 +4,7 @@
 // it, so the package's Group B validators (the no-gaps rule among them) check
 // every intermediate chart.
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { positionsOf } from '#lib/formations/edits.ts'
 import { changeDepth, chartOf, place, takeOutOfSlot, reorder } from '#lib/depth-chart/operations.ts'

@@ -1,7 +1,7 @@
 /**
  * The playing-time categories, pinned as captured from FM26 on 2026-11-13.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   PLAYING_TIME_CATALOGUE,
   PLAYING_TIME_CATEGORIES,

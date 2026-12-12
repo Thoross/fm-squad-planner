@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createLogger } from '@/logger/index.ts'
 import { BootError, readPort, startServer, type RunningServer } from '@/server.ts'
 

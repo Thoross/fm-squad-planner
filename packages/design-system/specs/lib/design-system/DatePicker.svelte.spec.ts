@@ -1,6 +1,6 @@
 // The date picker: a labelled button over an ISO date that opens a calendar.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import Harness from './testing/DatePickerHarness.svelte'
 
@@ -12,7 +12,7 @@ const day = (date: string) => page.getByRole('button', { name: new RegExp(`(^|\\
 
 describe('the date picker', () => {
   it('shows the date, labelled and described', async () => {
-    render(Harness)
+    await render(Harness)
 
     await expect.element(trigger()).toHaveTextContent('1 Jul 2025')
     await expect.element(trigger()).toHaveAccessibleName('When')
@@ -20,7 +20,7 @@ describe('the date picker', () => {
   })
 
   it('picks a day from the calendar and closes', async () => {
-    render(Harness)
+    await render(Harness)
 
     await trigger().click()
     await day('15 July 2025').click()
@@ -31,7 +31,7 @@ describe('the date picker', () => {
   })
 
   it('starts with no date when given none, and takes the one picked', async () => {
-    render(Harness, { props: { initial: null } })
+    await render(Harness, { props: { initial: null } })
 
     await expect.element(trigger()).toHaveTextContent('Pick a date')
     await trigger().click()
@@ -44,7 +44,7 @@ describe('the date picker', () => {
   })
 
   it('keeps the date when the picked day is pressed again', async () => {
-    render(Harness)
+    await render(Harness)
 
     await trigger().click()
     await day('1 July 2025').click()
@@ -53,7 +53,7 @@ describe('the date picker', () => {
   })
 
   it('opens by keyboard', async () => {
-    render(Harness)
+    await render(Harness)
 
     ;(trigger().element() as HTMLElement).focus()
     await userEvent.keyboard('{Enter}')

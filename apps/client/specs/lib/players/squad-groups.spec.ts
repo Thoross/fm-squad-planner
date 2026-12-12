@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import { bandOf, groupByBand } from '#lib/players/squad-groups.ts'
 import type { SquadMember } from '#lib/players/squad.ts'

@@ -2,7 +2,7 @@
 // `validateBatch` and `validateSaveAfterBatch`, and re-importing the file just
 // imported proposes no changes. An import never deletes a player.
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import {
   validateBatch,
   validateSaveAfterBatch,

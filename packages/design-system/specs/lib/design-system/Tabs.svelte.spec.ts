@@ -1,8 +1,8 @@
 // The tabs: one Tab stop on the selected tab, arrow keys move focus along the
 // row and wrap, and Enter opens the focused tab (manual activation), so moving
 // focus never swaps the view.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import TabsHarness from './testing/TabsHarness.svelte'
 
@@ -10,7 +10,7 @@ const tab = (name: string) => page.getByRole('tab', { name })
 
 describe('the tabs', () => {
   it('puts the one Tab stop on the selected tab', async () => {
-    render(TabsHarness)
+    await render(TabsHarness)
 
     await expect.element(tab('4-4-2')).toHaveAttribute('aria-selected', 'true')
     await expect.element(tab('4-4-2')).toHaveAttribute('tabindex', '0')
@@ -19,7 +19,7 @@ describe('the tabs', () => {
   })
 
   it('moves focus with the arrows, wrapping, without opening a tab', async () => {
-    render(TabsHarness)
+    await render(TabsHarness)
     await userEvent.click(tab('4-4-2'))
 
     await userEvent.keyboard('{ArrowRight}')
@@ -32,7 +32,7 @@ describe('the tabs', () => {
   })
 
   it('opens the focused tab on Enter', async () => {
-    render(TabsHarness)
+    await render(TabsHarness)
     await userEvent.click(tab('4-4-2'))
 
     await userEvent.keyboard('{ArrowRight}{Enter}')

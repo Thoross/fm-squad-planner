@@ -1,5 +1,5 @@
-import { page } from 'vitest/browser'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vite-plus/test/browser'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { goto } from '$app/navigation'
@@ -24,15 +24,15 @@ function journeyman(): SaveBundle {
 }
 
 /** The dialog open over `doc`, recording what it edits. */
-function harness(doc: SaveBundle = journeyman()) {
+async function harness(doc: SaveBundle = journeyman()) {
   const save = loaded(doc)
   const edit = vi.spyOn(save, 'edit').mockReturnValue({ ok: true })
-  render(TakeOverDialog, { save, open: true })
+  await render(TakeOverDialog, { save, open: true })
   const dialog = page.getByRole('dialog', { name: 'Take over a new club' })
   return { save, edit, dialog }
 }
 
-const edited = (edit: ReturnType<typeof harness>['edit']): readonly Edit[] => edit.mock.calls[0][0]
+const edited = (edit: Awaited<ReturnType<typeof harness>>['edit']): readonly Edit[] => edit.mock.calls[0][0]
 
 const created = (edits: readonly Edit[], entity: string) => {
   const edit = edits.find((e) => e.op === 'create' && e.entity === entity)
@@ -44,20 +44,20 @@ async function pickDate(name: string, date: string) {
   await page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) }).click()
 }
 
-async function buildSquadByHand(dialog: ReturnType<typeof harness>['dialog'], formation: string) {
+async function buildSquadByHand(dialog: Awaited<ReturnType<typeof harness>>['dialog'], formation: string) {
   await dialog.getByRole('radio', { name: 'Build it by hand' }).click()
   await dialog.getByRole('combobox', { name: 'Formation' }).click()
   await page.getByRole('option', { name: formation, exact: true }).click()
 }
 
-async function submitNewTown(dialog: ReturnType<typeof harness>['dialog']) {
+async function submitNewTown(dialog: Awaited<ReturnType<typeof harness>>['dialog']) {
   await dialog.getByLabelText('Club name').fill('New Town')
   await dialog.getByRole('button', { name: 'Take over' }).click()
 }
 
 describe('Take over a new club', () => {
   it('asks a single-club save to become journeyman first', async () => {
-    const { dialog } = harness(storedSave())
+    const { dialog } = await harness(storedSave())
 
     await expect.element(dialog.getByText(/makes it a journeyman save/)).toBeVisible()
     expect(dialog.getByLabelText('Club name').query()).toBeNull()
@@ -68,7 +68,7 @@ describe('Take over a new club', () => {
   })
 
   it('makes the save journeyman in the take-over batch', async () => {
-    const { dialog, edit } = harness(storedSave())
+    const { dialog, edit } = await harness(storedSave())
 
     await dialog.getByRole('button', { name: 'Make it journeyman' }).click()
     await submitNewTown(dialog)
@@ -81,7 +81,7 @@ describe('Take over a new club', () => {
   it('starts from the active club’s season, the tenure at its start, the league blank', async () => {
     const doc = journeyman()
     doc.seasons[0].league_name = 'League One'
-    const { dialog } = harness(doc)
+    const { dialog } = await harness(doc)
 
     await expect.element(dialog.getByLabelText('Club name')).toHaveValue('')
     await expect.element(dialog.getByLabelText('League')).toHaveValue('')
@@ -96,7 +96,7 @@ describe('Take over a new club', () => {
   })
 
   it('moves the tenure with the season start, and the leaving day with the tenure, until edited', async () => {
-    harness()
+    await harness()
 
     await pickDate('Starts', '15 July 2026')
     await expect.element(page.getByLabelText('Took charge')).toHaveTextContent('15 Jul 2026')
@@ -113,14 +113,14 @@ describe('Take over a new club', () => {
   it('asks for no leaving day when no club is still in post', async () => {
     const doc = journeyman()
     doc.clubs[0].tenure_end = '2027-01-12'
-    const { dialog } = harness(doc)
+    const { dialog } = await harness(doc)
 
     await expect.element(dialog.getByLabelText('Took charge')).toBeVisible()
     expect(dialog.getByLabelText(/^Left /).query()).toBeNull()
   })
 
   it('takes over as one edit and goes to import when the squad comes from FM', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
 
     await dialog.getByLabelText('Club name').fill('New Town')
     await dialog.getByLabelText('League').fill('Serie B')
@@ -138,7 +138,7 @@ describe('Take over a new club', () => {
   })
 
   it('writes the picked preset and goes to the depth chart when built by hand', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
 
     await dialog.getByLabelText('Club name').fill('New Town')
     await buildSquadByHand(dialog, PRESETS[1].name)
@@ -150,7 +150,7 @@ describe('Take over a new club', () => {
   })
 
   it('opens the grid on the depth chart for Custom…', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
 
     await dialog.getByLabelText('Club name').fill('New Town')
     await buildSquadByHand(dialog, 'Custom…')
@@ -162,7 +162,7 @@ describe('Take over a new club', () => {
   })
 
   it('builds over the save as it stands when submitted, not as it was opened', async () => {
-    const { save, dialog, edit } = harness()
+    const { save, dialog, edit } = await harness()
     const reloaded = $state.snapshot(save.current!.document) as SaveBundle
     reloaded.save.manager_name = 'Changed Elsewhere'
     save.current = { revision: 1, document: reloaded }
@@ -174,7 +174,7 @@ describe('Take over a new club', () => {
   })
 
   it('asks for the club’s name, sending nothing without it', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
 
     await dialog.getByRole('button', { name: 'Take over' }).click()
 
@@ -185,7 +185,7 @@ describe('Take over a new club', () => {
   })
 
   it('shows what the save refuses, and stays open', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
     edit.mockReturnValue({
       ok: false,
       reason: 'invalid',
@@ -201,7 +201,7 @@ describe('Take over a new club', () => {
   })
 
   it('asks to try again while the save reloads', async () => {
-    const { dialog, edit } = harness()
+    const { dialog, edit } = await harness()
     edit.mockReturnValue({ ok: false, reason: 'reloading' })
 
     await submitNewTown(dialog)
@@ -212,7 +212,7 @@ describe('Take over a new club', () => {
   })
 
   it('cancels from either step', async () => {
-    const { dialog } = harness(storedSave())
+    const { dialog } = await harness(storedSave())
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 

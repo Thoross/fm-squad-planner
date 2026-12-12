@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { checkEdits } from '#lib/save/write-queue.ts'
 import { deletePlayer, depthSlotsOf, squadOf } from '#lib/players/squad.ts'
 import { fullSave } from '../storage/testing/fixtures'

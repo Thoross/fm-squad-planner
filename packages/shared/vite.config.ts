@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import ts from 'typescript'
-import { defineConfig, normalizePath } from 'vite'
+import { defineConfig, normalizePath, lazyPlugins } from 'vite-plus'
 
 const root = import.meta.dirname
 const declarationConfig = resolve(root, 'tsconfig.build.json')
@@ -32,7 +32,7 @@ export default defineConfig({
       external: ['zod'],
     },
   },
-  plugins: [
+  plugins: lazyPlugins(() => [
     {
       name: 'shared-package-files',
       apply: 'build',
@@ -70,5 +70,5 @@ export default defineConfig({
         }
       },
     },
-  ],
+  ]),
 })

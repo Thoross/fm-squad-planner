@@ -1,7 +1,7 @@
 // The promise wrapper over IndexedDB, against the real thing in Chromium: how a
 // transaction settles when its work succeeds, when the work fails, when the
 // browser aborts it, and when the work outlives it.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { openDatabase, request, transact } from '#lib/storage/local/idb.ts'
 
 async function freshDatabase(): Promise<IDBDatabase> {

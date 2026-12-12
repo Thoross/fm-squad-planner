@@ -1,7 +1,7 @@
 // Importing a save, over the one active save, itself over a scripted
 // store, so an import goes through the real replace.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { StorageError } from '@thoross/fm-squad-planner-shared'
 import { goto } from '$app/navigation'
@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe('import', () => {
   it('refuses a file that is not a save, asking nothing', async () => {
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload('not json')
 
@@ -62,7 +62,7 @@ describe('import', () => {
   })
 
   it('asks for a reload when the file is newer than the code', async () => {
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(JSON.stringify({ format: SAVE_FILE_FORMAT, schema_version: 99, save: {} }))
 
@@ -72,7 +72,7 @@ describe('import', () => {
   it('refuses an invalid save whole, listing why', async () => {
     const broken = newSave()
     broken.players[0].name = ''
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(exportSave(broken, NOW).contents)
 
@@ -82,7 +82,7 @@ describe('import', () => {
   })
 
   it('does nothing when no file was picked', async () => {
-    render(ImportSave)
+    await render(ImportSave)
 
     picker()
       .element()
@@ -95,7 +95,7 @@ describe('import', () => {
 
   it('confirms, then replaces the save with the file’s, under fresh ids', async () => {
     const incoming = newSave()
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload('not json')
     await upload(exportSave(incoming, NOW).contents)
@@ -124,7 +124,7 @@ describe('import', () => {
     } else {
       vi.mocked(store.deleteSave).mockResolvedValue(answer)
     }
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(exportSave(newSave(), NOW).contents)
     await page.getByRole('button', { name: 'Import and replace' }).click()
@@ -135,7 +135,7 @@ describe('import', () => {
 
   it('leaves the explaining to setup when the old save was deleted but the new one not stored', async () => {
     vi.mocked(store.createSave).mockRejectedValue(new StorageError('full', 'full'))
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(exportSave(newSave(), NOW).contents)
     await page.getByRole('button', { name: 'Import and replace' }).click()
@@ -168,7 +168,7 @@ describe('import with no save held', () => {
   it('creates the save without asking, and opens it', async () => {
     activeSave.current = null
     activeSave.status = 'empty'
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(exportSave(newSave(), NOW).contents)
 
@@ -184,7 +184,7 @@ describe('import with no save held', () => {
     activeSave.current = null
     activeSave.status = 'empty'
     vi.mocked(store.createSave).mockRejectedValue(new StorageError('full', 'full'))
-    render(ImportSave)
+    await render(ImportSave)
 
     await upload(exportSave(newSave(), NOW).contents)
 

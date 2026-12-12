@@ -2,7 +2,7 @@
 // package's format document verbatim. A package bump that changes the format
 // fails here, so a stale prompt cannot ship.
 import { renderFormatDocument } from '@thoross/fm-squad-planner-shared/import-format'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { IMPORT_PROMPT, PROMPT_PREAMBLE } from '#lib/import/prompt.ts'
 
 describe('the import prompt', () => {

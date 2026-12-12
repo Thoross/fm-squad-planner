@@ -1,5 +1,5 @@
 import { validateSave } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { mintFreshIds } from '#lib/save/fresh-ids.ts'
 import { fullSave } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'

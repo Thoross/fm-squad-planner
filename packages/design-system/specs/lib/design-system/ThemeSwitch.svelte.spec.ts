@@ -1,8 +1,8 @@
 // The theme switch (spec story 172): the OS by default, with a light or dark
 // override kept per device and set as `data-theme` on <html>. One button
 // cycles the three, its icon swapping in place.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import ThemeSwitch from '#lib/design-system/ThemeSwitch.svelte'
 import { THEME_KEY } from '#lib/design-system/theme.ts'
@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe('the theme switch', () => {
   it('follows the system until a theme is picked', async () => {
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await expect.element(button()).toHaveAccessibleName('Theme: System')
     await expect.element(button()).toHaveAttribute('title', 'Switch to the light theme')
@@ -28,7 +28,7 @@ describe('the theme switch', () => {
   })
 
   it('shows only the current theme’s icon', async () => {
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await expect.element(icon('system')).toHaveAttribute('data-shown', 'true')
     await expect.element(icon('light')).toHaveAttribute('data-shown', 'false')
@@ -36,7 +36,7 @@ describe('the theme switch', () => {
   })
 
   it('cycles System, Light, Dark and back, applying and keeping each', async () => {
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await button().click()
     await expect.element(button()).toHaveAccessibleName('Theme: Light')
@@ -57,7 +57,7 @@ describe('the theme switch', () => {
   })
 
   it('is a button the keyboard can press', async () => {
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     button().element().focus()
     await userEvent.keyboard('{Enter}')
@@ -66,14 +66,14 @@ describe('the theme switch', () => {
 
   it('shows the theme this device kept', async () => {
     localStorage.setItem(THEME_KEY, 'dark')
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await expect.element(button()).toHaveAccessibleName('Theme: Dark')
   })
 
   it('treats an unknown stored value as the system', async () => {
     localStorage.setItem(THEME_KEY, 'sepia')
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await expect.element(button()).toHaveAccessibleName('Theme: System')
   })
@@ -88,7 +88,7 @@ describe('the theme switch', () => {
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError')
     })
-    render(ThemeSwitch)
+    await render(ThemeSwitch)
 
     await expect.element(button()).toHaveAccessibleName('Theme: System')
     await button().click()

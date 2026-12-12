@@ -1,5 +1,5 @@
-import { page, userEvent } from 'vitest/browser'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS, type Player, type SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -101,7 +101,7 @@ beforeEach(() => {
 
 describe('the statistics screen', () => {
   it('names the screen', async () => {
-    render(Page)
+    await render(Page)
 
     await expect
       .element(page.getByRole('heading', { level: 1 }))
@@ -109,7 +109,7 @@ describe('the statistics screen', () => {
   })
 
   it('counts the squad, and the loaned-out players apart from it', async () => {
-    render(Page)
+    await render(Page)
 
     const summary = section('Summary')
     await expect.element(summary).toMatchTextContent('At the club 4')
@@ -119,14 +119,14 @@ describe('the statistics screen', () => {
   })
 
   it('shows each exact average beside its stars', async () => {
-    render(Page)
+    await render(Page)
 
     const figures = section('Summary').element().querySelectorAll('.rating-figure')
     expect([...figures].map((figure) => figure.textContent)).toEqual(['3.3', '3.2', '4.3'])
   })
 
   it('draws the ability averages as stars, with the exact figure as the name', async () => {
-    render(Page)
+    await render(Page)
 
     const ability = section('Summary')
     const current = ability.getByRole('img', { name: 'avg 3.3 · 3 players' })
@@ -143,7 +143,7 @@ describe('the statistics screen', () => {
   })
 
   it('shows the exact figure when a keyboard user reaches the stars', async () => {
-    render(Page)
+    await render(Page)
 
     // The test page starts without focus, so Tab would go nowhere.
     await userEvent.click(document.body, { position: { x: 1, y: 1 } })
@@ -161,7 +161,7 @@ describe('the statistics screen', () => {
       ]),
       activeSave,
     )
-    render(Page)
+    await render(Page)
 
     const ability = section('Summary')
     await expect.element(ability).toMatchTextContent('No first-team players to average.')
@@ -170,7 +170,7 @@ describe('the statistics screen', () => {
   })
 
   it('profiles each age, split by scale, with the average and the unknowns', async () => {
-    render(Page)
+    await render(Page)
 
     const age = section('Age profile')
     const summary = section('Summary')
@@ -184,7 +184,7 @@ describe('the statistics screen', () => {
   it('labels every age while they fit, and only the even ones past 20 columns', async () => {
     const labels = () =>
       [...document.querySelectorAll<HTMLElement>('.histogram .age')].map((age) => age.textContent)
-    render(Page)
+    await render(Page)
     expect(labels()).toEqual(['18', '19', '20'])
 
     // Ages 16 to 40 make 25 columns.
@@ -200,7 +200,7 @@ describe('the statistics screen', () => {
   })
 
   it('updates as the squad changes', async () => {
-    render(Page)
+    await render(Page)
 
     const age = section('Age profile')
     await expect.element(row(age, '18')).toBeVisible()
@@ -216,7 +216,7 @@ describe('the statistics screen', () => {
 
   it('leaves out the average and the unknown count when there is nothing to show', async () => {
     loaded(withSquad([[{ age: null }, []]]), activeSave)
-    render(Page)
+    await render(Page)
 
     const summary = section('Summary')
     await expect.element(summary).toMatchTextContent('Average age Unknown')
@@ -226,7 +226,7 @@ describe('the statistics screen', () => {
   })
 
   it('lists the nationalities with their flags, most first', async () => {
-    render(Page)
+    await render(Page)
 
     const nations = section('Nationalities')
     const items = nations.getByRole('listitem')
@@ -242,7 +242,7 @@ describe('the statistics screen', () => {
   })
 
   it("breaks playing time down in FM's order, zeros and unset included", async () => {
-    render(Page)
+    await render(Page)
 
     const time = section('Playing time')
     const headers = time
@@ -268,7 +268,7 @@ describe('the statistics screen', () => {
       ]),
       activeSave,
     )
-    render(Page)
+    await render(Page)
 
     const time = section('Playing time')
     await expect
@@ -278,7 +278,7 @@ describe('the statistics screen', () => {
   })
 
   it('shows coverage of every position group, marking the active formation’s', async () => {
-    render(Page)
+    await render(Page)
 
     const coverage = section('Position coverage')
     expect(coverage.getByRole('rowheader').elements()).toHaveLength(10)
@@ -295,7 +295,7 @@ describe('the statistics screen', () => {
   })
 
   it('draws a pip per player: natural filled, cover-only as a ring', async () => {
-    render(Page)
+    await render(Page)
 
     const pips = row(section('Position coverage'), 'Full-Back')
       .element()
@@ -324,7 +324,7 @@ describe('the statistics screen', () => {
       },
       activeSave,
     )
-    render(Page)
+    await render(Page)
 
     // The only striker is loaned out, so the group has no cover.
     expect(cells(row(section('Position coverage'), 'Striker')).at(-1)).toBe('✕ No cover')
@@ -332,7 +332,7 @@ describe('the statistics screen', () => {
 
   it('marks a used group covered by youth players only', async () => {
     loaded(withSquad([[{ current_ability_scale: 'youth' }, ['GK']]]), activeSave)
-    render(Page)
+    await render(Page)
 
     expect(cells(row(section('Position coverage'), 'Goalkeeper')).at(-1)).toBe('? Youth only')
   })
@@ -343,7 +343,7 @@ describe('the statistics screen', () => {
       { ...bundle, clubs: bundle.clubs.map((club) => ({ ...club, active_formation_id: null })) },
       activeSave,
     )
-    render(Page)
+    await render(Page)
 
     const coverage = section('Position coverage')
     await expect
@@ -355,7 +355,7 @@ describe('the statistics screen', () => {
 
   it('offers import when the club has no players', async () => {
     loaded(withSquad([]), activeSave)
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByText('No players to describe yet.')).toBeVisible()
     await expect
@@ -365,7 +365,7 @@ describe('the statistics screen', () => {
 
   it('shows nothing with no club', async () => {
     activeSave.current = null
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(page.getByRole('region').elements()).toHaveLength(0)

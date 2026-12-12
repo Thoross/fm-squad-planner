@@ -1,6 +1,6 @@
 // Paste (ADR 0022 §4): pasted text becomes `pasted.json` for the JSON adapter,
 // with one wrapping code fence stripped first and nothing else cleaned up.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { pastedFile } from '#lib/import/paste.ts'
 
 /** What the JSON adapter would read from `text` pasted. */

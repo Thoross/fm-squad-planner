@@ -1,7 +1,7 @@
 // `/import` (ADRs 0014, 0016): pick a canonical file, review it, and commit;
 // an unreadable file is refused whole, and leaving an uncommitted review asks.
-import { page, userEvent } from 'vitest/browser'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { beforeNavigate, goto } from '$app/navigation'
@@ -44,14 +44,14 @@ beforeEach(() => {
 
 describe('the import screen', () => {
   it('names the screen and asks for a CSV or JSON file', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Import')
     await expect.element(page.getByLabelText('Squad file')).toHaveAttribute('accept', '.csv,.json')
   })
 
   it('refuses an unreadable file whole, saying why', async () => {
-    render(Page)
+    await render(Page)
 
     await pick('squad.csv', 'nam,x\n1,2')
 
@@ -61,7 +61,7 @@ describe('the import screen', () => {
   })
 
   it('names the accepted types for any other file', async () => {
-    render(Page)
+    await render(Page)
 
     await pick('squad.rtf', 'x')
 
@@ -73,7 +73,7 @@ describe('the import screen', () => {
   })
 
   it('does nothing when the picker is closed with no file', async () => {
-    render(Page)
+    await render(Page)
     const input = page.getByLabelText('Squad file').element() as HTMLInputElement
 
     input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -85,7 +85,7 @@ describe('the import screen', () => {
     const importBatch = vi
       .spyOn(activeSave, 'importBatch')
       .mockResolvedValue({ outcome: 'applied' })
-    render(Page)
+    await render(Page)
 
     await pick('squad.csv', `${HEADER}\nNew Boy,DC,3,first_team,3,4\n`)
     await expect.element(page.getByRole('listbox', { name: 'Rows in the file' })).toBeVisible()
@@ -102,7 +102,7 @@ describe('the import screen', () => {
 describe('the AI prompt (ADR 0022 §2)', () => {
   it('copies the fixed prompt to the clipboard, and says so', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-    render(Page)
+    await render(Page)
 
     await page.getByRole('button', { name: 'Copy prompt' }).click()
 
@@ -112,7 +112,7 @@ describe('the AI prompt (ADR 0022 §2)', () => {
 
   it('says when the browser refuses the copy', async () => {
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
-    render(Page)
+    await render(Page)
 
     await page.getByRole('button', { name: 'Copy prompt' }).click()
 
@@ -135,7 +135,7 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
   ])
 
   it('can’t be reviewed until something is pasted', async () => {
-    render(Page)
+    await render(Page)
 
     await expect.element(page.getByRole('button', { name: 'Review pasted JSON' })).toBeDisabled()
     await page.getByLabelText('Paste the AI’s answer').fill('   ')
@@ -143,7 +143,7 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
   })
 
   it('reviews pasted JSON, with its wrapping code fence stripped', async () => {
-    render(Page)
+    await render(Page)
 
     await page.getByLabelText('Paste the AI’s answer').fill('```json\n' + ANSWER + '\n```')
     await page.getByRole('button', { name: 'Review pasted JSON' }).click()
@@ -153,7 +153,7 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
   })
 
   it('refuses unreadable pasted text whole, saying why', async () => {
-    render(Page)
+    await render(Page)
 
     await page.getByLabelText('Paste the AI’s answer').fill('Sure! Here is the squad.')
     await page.getByRole('button', { name: 'Review pasted JSON' }).click()
@@ -173,13 +173,13 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
 
 describe('leaving with a review', () => {
   async function reviewing() {
-    render(Page)
+    await render(Page)
     await pick('squad.csv', `${HEADER}\nNew Boy,DC,3,first_team,3,4\n`)
     await expect.element(page.getByRole('listbox')).toBeVisible()
   }
 
   it('lets you go when there is no review', async () => {
-    render(Page)
+    await render(Page)
 
     expect(navigate('link')).not.toHaveBeenCalled()
   })

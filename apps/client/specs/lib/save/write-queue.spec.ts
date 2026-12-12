@@ -2,7 +2,7 @@
 // batch in flight, built at dispatch time, held after `unavailable`, and a
 // reload after anything that loses the change.
 import { StorageError, type SaveBundle, type Snapshot } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   WriteQueue,
   applyEdits,

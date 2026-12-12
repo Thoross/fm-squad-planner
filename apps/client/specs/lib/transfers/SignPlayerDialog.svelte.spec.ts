@@ -1,7 +1,7 @@
 // *Sign a player* on the squad screen, in Chromium over the one active save
 // and a scripted store, so the signing goes through the real queue.
-import { page, userEvent } from 'vitest/browser'
-import { describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vite-plus/test/browser'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -24,9 +24,9 @@ const { store, load, doc } = usePlannerSave(activeSave)
 const clubId = () => doc().clubs[0]!.id
 const picker = () => named('combobox', 'Target to sign')
 
-function open(save: SaveBundle) {
+async function open(save: SaveBundle) {
   load(save)
-  render(SignPlayerDialog, { props: { clubId: clubId() } })
+  await render(SignPlayerDialog, { props: { clubId: clubId() } })
   return userEvent.click(named('button', 'Sign a player…'))
 }
 

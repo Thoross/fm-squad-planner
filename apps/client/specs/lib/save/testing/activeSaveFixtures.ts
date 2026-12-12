@@ -4,7 +4,7 @@ import { selectStore } from '#lib/storage/selector.ts'
 import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { scriptedStore, type ScriptedStore } from './scripted-store'
 import { newSave } from '#specs/fixtures/newSave.ts'
-import { expect, vi } from 'vitest'
+import { expect, vi } from 'vite-plus/test'
 import { id, player } from '#specs/fixtures/utils.ts'
 
 const opened: LocalStore[] = []

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { SAVE_TYPES } from '@thoross/fm-squad-planner-shared'
 import {
   CUSTOM_FORMATION,

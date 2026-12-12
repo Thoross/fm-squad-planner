@@ -1,5 +1,5 @@
 import type { Player, Season } from '@thoross/fm-squad-planner-shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 import { registration } from '#lib/registration/registration.ts'
 import { playerTags } from '#lib/registration/tags.ts'
 import { clubRows } from '#specs/fixtures/clubRows.ts'

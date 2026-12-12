@@ -1,5 +1,5 @@
 /* jscpd:ignore-start */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
 import { doc, drain, given, tab, tabNames } from '#specs/fixtures/(app)/+page/utils.ts'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
@@ -10,7 +10,7 @@ import { shared } from '../../../utils/mocks.ts'
 import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
 import { render } from 'vitest-browser-svelte'
 import Page from '../../../../src/routes/(app)/+page.svelte'
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 import { refusedFormationEdit } from '#specs/lib/formations/testing/refused-edit.ts'
 
@@ -35,7 +35,7 @@ afterEach(async () => {
 describe('editing a tab', () => {
   it('renames the open tab', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
 
     await named('button', 'Rename…').click()
     const name = page.getByLabelText('Name', { exact: true })
@@ -51,7 +51,7 @@ describe('editing a tab', () => {
 
   it('closes the rename with nothing changed on Esc', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
     await named('button', 'Rename…').click()
     await page.getByLabelText('Name', { exact: true }).fill('Plan A')
 
@@ -63,7 +63,7 @@ describe('editing a tab', () => {
 
   it('ignores Enter on a blank name', async () => {
     await given(store, activeSave, '4-4-2')
-    render(Page)
+    await render(Page)
     await named('button', 'Rename…').click()
     await page.getByLabelText('Name', { exact: true }).fill(' ')
 
@@ -75,7 +75,7 @@ describe('editing a tab', () => {
 
   it('moves the open tab left and right, never past an end', async () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1')
-    render(Page)
+    await render(Page)
 
     await expect.element(named('button', 'Move left')).toBeDisabled()
     await named('button', 'Move right').click()
@@ -87,7 +87,7 @@ describe('editing a tab', () => {
 
   it("says why an edit wasn't made", async () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1')
-    render(Page)
+    await render(Page)
 
     activeSave.reloading = true
     await tab('4-2-3-1').click()

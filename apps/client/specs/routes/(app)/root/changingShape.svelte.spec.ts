@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test'
 import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
 import {
   doc,
@@ -19,7 +19,7 @@ import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import Page from '../../../../src/routes/(app)/+page.svelte'
 import { shared } from '../../../utils/mocks.ts'
-import { page, userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 
 import '../../../../src/routes/layout.css'
@@ -69,7 +69,7 @@ describe('changing shape', () => {
       })),
     )
     await drain(store)
-    render(Page)
+    await render(Page)
     await named('button', 'Change shape…').click()
   }
 
