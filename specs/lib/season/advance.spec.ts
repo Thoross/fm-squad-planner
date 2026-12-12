@@ -13,8 +13,11 @@ import {
   nextLabel,
   type AdvanceInput,
 } from '#lib/season/advance.ts'
-import { id, newSave, player } from '../storage/testing/fixtures'
-import { applied, stored } from './testing/advanced'
+
+import { applied } from './testing/advanced'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
 
 const club = (save: SaveBundle) => save.clubs[0]
 const season = (save: SaveBundle) => save.seasons[0]
@@ -121,7 +124,7 @@ describe('Advance Season defaults', () => {
 
 describe('advanceSeason', () => {
   it('creates the season, moves the pointer and ages every player with an age', () => {
-    const save = stored()
+    const save = storedSave()
     save.players[1].age = null
     const before = structuredClone(save)
     const seasonId = id()
@@ -142,7 +145,7 @@ describe('advanceSeason', () => {
   })
 
   it('carries the previous season’s limits and toggles, and the answers given', () => {
-    const save = stored()
+    const save = storedSave()
     Object.assign(season(save), { squad_max: 25, foreign_player_max: 4, counts_u21: true })
 
     const batch = advanceSeason(
@@ -167,7 +170,7 @@ describe('advanceSeason', () => {
   })
 
   it('takes the registration limits and toggles given', () => {
-    const save = stored()
+    const save = storedSave()
     const defaults = advanceDefaults(save, club(save).id)
 
     const batch = advanceSeason(
@@ -180,7 +183,7 @@ describe('advanceSeason', () => {
   })
 
   it('creates a season from the package defaults for a club that has none', () => {
-    const save = stored()
+    const save = storedSave()
     club(save).active_season_id = null
     save.seasons = []
 
@@ -191,7 +194,7 @@ describe('advanceSeason', () => {
   })
 
   it('attaches the Snapshot naming the club, both seasons and the aged players', () => {
-    const save = stored()
+    const save = storedSave()
     const seasonId = id()
 
     const batch = advanceSeason(save, input(save), mint(seasonId))
@@ -208,7 +211,7 @@ describe('advanceSeason', () => {
   })
 
   it('ages only the club’s players, and leaves a player at the oldest age as they are', () => {
-    const save = stored()
+    const save = storedSave()
     save.players[0].age = 50
     const other = { ...ENTITY_SCHEMAS.club.parse({ ...club(save), id: id() }), version: 1 }
     save.clubs.push(other)
@@ -222,7 +225,7 @@ describe('advanceSeason', () => {
   })
 
   it('leaves transfer plans and lapsed contracts alone: nobody is removed', () => {
-    const save = stored()
+    const save = storedSave()
     save.transfer_plans.push({ id: id(), season_id: season(save).id, notes: null, version: 1 })
     save.players[0].contract_expiry = '2027-06-30'
 
@@ -236,7 +239,7 @@ describe('advanceSeason', () => {
   })
 
   it('passes the package’s validators, before and after', () => {
-    const save = stored()
+    const save = storedSave()
 
     const batch = advanceSeason(save, input(save), mint())
 
@@ -245,7 +248,7 @@ describe('advanceSeason', () => {
   })
 
   it('is refused by the validators when the new season overlaps the last', () => {
-    const save = stored()
+    const save = storedSave()
 
     const batch = advanceSeason(save, input(save, { start_date: '2027-06-01' }), mint())
 
@@ -253,7 +256,7 @@ describe('advanceSeason', () => {
   })
 
   it('mints its own ids and stamp by default', () => {
-    const save = stored()
+    const save = storedSave()
 
     const first = advanceSeason(save, input(save))
     const second = advanceSeason(save, input(save))
@@ -264,7 +267,7 @@ describe('advanceSeason', () => {
   })
 
   it('survives a structuredClone round trip unchanged', () => {
-    const save = stored()
+    const save = storedSave()
     const batch: Batch = advanceSeason(save, input(save), mint())
 
     expect(structuredClone(batch)).toEqual(batch)

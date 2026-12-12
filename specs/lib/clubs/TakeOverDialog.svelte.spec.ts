@@ -7,8 +7,8 @@ import TakeOverDialog from '#lib/clubs/TakeOverDialog.svelte'
 import { PRESETS } from '#lib/formations/presets.ts'
 import type { Edit } from '#lib/save/write-queue.ts'
 import { takeGridOnArrival } from '#lib/shell/arrival.ts'
-import { stored } from '../season/testing/advanced'
-import { loaded } from '../shell/testing/loaded'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 
@@ -18,7 +18,7 @@ beforeEach(() => {
 })
 
 function journeyman(): SaveBundle {
-  const doc = stored()
+  const doc = storedSave()
   doc.save.save_type = 'journeyman'
   return doc
 }
@@ -44,9 +44,20 @@ async function pickDate(name: string, date: string) {
   await page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) }).click()
 }
 
+async function buildSquadByHand(dialog: ReturnType<typeof harness>['dialog'], formation: string) {
+  await dialog.getByRole('radio', { name: 'Build it by hand' }).click()
+  await dialog.getByRole('combobox', { name: 'Formation' }).click()
+  await page.getByRole('option', { name: formation, exact: true }).click()
+}
+
+async function submitNewTown(dialog: ReturnType<typeof harness>['dialog']) {
+  await dialog.getByLabelText('Club name').fill('New Town')
+  await dialog.getByRole('button', { name: 'Take over' }).click()
+}
+
 describe('Take over a new club', () => {
   it('asks a single-club save to become journeyman first', async () => {
-    const { dialog } = harness(stored())
+    const { dialog } = harness(storedSave())
 
     await expect.element(dialog.getByText(/makes it a journeyman save/)).toBeVisible()
     expect(dialog.getByLabelText('Club name').query()).toBeNull()
@@ -57,11 +68,10 @@ describe('Take over a new club', () => {
   })
 
   it('makes the save journeyman in the take-over batch', async () => {
-    const { dialog, edit } = harness(stored())
+    const { dialog, edit } = harness(storedSave())
 
     await dialog.getByRole('button', { name: 'Make it journeyman' }).click()
-    await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('button', { name: 'Take over' }).click()
+    await submitNewTown(dialog)
 
     expect(edit).toHaveBeenCalledTimes(1)
     const save = edited(edit).find((e) => e.entity === 'save')!
@@ -131,9 +141,7 @@ describe('Take over a new club', () => {
     const { dialog, edit } = harness()
 
     await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('radio', { name: 'Build it by hand' }).click()
-    await dialog.getByRole('combobox', { name: 'Formation' }).click()
-    await page.getByRole('option', { name: PRESETS[1].name, exact: true }).click()
+    await buildSquadByHand(dialog, PRESETS[1].name)
     await dialog.getByRole('button', { name: 'Take over' }).click()
 
     expect(created(edited(edit), 'formation')).toMatchObject({ name: PRESETS[1].name })
@@ -145,9 +153,7 @@ describe('Take over a new club', () => {
     const { dialog, edit } = harness()
 
     await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('radio', { name: 'Build it by hand' }).click()
-    await dialog.getByRole('combobox', { name: 'Formation' }).click()
-    await page.getByRole('option', { name: 'Custom…' }).click()
+    await buildSquadByHand(dialog, 'Custom…')
     await dialog.getByRole('button', { name: 'Take over' }).click()
 
     expect(created(edited(edit), 'formation')).toBeUndefined()
@@ -161,8 +167,7 @@ describe('Take over a new club', () => {
     reloaded.save.manager_name = 'Changed Elsewhere'
     save.current = { revision: 1, document: reloaded }
 
-    await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('button', { name: 'Take over' }).click()
+    await submitNewTown(dialog)
 
     const row = edited(edit).find((e) => e.entity === 'save')
     expect(row?.op === 'update' && row.row).toMatchObject({ manager_name: 'Changed Elsewhere' })
@@ -187,8 +192,7 @@ describe('Take over a new club', () => {
       rejections: [{ message: 'Tenure ends before it starts.' } as never],
     })
 
-    await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('button', { name: 'Take over' }).click()
+    await submitNewTown(dialog)
 
     await expect
       .element(dialog.getByRole('alert'))
@@ -200,8 +204,7 @@ describe('Take over a new club', () => {
     const { dialog, edit } = harness()
     edit.mockReturnValue({ ok: false, reason: 'reloading' })
 
-    await dialog.getByLabelText('Club name').fill('New Town')
-    await dialog.getByRole('button', { name: 'Take over' }).click()
+    await submitNewTown(dialog)
 
     await expect
       .element(dialog.getByRole('alert'))
@@ -209,7 +212,7 @@ describe('Take over a new club', () => {
   })
 
   it('cancels from either step', async () => {
-    const { dialog } = harness(stored())
+    const { dialog } = harness(storedSave())
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 

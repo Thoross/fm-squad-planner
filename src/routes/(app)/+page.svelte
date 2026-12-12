@@ -258,20 +258,25 @@
   {#if open}
     <div class="flex flex-wrap gap-2">
       <Button variant="secondary" size="sm" onclick={startRename}>Rename…</Button>
-      <Button variant="secondary" size="sm" onclick={() => (reshaping = true)}>Change shape…</Button
-      >
+      <Button variant="secondary" size="sm" onclick={() => (reshaping = true)}>
+        Change shape…
+      </Button>
       <Button
         variant="ghost"
         size="sm"
         disabled={tabs[0].id === open.id}
-        onclick={() => run(moveFormation(save, open.id, -1))}>Move left</Button
+        onclick={() => run(moveFormation(save, open.id, -1))}
       >
+        Move left
+      </Button>
       <Button
         variant="ghost"
         size="sm"
         disabled={tabs.at(-1)!.id === open.id}
-        onclick={() => run(moveFormation(save, open.id, 1))}>Move right</Button
+        onclick={() => run(moveFormation(save, open.id, 1))}
       >
+        Move right
+      </Button>
       <Button variant="outline" size="sm" onclick={() => ((refusal = ''), (deleting = true))}>
         Delete…
       </Button>
@@ -458,9 +463,9 @@
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel bind:ref={cancel}>Cancel</AlertDialog.Cancel>
-      <AlertDialog.Action variant="destructive" onclick={remove}
-        >Delete formation</AlertDialog.Action
-      >
+      <AlertDialog.Action variant="destructive" onclick={remove}>
+        Delete formation
+      </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>

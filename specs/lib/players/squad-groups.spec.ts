@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import { bandOf, groupByBand } from '#lib/players/squad-groups.ts'
 import type { SquadMember } from '#lib/players/squad.ts'
-import { player } from '../storage/testing/fixtures'
+import { player } from '#specs/fixtures/utils.ts'
 
 const member = (name: string, positions: SlotCode[], best: string | null = null): SquadMember => ({
   player: { ...player(crypto.randomUUID(), name), best_position: best },

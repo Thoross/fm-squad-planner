@@ -1,94 +1,104 @@
-# fm-squad-planner-client
+# FM Squad Planner
 
-The client half of FM Squad Planner — a squad-depth planning companion for
-Football Manager. SvelteKit single-page app; the API is a separate deployment
-in [`fm-squad-planner-server`](https://github.com/Thoross/fm-squad-planner-server).
+FM Squad Planner is a local-first companion for Football Manager. Use it to see
+where your squad is thin, plan the next transfer window, and track registration
+and wages across seasons.
 
-Issues, specs and the wayfinder maps live outside this repo, in the Obsidian
-vault at `$FM_VAULT`. See `CLAUDE.md`.
+- Build a depth chart for your formation using players you add or import from
+  Football Manager.
+- Review squad statistics and check your squad against registration limits.
+- Plan arrivals and departures, and track your wage bill against the season's
+  budget.
+- Manage a single club or a journeyman career, with the option to undo the most
+  recent season advance.
 
-## Toolchain
+The app keeps one save per browser in IndexedDB and works without an account.
+Export your save as JSON to back it up or move it to another browser.
 
-Node is pinned in `mise.toml`. With [mise](https://mise.jdx.dev) installed:
+## Getting started
 
-```sh
-mise install && npm install
-```
+1. Install [mise](https://mise.jdx.dev) and run `mise install` to install the
+   Node version pinned in [mise.toml](mise.toml).
+2. Configure authentication for GitHub Packages in your user-level `~/.npmrc`.
+   The repo already configures the `@thoross` registry. Use a classic GitHub
+   personal access token with `read:packages` and access to the private packages.
+3. From this repo, run:
 
-## Commands
+   ```sh
+   npm ci
+   npm run dev
+   ```
 
-| Command             | What it does                                            |
-| ------------------- | ------------------------------------------------------- |
-| `npm run dev`       | Dev server                                              |
-| `npm run build`     | Static build into `build/` (SPA, `index.html` fallback) |
-| `npm run preview`   | Serve the production build                              |
-| `npm run check`     | `svelte-check` against `tsconfig.json`                  |
-| `npm run lint`      | Prettier check + ESLint                                 |
-| `npm run format`    | Prettier write                                          |
-| `npm run test:unit` | Vitest — a node project and a browser-mode project      |
-| `npm run test:e2e`  | Playwright against the production build                 |
-| `npm test`          | Both of the above                                       |
-| `mise run link`     | Use the sibling `fm-squad-planner-shared` checkout      |
-| `mise run unlink`   | Go back to the published shared package                 |
+## Development commands
 
-Every test lives under `specs/`, at the path of the code it covers. Vitest runs
-two projects there: `server` (node, `*.test.ts` / `*.spec.ts`) and `client`
-(real Chromium, `*.svelte.spec.ts` via `vitest-browser-svelte`, and
-`*.browser.spec.ts` for browser APIs without Svelte). Playwright matches
-`specs/**/*.e2e.ts`.
+| Command                      | What it does                                              |
+| ---------------------------- | --------------------------------------------------------- |
+| `npm run dev`                | Start the Vite development server                         |
+| `npm run build`              | Build the static app into `build/`                        |
+| `npm run preview`            | Serve the production build locally                        |
+| `npm run check`              | Generate SvelteKit types and run `svelte-check`           |
+| `npm run lint`               | Check formatting and run ESLint                           |
+| `npm run format`             | Format the repo with Prettier                             |
+| `npm run test:unit -- --run` | Run the Node and Chromium Vitest projects once            |
+| `npm run test:e2e`           | Install Playwright browsers and test the production build |
+| `npm test`                   | Run Vitest and Playwright                                 |
+| `npm run check:dead-code`    | Generate the jscpd dashboard                              |
 
-## Required checks
+Tests live under [specs/](specs/) and mirror the code they cover. Vitest's
+`server` project runs `*.test.ts` and `*.spec.ts` in Node. The `client` project
+runs `*.svelte.spec.ts` and `*.browser.spec.ts` in Chromium. Run
+`npx playwright install chromium` before running the browser project for the
+first time. Playwright end-to-end journeys match `specs/**/*.e2e.ts`.
 
-Every pull request runs these workflows in `.github/workflows/`, and each must
-pass to merge:
+The dashboard command requires jscpd 5.4.3 on `PATH` and writes
+`report/jscpd/jscpd-dashboard.html`. It scans a temporary copy of `src` with
+TypeScript paths derived from the package's imports so jscpd can follow
+`#lib/*` from SvelteKit routes. The dead-code list excludes known Svelte false
+positives by file and symbol. The upstream health score still uses the raw
+scan. Check new Svelte findings against their template bindings and event
+handlers before removing them.
 
-- **CI / Build** — `npm run build`, once. Its `build/` is what Playwright
-  tests and what the preview and staging deploy ship.
-- **CI / Lint, types and unit tests** — `npm run lint` (Prettier, ESLint and
-  the architecture guardrails), `npm run check` and the Vitest `server` project.
-- **CI / Browser tests** — the Vitest `client` project, then
-  `npx playwright test` against that `build/` served by `wrangler dev`, in
-  Playwright's Docker image.
-- **Commit messages** (`commit-lint.yml`) — every commit and the PR title, as
-  Conventional Commits.
+## Shared packages
 
-Each PR also gets a local-mode preview: a `wrangler versions upload` of the
-staging Worker, with its URL commented on the PR. PRs from forks get no preview,
-because their runs cannot read the Cloudflare secrets. A merge to `main` deploys
-`fmsp-client-staging`. Production waits for a `v*` tag, which is not built yet.
+- [Shared validation](https://github.com/Thoross/fm-squad-planner-shared) contains
+  entity types, validation rules, and the Football Manager role catalogue
+  used by the client and API. See [ADR 0001](docs/adr/0001-shared-seam.md).
+- The design system provides shared UI primitives and styles. See
+  [ADR 0028](docs/adr/0028-design-system-package.md).
 
-**Guardrails.** Two ESLint rules in `eslint-rules/` fail the build when the
-architecture is broken: a file named `*.server.*` or under a `server/` folder
-(SvelteKit's server-only detection is off under test, so this is the only
-check), and IndexedDB access outside the local store (ADR 0003 §9). Their tests
-run in the node project.
+The client pins both packages to exact versions. GitHub Actions installs them
+with its own `GITHUB_TOKEN`. Cloudflare receives the finished build.
 
-## The shared rules are a package
+To develop against sibling checkouts of `fm-squad-planner-shared` and
+`fm-squad-planner-design-system`, run `mise run link`. Run `npm run watch` in
+the shared validation checkout to rebuild its compiled output as you edit.
+The design system ships source. Run `mise run unlink` to restore the published
+versions before verifying a deploy.
 
-Validation lives in `@thoross/fm-squad-planner-shared` — Groups A and B, the
-closed vocabularies, the entity types and the FM role catalogue — because the
-API applies the same rules and a copy per repo would drift. See
-`docs/adr/0001-shared-seam.md`.
+## Continuous integration and deployment
 
-It is **private, on GitHub Packages**, and **pinned exactly** (no `^`): the two
-deployments install at different times, and a range would let the two halves
-apply different rule sets. Installing it needs a classic PAT with
-`read:packages` in your own `~/.npmrc`. CI needs none: the client builds in
-GitHub Actions, which installs the package with its own `GITHUB_TOKEN` because
-the package grants this repo read access, and Cloudflare only receives the
-finished `build/`. See `docs/adr/0011-client-hosting.md`.
+Pull requests run lint, type checks, Node unit tests, both Vitest projects with
+coverage, and Playwright journeys. The browser job serves the same static
+`build/` artifact used for deployment through `wrangler dev`. A separate
+workflow checks commit messages and the PR title against Conventional Commits.
 
-`mise run link` swaps in a sibling checkout for local iteration — run
-`npm run watch` there, since the package ships compiled output — and
-**`mise run unlink` before testing a deploy**, because a link is invisible and
-is never committed.
+Pull requests from branches in this repository get a Cloudflare Worker preview.
+Merges to `main` deploy `fmsp-client-staging`. See the
+[CI workflow](.github/workflows/ci.yml) and
+[hosting ADR](docs/adr/0011-client-hosting.md).
 
-## Shapes worth knowing
+## Architecture
 
-- **No `svelte.config.js`.** SvelteKit 3 config, including the adapter, lives in
-  the `sveltekit()` plugin in `vite.config.ts`.
-- **`#lib`, not `$lib`** — declared in `package.json`'s `imports`.
-- **`$app/state`, not `$app/stores`**; `$app/env`, not `$app/environment`.
-- **Dark mode** is a custom `dark:` variant in `src/routes/layout.css`: it
-  follows the OS preference, and `data-theme="light"|"dark"` on `<html>`
-  overrides it. No JavaScript, so no flash of the wrong theme.
+- The client is a [static SvelteKit SPA](docs/adr/0008-static-spa-rendering-model.md)
+  with an `index.html` fallback. The separate API lives in
+  [fm-squad-planner-server](https://github.com/Thoross/fm-squad-planner-server).
+- SvelteKit configuration lives in [vite.config.ts](vite.config.ts). The
+  `#lib/*` alias is declared in [package.json](package.json). Use `$app/state`
+  for app state and `$app/env` for environment flags.
+- The [ESLint guardrails](eslint-rules/) enforce server-only import boundaries
+  and keep IndexedDB access in the [local store](docs/adr/0003-local-storage-mechanism.md).
+- The `dark:` variant in [layout.css](src/routes/layout.css) follows the OS
+  preference. The `data-theme` attribute on `<html>` can override it.
+
+Issues, specs, and wayfinder maps live in the Obsidian vault at `$FM_VAULT`.
+See [CLAUDE.md](CLAUDE.md) for the project workflow.

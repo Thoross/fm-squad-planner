@@ -13,7 +13,8 @@ import {
   type Finding,
   type FormationSlice,
 } from '#lib/depth-risk/depth-risk.ts'
-import { id, newSave } from '../storage/testing/fixtures'
+import { id } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 const CLUB = id()
 const FORMATION = id()

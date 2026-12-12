@@ -6,43 +6,18 @@
 //   Cara Amateur   no wage
 //   Dan Out      1,500 p/w  =  78,000 p/a, loaned out
 // So the bill is 234,000 p/a, or 156,000 p/a without Dan.
-import { ENTITY_SCHEMAS, validateSave, type SaveBundle } from '@thoross/fm-squad-planner-shared'
-import { newSave, player, season } from '../../storage/testing/fixtures'
+import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { twoSeasonClubSave } from '#specs/fixtures/twoSeasonClubSave.ts'
 
 export function wageSave(): SaveBundle {
-  const base = newSave()
-  const club = base.clubs[0]!
-  const past = ENTITY_SCHEMAS.season.parse({
-    ...season(club.id, 2026),
-    wage_budget: 4000,
-    wage_budget_period: 'per_week',
-  })
-  const current = ENTITY_SCHEMAS.season.parse({
-    ...season(club.id, 2027),
-    wage_budget: 260000,
-    wage_budget_period: 'per_annum',
-  })
-  const named = (name: string, fields: object) => ({ ...player(club.id, name), ...fields })
-  const result = validateSave({
-    ...base,
-    clubs: [{ ...club, active_season_id: current.id }],
-    seasons: [past, current],
-    players: [
-      named('Alan Able', { wage_amount: 2000, wage_period: 'per_week' }),
-      named('Bob Baker', { wage_amount: 52000, wage_period: 'per_annum' }),
-      named('Cara Amateur', { contract_type: 'amateur' }),
-      named('Dan Out', { ownership: 'loaned_out', wage_amount: 1500, wage_period: 'per_week' }),
+  return twoSeasonClubSave({
+    past: { wage_budget: 4000, wage_budget_period: 'per_week' },
+    current: { wage_budget: 260000, wage_budget_period: 'per_annum' },
+    squad: [
+      { name: 'Alan Able', wage_amount: 2000, wage_period: 'per_week' },
+      { name: 'Bob Baker', wage_amount: 52000, wage_period: 'per_annum' },
+      { name: 'Cara Amateur', contract_type: 'amateur' },
+      { name: 'Dan Out', ownership: 'loaned_out', wage_amount: 1500, wage_period: 'per_week' },
     ],
   })
-  if (!result.ok) {
-    throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
-  }
-  const doc = result.value
-  return {
-    ...doc,
-    save: { ...doc.save, version: 1 },
-    clubs: doc.clubs.map((row) => ({ ...row, version: 1 })),
-    seasons: doc.seasons.map((row) => ({ ...row, version: 1 })),
-    players: doc.players.map((row) => ({ ...row, version: 1 })),
-  }
 }

@@ -4,12 +4,12 @@ import { render } from 'vitest-browser-svelte'
 import type { Batch, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
 import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
-import { loaded } from '../shell/testing/loaded'
 import { snapshotFor } from '../storage/testing/fixtures'
-import { stored } from './testing/advanced'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 /** A loaded save whose dialog builds over `doc` and records what it commits. */
-function harness(doc: SaveBundle = stored()) {
+function harness(doc: SaveBundle = storedSave()) {
   const save: ActiveSave = loaded(doc)
   vi.spyOn(save, 'settledDocument').mockResolvedValue(structuredClone(doc))
   const commit = vi.spyOn(save, 'commit').mockReturnValue({ ok: true })
@@ -26,7 +26,7 @@ async function open() {
 
 describe('Advance Season', () => {
   it('asks for the new season, every answer defaulting from the previous one', async () => {
-    const doc = stored()
+    const doc = storedSave()
     Object.assign(doc.seasons[0], {
       league_name: 'Premier League',
       wage_budget: 90000,
@@ -50,7 +50,7 @@ describe('Advance Season', () => {
   })
 
   it('offers the previous season’s registration limits and toggles to edit', async () => {
-    const doc = stored()
+    const doc = storedSave()
     Object.assign(doc.seasons[0], { squad_max: 25, counts_u21: false })
     const { commit } = harness(doc)
 
@@ -120,7 +120,7 @@ describe('Advance Season', () => {
   })
 
   it('stores no league or budget when they are cleared', async () => {
-    const doc = stored()
+    const doc = storedSave()
     Object.assign(doc.seasons[0], {
       league_name: 'Premier League',
       wage_budget: 90000,
@@ -184,7 +184,7 @@ describe('Advance Season', () => {
   })
 
   it('flags contracts lapsed by the new season, removing nobody', async () => {
-    const doc = stored()
+    const doc = storedSave()
     doc.players[0].contract_expiry = '2027-06-30'
     harness(doc)
 
@@ -198,7 +198,7 @@ describe('Advance Season', () => {
   })
 
   it('says it replaces the one undo when one exists', async () => {
-    const doc = stored()
+    const doc = storedSave()
     doc.clubs[0].name = 'Club A'
     const created = { ...doc.seasons[0], id: crypto.randomUUID(), label: '2027/28' }
     doc.seasons.push(created)

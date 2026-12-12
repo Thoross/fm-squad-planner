@@ -9,10 +9,10 @@
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import ProblemsAlert from '#lib/components/ProblemsAlert.svelte'
   import { activeSave } from './active-save.svelte'
   import ReplaceSaveDialog from './ReplaceSaveDialog.svelte'
   import { readSaveFile, refusalMessages } from './save-file'
@@ -99,17 +99,8 @@
     <Field.Description>An imported file always starts a new save.</Field.Description>
   </Field.Field>
 {/if}
-{#if problems.length > 0 && !restore}
-  <Alert.Root variant="destructive">
-    <Alert.Title>This file can’t be imported:</Alert.Title>
-    <Alert.Description>
-      <ul class="list-disc pl-5">
-        {#each problems as problem, index (index)}
-          <li>{problem}</li>
-        {/each}
-      </ul>
-    </Alert.Description>
-  </Alert.Root>
+{#if !restore}
+  <ProblemsAlert title="This file can’t be imported:" {problems} />
 {/if}
 
 <ReplaceSaveDialog

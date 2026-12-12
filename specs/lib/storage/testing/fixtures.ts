@@ -6,53 +6,13 @@ import {
   type Batch,
   type BatchWrite,
   type Club,
-  type Player,
   type SaveBundle,
+  type SaveStore,
   type Season,
   type Snapshot,
 } from '@thoross/fm-squad-planner-shared'
 import schemaV1 from '../local/fixtures/schema-v1.json'
-
-export const id = (): string => crypto.randomUUID()
-
-/** A valid save with one club, its season, and two players. No row carries a `version`. */
-export function newSave(): SaveBundle {
-  const saveId = id()
-  const clubId = id()
-  const seasonId = id()
-  const result = validateSave({
-    save: {
-      id: saveId,
-      manager_name: 'Test Manager',
-      save_type: 'single_club',
-      game_label: 'FM26',
-      active_club_id: clubId,
-    },
-    clubs: [
-      {
-        id: clubId,
-        save_id: saveId,
-        name: 'Test United',
-        tenure_start: '2026-07-01',
-        active_season_id: seasonId,
-      },
-    ],
-    seasons: [
-      {
-        id: seasonId,
-        club_id: clubId,
-        label: '2026/27',
-        start_date: '2026-07-01',
-        end_date: '2027-06-30',
-      },
-    ],
-    players: [playerInput(clubId, 'Alan Able'), playerInput(clubId, 'Bob Baker')],
-  })
-  if (!result.ok) {
-    throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
-  }
-  return result.value
-}
+import { id } from '#specs/fixtures/utils.ts'
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 const SET_BY_THE_STORE = new Set(['version', 'created_at', 'updated_at'])
@@ -75,23 +35,6 @@ export function fullSave(): SaveBundle {
     throw new Error(`fixture save is invalid: ${JSON.stringify(result.rejections)}`)
   }
   return result.value
-}
-
-function playerInput(clubId: string, name: string) {
-  return {
-    id: id(),
-    club_id: clubId,
-    name,
-    age: 24,
-    current_ability_stars: 3,
-    current_ability_scale: 'first_team',
-    potential_floor: 3,
-    potential_ceiling: 4,
-  }
-}
-
-export function player(clubId: string, name = 'New Player'): Player {
-  return ENTITY_SCHEMAS.player.parse(playerInput(clubId, name))
 }
 
 export function season(clubId: string, startYear: number): Season {
@@ -122,4 +65,23 @@ export function snapshotFor(
     aged_player_ids: agedPlayerIds,
     taken_at: '2027-07-01T00:00:00.000Z',
   }
+}
+
+/** Store the next season together with its Advance Season undo record. */
+export async function takeSeasonSnapshot(
+  store: SaveStore,
+  saveId: string,
+  club: Club,
+  year: number,
+) {
+  const next = season(club.id, year)
+  const snapshot = snapshotFor(club, next)
+  const taken = await store.applyBatch(
+    saveId,
+    batch([{ op: 'create', entity: 'season', row: next }], { snapshot }),
+  )
+  if (taken.outcome !== 'applied') {
+    throw new Error(`snapshot setup: ${taken.outcome}`)
+  }
+  return { next, snapshot, revision: taken.revision }
 }

@@ -8,7 +8,7 @@ import { downloadFile } from '#lib/save/download.ts'
 import { takeGridOnArrival } from '#lib/shell/arrival.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Page from '../../../src/routes/new/+page.svelte'
-import { newSave } from '../../lib/storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../testing/mock-active-save')).mockActiveSave(importOriginal),
@@ -38,6 +38,19 @@ afterEach(() => {
 async function fillRequired() {
   await field('Manager name').fill('Pep Ferguson')
   await field('Club name').fill('Leyton Orient')
+}
+
+async function startManualSetup() {
+  const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
+  render(Page)
+  await fillRequired()
+  await page.getByRole('radio', { name: 'Build it by hand' }).click()
+  return create
+}
+
+async function chooseFormation(formation: string) {
+  await page.getByRole('combobox', { name: 'Formation' }).click()
+  await userEvent.keyboard(`{Control>}a{/Control}${formation}{Enter}`)
 }
 
 describe('the setup form', () => {
@@ -169,13 +182,9 @@ describe('the setup form', () => {
   })
 
   it('writes the picked preset with the save when built by hand, and lands on the depth chart', async () => {
-    const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
-    render(Page)
-    await fillRequired()
-    await page.getByRole('radio', { name: 'Build it by hand' }).click()
+    const create = await startManualSetup()
     await expect.element(page.getByRole('combobox', { name: 'Formation' })).toHaveValue('4-4-2')
-    await page.getByRole('combobox', { name: 'Formation' }).click()
-    await userEvent.keyboard('{Control>}a{/Control}4-2-3-1{Enter}')
+    await chooseFormation('4-2-3-1')
 
     await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
 
@@ -187,12 +196,8 @@ describe('the setup form', () => {
   })
 
   it('opens the grid dialog on the depth chart for a custom shape', async () => {
-    const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
-    render(Page)
-    await fillRequired()
-    await page.getByRole('radio', { name: 'Build it by hand' }).click()
-    await page.getByRole('combobox', { name: 'Formation' }).click()
-    await userEvent.keyboard('{Control>}a{/Control}Custom{Enter}')
+    const create = await startManualSetup()
+    await chooseFormation('Custom')
 
     await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
 

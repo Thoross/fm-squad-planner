@@ -21,7 +21,7 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
-  import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
+  import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
   import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
   import { leftText } from '#lib/clubs/take-over.ts'
   import TakeOverDialog from '#lib/clubs/TakeOverDialog.svelte'
@@ -47,17 +47,22 @@
   /** Why the last switch was not made, until the next one is. */
   let switchRefused: string | null = $state(null)
 
-  function pickClub(clubId: string): void {
+  const didSwitchReject = (result: EditResult): string | null => {
+    if (result.ok) {
+      return null
+    } else if (result.reason === 'invalid') {
+      return result.rejections.map((r) => r.message).join(' ')
+    }
+    return 'Your save is reloading. Switch club again in a moment.'
+  }
+
+  const pickClub = (clubId: string): void => {
     switching = false
     if (clubId === save.activeClub?.id) {
       return
     }
     const result = save.edit(switchClub(save.current!.document, clubId))
-    switchRefused = result.ok
-      ? null
-      : result.reason === 'invalid'
-        ? result.rejections.map((r) => r.message).join(' ')
-        : 'Your save is reloading. Switch club again in a moment.'
+    switchRefused = didSwitchReject(result)
   }
 </script>
 

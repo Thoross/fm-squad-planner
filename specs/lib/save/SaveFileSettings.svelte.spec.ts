@@ -3,34 +3,22 @@
 import { page } from 'vitest/browser'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import { downloadFile } from '#lib/save/download.ts'
 import { SAVE_FILE_FORMAT } from '#lib/save/save-file.ts'
 import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
 
-const shared = vi.hoisted(() => ({ held: null as unknown }))
-vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('./testing/scripted-store')
-  const { newSave } = await import('../storage/testing/fixtures')
-  const store = scriptedStore()
-  const bundle = newSave()
-  shared.held = bundle
-  vi.mocked(store.loadSave).mockResolvedValue({ revision: 0, document: bundle })
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-      storage: null,
-    }),
-  }
-})
+import { shared } from '#specs/utils/mocks.ts'
+
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('#specs/utils/mocks.ts')).mockActiveSave(importOriginal, undefined, {
+    storage: null,
+  }),
+)
 vi.mock('#lib/save/download.ts', () => ({ downloadFile: vi.fn() }))
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 
-const held = shared.held as SaveBundle
+const { bundle: held } = shared
 
 beforeEach(() => activeSave.boot())
 

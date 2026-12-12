@@ -5,27 +5,28 @@ node = "26"
 description = "Point git at the repo's committed hooks (run once per clone)"
 run = "git config core.hooksPath .githooks"
 
-# The shared validation package ships compiled output, so a linked copy needs
-# `npm run watch` running in that checkout for edits to appear here. A link is
-# local state and is never committed: CI and any deploy build always install
-# the published artifact. `mise run unlink` before testing a deploy has to become
-# habit, because a link is invisible.
+# Links the sibling checkouts of the shared validation package and the design
+# system. Both go in one `npm link` call because each `npm link` reinstalls and
+# drops any link made before it. The shared package ships compiled output, so
+# its edits only appear with `npm run watch` running there; the design system
+# ships source and needs nothing. A link is local state and is never committed:
+# CI and any deploy build always install the published artifact. `mise run
+# unlink` before testing a deploy has to become habit, because a link is
+# invisible.
 [tasks.link]
-description = "Use the sibling fm-squad-planner-shared checkout, not the published package"
+description = "Use the sibling fm-squad-planner-shared and design-system checkouts, not the published packages"
 run = '''
 set -eu
-cd ../fm-squad-planner-shared
-npm link
-cd -
-npm link @thoross/fm-squad-planner-shared
-echo "linked — now run 'npm run watch' in ../fm-squad-planner-shared"
+projects="$(dirname "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")"
+npm link "$projects/fm-squad-planner-shared" "$projects/fm-squad-planner-design-system"
+echo "linked — now run 'npm run watch' in $projects/fm-squad-planner-shared"
 '''
 
 [tasks.unlink]
-description = "Go back to the published fm-squad-planner-shared"
+description = "Go back to the published fm-squad-planner-shared and design-system"
 run = '''
 set -eu
-npm unlink --no-save @thoross/fm-squad-planner-shared
+npm unlink --no-save @thoross/fm-squad-planner-shared @thoross/fm-squad-planner-design-system
 npm install
-echo "unlinked — installed the published version"
+echo "unlinked — installed the published versions"
 '''

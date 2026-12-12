@@ -8,45 +8,20 @@
 // what it reports.
 import {
   isStorageError,
-  validateBatch,
-  validateSaveAfterBatch,
   type Batch,
   type BatchEntity,
   type BatchWrite,
   type CreatableEntity,
-  type EntityRow,
-  type Rejection,
   type Revision,
   type SaveBundle,
   type SaveStore,
   type Snapshot,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
-import { makesMoot } from '#lib/season/undo.ts'
-import { COLLECTION, deleteFromBundle } from '#lib/storage/local/apply.ts'
+import { makesMoot } from '#lib/season/snapshot.ts'
+import { rowIn, writeFor, type Edit } from './edits.ts'
 
-type RowOf<E extends BatchEntity> = Omit<EntityRow<E>, 'version'>
-
-/** One row change a user action makes. A user action is a list of them. */
-export type Edit =
-  | {
-      [E in CreatableEntity]: {
-        readonly op: 'create'
-        readonly entity: E
-        readonly row: RowOf<E>
-        /** A player's whole position set. */
-        readonly positions?: readonly string[]
-      }
-    }[CreatableEntity]
-  | {
-      [E in BatchEntity]: {
-        readonly op: 'update'
-        readonly entity: E
-        readonly row: RowOf<E>
-        readonly positions?: readonly string[]
-      }
-    }[BatchEntity]
-  | { readonly op: 'delete'; readonly entity: CreatableEntity; readonly id: string }
+export { applyEdits, checkEdits, rowIn, type Edit } from './edits.ts'
 
 /**
  * Why the save was reloaded. `conflict`, `invalid` and `full` lost the
@@ -75,8 +50,6 @@ export interface QueueHost {
   snapshotChanged(snapshot: Snapshot | null): void
 }
 
-type Row = { readonly id: string; readonly version?: number }
-
 type PendingWrite = {
   readonly entity: BatchEntity
   readonly id: string
@@ -87,107 +60,6 @@ type PendingWrite = {
 }
 
 const key = (entity: string, id: string) => `${entity}:${id}`
-
-/** The row `entity`/`id` in `doc`, or undefined. */
-export function rowIn(doc: SaveBundle, entity: BatchEntity, id: string): Row | undefined {
-  if (entity === 'save') {
-    return doc.save.id === id ? doc.save : undefined
-  }
-  return (doc[COLLECTION[entity]] as readonly Row[]).find((row) => row.id === id)
-}
-
-/**
- * `doc` with `edits` applied as the user sees them. A row keeps the version it
- * was loaded with, and a delete takes its cascades with it but stamps nothing.
- */
-export function applyEdits(doc: SaveBundle, edits: readonly Edit[]): SaveBundle {
-  let next = structuredClone(doc)
-  for (const edit of edits) {
-    if (edit.op === 'delete') {
-      next = deleteFromBundle(next, edit.entity, edit.id)
-      continue
-    }
-    const existing = rowIn(next, edit.entity, edit.row.id)
-    const row = { ...structuredClone(edit.row) } as Record<string, unknown>
-    delete row.version
-    if (existing?.version !== undefined) {
-      row.version = existing.version
-    }
-    if (edit.entity === 'save') {
-      next.save = row as SaveBundle['save']
-    } else {
-      const rows = next[COLLECTION[edit.entity]] as unknown as Record<string, unknown>[]
-      const at = rows.findIndex((r) => r.id === edit.row.id)
-      if (at === -1) {
-        rows.push(row)
-      } else {
-        rows[at] = row
-      }
-    }
-    if (edit.positions !== undefined) {
-      next.player_positions = [
-        ...next.player_positions.filter((p) => p.player_id !== edit.row.id),
-        ...edit.positions.map((slot_code) => ({ player_id: edit.row.id, slot_code })),
-      ]
-    }
-  }
-  return next
-}
-
-/**
- * Validate a user action before it is applied (ADR 0002 §5): Group A over the
- * batch the edits stand for, then Group B over the save as they leave it.
- * An invalid edit never enters the queue.
- */
-export function checkEdits(before: SaveBundle, edits: readonly Edit[]): readonly Rejection[] {
-  const after = applyEdits(before, edits)
-  const writes = edits.flatMap((edit): BatchWrite[] => {
-    if (edit.op === 'delete') {
-      const version = rowIn(before, edit.entity, edit.id)?.version
-      return version === undefined ? [] : [{ ...edit, version }]
-    }
-    return [
-      writeFor(
-        after,
-        edit.entity,
-        edit.row.id,
-        rowIn(before, edit.entity, edit.row.id),
-        edit.positions,
-      ),
-    ]
-  })
-  const batch: Batch = { batch_id: crypto.randomUUID(), writes }
-  // Deleting a row not yet stored is no write at all, and an empty batch is
-  // no batch: only the save as it would be is left to check.
-  const parsed = writes.length === 0 ? { ok: true as const, value: batch } : validateBatch(batch)
-  if (!parsed.ok) {
-    return parsed.rejections
-  }
-  return validateSaveAfterBatch(parsed.value, after)
-}
-
-/** A create, or an update on the base version, for the row as `doc` holds it. */
-function writeFor(
-  doc: SaveBundle,
-  entity: BatchEntity,
-  id: string,
-  base: Row | undefined,
-  positions: readonly string[] | undefined,
-): BatchWrite {
-  const row = structuredClone(rowIn(doc, entity, id)) as Row
-  const extra = positions === undefined ? {} : { positions: [...positions] }
-  if (base?.version === undefined) {
-    const created: { version?: number } = { ...row }
-    delete created.version
-    return { op: 'create', entity, row: created, ...extra } as unknown as BatchWrite
-  }
-  return {
-    op: 'update',
-    entity,
-    row: { ...row, version: base.version },
-    ...extra,
-  } as unknown as BatchWrite
-}
 
 export class WriteQueue {
   readonly #pending = new Map<string, PendingWrite>()
@@ -327,7 +199,7 @@ export class WriteQueue {
         // Taken by a later delete's cascade, which the store runs too.
         continue
       }
-      writes.push(writeFor(doc, pending.entity, pending.id, row, pending.positions))
+      writes.push(writeFor(pending.entity, row, row, pending.positions))
     }
     this.#pending.clear()
     if (writes.length === 0) {
@@ -353,12 +225,13 @@ export class WriteQueue {
       result = await this.store.applyBatch(this.saveId, batch)
     } catch (error) {
       this.#inFlight = null
-      if (isStorageError(error) && error.kind === 'full') {
+      const kind = isStorageError(error) ? error.kind : undefined
+      if (kind === 'full') {
         return this.#lose('full')
       }
       this.#held = batch
       this.host.status('held')
-      if (isStorageError(error) && error.kind === 'outdated') {
+      if (kind === 'outdated') {
         // Nothing is dropped: a newer build may still store it.
         this.host.outdated()
       }

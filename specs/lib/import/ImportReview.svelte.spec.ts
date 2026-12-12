@@ -5,45 +5,17 @@ import { page, userEvent } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
-import { ENTITY_SCHEMAS, type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import ImportReview from '#lib/import/ImportReview.svelte'
 import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import { addFormation } from '#lib/formations/edits.ts'
 import { applyEdits } from '#lib/save/write-queue.ts'
-import { stored } from '../season/testing/advanced'
-import { loaded } from '../shell/testing/loaded'
-import { id, newSave } from '../storage/testing/fixtures'
 import { fileRows, raw } from './testing/club'
-
-/** The fixture club with Alan Able (24, 3★ DC), Solo Guy and two Twins. */
-function squad(): SaveBundle {
-  const save = newSave()
-  const clubId = save.clubs[0]!.id
-  const player = (name: string, fields: object = {}) =>
-    ENTITY_SCHEMAS.player.parse({
-      id: id(),
-      club_id: clubId,
-      name,
-      current_ability_stars: 3,
-      current_ability_scale: 'first_team',
-      potential_floor: 3,
-      potential_ceiling: 4,
-      version: 1,
-      ...fields,
-    })
-  const players = [
-    player('Alan Able', { age: 24 }),
-    player('Solo Guy'),
-    player('Twin'),
-    player('Twin'),
-  ]
-  return {
-    ...save,
-    players,
-    player_positions: players.map((p) => ({ player_id: p.id, slot_code: 'DC' })),
-  }
-}
+import { id } from '#specs/fixtures/utils.ts'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
+import { loaded } from '#specs/fixtures/loaded.ts'
+import { squad } from '#specs/fixtures/squad.ts'
 
 /** Five rows: an update, an unchanged match, an add, an ambiguous row and a rejected one. */
 const FILE = {
@@ -611,7 +583,7 @@ describe('committing', () => {
 })
 
 describe('a conflict’s reload', () => {
-  /** The save as another device leaves it: `change` applied to the stored document. */
+  /** The save as another device leaves it: `change` applied to the storedSave document. */
   function elsewhere(
     save: ActiveSave,
     change: (document: SaveBundle) => SaveBundle,
@@ -878,7 +850,7 @@ describe('the starting eleven (ADR 0014 §7)', () => {
     const save = squad()
     const edited = applyEdits(save, addFormation(save, save.clubs[0]!, name, slots as SlotCode[]))
     edited.clubs[0] = { ...edited.clubs[0]!, active_formation_id: edited.formations[0]!.id }
-    return stored(edited)
+    return storedSave(edited)
   }
 
   it('places the eleven in the existing formation with their slots', async () => {

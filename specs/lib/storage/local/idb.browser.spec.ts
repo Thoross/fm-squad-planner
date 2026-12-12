@@ -8,6 +8,14 @@ async function freshDatabase(): Promise<IDBDatabase> {
   return openDatabase(indexedDB, `fmsp-idb-test-${crypto.randomUUID()}`)
 }
 
+async function databaseWithTakenKey(): Promise<IDBDatabase> {
+  const db = await freshDatabase()
+  await transact(db, ['meta'], 'readwrite', (tx) =>
+    request(tx.objectStore('meta').add('a', 'taken')),
+  )
+  return db
+}
+
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
   try {
     await promise
@@ -36,10 +44,7 @@ describe('transact', () => {
   })
 
   it("rejects with a failed request's error, keeping nothing the transaction wrote", async () => {
-    const db = await freshDatabase()
-    await transact(db, ['meta'], 'readwrite', (tx) =>
-      request(tx.objectStore('meta').add('a', 'taken')),
-    )
+    const db = await databaseWithTakenKey()
 
     const error = await rejectionOf(
       transact(db, ['meta'], 'readwrite', async (tx) => {
@@ -54,10 +59,7 @@ describe('transact', () => {
   })
 
   it("rejects with the transaction's own error when the browser aborts it after the work is done", async () => {
-    const db = await freshDatabase()
-    await transact(db, ['meta'], 'readwrite', (tx) =>
-      request(tx.objectStore('meta').add('a', 'taken')),
-    )
+    const db = await databaseWithTakenKey()
 
     const error = await rejectionOf(
       transact(db, ['meta'], 'readwrite', async (tx) => {

@@ -27,12 +27,14 @@ playwright-report
 /blob-report
 /playwright/.cache
 coverage
+report
 
 # Agent-local, never shared
 
 # Research-subagent worktrees created while working a wayfinder map.
 # Each is a full checkout of this repo — never commit one.
 .claude/worktrees/
+.claude/launch.json
 
 # Per-machine permission grants.
 .claude/settings.local.json

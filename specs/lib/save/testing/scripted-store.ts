@@ -56,6 +56,3 @@ export function appliedFor(
     ),
   }
 }
-
-/** Let pending promise callbacks run. */
-export const flush = () => new Promise((resolve) => setTimeout(resolve, 0))

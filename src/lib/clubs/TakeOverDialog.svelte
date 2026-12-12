@@ -20,6 +20,7 @@
   import SquadStartField from '#lib/save/SquadStartField.svelte'
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import { clubsInPost, takeOver, takeOverDefaults, type TakeOverFields } from './take-over.ts'
+  import DialogCancelButton from '#lib/components/DialogCancelButton.svelte'
 
   let { save, open = $bindable(false) }: { save: ActiveSave; open?: boolean } = $props()
 
@@ -195,11 +196,7 @@
         {/if}
 
         <Dialog.Footer>
-          <Dialog.Close>
-            {#snippet child({ props })}
-              <Button variant="outline" {...props}>Cancel</Button>
-            {/snippet}
-          </Dialog.Close>
+          <DialogCancelButton />
           <Button type="submit">Take over</Button>
         </Dialog.Footer>
       </form>

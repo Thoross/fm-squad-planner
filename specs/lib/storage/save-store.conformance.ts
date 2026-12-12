@@ -4,21 +4,51 @@
 // IndexedDB, and the remote store over the real API image — so the two cannot
 // drift. It speaks only through `SaveStore`.
 import { describe, expect, it } from 'vitest'
-import type { LoadedSave, SaveBundle, SaveStore } from '@thoross/fm-squad-planner-shared'
-import { batch, fullSave, id, newSave, player, season, snapshotFor } from './testing/fixtures'
+import type {
+  BatchResult,
+  BatchWrite,
+  SaveBundle,
+  SaveStore,
+} from '@thoross/fm-squad-planner-shared'
+import { batch, fullSave, season, snapshotFor, takeSeasonSnapshot } from './testing/fixtures'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 /** Builds a store with no saves in it. Called once per test. */
 export type MakeStore = () => Promise<SaveStore>
 
+function expectOutcome<Outcome extends BatchResult['outcome']>(
+  result: BatchResult,
+  outcome: Outcome,
+): asserts result is Extract<BatchResult, { outcome: Outcome }> {
+  expect(result.outcome).toBe(outcome)
+}
+
 /** A store holding one freshly created save, loaded back. */
-async function withSave(makeStore: MakeStore): Promise<{ store: SaveStore; loaded: LoadedSave }> {
+async function withSave(makeStore: MakeStore) {
   const store = await makeStore()
   const doc: SaveBundle = newSave()
   const created = await store.createSave(doc, id())
   if (created.outcome !== 'applied') {
     throw new Error(`createSave: ${created.outcome}`)
   }
-  return { store, loaded: await store.loadSave(doc.save.id) }
+  const loaded = await store.loadSave(doc.save.id)
+  const { save, clubs, players } = loaded.document
+  const saveId = save.id
+  return {
+    store,
+    loaded,
+    saveId,
+    theClub: clubs[0],
+    target: players[0],
+    applyWrites: (writes: BatchWrite[]) => store.applyBatch(saveId, batch(writes)),
+  }
+}
+
+/** A stored season and its undo snapshot, available for the next operation. */
+async function withSeasonSnapshot(makeStore: MakeStore) {
+  const { store, saveId, theClub } = await withSave(makeStore)
+  return { store, saveId, theClub, ...(await takeSeasonSnapshot(store, saveId, theClub, 2027)) }
 }
 
 export function describeSaveStore(name: string, makeStore: MakeStore): void {
@@ -48,10 +78,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
         const result = await store.createSave(doc, id())
 
-        expect(result.outcome).toBe('applied')
-        if (result.outcome !== 'applied') {
-          return
-        }
+        expectOutcome(result, 'applied')
         expect(result.versions).toHaveLength(23)
         expect(result.versions.every((v) => v.version === 1)).toBe(true)
         const { document } = await store.loadSave(doc.save.id)
@@ -79,10 +106,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
         const result = await store.createSave(broken, id())
 
-        expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') {
-          return
-        }
+        expectOutcome(result, 'invalid')
         expect(result.rejections.some((r) => r.rule === 'missing_parent')).toBe(true)
         expect(await store.listSaves()).toEqual([])
       })
@@ -105,10 +129,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
         const again = await store.createSave(doc, id())
 
-        expect(again.outcome).toBe('conflict')
-        if (again.outcome !== 'conflict') {
-          return
-        }
+        expectOutcome(again, 'conflict')
         expect(again.rows).toEqual([
           expect.objectContaining({ reason: 'stale', entity: 'save', id: doc.save.id }),
         ])
@@ -131,8 +152,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('applyBatch: versions and revision', () => {
       it("applies a batch, returning each written row's new version and a bumped revision", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const clubId = loaded.document.clubs[0].id
         const existing = loaded.document.players[0]
         const signing = player(clubId, 'Cal Carter')
@@ -166,8 +186,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('bumps the revision once per batch, which isCurrent compares', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const target = loaded.document.players[0]
 
         expect(await store.isCurrent(saveId, loaded.revision)).toBe(true)
@@ -199,8 +218,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('bumps a row once for its update and again when a later delete nulls its pointer', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const club = loaded.document.clubs[0]
         const season = loaded.document.seasons[0]
         expect(club.active_season_id).toBe(season.id)
@@ -230,18 +248,14 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('applyBatch: conflicts', () => {
       it('refuses an update on a stale base version, returning the current row', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const target = loaded.document.players[0]
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'update', entity: 'player', row: { ...target, age: 30, version: 1 } }]),
-        )
+        const { loaded, target, applyWrites } = await withSave(makeStore)
+        await applyWrites([
+          { op: 'update', entity: 'player', row: { ...target, age: 30, version: 1 } },
+        ])
 
-        const stale = await store.applyBatch(
-          saveId,
-          batch([{ op: 'update', entity: 'player', row: { ...target, age: 40, version: 1 } }]),
-        )
+        const stale = await applyWrites([
+          { op: 'update', entity: 'player', row: { ...target, age: 40, version: 1 } },
+        ])
 
         expect(stale).toMatchObject({
           outcome: 'conflict',
@@ -258,18 +272,12 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('refuses an update to a row deleted elsewhere as gone', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const target = loaded.document.players[0]
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'delete', entity: 'player', id: target.id, version: 1 }]),
-        )
+        const { target, applyWrites } = await withSave(makeStore)
+        await applyWrites([{ op: 'delete', entity: 'player', id: target.id, version: 1 }])
 
-        const gone = await store.applyBatch(
-          saveId,
-          batch([{ op: 'update', entity: 'player', row: { ...target, age: 40, version: 1 } }]),
-        )
+        const gone = await applyWrites([
+          { op: 'update', entity: 'player', row: { ...target, age: 40, version: 1 } },
+        ])
 
         expect(gone).toMatchObject({
           outcome: 'conflict',
@@ -278,8 +286,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('treats deleting a row that is already gone as success', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const target = loaded.document.players[0]
         const remove = { op: 'delete', entity: 'player', id: target.id, version: 1 } as const
         await store.applyBatch(saveId, batch([remove]))
@@ -290,8 +297,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('applies a batch wholly or not at all', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const [first, second] = loaded.document.players
         const newcomer = player(loaded.document.clubs[0].id, 'Dan Dyer')
 
@@ -322,18 +328,14 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
           ]),
         )
 
-        expect(result.outcome).toBe('conflict')
-        if (result.outcome !== 'conflict') {
-          return
-        }
+        expectOutcome(result, 'conflict')
         expect(result.rows.map((r) => r.id).sort()).toEqual([first.id, second.id].sort())
       })
     })
 
     describe('applyBatch: re-validation', () => {
       it('refuses a malformed row with Group A rejections, applying nothing', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const target = loaded.document.players[0]
 
         const result = await store.applyBatch(
@@ -347,17 +349,13 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
           ]),
         )
 
-        expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') {
-          return
-        }
+        expectOutcome(result, 'invalid')
         expect(result.rejections[0]).toMatchObject({ entity: 'player', rule: 'shape' })
         expect(await store.isCurrent(saveId, loaded.revision)).toBe(true)
       })
 
       it('refuses a batch whose rows break Group B against the save it would leave', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const orphan = player(id(), 'Nobody Knows')
 
         const result = await store.applyBatch(
@@ -365,10 +363,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
           batch([{ op: 'create', entity: 'player', row: orphan }]),
         )
 
-        expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') {
-          return
-        }
+        expectOutcome(result, 'invalid')
         expect(result.rejections).toContainEqual(
           expect.objectContaining({ entity: 'player', id: orphan.id, rule: 'missing_parent' }),
         )
@@ -396,33 +391,24 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it("takes a deleted player's positions with it", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const target = loaded.document.players[0]
-        await store.applyBatch(
-          saveId,
-          batch([
-            {
-              op: 'update',
-              entity: 'player',
-              row: { ...target, version: 1 },
-              positions: ['DCL', 'DCR'],
-            },
-          ]),
-        )
+        const { store, saveId, target, applyWrites } = await withSave(makeStore)
+        await applyWrites([
+          {
+            op: 'update',
+            entity: 'player',
+            row: { ...target, version: 1 },
+            positions: ['DCL', 'DCR'],
+          },
+        ])
 
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'delete', entity: 'player', id: target.id, version: 2 }]),
-        )
+        await applyWrites([{ op: 'delete', entity: 'player', id: target.id, version: 2 }])
 
         const after = await store.loadSave(saveId)
         expect(after.document.player_positions.filter((p) => p.player_id === target.id)).toEqual([])
       })
 
       it("replaces a player's positions with the ones an update carries, leaving others alone", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const [moved, untouched] = loaded.document.players
         await store.applyBatch(
           saveId,
@@ -461,9 +447,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('snapshots', () => {
       it('stores the snapshot in the batch that carries it, and loadSave never returns it', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
+        const { store, loaded, saveId, theClub } = await withSave(makeStore)
         const next = season(theClub.id, 2027)
         const snapshot = snapshotFor(
           theClub,
@@ -494,23 +478,14 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('has no snapshot until one is taken', async () => {
-        const { store, loaded } = await withSave(makeStore)
+        const { store, saveId } = await withSave(makeStore)
 
-        expect(await store.getSnapshot(loaded.document.save.id)).toBeNull()
+        expect(await store.getSnapshot(saveId)).toBeNull()
       })
 
       it('replaces the snapshot with the next one taken', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const first = season(theClub.id, 2027)
+        const { store, saveId, theClub } = await withSeasonSnapshot(makeStore)
         const second = season(theClub.id, 2028)
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: first }], {
-            snapshot: snapshotFor(theClub, first),
-          }),
-        )
 
         const later = snapshotFor(theClub, second)
         await store.applyBatch(
@@ -522,16 +497,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('consumes the snapshot in the batch that carries consume_snapshot', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const next = season(theClub.id, 2027)
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: next }], {
-            snapshot: snapshotFor(theClub, next),
-          }),
-        )
+        const { store, saveId, next } = await withSeasonSnapshot(makeStore)
 
         const undo = await store.applyBatch(
           saveId,
@@ -545,15 +511,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('keeps the snapshot when a batch carrying it is refused', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const next = season(theClub.id, 2027)
-        const kept = snapshotFor(theClub, next)
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: next }], { snapshot: kept }),
-        )
+        const { store, saveId, next, snapshot } = await withSeasonSnapshot(makeStore)
 
         const refused = await store.applyBatch(
           saveId,
@@ -563,16 +521,15 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         )
 
         expect(refused.outcome).toBe('conflict')
-        expect(await store.getSnapshot(saveId)).toEqual(kept)
+        expect(await store.getSnapshot(saveId)).toEqual(snapshot)
       })
 
       it('refuses a batch that both takes and consumes a snapshot', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const theClub = loaded.document.clubs[0]
+        const { store, saveId, theClub } = await withSave(makeStore)
         const next = season(theClub.id, 2027)
 
         const result = await store.applyBatch(
-          loaded.document.save.id,
+          saveId,
           batch([{ op: 'create', entity: 'season', row: next }], {
             snapshot: snapshotFor(theClub, next),
             consume_snapshot: true,
@@ -583,9 +540,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('refuses a snapshot naming a season the same batch does not create', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
+        const { store, loaded, saveId, theClub } = await withSave(makeStore)
         const elsewhere = season(theClub.id, 2027)
         const target = loaded.document.players[0]
 
@@ -596,10 +551,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
           }),
         )
 
-        expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') {
-          return
-        }
+        expectOutcome(result, 'invalid')
         expect(result.rejections).toContainEqual(
           expect.objectContaining({ entity: 'snapshot', rule: 'missing_parent' }),
         )
@@ -607,41 +559,20 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('refuses a batch that deletes the created season without consuming the snapshot', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const next = season(theClub.id, 2027)
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: next }], {
-            snapshot: snapshotFor(theClub, next),
-          }),
-        )
+        const { store, saveId, next } = await withSeasonSnapshot(makeStore)
 
         const result = await store.applyBatch(
           saveId,
           batch([{ op: 'delete', entity: 'season', id: next.id, version: 1 }]),
         )
 
-        expect(result.outcome).toBe('invalid')
-        if (result.outcome !== 'invalid') {
-          return
-        }
+        expectOutcome(result, 'invalid')
         expect(result.rejections).toContainEqual(expect.objectContaining({ entity: 'snapshot' }))
         expect(await store.getSnapshot(saveId)).not.toBeNull()
       })
 
       it("refuses a batch that deletes the snapshot's club without consuming it", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const next = season(theClub.id, 2027)
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: next }], {
-            snapshot: snapshotFor(theClub, next),
-          }),
-        )
+        const { store, saveId, theClub } = await withSeasonSnapshot(makeStore)
 
         const result = await store.applyBatch(
           saveId,
@@ -652,9 +583,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('keeps the snapshot when an aged player is deleted', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
+        const { store, loaded, saveId, theClub } = await withSave(makeStore)
         const aged = loaded.document.players[0]
         const next = season(theClub.id, 2027)
         await store.applyBatch(
@@ -676,8 +605,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('idempotent replay on batch_id', () => {
       it("replays an applied batch's result instead of conflicting with its own write", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         const target = loaded.document.players[0]
         const once = batch([
           { op: 'update', entity: 'player', row: { ...target, age: 33, version: 1 } },
@@ -707,36 +635,19 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('deleteSave', () => {
       it("deletes the save and its snapshot at the caller's revision", async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const theClub = loaded.document.clubs[0]
-        const next = season(theClub.id, 2027)
-        const taken = await store.applyBatch(
-          saveId,
-          batch([{ op: 'create', entity: 'season', row: next }], {
-            snapshot: snapshotFor(theClub, next),
-          }),
-        )
-        if (taken.outcome !== 'applied') {
-          throw new Error('setup failed')
-        }
+        const { store, saveId, revision } = await withSeasonSnapshot(makeStore)
 
-        const result = await store.deleteSave(saveId, taken.revision)
+        const result = await store.deleteSave(saveId, revision)
 
         expect(result).toEqual({ outcome: 'deleted' })
         expect(await store.listSaves()).toEqual([])
         expect(await store.getSnapshot(saveId)).toBeNull()
-        expect(await store.isCurrent(saveId, taken.revision)).toBe(false)
+        expect(await store.isCurrent(saveId, revision)).toBe(false)
       })
 
       it('refuses with the current revision when the save moved', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
-        const target = loaded.document.players[0]
-        await store.applyBatch(
-          saveId,
-          batch([{ op: 'update', entity: 'player', row: { ...target, version: 1 } }]),
-        )
+        const { store, loaded, saveId, target, applyWrites } = await withSave(makeStore)
+        await applyWrites([{ op: 'update', entity: 'player', row: { ...target, version: 1 } }])
 
         const result = await store.deleteSave(saveId, loaded.revision)
 
@@ -745,8 +656,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
       })
 
       it('counts a save already gone as deleted', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, loaded, saveId } = await withSave(makeStore)
         await store.deleteSave(saveId, loaded.revision)
 
         expect(await store.deleteSave(saveId, loaded.revision)).toEqual({ outcome: 'deleted' })
@@ -755,8 +665,7 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
 
     describe('setActiveSave', () => {
       it('marks the named save active', async () => {
-        const { store, loaded } = await withSave(makeStore)
-        const saveId = loaded.document.save.id
+        const { store, saveId } = await withSave(makeStore)
         await store.setActiveSave(saveId)
 
         expect(await store.listSaves()).toEqual([

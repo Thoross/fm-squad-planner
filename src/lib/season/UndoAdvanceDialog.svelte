@@ -7,13 +7,13 @@
   import type { Batch } from '@thoross/fm-squad-planner-shared'
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import DestructiveDialogContent from '#lib/components/DestructiveDialogContent.svelte'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
   import { returnText, undoAdvance, undoRemovals, undoText } from './undo.ts'
 
   let { save }: { save: ActiveSave } = $props()
 
   let open = $state(false)
-  let cancel: HTMLButtonElement | null = $state(null)
   /**
    * The batch the confirm describes, and the words for it. Raw, so the batch
    * stays plain: the store clones it, and a reactive proxy can't be cloned.
@@ -59,28 +59,14 @@
         </Button>
       {/snippet}
     </AlertDialog.Trigger>
-    <AlertDialog.Content
-      onOpenAutoFocus={(event) => {
-        event.preventDefault()
-        cancel?.focus()
-      }}
-    >
-      <AlertDialog.Header>
+    <DestructiveDialogContent {refusal} action="Undo" disabled={prepared === null} onconfirm={undo}>
+      {#snippet header()}
         <AlertDialog.Title>Undo Advance Season?</AlertDialog.Title>
         {#if prepared}
           <AlertDialog.Description>{prepared.removes}</AlertDialog.Description>
           <p class="text-sm text-muted-foreground">{prepared.back}</p>
         {/if}
-      </AlertDialog.Header>
-      {#if refusal}
-        <p class="text-sm text-destructive" role="alert">{refusal}</p>
-      {/if}
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel bind:ref={cancel}>Cancel</AlertDialog.Cancel>
-        <AlertDialog.Action variant="destructive" disabled={prepared === null} onclick={undo}>
-          Undo
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
+      {/snippet}
+    </DestructiveDialogContent>
   </AlertDialog.Root>
 {/if}

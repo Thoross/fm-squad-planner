@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { downloadFile } from '#lib/save/download.ts'
 import BackupNudge from '#lib/shell/BackupNudge.svelte'
-import { loaded } from './testing/loaded'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 vi.mock('#lib/save/download.ts', () => ({ downloadFile: vi.fn() }))
 

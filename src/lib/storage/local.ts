@@ -13,12 +13,11 @@ import {
   isStorageError,
   validateBatch,
   validateSave,
-  validateSaveAfterBatch,
   type Batch,
   type BatchResult,
+  type ConflictRow,
   type DeleteSaveResult,
   type LoadedSave,
-  type Rejection,
   type Revision,
   type SaveBundle,
   type SaveStore,
@@ -26,7 +25,7 @@ import {
   type Snapshot,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
-import { applyBatchToBundle } from './local/apply'
+import { appliedBatch, invalidBatch, prepareBatch } from './local/batch'
 import { openDatabase, request, transact } from './local/idb'
 import {
   CURRENT_SCHEMA_VERSION,
@@ -34,7 +33,8 @@ import {
   migrate,
   type MigrationChain,
 } from './local/migrations'
-import { APPLIED_BATCH_WINDOW, type AppliedBatch, type StoredSave } from './local/stored'
+import { isQuotaError, storageFull, withQuotaRelief } from './local/quota'
+import type { StoredSave } from './local/stored'
 
 /** The local database's name (ADR 0003 §2). */
 export const LOCAL_DB_NAME = 'fmsp-local'
@@ -116,14 +116,16 @@ class Local implements LocalStore {
    */
   loadSave(saveId: string): Promise<LoadedSave> {
     return guard(async () => {
-      const stored = await withQuotaRelief(this.db, (keepBackup) =>
-        transact(this.db, ['saves', 'backups'], 'readwrite', async (tx) => {
+      const stored = await withQuotaRelief(
+        this.db,
+        ['saves', 'backups'],
+        async (tx, keepBackup) => {
           const record = (await request(tx.objectStore('saves').get(saveId))) as unknown
           if (record === undefined) {
             throw new StorageError('unavailable', `no local save ${saveId}`)
           }
           return this.migrateInTransaction(tx, saveId, record, keepBackup)
-        }),
+        },
       )
       return { revision: stored.revision, document: structuredClone(stored.document) }
     })
@@ -133,53 +135,36 @@ class Local implements LocalStore {
     return guard(async () => {
       const checked = validateSave(document)
       if (!checked.ok) {
-        return invalid(batchId, checked.rejections)
+        return invalidBatch(batchId, checked.rejections)
       }
       const now = new Date().toISOString()
       const { bundle, versions } = stampForCreate(checked.value, now)
       const saveId = bundle.save.id
 
-      return withQuotaRelief(this.db, () =>
-        transact(this.db, ['saves', 'meta'], 'readwrite', async (tx) => {
-          const saves = tx.objectStore('saves')
-          const existing = (await request(saves.get(saveId))) as unknown
-          if (existing !== undefined) {
-            const stored = this.readStored(existing)
-            const replay = replayOf(stored, batchId)
-            if (replay) {
-              return replay
-            }
-            return {
-              outcome: 'conflict',
-              batch_id: batchId,
-              revision: stored.revision,
-              rows: [
-                {
-                  reason: 'stale',
-                  entity: 'save',
-                  id: saveId,
-                  current: stored.document.save,
-                },
-              ],
-            } satisfies BatchResult
+      return withQuotaRelief(this.db, ['saves', 'meta'], async (tx) => {
+        const saves = tx.objectStore('saves')
+        const existing = (await request(saves.get(saveId))) as unknown
+        if (existing !== undefined) {
+          const stored = this.readStored(existing)
+          const replay = replayOf(stored, batchId)
+          if (replay) {
+            return replay
           }
-          const result: BatchResult = {
-            outcome: 'applied',
-            batch_id: batchId,
-            revision: 0,
-            versions,
-          }
-          const stored: StoredSave = {
-            schema_version: CURRENT_SCHEMA_VERSION,
-            revision: 0,
-            document: bundle,
-            applied_batches: [{ batch_id: batchId, result }],
-          }
-          saves.put(stored, saveId)
-          tx.objectStore('meta').put(saveId, META_KEYS.activeSave)
-          return result
-        }),
-      )
+          return batchConflict(batchId, stored.revision, [
+            { reason: 'stale', entity: 'save', id: saveId, current: stored.document.save },
+          ])
+        }
+        const result = appliedBatch(batchId, 0, versions)
+        const stored: StoredSave = {
+          schema_version: CURRENT_SCHEMA_VERSION,
+          revision: 0,
+          document: bundle,
+          applied_batches: [{ batch_id: batchId, result }],
+        }
+        saves.put(stored, saveId)
+        tx.objectStore('meta').put(saveId, META_KEYS.activeSave)
+        return result
+      })
     })
   }
 
@@ -244,76 +229,44 @@ class Local implements LocalStore {
     return guard(async () => {
       const parsed = validateBatch(input)
       if (!parsed.ok) {
-        return invalid(input.batch_id, parsed.rejections)
+        return invalidBatch(input.batch_id, parsed.rejections)
       }
       const batch = parsed.value
       const now = new Date().toISOString()
 
-      return withQuotaRelief(this.db, (keepBackup) =>
-        transact(this.db, ['saves', 'snapshots', 'backups'], 'readwrite', async (tx) => {
-          const saves = tx.objectStore('saves')
-          const snapshots = tx.objectStore('snapshots')
-          const record = (await request(saves.get(saveId))) as unknown
-          if (record === undefined) {
-            return {
-              outcome: 'conflict',
-              batch_id: batch.batch_id,
-              revision: 0,
-              rows: [{ reason: 'gone', entity: 'save', id: saveId }],
-            } satisfies BatchResult
-          }
-          const stored = await this.migrateInTransaction(tx, saveId, record, keepBackup)
+      return withQuotaRelief(this.db, ['saves', 'snapshots', 'backups'], async (tx, keepBackup) => {
+        const saves = tx.objectStore('saves')
+        const snapshots = tx.objectStore('snapshots')
+        const record = (await request(saves.get(saveId))) as unknown
+        if (record === undefined) {
+          return batchConflict(batch.batch_id, 0, [{ reason: 'gone', entity: 'save', id: saveId }])
+        }
+        const stored = await this.migrateInTransaction(tx, saveId, record, keepBackup)
 
-          const replay = replayOf(stored, batch.batch_id)
-          if (replay) {
-            return replay
-          }
+        const replay = replayOf(stored, batch.batch_id)
+        if (replay) {
+          return replay
+        }
 
-          const check = checkBatchVersions(batch, bundleLookup(stored.document))
-          if (!check.ok) {
-            return {
-              outcome: 'conflict',
-              batch_id: batch.batch_id,
-              revision: stored.revision,
-              rows: check.rows,
-            } satisfies BatchResult
-          }
+        const check = checkBatchVersions(batch, bundleLookup(stored.document))
+        if (!check.ok) {
+          return batchConflict(batch.batch_id, stored.revision, check.rows)
+        }
 
-          const existing = ((await request(snapshots.get(saveId))) as Snapshot | undefined) ?? null
-          const after = applyBatchToBundle(stored.document, batch, check.versions, now)
-          const rejections = [
-            ...validateSaveAfterBatch(batch, after),
-            ...mootSnapshotRejections(batch, existing),
-          ]
-          if (rejections.length > 0) {
-            return invalid(batch.batch_id, rejections)
-          }
+        const existing = ((await request(snapshots.get(saveId))) as Snapshot | undefined) ?? null
+        const prepared = prepareBatch(stored, batch, check.versions, existing, now)
+        if (!prepared.ok) {
+          return prepared.result
+        }
 
-          const result: BatchResult = {
-            outcome: 'applied',
-            batch_id: batch.batch_id,
-            revision: stored.revision + 1,
-            versions: check.versions,
-          }
-          const next: StoredSave = {
-            ...stored,
-            revision: result.revision,
-            document: after,
-            applied_batches: remember(stored.applied_batches, {
-              batch_id: batch.batch_id,
-              result,
-            }),
-          }
-          saves.put(next, saveId)
-          if (batch.snapshot !== undefined) {
-            snapshots.put(batch.snapshot, saveId)
-          }
-          if (batch.consume_snapshot === true) {
-            snapshots.delete(saveId)
-          }
-          return result
-        }),
-      )
+        saves.put(prepared.next, saveId)
+        if (batch.snapshot !== undefined) {
+          snapshots.put(batch.snapshot, saveId)
+        } else if (batch.consume_snapshot === true) {
+          snapshots.delete(saveId)
+        }
+        return prepared.result
+      })
     })
   }
 
@@ -357,52 +310,16 @@ class Local implements LocalStore {
   }
 }
 
-function invalid(batchId: string, rejections: readonly Rejection[]): BatchResult {
-  return { outcome: 'invalid', batch_id: batchId, rejections }
+function batchConflict(
+  batchId: string,
+  revision: Revision,
+  rows: readonly ConflictRow[],
+): BatchResult {
+  return { outcome: 'conflict', batch_id: batchId, revision, rows }
 }
 
 function replayOf(stored: StoredSave, batchId: string): BatchResult | undefined {
   return stored.applied_batches.find((applied) => applied.batch_id === batchId)?.result
-}
-
-function remember(applied: readonly AppliedBatch[], entry: AppliedBatch): AppliedBatch[] {
-  return [...applied, entry].slice(-APPLIED_BATCH_WINDOW)
-}
-
-/**
- * A batch that deletes the snapshot's club or its created season must also
- * consume it, so no Undo that can only fail is left behind (client ADR 0004
- * §6, made a Group B rule by server ADR 0021 §3).
- *
- * TODO(shared): server ADR 0021 puts this rule in the shared package's Group
- * B so the two stores cannot drift, but 0.5.0 does not ship it yet. Delete
- * this and call the package's rule once a release carries it.
- */
-function mootSnapshotRejections(batch: Batch, snapshot: Snapshot | null): Rejection[] {
-  if (snapshot === null || batch.consume_snapshot === true) {
-    return []
-  }
-  const deletesIt = batch.writes.some(
-    (write) =>
-      write.op === 'delete' &&
-      ((write.entity === 'club' && write.id === snapshot.club_id) ||
-        (write.entity === 'season' && write.id === snapshot.created_season_id)),
-  )
-  if (!deletesIt) {
-    return []
-  }
-  return [
-    {
-      entity: 'snapshot',
-      id: null,
-      label: null,
-      index: null,
-      rule: 'dangling_pointer',
-      path: [],
-      message:
-        'This change removes what the Advance Season undo needs, so it must also drop the undo.',
-    },
-  ]
 }
 
 /** Every row of a new save at version 1, with the authority's timestamps. */
@@ -431,54 +348,6 @@ function stampForCreate(
     ),
   }
   return { bundle: structuredClone(stamped), versions }
-}
-
-function isQuotaError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'QuotaExceededError'
-}
-
-/**
- * Quota exceeded aborts the transaction, so nothing was written. Free the
- * migration backup — the silent safety net — and retry once; if there was no
- * backup, or the retry fails too, reject with `full`. The snapshot is never
- * dropped here: it backs a promise the UI has made (ADR 0003 §6).
- */
-async function withQuotaRelief<T>(
-  db: IDBDatabase,
-  attempt: (keepBackup: boolean) => Promise<T>,
-): Promise<T> {
-  try {
-    return await attempt(true)
-  } catch (error) {
-    if (!isQuotaError(error)) {
-      throw error
-    }
-    if (!(await dropBackups(db))) {
-      throw storageFull(error)
-    }
-    try {
-      return await attempt(false)
-    } catch (retryError) {
-      throw isQuotaError(retryError) ? storageFull(retryError) : retryError
-    }
-  }
-}
-
-function storageFull(cause: unknown): StorageError {
-  return new StorageError('full', 'browser storage is full', { cause })
-}
-
-/** Delete every migration backup. Resolves whether there was one to delete. */
-function dropBackups(db: IDBDatabase): Promise<boolean> {
-  return transact(db, ['backups'], 'readwrite', async (tx) => {
-    const backups = tx.objectStore('backups')
-    const count = await request(backups.count())
-    if (count === 0) {
-      return false
-    }
-    await request(backups.clear())
-    return true
-  })
 }
 
 /** Every failure reaches the caller as a `StorageError` of a mode-neutral kind. */

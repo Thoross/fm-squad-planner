@@ -8,11 +8,16 @@ import {
   signTarget,
   today,
 } from '#lib/transfers/sign.ts'
-import { player } from '../storage/testing/fixtures'
 import { plannerSave, withPlan } from './testing/plan'
+import { player } from '#specs/fixtures/utils.ts'
 
 const seasonId = (save: ReturnType<typeof plannerSave>, label: string) =>
   save.seasons.find((s) => s.label === label)!.id
+
+const centreBackSigning = (save: ReturnType<typeof plannerSave>, name = 'Marc Guéhi') => ({
+  player: player(save.clubs[0]!.id, name),
+  positions: ['DC'],
+})
 
 describe('the outstanding targets', () => {
   it('are the season’s unsigned targets, by priority then when added', () => {
@@ -96,7 +101,7 @@ describe('signing', () => {
   it('creates the player and marks the target signed, in one batch', () => {
     const save = planned()
     const target = save.transfer_plan_targets[0]!
-    const signed = { player: player(save.clubs[0]!.id, 'Marc Guéhi'), positions: ['DC'] }
+    const signed = centreBackSigning(save)
 
     const edits = signTarget(save, target.id, signed, '2027-08-14')!
 
@@ -116,28 +121,31 @@ describe('signing', () => {
   it('refuses a target already signed', () => {
     const save = planned()
     const target = save.transfer_plan_targets[0]!
-    const first = { player: player(save.clubs[0]!.id, 'Marc Guéhi'), positions: ['DC'] }
+    const first = centreBackSigning(save)
     const after = applyEdits(save, signTarget(save, target.id, first, '2027-08-14')!)
-    const second = { player: player(save.clubs[0]!.id, 'Marc Again'), positions: ['DC'] }
+    const second = centreBackSigning(save, 'Marc Again')
 
     expect(signTarget(after, target.id, second, '2027-08-15')).toBeNull()
   })
 
   it('refuses a target that is gone', () => {
     const save = planned()
-    const signed = { player: player(save.clubs[0]!.id, 'Marc Guéhi'), positions: ['DC'] }
+    const signed = centreBackSigning(save)
 
     expect(signTarget(save, crypto.randomUUID(), signed, '2027-08-14')).toBeNull()
   })
 })
 
 describe('signing through the save', () => {
-  const planned = () => withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Marc Guéhi' }] })
+  function signingAttempt() {
+    const save = withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Marc Guéhi' }] })
+    const signed = centreBackSigning(save)
+    const edit = vi.fn(() => ({ ok: true }) as const)
+    return { save, signed, edit }
+  }
 
   it('hands the batch to the save and returns its verdict', () => {
-    const save = planned()
-    const signed = { player: player(save.clubs[0]!.id, 'Marc Guéhi'), positions: ['DC'] }
-    const edit = vi.fn(() => ({ ok: true }) as const)
+    const { save, signed, edit } = signingAttempt()
 
     const result = sign(edit, save, save.transfer_plan_targets[0]!.id, signed, '2027-08-14')
 
@@ -148,9 +156,7 @@ describe('signing through the save', () => {
   })
 
   it('refuses a signed target as the form shows a refusal, sending nothing', () => {
-    const save = planned()
-    const signed = { player: player(save.clubs[0]!.id, 'Marc Guéhi'), positions: ['DC'] }
-    const edit = vi.fn(() => ({ ok: true }) as const)
+    const { save, signed, edit } = signingAttempt()
 
     const result = sign(edit, save, crypto.randomUUID(), signed)
 

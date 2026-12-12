@@ -9,9 +9,9 @@ import { IMPORT_PROMPT } from '#lib/import/prompt.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 import Page from '../../../../src/routes/(app)/import/+page.svelte'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 type BeforeNavigate = Parameters<Parameters<typeof beforeNavigate>[0]>[0]
-import { loaded } from '../../../lib/shell/testing/loaded'
 
 vi.mock('$app/navigation', () => ({
   goto: vi.fn(() => Promise.resolve()),

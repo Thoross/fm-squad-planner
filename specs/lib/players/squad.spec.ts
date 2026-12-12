@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { checkEdits } from '#lib/save/write-queue.ts'
 import { deletePlayer, depthSlotsOf, squadOf } from '#lib/players/squad.ts'
-import { fullSave, id, newSave, player } from '../storage/testing/fixtures'
+import { fullSave } from '../storage/testing/fixtures'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 describe('a squad', () => {
   it("is the club's players, each with their own positions", () => {

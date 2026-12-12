@@ -16,7 +16,7 @@ import { PRESETS } from '#lib/formations/presets.ts'
 import { inReadingOrder } from '#lib/formations/shape.ts'
 import { applyEdits, type Edit } from '#lib/save/write-queue.ts'
 import { chartSave, slotted } from '../depth-chart/testing/chart-save'
-import { id } from '../storage/testing/fixtures'
+import { id } from '#specs/fixtures/utils.ts'
 
 const preset = (name: string) => PRESETS.find((p) => p.name === name)!.slots
 const codes = (text: string) => text.split(' ') as SlotCode[]

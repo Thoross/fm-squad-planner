@@ -2,7 +2,7 @@ import { page } from 'vitest/browser'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
-import { loaded } from './testing/loaded'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 describe('the not-saved notice', () => {
   it('shows nothing while every change is saved', () => {

@@ -24,9 +24,9 @@
       </Alert.Description>
       <Alert.Action class="flex gap-2">
         <Button size="sm" onclick={exportBackup}>Export a backup</Button>
-        <Button variant="outline" size="sm" onclick={() => save.dismissBackupNudge()}
-          >Dismiss</Button
-        >
+        <Button variant="outline" size="sm" onclick={() => save.dismissBackupNudge()}>
+          Dismiss
+        </Button>
       </Alert.Action>
     </Alert.Root>
   </div>

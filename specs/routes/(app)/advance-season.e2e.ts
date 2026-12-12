@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { createPlayerFromSearch, saveCentreBackByTabbing } from '../testing/player-journey.ts'
+import { reloadAfterSave, submitNewSave } from '../testing/save-journey.ts'
 
 // Advance Season and its undo in local mode (ADR 0004, ADR 0020 §6): new
 // save → add a player → assign a slot → Advance Season → undo. Advancing is one
@@ -7,46 +9,15 @@ import { expect, test, type Page } from '@playwright/test'
 // what it removes, puts the season back, counts the age back and is gone for
 // good. The depth chart is never touched by either.
 
-/** Wait for the write to land: reloading mid-write would load the save from before it. */
-async function reload(page: Page) {
-  await expect(page.getByText('Saving…')).toBeHidden()
-  await page.reload()
-}
-
 test('a season advanced is undone, and the undo survives a reload until used', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByLabel('Build it by hand').check()
-  await page.getByRole('combobox', { name: 'Formation' }).fill('4-2-3-1')
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page, { handBuilt: { formation: '4-2-3-1' } })
   await expect(page).toHaveURL(/\/$/)
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
 
   await page.getByRole('button', { name: 'Add a player…' }).click()
-  await page.keyboard.type('Marc Guéhi')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('spinbutton', { name: 'Age' })).toBeFocused()
-  await page.keyboard.type('24')
-  // As in the add-player journey: nation, current ability, potential, a position.
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('england')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Tab') // the nation's ×
-  await page.keyboard.press('Tab') // the Ratings header
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('3')
-  await page.keyboard.press('Tab') // Youth scale
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('4')
-  await page.keyboard.press('Tab') // + Add a ceiling
-  await page.keyboard.press('Tab') // the Positions header
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('dc')
-  await page.keyboard.press('Shift+Space')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog')).toBeHidden()
+  await createPlayerFromSearch(page, 'Marc Guéhi')
+  await saveCentreBackByTabbing(page)
   const row = page.getByRole('row').filter({ hasText: 'Marc Guéhi' })
   await expect(row).toContainText('24')
 
@@ -81,7 +52,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(row).toContainText('25')
 
-  await reload(page)
+  await reloadAfterSave(page)
   await expect(undo).toBeVisible()
 
   await undo.click()
@@ -96,7 +67,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await page.getByRole('link', { name: 'Depth chart' }).click()
   await expect(slot).toBeVisible()
 
-  await reload(page)
+  await reloadAfterSave(page)
   await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
   await expect(slot).toBeVisible()
   await expect(undo).toBeHidden()

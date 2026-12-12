@@ -3,16 +3,11 @@
 // since the list shows only the file and every exception is about the squad.
 // Until it is answered there is no target select. A resolved row names its
 // target, and Change offers the one select over every squad player.
-import { nationOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
-import { normaliseName, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
+import { normaliseName } from '@thoross/fm-squad-planner-shared/import-format'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
-import {
-  currentAbilityText,
-  potentialAbilityText,
-} from '@thoross/fm-squad-planner-design-system/values'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
-import { sameCurrentAbility, type RatedCurrentAbility } from '#lib/ratings/compare.ts'
+import { dash, line, nationText, playerValues, rowValues } from './comparison-lines.ts'
 import {
   type ClubSlice,
   type Decisions,
@@ -51,88 +46,6 @@ export interface Comparison {
 }
 
 export const COLUMNS = ['Name', 'Age', 'Nation', 'Positions', 'CA', 'Potential'] as const
-
-/** Who the review compares: a file row or a squad player, as six values. */
-interface Values {
-  readonly name: string
-  readonly age: number | null | undefined
-  readonly nationality: string | null | undefined
-  readonly positions: readonly SlotCode[]
-  readonly ca: RatedCurrentAbility
-  readonly potential: string
-}
-
-function rowValues(row: CanonicalRow): Values {
-  return {
-    name: row.name,
-    age: row.age,
-    nationality: row.nationality,
-    positions: row.positions as readonly SlotCode[],
-    ca: {
-      current_ability_stars: row.current_ability_stars,
-      current_ability_scale: row.current_ability_scale,
-    },
-    potential: potentialAbilityText(row.potential_floor, row.potential_ceiling),
-  }
-}
-
-function playerValues({ player, positions }: PlayerWithPositions): Values {
-  return {
-    name: player.name,
-    age: player.age,
-    nationality: player.nationality,
-    positions,
-    ca: {
-      current_ability_stars: player.current_ability_stars,
-      current_ability_scale: player.current_ability_scale,
-    },
-    potential: potentialAbilityText(player.potential_floor, player.potential_ceiling),
-  }
-}
-
-const dash = (value: unknown) => (value === null || value === undefined ? '—' : String(value))
-const nationText = (code: string | null | undefined) =>
-  // A validated row or a stored player only ever holds a known code.
-  code === null || code === undefined ? '—' : nationOf(code)!.name
-
-/**
- * Each value as text, bold where it equals `against`'s. Names match as the
- * import matches them, and current ability only through `ratings/`.
- */
-function cellsOf(values: Values, against: Values | null): Cell[] {
-  const texts = (v: Values) => [
-    v.name,
-    dash(v.age),
-    nationText(v.nationality),
-    formatPositions(v.positions),
-    currentAbilityText(v.ca.current_ability_stars, v.ca.current_ability_scale),
-    v.potential,
-  ]
-  const mine = texts(values)
-  if (against === null) {
-    return mine.map((text) => ({ text, same: false }))
-  }
-  const theirs = texts(against)
-  const same = (i: number) => {
-    switch (i) {
-      case 0:
-        return normaliseName(values.name) === normaliseName(against.name)
-      case 4:
-        return sameCurrentAbility(values.ca, against.ca)
-      default:
-        return mine[i] === theirs[i]
-    }
-  }
-  return mine.map((text, i) => ({ text, same: same(i) }))
-}
-
-const line = (
-  label: string,
-  values: Values,
-  against: Values | null,
-  answers: readonly Answer[] = [],
-  struck = false,
-): ComparisonLine => ({ label, cells: cellsOf(values, against), struck, answers })
 
 const answer = (label: string, index: number, change: Partial<RowDecision>): Answer => ({
   label,

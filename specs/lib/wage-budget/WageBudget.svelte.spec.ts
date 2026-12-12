@@ -5,28 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import WageBudget from '#lib/wage-budget/WageBudget.svelte'
-import { appliedFor, type ScriptedStore } from '../save/testing/scripted-store'
+import { loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
 import { wageSave } from './testing/club'
 
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../save/testing/scripted-store')
+  const { mockActiveSave } = await import('#specs/utils/mocks.ts')
   const { wageSave } = await import('./testing/club')
-  const store = scriptedStore()
-  shared.store = store
-  const bundle = wageSave()
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
+  return mockActiveSave(importOriginal, wageSave())
 })
 
 const { store } = shared
@@ -35,16 +21,9 @@ const fixture = wageSave()
 beforeEach(async () => {
   await activeSave.boot()
   await activeSave.settled()
-  activeSave.current = { revision: 0, document: structuredClone(fixture) }
+  loadFixture(activeSave, structuredClone(fixture))
 })
-afterEach(() =>
-  vi.waitFor(() => {
-    for (const sent of store.sent.splice(0)) {
-      sent.resolve(appliedFor(sent.batch, 1))
-    }
-    expect(activeSave.saving).toBe('idle')
-  }),
-)
+afterEach(() => settleWrites(activeSave, store))
 
 const figure = (name: string) => page.getByRole('definition').and(page.getByLabelText(name))
 const loanedOut = () => page.getByRole('checkbox', { name: 'Include loaned-out players' })

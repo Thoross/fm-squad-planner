@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { downloadFile } from '#lib/save/download.ts'
 import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
-import { loaded } from '../shell/testing/loaded'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 vi.mock('#lib/save/download.ts', () => ({ downloadFile: vi.fn() }))
 

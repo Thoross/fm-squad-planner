@@ -5,6 +5,7 @@
 <script lang="ts">
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import DestructiveDialogContent from '#lib/components/DestructiveDialogContent.svelte'
   import type { ActiveSave } from './active-save.svelte'
   import { downloadFile } from './download'
   import { whatWillBeLost } from './replace'
@@ -23,7 +24,6 @@
     onconfirm: () => Promise<string | null>
   } = $props()
 
-  let cancel: HTMLButtonElement | null = $state(null)
   let refusal: string | null = $state(null)
   let busy = $state(false)
 
@@ -40,34 +40,23 @@
 <AlertDialog.Root bind:open onOpenChange={() => (refusal = null)}>
   <!-- A failed replace can drop the save while the dialog animates closed. -->
   {#if save.current}
-    <AlertDialog.Content
-      onOpenAutoFocus={(event) => {
-        event.preventDefault()
-        cancel?.focus()
-      }}
-    >
-      <AlertDialog.Header>
+    {@const document = save.current.document}
+    <DestructiveDialogContent {refusal} {action} disabled={busy} onconfirm={confirm}>
+      {#snippet header()}
         <AlertDialog.Title>Replace your save?</AlertDialog.Title>
         <AlertDialog.Description>
-          {`This browser keeps one save, so going on deletes ${whatWillBeLost(save.current.document)}. This can’t be undone.`}
+          {`This browser keeps one save, so going on deletes ${whatWillBeLost(document)}. This can’t be undone.`}
         </AlertDialog.Description>
-      </AlertDialog.Header>
+      {/snippet}
       <p class="text-sm text-muted-foreground">
         With an account, you can keep both saves. Without one, export this save first to keep a
         copy.
       </p>
-      {#if refusal}
-        <p class="text-sm text-destructive" role="alert">{refusal}</p>
-      {/if}
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel bind:ref={cancel}>Cancel</AlertDialog.Cancel>
-        <Button variant="outline" onclick={() => downloadFile(save.toFile())}
-          >Export it first</Button
-        >
-        <AlertDialog.Action variant="destructive" disabled={busy} onclick={confirm}>
-          {action}
-        </AlertDialog.Action>
-      </AlertDialog.Footer>
-    </AlertDialog.Content>
+      {#snippet secondaryAction()}
+        <Button variant="outline" onclick={() => downloadFile(save.toFile())}>
+          Export it first
+        </Button>
+      {/snippet}
+    </DestructiveDialogContent>
   {/if}
 </AlertDialog.Root>

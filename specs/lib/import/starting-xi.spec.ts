@@ -3,7 +3,6 @@
 // and the writes it adds to the import's one batch.
 import { describe, expect, it } from 'vitest'
 import {
-  ENTITY_SCHEMAS,
   validateBatch,
   validateSaveAfterBatch,
   type SaveBundle,
@@ -22,26 +21,12 @@ import {
 import { addFormation, positionsOf } from '#lib/formations/edits.ts'
 import { PRESETS } from '#lib/formations/presets.ts'
 import { applyEdits } from '#lib/save/write-queue.ts'
-import { applied, stored } from '../season/testing/advanced'
-import { id, newSave, player } from '../storage/testing/fixtures'
+import { slotted } from '../depth-chart/testing/chart-save.ts'
+import { applied } from '../season/testing/advanced'
 import { fileRows, raw } from './testing/club'
-
-/** `save` with `players` in a position, rank 1 first, each slot stored at version 1. */
-const slottedAt = (save: SaveBundle, positionId: string, players: readonly string[]) => ({
-  ...save,
-  depth_slots: [
-    ...save.depth_slots,
-    ...players.map((player_id, index) =>
-      ENTITY_SCHEMAS.depth_slot.parse({
-        id: id(),
-        formation_position_id: positionId,
-        player_id,
-        rank: index + 1,
-        version: 1,
-      }),
-    ),
-  ],
-})
+import { player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
 
 const FOUR_2_3_1 = PRESETS[1].slots
 const FOUR_4_2 = PRESETS[0].slots
@@ -59,7 +44,23 @@ function saveWith(...formations: [string, readonly SlotCode[]][]): SaveBundle {
   if (formations.length > 0) {
     save.clubs[0] = { ...save.clubs[0], active_formation_id: save.formations[0].id }
   }
-  return stored(save)
+  return storedSave(save)
+}
+
+/** Plan A’s depth chart, with the named players in order from rank 1 at each position. */
+function saveWithRanks(...ranks: [SlotCode, readonly string[]][]): SaveBundle {
+  let save = saveWith(['Plan A', FOUR_2_3_1])
+  const positions = positionsOf(save, save.formations[0].id)
+  for (const [code, names] of ranks) {
+    const position = positions.find((p) => p.slot_code === code)!
+    const players = names.map((name) => player(save.clubs[0].id, name))
+    save = slotted(
+      { ...save, players: [...save.players, ...players] },
+      position.id,
+      players.map(({ id }) => id),
+    )
+  }
+  return storedSave(save)
 }
 
 function xiFor(
@@ -225,39 +226,7 @@ describe('placement', () => {
   })
 
   it('lists what it will do in ADR 0007’s wording', () => {
-    let save = saveWith(['Plan A', FOUR_2_3_1])
-    const formationId = save.formations[0].id
-    const dcr = positionsOf(save, formationId).find((p) => p.slot_code === 'DCR')!
-    const keeper = positionsOf(save, formationId).find((p) => p.slot_code === 'GK')!
-    const [gabriel, kiwior, raya] = ['Gabriel', 'Kiwior', 'P GK'].map((name) =>
-      ENTITY_SCHEMAS.player.parse({
-        id: id(),
-        club_id: save.clubs[0].id,
-        name,
-        current_ability_stars: 3,
-        current_ability_scale: 'first_team',
-        potential_floor: 3,
-        potential_ceiling: 4,
-        version: 1,
-      }),
-    )
-    const slot = (positionId: string, player_id: string, rank: number) =>
-      ENTITY_SCHEMAS.depth_slot.parse({
-        id: id(),
-        formation_position_id: positionId,
-        player_id,
-        rank,
-        version: 1,
-      })
-    save = {
-      ...save,
-      players: [...save.players, gabriel, kiwior, raya],
-      depth_slots: [
-        slot(dcr.id, gabriel.id, 1),
-        slot(dcr.id, kiwior.id, 2),
-        slot(keeper.id, raya.id, 1),
-      ],
-    }
+    const save = saveWithRanks(['DCR', ['Gabriel', 'Kiwior']], ['GK', ['P GK']])
     const raws = elevenRaws(FOUR_2_3_1)
     raws[3] = raw('Saliba', { positions: ['DCR'], selected_slot: 'DCR' })
 
@@ -279,15 +248,7 @@ describe('placement', () => {
   })
 
   it('names a reorder when the pick already holds the position lower down', () => {
-    let save = saveWith(['Plan A', FOUR_2_3_1])
-    const dcr = positionsOf(save, save.formations[0].id).find((p) => p.slot_code === 'DCR')!
-    const [gabriel, kiwior] = ['Gabriel', 'Kiwior'].map((name) =>
-      ENTITY_SCHEMAS.player.parse({ ...player(save.clubs[0].id, name), version: 1 }),
-    )
-    save = slottedAt({ ...save, players: [...save.players, gabriel, kiwior] }, dcr.id, [
-      gabriel.id,
-      kiwior.id,
-    ])
+    const save = saveWithRanks(['DCR', ['Gabriel', 'Kiwior']])
     const raws = elevenRaws(FOUR_2_3_1)
     raws[3] = raw('Kiwior', { positions: ['DCR'], selected_slot: 'DCR' })
 
@@ -299,34 +260,8 @@ describe('placement', () => {
   })
 
   it('writes everything in the import’s one batch, growing a full position', () => {
-    let save = saveWith(['Plan A', FOUR_2_3_1])
+    const save = saveWithRanks(['ST', ['Jesus', 'Havertz']])
     const formationId = save.formations[0].id
-    const st = positionsOf(save, formationId).find((p) => p.slot_code === 'ST')!
-    const holders = ['Jesus', 'Havertz'].map((name) =>
-      ENTITY_SCHEMAS.player.parse({
-        id: id(),
-        club_id: save.clubs[0].id,
-        name,
-        current_ability_stars: 3,
-        current_ability_scale: 'first_team',
-        potential_floor: 3,
-        potential_ceiling: 4,
-        version: 1,
-      }),
-    )
-    save = {
-      ...save,
-      players: [...save.players, ...holders],
-      depth_slots: holders.map((p, i) =>
-        ENTITY_SCHEMAS.depth_slot.parse({
-          id: id(),
-          formation_position_id: st.id,
-          player_id: p.id,
-          rank: i + 1,
-          version: 1,
-        }),
-      ),
-    }
 
     const { batch, after } = commit(save, elevenRaws(FOUR_2_3_1))
 

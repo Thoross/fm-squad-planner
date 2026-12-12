@@ -7,7 +7,8 @@ import {
 import { addFormation, positionsOf } from '#lib/formations/edits.ts'
 import { PRESETS } from '#lib/formations/presets.ts'
 import { applyEdits } from '#lib/save/write-queue.ts'
-import { id, newSave } from '../../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id } from '#specs/fixtures/utils.ts'
 
 export interface ChartSave {
   save: SaveBundle

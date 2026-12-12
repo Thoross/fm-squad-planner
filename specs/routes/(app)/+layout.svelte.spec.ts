@@ -2,16 +2,16 @@ import { page } from 'vitest/browser'
 import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { goto } from '$app/navigation'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Layout from '../../../src/routes/(app)/+layout.svelte'
-import { newSave } from '../../lib/storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
+const { goto } = vi.hoisted(() => ({ goto: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('$app/navigation', () => ({ goto }))
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/squad') } }))
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../testing/mock-active-save')).mockActiveSave(importOriginal),
 )
-vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/squad') } }))
 
 const children = createRawSnippet(() => ({ render: () => '<p>The screen</p>' }))
 

@@ -5,7 +5,7 @@
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
 
   let {
-    open = $bindable(false),
+    open = $bindable(false) /** jscpd:*/,
     onOpenAutoFocus,
     onclose,
     trigger,

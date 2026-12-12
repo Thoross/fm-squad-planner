@@ -157,13 +157,9 @@
     class={['content-start gap-5 sm:max-w-lg', step === 'shape' && 'max-h-[90vh] overflow-y-auto']}
   >
     <Dialog.Header>
-      <Dialog.Title
-        >{change === null
-          ? 'New formation'
-          : step === 'move'
-            ? 'Move players'
-            : 'Change shape'}</Dialog.Title
-      >
+      <Dialog.Title>
+        {change === null ? 'New formation' : step === 'move' ? 'Move players' : 'Change shape'}
+      </Dialog.Title>
       <Dialog.Description>
         {#if step === 'move'}
           {`Pick where the players on ${displaced.length === 1 ? 'the position' : 'each position'} leaving the shape go. They keep their order.`}
@@ -224,9 +220,9 @@
           <Button type="button" variant="outline" onclick={() => (step = 'shape')}>Back</Button>
           <Button type="submit">Change shape</Button>
         {:else if change !== null}
-          <Button type="submit" disabled={problem !== null}
-            >{displaced.length > 0 ? 'Next: move players' : 'Change shape'}</Button
-          >
+          <Button type="submit" disabled={problem !== null}>
+            {displaced.length > 0 ? 'Next: move players' : 'Change shape'}
+          </Button>
         {:else}
           <Button type="submit" disabled={problem !== null}>Save formation</Button>
         {/if}

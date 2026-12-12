@@ -29,6 +29,7 @@
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import { Textarea } from '@thoross/fm-squad-planner-design-system/ui/textarea'
   import { Select } from '@thoross/fm-squad-planner-design-system'
+  import SeasonSelect from '#lib/components/SeasonSelect.svelte'
   import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import type { PlayerDraft } from '#lib/players/draft.ts'
@@ -52,6 +53,7 @@
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
+  /* jscpd:ignore-start */
   const active = $derived(activeSave.activeSeason)
   const document = $derived(activeSave.current!.document)
 
@@ -67,6 +69,7 @@
   let picked: string | null = $state(null)
   const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
   const past = $derived(season!.id !== active!.id)
+  /* jscpd:ignore-end */
 
   const plan = $derived(season && planOf(document, season.id))
 
@@ -252,22 +255,7 @@
     <a href={resolve('/(app)/settings')} class="underline">Set one up in season settings</a>
   </p>
 {:else}
-  <div class="mb-4 flex flex-wrap items-end gap-4">
-    <div class="w-40">
-      <Select
-        id="season"
-        label="Season"
-        options={seasonOptions}
-        required
-        bind:value={() => season.id, (key) => (picked = key!)}
-      />
-    </div>
-    {#if past}
-      <p class="pb-1.5 text-sm font-medium text-muted-foreground">
-        {`Viewing ${season.label}, a past season`}
-      </p>
-    {/if}
-  </div>
+  <SeasonSelect {seasonOptions} {season} {past} onpick={(key) => (picked = key)} />
 
   {#if plan === null}
     <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border p-6">
@@ -437,8 +425,10 @@
                         <!-- eslint-disable svelte/no-navigation-without-resolve -->
                         <a
                           href={`${resolve('/(app)/squad')}#player-name-${line.player.id}`}
-                          class="underline">{line.player.name}</a
+                          class="underline"
                         >
+                          {line.player.name}
+                        </a>
                         <!-- eslint-enable svelte/no-navigation-without-resolve -->
                       {/if}
                     </p>

@@ -7,29 +7,16 @@ import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import type { Player, Season } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
 import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
-import { appliedFor, type ScriptedStore } from '../save/testing/scripted-store'
+import { acknowledgeWrites, loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
+import { expectListUnclipped } from '#specs/utils/combobox.ts'
 import { registrationSave } from './testing/club'
 
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../save/testing/scripted-store')
+  const { mockActiveSave } = await import('#specs/utils/mocks.ts')
   const { registrationSave } = await import('./testing/club')
-  const store = scriptedStore()
-  shared.store = store
-  const bundle = registrationSave()
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
+  return mockActiveSave(importOriginal, registrationSave())
 })
 
 const { store } = shared
@@ -40,10 +27,7 @@ let stored: unknown[] = []
 
 /** Store every batch sent so far, as the local store would. */
 function storeSent(): void {
-  for (const sent of store.sent.splice(0)) {
-    stored.push(...sent.batch.writes)
-    sent.resolve(appliedFor(sent.batch, 1))
-  }
+  acknowledgeWrites(store, (batch) => stored.push(...batch.writes))
 }
 
 /** Put the loaded save back as the fixture has it. */
@@ -51,16 +35,11 @@ async function reset(): Promise<void> {
   stored = []
   await activeSave.boot()
   await activeSave.settled()
-  activeSave.current = { revision: 0, document: structuredClone(fixture) }
+  loadFixture(activeSave, structuredClone(fixture))
 }
 
 beforeEach(reset)
-afterEach(() =>
-  vi.waitFor(() => {
-    storeSent()
-    expect(activeSave.saving).toBe('idle')
-  }),
-)
+afterEach(() => settleWrites(activeSave, store, (batch) => stored.push(...batch.writes)))
 
 const seasonRow = (label: string): Season =>
   activeSave.current!.document.seasons.find((s) => s.label === label)!
@@ -243,14 +222,7 @@ describe('the last select on the screen', () => {
   it('never clips its list', async () => {
     render(SeasonSettings)
 
-    await userEvent.click(page.getByRole('combobox', { name: 'Budget period' }))
-    const list = page.getByRole('listbox', { name: 'Budget period' }).element()
-    await expect.poll(() => list.getBoundingClientRect().height).toBeGreaterThan(40)
-    // The budget is the last section, so its list may open below the fold.
-    list.scrollIntoView({ block: 'nearest' })
-    const { left, width, bottom } = list.getBoundingClientRect()
-    const atFoot = document.elementFromPoint(left + width / 2, bottom - 4)
-    expect(list.contains(atFoot)).toBe(true)
+    await expectListUnclipped('Budget period', 40)
   })
 })
 

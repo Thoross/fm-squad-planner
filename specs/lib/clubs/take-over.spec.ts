@@ -4,7 +4,8 @@ import { PRESETS } from '#lib/formations/presets.ts'
 import { CUSTOM_FORMATION } from '#lib/save/new-save.ts'
 import { leftText, takeOver, takeOverDefaults, type TakeOverFields } from '#lib/clubs/take-over.ts'
 import { applyEdits, checkEdits } from '#lib/save/write-queue.ts'
-import { newSave, withClub } from './testing/clubs'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
+import { withClub } from '#specs/fixtures/withClub.ts'
 
 /** Every id minted, in order: `id-0`, `id-1`, … as real UUIDs. */
 function counter(): () => string {
@@ -16,9 +17,16 @@ function fieldsFor(save: SaveBundle, change: Partial<TakeOverFields> = {}): Take
   return { ...takeOverDefaults(save), club_name: 'New Town', ...change }
 }
 
+function applyValidTakeOver(save: SaveBundle, result: ReturnType<typeof takeOver>) {
+  expect(result.ok).toBe(true)
+  const edits = result.ok ? result.edits : []
+  expect(checkEdits(save, edits)).toEqual([])
+  return { edits, after: applyEdits(save, edits) }
+}
+
 describe('takeOverDefaults', () => {
   it("starts from the active club's season, the tenure at its start, the league blank", () => {
-    const save = newSave()
+    const save = storedSave()
     save.seasons[0].league_name = 'League One'
 
     expect(takeOverDefaults(save)).toEqual({
@@ -35,7 +43,7 @@ describe('takeOverDefaults', () => {
   })
 
   it("falls back to the game's first season when the active club has none", () => {
-    const save = newSave()
+    const save = storedSave()
     save.clubs[0].active_season_id = null
 
     expect(takeOverDefaults(save)).toMatchObject({
@@ -51,14 +59,10 @@ describe('takeOverDefaults', () => {
 
 describe('takeOver', () => {
   it('creates the club and its season, and makes it the active club', () => {
-    const save = newSave()
+    const save = storedSave()
     const mint = counter()
     const result = takeOver(save, fieldsFor(save, { club_name: '  New Town ' }), mint)
-    expect(result.ok).toBe(true)
-    const edits = result.ok ? result.edits : []
-    expect(checkEdits(save, edits)).toEqual([])
-
-    const after = applyEdits(save, edits)
+    const { after } = applyValidTakeOver(save, result)
     const club = after.clubs.find((c) => c.name === 'New Town')!
     expect(club).toMatchObject({
       save_id: save.save.id,
@@ -80,7 +84,7 @@ describe('takeOver', () => {
   })
 
   it('names the league on the club and its first season', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(save, fieldsFor(save, { league_name: ' Serie B ' }))
     const after = applyEdits(save, result.ok ? result.edits : [])
 
@@ -90,7 +94,7 @@ describe('takeOver', () => {
   })
 
   it('turns a single-club save into a journeyman save in the same batch', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(save, fieldsFor(save))
     const edits = result.ok ? result.edits : []
 
@@ -100,7 +104,7 @@ describe('takeOver', () => {
   })
 
   it('leaves a journeyman save journeyman', () => {
-    const save = newSave()
+    const save = storedSave()
     save.save.save_type = 'journeyman'
     const result = takeOver(save, fieldsFor(save))
 
@@ -108,27 +112,24 @@ describe('takeOver', () => {
   })
 
   it('ends the tenure at every club still in post, and no other', () => {
-    const save = newSave()
+    const save = storedSave()
     const left = withClub(save, 'Old Rovers', { start: '2020-07-01', end: '2021-05-01' })
     const result = takeOver(save, fieldsFor(save, { left_on: '2026-12-01' }))
-    const edits = result.ok ? result.edits : []
-    expect(checkEdits(save, edits)).toEqual([])
-
-    const after = applyEdits(save, edits)
+    const { after, edits } = applyValidTakeOver(save, result)
     expect(after.clubs.find((c) => c.id === save.clubs[0].id)!.tenure_end).toBe('2026-12-01')
     expect(after.clubs.find((c) => c.id === left)!.tenure_end).toBe('2021-05-01')
     expect(edits.filter((e) => e.entity === 'club' && e.op === 'update')).toHaveLength(1)
   })
 
   it('refuses to leave a club before taking charge of it', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(save, fieldsFor(save, { left_on: '2026-01-01' }))
 
     expect(checkEdits(save, result.ok ? result.edits : []).length).toBeGreaterThan(0)
   })
 
   it('lets the season overlap, and share a label with, a season at another club', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(
       save,
       fieldsFor(save, {
@@ -144,7 +145,7 @@ describe('takeOver', () => {
   })
 
   it('creates no formation when the squad comes from FM', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(save, fieldsFor(save, { squad_start: 'import' }))
     const after = applyEdits(save, result.ok ? result.edits : [])
 
@@ -152,16 +153,13 @@ describe('takeOver', () => {
   })
 
   it('writes the picked preset, made active, when the squad is built by hand', () => {
-    const save = newSave()
+    const save = storedSave()
     const preset = PRESETS[2]
     const result = takeOver(
       save,
       fieldsFor(save, { squad_start: 'by_hand', formation: preset.name }),
     )
-    const edits = result.ok ? result.edits : []
-    expect(checkEdits(save, edits)).toEqual([])
-
-    const after = applyEdits(save, edits)
+    const { after } = applyValidTakeOver(save, result)
     const club = after.clubs.find((c) => c.name === 'New Town')!
     const formation = after.formations.find((f) => f.club_id === club.id)!
     expect(formation).toMatchObject({ name: preset.name, sort_order: 0 })
@@ -175,7 +173,7 @@ describe('takeOver', () => {
   })
 
   it('creates no formation for Custom…, which the depth chart asks for', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(
       save,
       fieldsFor(save, { squad_start: 'by_hand', formation: CUSTOM_FORMATION }),
@@ -185,7 +183,7 @@ describe('takeOver', () => {
   })
 
   it('refuses a blank club name', () => {
-    const save = newSave()
+    const save = storedSave()
     const result = takeOver(save, fieldsFor(save, { club_name: '  ' }))
 
     expect(result).toEqual({ ok: false, problems: ['Name the club you are taking over.'] })
@@ -194,14 +192,14 @@ describe('takeOver', () => {
 
 describe('leftText', () => {
   it('says when the manager left the club', () => {
-    const save = newSave()
+    const save = storedSave()
     save.clubs[0].tenure_end = '2028-12-01'
 
     expect(leftText(save.clubs[0])).toBe('You left Test United on 1 Dec 2028')
   })
 
   it('says nothing while the manager is in post', () => {
-    expect(leftText(newSave().clubs[0])).toBeNull()
+    expect(leftText(storedSave().clubs[0])).toBeNull()
   })
 
   it('says nothing with no club', () => {

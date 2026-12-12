@@ -15,7 +15,6 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
-  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
   import {
@@ -39,7 +38,7 @@
   import ImportsAs from './ImportsAs.svelte'
   import RowFields from './RowFields.svelte'
   import { paneFieldOf, rowFieldsOf } from './row-fields.ts'
-  import { changedElsewhere, reloadBanner, reloadMarks, rowSummary } from './reload.ts'
+  import { changedElsewhere, reloadMarks, rowSummary } from './reload.ts'
   import {
     XI_DEFAULTS,
     XI_INCOMPLETE,
@@ -61,6 +60,8 @@
     type RowDecision,
     type RowEdits,
   } from './propose.ts'
+  import ImportAlert from '#lib/components/Import/ImportAlert.svelte'
+  import StartingXI from '#lib/components/Import/StartingXI.svelte'
 
   let {
     file,
@@ -283,87 +284,20 @@
     <header class="grid gap-1">
       <h2 id="review-heading" class="text-lg font-semibold">
         {`Review ${file.name}`}
-        <span class="text-sm font-normal text-muted-foreground">{`· ${file.rows.length} rows`}</span
-        >
+        <span class="text-sm font-normal text-muted-foreground">
+          {`· ${file.rows.length} rows`}
+        </span>
       </h2>
       <p class="text-sm" data-testid="import-counts">
         {`${counts.updated} update · ${counts.unchanged} unchanged · ${counts.added} add · ${counts.ambiguous.length} ambiguous · ${counts.notImported.length} won’t be imported`}
       </p>
     </header>
 
-    {#if statementShown}
-      <Alert.Root role="note" class="border-l-4 border-l-(--star-gold)">
-        <Alert.Description><b>About ability:</b> {CA_PA_STATEMENT}</Alert.Description>
-        <Alert.Action>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Dismiss the note about ability"
-            onclick={() => (statementShown = false)}>×</Button
-          >
-        </Alert.Action>
-      </Alert.Root>
-    {/if}
-
-    {#if reload !== null}
-      <Alert.Root role="alert" class="border-l-4 border-l-(--accent)">
-        <Alert.Description data-testid="reload-banner"
-          >{reloadBanner(reload.elsewhere, marks.size)}</Alert.Description
-        >
-      </Alert.Root>
-    {/if}
+    <ImportAlert {CA_PA_STATEMENT} {marks} bind:statementShown {reload} />
 
     <section class="xi" aria-labelledby="xi-heading">
       <h3 id="xi-heading" class="text-base font-semibold">Starting XI</h3>
-      {#if xi.kind === 'none'}
-        <p class="text-muted-foreground">
-          Nobody in this file is marked for the starting eleven. Set a row’s Starting XI slot to
-          place them.
-        </p>
-      {:else if xi.kind === 'incomplete'}
-        <p class="warn" role="status">
-          {`${XI_INCOMPLETE}. It needs 11 players on 11 different slots, one of them GK. Everyone still imports.`}
-        </p>
-      {:else}
-        {@const target = xi.target}
-        {#if target.kind === 'existing'}
-          <p>
-            {`Into ${target.formation.name}${target.active ? ', your active formation' : ''}, the formation with these eleven slots.`}
-          </p>
-        {:else}
-          <p>No formation has these eleven slots, so the import adds one.</p>
-          <div class="flex flex-wrap items-end gap-4">
-            <Field.Field class="max-w-xs">
-              <Field.Label for="xi-name">Formation name</Field.Label>
-              <Input
-                id="xi-name"
-                placeholder={target.defaultName}
-                bind:value={
-                  () => xiChoices.name ?? target.defaultName,
-                  (name) => (xiChoices = { ...xiChoices, name })
-                }
-              />
-            </Field.Field>
-            {#if target.offerActive}
-              <Field.Field orientation="horizontal" class="w-auto">
-                <Checkbox
-                  id="xi-active"
-                  checked={xiChoices.makeActive}
-                  onCheckedChange={(makeActive) => (xiChoices = { ...xiChoices, makeActive })}
-                />
-                <Field.Label for="xi-active">Make this the active formation</Field.Label>
-              </Field.Field>
-            {:else}
-              <p class="text-muted-foreground">It becomes your active formation.</p>
-            {/if}
-          </div>
-        {/if}
-        <ul class="xi-lines" aria-label="What placing the eleven will do">
-          {#each xi.lines as line (line)}
-            <li>{line}</li>
-          {/each}
-        </ul>
-      {/if}
+      <StartingXI bind:xiChoices {xi} {XI_INCOMPLETE} />
     </section>
 
     <div class="split">
@@ -396,9 +330,9 @@
             >
               <span aria-hidden="true">{r.included ? '☑' : '☐'}</span>
               <span class="name">{`${marks.has(r.index) ? '↻ ' : ''}${r.name}`}</span>
-              <span class="badge" class:needs={badge.needsDecision}
-                >{`${badge.needsDecision ? '! ' : ''}${badge.text}`}</span
-              >
+              <span class="badge" class:needs={badge.needsDecision}>
+                {`${badge.needsDecision ? '! ' : ''}${badge.text}`}
+              </span>
             </div>
           {/each}
         </div>
@@ -416,9 +350,9 @@
       >
         <h3 id="row-heading" class="text-base font-semibold">
           <span>{row.name}</span>
-          <span class="text-xs font-normal text-muted-foreground"
-            >{`row ${row.index + 1} of ${file.rows.length}`}</span
-          >
+          <span class="text-xs font-normal text-muted-foreground">
+            {`row ${row.index + 1} of ${file.rows.length}`}
+          </span>
         </h3>
 
         {#if marks.has(row.index)}
@@ -429,9 +363,9 @@
             {#if row.group === 'ambiguous'}
               <p class="why">Still needs a decision</p>
             {:else}
-              <Button size="sm" variant="outline" onclick={() => marks.delete(row.index)}
-                >Mark as checked</Button
-              >
+              <Button size="sm" variant="outline" onclick={() => marks.delete(row.index)}>
+                Mark as checked
+              </Button>
             {/if}
           </div>
         {/if}
@@ -505,9 +439,9 @@
                   {:else if change.lower}
                     <span class="warn">▼ lower than now</span>
                   {/if}
-                  <Button size="sm" variant="outline" onclick={() => keep(change)}
-                    >{`Keep ${from}`}</Button
-                  >
+                  <Button size="sm" variant="outline" onclick={() => keep(change)}>
+                    {`Keep ${from}`}
+                  </Button>
                 </li>
               {/each}
             </ul>
@@ -568,9 +502,10 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     font-size: var(--text-sm);
-  }
-  .list:focus-visible {
-    outline: 2px solid var(--accent);
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+    }
   }
   .option {
     display: grid;
@@ -595,10 +530,11 @@
     border-radius: 8px;
     background: var(--surface-2);
     font-size: var(--text-xs);
-  }
-  .badge.needs {
-    background: var(--error);
-    color: var(--bg);
+
+    &.needs {
+      background: var(--error);
+      color: var(--bg);
+    }
   }
   .detail {
     display: grid;
@@ -624,23 +560,18 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  .diff li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    align-items: baseline;
+
+    & li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+      align-items: baseline;
+    }
   }
   .xi {
     display: grid;
     gap: var(--space-2);
     font-size: var(--text-sm);
-  }
-  .xi-lines {
-    display: grid;
-    gap: 2px;
-    margin: 0;
-    padding-left: 1.2em;
   }
   .commit {
     position: sticky;

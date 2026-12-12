@@ -11,7 +11,8 @@ import {
   saveFileName,
 } from '#lib/save/save-file.ts'
 import { CURRENT_SCHEMA_VERSION, type MigrationChain } from '#lib/storage/local/migrations.ts'
-import { fullSave, newSave } from '../storage/testing/fixtures'
+import { fullSave } from '../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 const NOW = new Date(2026, 10, 18, 16, 30)
 

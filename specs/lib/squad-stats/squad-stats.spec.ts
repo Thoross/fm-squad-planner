@@ -11,7 +11,8 @@ import {
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import { squadSlice, squadStats, type SquadSlice } from '#lib/squad-stats/squad-stats.ts'
-import { id, newSave } from '../storage/testing/fixtures'
+import { id } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 const CLUB = id()
 

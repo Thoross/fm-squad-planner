@@ -2,10 +2,11 @@
 // edits it makes, one batch, and the one sentence the live region reads out
 // (§5). The rank rules themselves are `place.ts`'s; this module only reads the
 // chart out of the save, writes the difference back and words it.
-import type { DepthSlot, FormationPosition, SaveBundle } from '@thoross/fm-squad-planner-shared'
+import type { FormationPosition, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { inPossessionRolesOf } from '@thoross/fm-squad-planner-shared/catalogue'
 import { bare, positionsOf } from '#lib/formations/edits.ts'
 import type { Edit } from '#lib/save/write-queue.ts'
+import { editsBetween } from './chart-edits.ts'
 import {
   inPosition,
   nudge,
@@ -35,57 +36,6 @@ export function chartOf(save: SaveBundle, formationId: string): Chart {
     positions: positions.map((p) => ({ id: p.id, depth: p.depth })),
     slots: save.depth_slots.filter((slot) => ids.has(slot.formation_position_id)),
   }
-}
-
-const slotKey = (s: { formation_position_id: string; player_id: string }) =>
-  `${s.formation_position_id}:${s.player_id}`
-
-/**
- * The edits that turn `before` into `after`: slots taken out are deleted,
- * those whose rank changed are updated, new ones created, and positions whose
- * depth or role changed are updated. Deletes go first, so no two rows ever
- * claim one rank.
- */
-function editsBetween(
-  save: SaveBundle,
-  before: Chart,
-  after: Chart,
-  mint: () => string,
-  roles: ReadonlyMap<string, string> = new Map(),
-): Edit[] {
-  const kept = new Map(after.slots.map((s) => [slotKey(s), s]))
-  const was = new Map(before.slots.map((s) => [slotKey(s), s]))
-  const deletes = before.slots
-    .filter((s) => !kept.has(slotKey(s)))
-    .map((s): Edit => ({ op: 'delete', entity: 'depth_slot', id: s.id! }))
-  const writes = after.slots.flatMap((s): Edit[] => {
-    const old = was.get(slotKey(s))
-    if (old === undefined) {
-      const row = {
-        id: mint(),
-        formation_position_id: s.formation_position_id,
-        player_id: s.player_id,
-        rank: s.rank,
-      }
-      return [{ op: 'create', entity: 'depth_slot', row }]
-    }
-    if (old.rank === s.rank) {
-      return []
-    }
-    return [
-      { op: 'update', entity: 'depth_slot', row: { ...bare(old as DepthSlot), rank: s.rank } },
-    ]
-  })
-  const positions = after.positions.flatMap(({ id, depth }): Edit[] => {
-    const fp = save.formation_positions.find((p) => p.id === id)!
-    const role = roles.get(id)
-    if (depth === fp.depth && role === undefined) {
-      return []
-    }
-    const row = { ...bare(fp), depth, ...(role === undefined ? {} : { in_possession_role: role }) }
-    return [{ op: 'update', entity: 'formation_position', row }]
-  })
-  return [...deletes, ...positions, ...writes]
 }
 
 const listFormat = new Intl.ListFormat('en-GB')

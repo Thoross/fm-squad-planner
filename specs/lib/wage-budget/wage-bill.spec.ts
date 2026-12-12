@@ -1,40 +1,14 @@
-import { ENTITY_SCHEMAS, type Player, type Season } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it } from 'vitest'
 import { WEEKS_PER_YEAR, inPeriod, wageBill } from '#lib/wage-budget/wage-bill.ts'
+import { clubRows } from '#specs/fixtures/clubRows.ts'
 
-const CLUB = crypto.randomUUID()
-
-/** An owned player on a weekly wage unless told otherwise. */
-function p(name: string, fields: Partial<Player> = {}): Player {
-  return ENTITY_SCHEMAS.player.parse({
-    id: crypto.randomUUID(),
-    club_id: CLUB,
-    name,
-    current_ability_stars: 3,
-    current_ability_scale: 'first_team',
-    potential_floor: 3,
-    potential_ceiling: 4,
-    ...fields,
-  })
-}
+const { player: newPlayer, season: newSeason } = clubRows({ age: null })
 
 const weekly = (amount: number) => ({ wage_amount: amount, wage_period: 'per_week' as const })
 const yearly = (amount: number) => ({ wage_amount: amount, wage_period: 'per_annum' as const })
 
-/** A season with no budget unless given one. */
-function s(fields: Partial<Season> = {}): Season {
-  return ENTITY_SCHEMAS.season.parse({
-    id: crypto.randomUUID(),
-    club_id: CLUB,
-    label: '2026/27',
-    start_date: '2026-07-01',
-    end_date: '2027-06-30',
-    ...fields,
-  })
-}
-
 const budget = (amount: number, period: 'per_week' | 'per_annum') =>
-  s({ wage_budget: amount, wage_budget_period: period })
+  newSeason({ wage_budget: amount, wage_budget_period: period })
 
 describe('inPeriod', () => {
   it('keeps an amount already in the period', () => {
@@ -51,7 +25,7 @@ describe('inPeriod', () => {
 
 describe('the bill', () => {
   it('sums every player’s wage in the budget’s period', () => {
-    const players = [p('A', weekly(1000)), p('B', weekly(2500))]
+    const players = [newPlayer('A', weekly(1000)), newPlayer('B', weekly(2500))]
 
     const bill = wageBill(players, budget(5000, 'per_week'))
 
@@ -60,7 +34,7 @@ describe('the bill', () => {
   })
 
   it('normalises mixed periods into a yearly budget’s period', () => {
-    const players = [p('Weekly', weekly(1000)), p('Yearly', yearly(26000))]
+    const players = [newPlayer('Weekly', weekly(1000)), newPlayer('Yearly', yearly(26000))]
 
     const bill = wageBill(players, budget(100000, 'per_annum'))
 
@@ -69,15 +43,15 @@ describe('the bill', () => {
   })
 
   it('normalises mixed periods into a weekly budget’s period', () => {
-    const players = [p('Weekly', weekly(1000)), p('Yearly', yearly(26000))]
+    const players = [newPlayer('Weekly', weekly(1000)), newPlayer('Yearly', yearly(26000))]
 
     expect(wageBill(players, budget(2000, 'per_week')).total).toBe(1500)
   })
 
   it('is weekly, with nothing to measure against, while the season has no budget', () => {
-    const players = [p('Yearly', yearly(52000))]
+    const players = [newPlayer('Yearly', yearly(52000))]
 
-    const bill = wageBill(players, s())
+    const bill = wageBill(players, newSeason())
 
     expect(bill).toMatchObject({ period: 'per_week', total: 1000, budget: null, headroom: null })
   })
@@ -89,9 +63,9 @@ describe('the bill', () => {
 
 describe('players with no wage', () => {
   it('contribute nothing and are counted beside the total, in the order given', () => {
-    const paid = p('Paid', weekly(1000))
-    const amateur = p('Amateur', { contract_type: 'amateur' })
-    const youth = p('Youth', { contract_type: 'youth' })
+    const paid = newPlayer('Paid', weekly(1000))
+    const amateur = newPlayer('Amateur', { contract_type: 'amateur' })
+    const youth = newPlayer('Youth', { contract_type: 'youth' })
 
     const bill = wageBill([amateur, paid, youth], budget(5000, 'per_week'))
 
@@ -100,17 +74,17 @@ describe('players with no wage', () => {
   })
 
   it('counts a wage of zero as a wage, not as no wage', () => {
-    const bill = wageBill([p('Zero', weekly(0))], budget(5000, 'per_week'))
+    const bill = wageBill([newPlayer('Zero', weekly(0))], budget(5000, 'per_week'))
 
     expect(bill.unwaged).toEqual([])
   })
 })
 
 describe('loaned-out players', () => {
-  const owned = p('Owned', weekly(1000))
-  const onLoan = p('On Loan', { ...weekly(500), ownership: 'on_loan' })
-  const out = p('Out', { ...weekly(2000), ownership: 'loaned_out' })
-  const unwagedOut = p('Unwaged Out', { ownership: 'loaned_out' })
+  const owned = newPlayer('Owned', weekly(1000))
+  const onLoan = newPlayer('On Loan', { ...weekly(500), ownership: 'on_loan' })
+  const out = newPlayer('Out', { ...weekly(2000), ownership: 'loaned_out' })
+  const unwagedOut = newPlayer('Unwaged Out', { ownership: 'loaned_out' })
   const squad = [owned, onLoan, out, unwagedOut]
 
   it('are included by default, and listed', () => {
@@ -132,17 +106,17 @@ describe('loaned-out players', () => {
 
 describe('against the budget', () => {
   it('has headroom while the bill is under it', () => {
-    const bill = wageBill([p('A', weekly(3000))], budget(5000, 'per_week'))
+    const bill = wageBill([newPlayer('A', weekly(3000))], budget(5000, 'per_week'))
 
     expect(bill).toMatchObject({ budget: 5000, headroom: 2000 })
   })
 
   it('has no headroom when the bill meets it exactly', () => {
-    expect(wageBill([p('A', weekly(5000))], budget(5000, 'per_week')).headroom).toBe(0)
+    expect(wageBill([newPlayer('A', weekly(5000))], budget(5000, 'per_week')).headroom).toBe(0)
   })
 
   it('overspends, as a negative headroom, once the bill passes it', () => {
-    const bill = wageBill([p('A', yearly(312000))], budget(5000, 'per_week'))
+    const bill = wageBill([newPlayer('A', yearly(312000))], budget(5000, 'per_week'))
 
     expect(bill.total).toBe(6000)
     expect(bill.headroom).toBe(-1000)

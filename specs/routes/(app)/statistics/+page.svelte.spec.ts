@@ -5,8 +5,9 @@ import '../../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS, type Player, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/statistics/+page.svelte'
-import { id, newSave } from '../../../lib/storage/testing/fixtures'
-import { loaded } from '../../../lib/shell/testing/loaded'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id } from '#specs/fixtures/utils.ts'
+import { loaded } from '#specs/fixtures/loaded.ts'
 
 /** The fixture save's club with `players`, each with its own positions, and a 1-man formation. */
 function withSquad(players: [Partial<Player>, string[]][]): SaveBundle {

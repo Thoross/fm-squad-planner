@@ -328,12 +328,15 @@ export class ActiveSave {
     }
     await this.settled()
     this.reloading = true
+    let created: CreateResult
     try {
       const loaded = this.#loaded
       const deleted = await this.#storeSet.deleteSave(loaded.document.save.id, loaded.revision)
       if (deleted.outcome === 'conflict') {
         return { ok: false, reason: 'conflict' }
       }
+      // Still reloading: an edit before the new save loads would land on the old one.
+      created = await this.createSave(bundle)
     } catch (error) {
       if (isStorageError(error)) {
         return { ok: false, reason: error.kind }
@@ -342,7 +345,6 @@ export class ActiveSave {
     } finally {
       this.reloading = false
     }
-    const created = await this.createSave(bundle)
     if (!created.ok) {
       // The old save is gone and the new one was not stored: start over.
       this.replaceFailed = created.reason

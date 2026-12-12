@@ -4,33 +4,20 @@ import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { showNoticeOnArrival } from '#lib/shell/arrival.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/squad/+page.svelte'
-import { appliedFor, type ScriptedStore } from '../../../lib/save/testing/scripted-store'
-import type { Player } from '@thoross/fm-squad-planner-shared'
-import { fullSave, newSave, player } from '../../../lib/storage/testing/fixtures'
+import { loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
+import type { Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { fullSave } from '../../../lib/storage/testing/fixtures'
 import { named } from '../../../lib/players/testing/named.ts'
+import { submitWithRatings } from '#specs/lib/transfers/testing/sign-form.ts'
+import { player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 // The one active save, over a scripted store that loads a fixture save of two
 // players, so adding one goes through the real queue.
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
-vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../../../lib/save/testing/scripted-store')
-  const { newSave } = await import('../../../lib/storage/testing/fixtures')
-  const store = scriptedStore()
-  shared.store = store
-  const bundle = newSave()
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
-})
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('#specs/utils/mocks.ts')).mockActiveSave(importOriginal),
+)
 
 const { store } = shared
 
@@ -39,14 +26,7 @@ beforeEach(async () => {
   await page.viewport(1280, 900)
   await activeSave.boot()
 })
-afterEach(() =>
-  vi.waitFor(() => {
-    for (const sent of store.sent.splice(0)) {
-      sent.resolve(appliedFor(sent.batch, 1))
-    }
-    expect(activeSave.saving).toBe('idle')
-  }),
-)
+afterEach(() => settleWrites(activeSave, store))
 
 const search = () => named('combobox', 'Find or add a player')
 const dialog = () => page.getByRole('dialog', { name: 'Add player' })
@@ -594,22 +574,33 @@ describe('registration tags', () => {
   })
 })
 
-describe('the wage column', () => {
-  const doc = () => activeSave.current!.document
-  const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
+/** Give a group its own stored fixture and restore the shared save afterwards. */
+function useFreshSquadSave(prepare?: (bundle: SaveBundle) => void) {
   let kept: typeof activeSave.current
+  const versionOne = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
 
   beforeEach(() => {
     kept = activeSave.current
     const fresh = newSave()
-    activeSave.current = {
-      revision: 0,
-      document: { ...fresh, players: fresh.players.map((row) => ({ ...row, version: 1 })) },
+    const bundle = {
+      ...fresh,
+      save: { ...fresh.save, version: 1 },
+      clubs: versionOne(fresh.clubs),
+      seasons: versionOne(fresh.seasons),
+      players: versionOne(fresh.players),
     }
+    prepare?.(bundle)
+    loadFixture(activeSave, bundle)
   })
   afterEach(() => {
     activeSave.current = kept
   })
+}
+
+describe('the wage column', () => {
+  const doc = () => activeSave.current!.document
+  const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
+  useFreshSquadSave()
 
   it('shows each wage with the season’s period, and $0 for a player with none', async () => {
     Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
@@ -636,27 +627,7 @@ describe('the Sell toggle', () => {
   const doc = () => activeSave.current!.document
   const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
 
-  let kept: typeof activeSave.current
-
-  // A fresh, stored save of its own: earlier specs leave rows behind.
-  beforeEach(() => {
-    kept = activeSave.current
-    const fresh = newSave()
-    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
-    activeSave.current = {
-      revision: 0,
-      document: {
-        ...fresh,
-        save: { ...fresh.save, version: 1 },
-        clubs: v1(fresh.clubs),
-        seasons: v1(fresh.seasons),
-        players: v1(fresh.players),
-      },
-    }
-  })
-  afterEach(() => {
-    activeSave.current = kept
-  })
+  useFreshSquadSave()
 
   it('puts a player on the active season’s plan, starting the plan in the same batch', async () => {
     render(Page)
@@ -693,43 +664,25 @@ describe('the Sell toggle', () => {
 
 describe('signing a player', () => {
   const doc = () => activeSave.current!.document
-  let kept: typeof activeSave.current
-
-  // A fresh, stored save whose active season plans to buy one centre-back.
-  beforeEach(() => {
-    kept = activeSave.current
-    const fresh = newSave()
-    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
+  useFreshSquadSave((bundle) => {
     const planId = crypto.randomUUID()
-    activeSave.current = {
-      revision: 0,
-      document: {
-        ...fresh,
-        save: { ...fresh.save, version: 1 },
-        clubs: v1(fresh.clubs),
-        seasons: v1(fresh.seasons),
-        players: v1(fresh.players),
-        transfer_plans: v1([
-          { id: planId, season_id: fresh.clubs[0]!.active_season_id!, notes: null },
-        ]),
-        transfer_plan_targets: v1([
-          {
-            id: crypto.randomUUID(),
-            plan_id: planId,
-            name: 'Marc Guéhi',
-            position_group: 'Centre-Back',
-            in_possession_role: null,
-            priority: 'medium' as const,
-            notes: null,
-            signed_at: null,
-            signed_player_id: null,
-          },
-        ]),
+    bundle.transfer_plans = [
+      { id: planId, season_id: bundle.clubs[0]!.active_season_id!, notes: null, version: 1 },
+    ]
+    bundle.transfer_plan_targets = [
+      {
+        id: crypto.randomUUID(),
+        plan_id: planId,
+        name: 'Marc Guéhi',
+        position_group: 'Centre-Back',
+        in_possession_role: null,
+        priority: 'medium',
+        notes: null,
+        signed_at: null,
+        signed_player_id: null,
+        version: 1,
       },
-    }
-  })
-  afterEach(() => {
-    activeSave.current = kept
+    ]
   })
 
   it('adds the signed target to the squad', async () => {
@@ -737,10 +690,7 @@ describe('signing a player', () => {
 
     await userEvent.click(named('button', 'Sign a player…'))
     await userEvent.keyboard('marc{Enter}')
-    await userEvent.click(named('slider', 'Current ability'))
-    await userEvent.keyboard('3')
-    await userEvent.click(named('slider', 'Potential'))
-    await userEvent.keyboard('4{Enter}')
+    await submitWithRatings()
 
     await expect.element(named('button', 'Marc Guéhi')).toBeVisible()
     const signed = doc().players.find((p) => p.name === 'Marc Guéhi')!
@@ -883,26 +833,7 @@ describe('the player panel', () => {
 })
 
 describe('selling from the panel', () => {
-  let kept: typeof activeSave.current
-
-  beforeEach(() => {
-    kept = activeSave.current
-    const fresh = newSave()
-    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
-    activeSave.current = {
-      revision: 0,
-      document: {
-        ...fresh,
-        save: { ...fresh.save, version: 1 },
-        clubs: v1(fresh.clubs),
-        seasons: v1(fresh.seasons),
-        players: v1(fresh.players),
-      },
-    }
-  })
-  afterEach(() => {
-    activeSave.current = kept
-  })
+  useFreshSquadSave()
 
   it('puts the player on the sell list, and the row and counts follow', async () => {
     render(Page)
@@ -923,28 +854,8 @@ describe('selling from the panel', () => {
 describe('on a phone', () => {
   const sheet = () => page.getByRole('dialog')
 
-  let kept: typeof activeSave.current
-
-  // A fresh, stored save of its own: earlier specs leave rows behind.
-  beforeEach(async () => {
-    await page.viewport(390, 844)
-    kept = activeSave.current
-    const fresh = newSave()
-    const v1 = <T extends object>(rows: T[]) => rows.map((row) => ({ ...row, version: 1 }))
-    activeSave.current = {
-      revision: 0,
-      document: {
-        ...fresh,
-        save: { ...fresh.save, version: 1 },
-        clubs: v1(fresh.clubs),
-        seasons: v1(fresh.seasons),
-        players: v1(fresh.players),
-      },
-    }
-  })
-  afterEach(() => {
-    activeSave.current = kept
-  })
+  beforeEach(() => page.viewport(390, 844))
+  useFreshSquadSave()
 
   it('lists cards instead of the table, and opens the player in a sheet', async () => {
     const keeper = stored('Phone Keeper')

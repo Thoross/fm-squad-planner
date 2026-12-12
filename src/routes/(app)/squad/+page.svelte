@@ -219,8 +219,9 @@
       {:else}
         <span
           class="border-border-strong rounded-sm border px-1.5 text-xs leading-4 text-muted-foreground"
-          >{`Unassigned in ${formation.name}`}</span
         >
+          {`Unassigned in ${formation.name}`}
+        </span>
       {/each}
     </span>
   {/if}
@@ -258,9 +259,9 @@
           }}
           size="lg"
         />
-        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true"
-          >{currentAbilityText(player.current_ability_stars, player.current_ability_scale)}</span
-        >
+        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+          {currentAbilityText(player.current_ability_stars, player.current_ability_scale)}
+        </span>
       </div>
       <div class="flex flex-col gap-1.5">
         <h3 class="text-[13px] leading-4.5 font-medium text-muted-foreground">Potential</h3>
@@ -272,9 +273,9 @@
           }}
           size="lg"
         />
-        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true"
-          >{potentialAbilityText(player.potential_floor, player.potential_ceiling)}</span
-        >
+        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+          {potentialAbilityText(player.potential_floor, player.potential_ceiling)}
+        </span>
       </div>
     </div>
 
@@ -399,9 +400,9 @@
             class="-mb-px cursor-pointer rounded-t-md border-b-2 border-transparent px-3 py-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-(--surface) hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-selected:border-(--accent) aria-selected:font-semibold aria-selected:text-foreground md:py-2"
             onclick={() => (tab = t.key)}
           >
-            {`${t.label} `}<span class="font-medium text-muted-foreground tabular-nums"
-              >{`· ${t.count}`}</span
-            >
+            {`${t.label} `}<span class="font-medium text-muted-foreground tabular-nums">
+              {`· ${t.count}`}
+            </span>
           </button>
         {/each}
       </div>
@@ -426,8 +427,10 @@
         variant="ghost"
         size="sm"
         aria-label="Dismiss the import notice"
-        onclick={() => (importNotice = null)}>×</Button
+        onclick={() => (importNotice = null)}
       >
+        ×
+      </Button>
     </Alert.Action>
   </Alert.Root>
 {/if}
@@ -438,10 +441,10 @@
       <Empty.Root>
         <Empty.Header>
           <Empty.Title>No players yet</Empty.Title>
-          <Empty.Description
-            >Bring your squad in from Football Manager to start planning. Positions, ability and
-            nations come with it, and every player lands in the table here.</Empty.Description
-          >
+          <Empty.Description>
+            Bring your squad in from Football Manager to start planning. Positions, ability and
+            nations come with it, and every player lands in the table here.
+          </Empty.Description>
         </Empty.Header>
         <Empty.Content>
           <Button href={resolve('/(app)/import')}>Import a squad from FM…</Button>
@@ -464,8 +467,10 @@
             class="mt-4 mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-[0.02em] first:mt-1"
           >
             {@render bandMark(group.band)}<span>{BAND_LABELS[group.band]}</span><span
-              class="font-normal text-muted-foreground tabular-nums">{group.members.length}</span
+              class="font-normal text-muted-foreground tabular-nums"
             >
+              {group.members.length}
+            </span>
           </h2>
           <ul class="overflow-hidden rounded-xl border border-border bg-card">
             {#each group.members as member (member.player.id)}
@@ -499,9 +504,9 @@
                         <span aria-hidden="true">…</span>
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Content align="end">
-                        <DropdownMenu.Item onSelect={() => edit(member)}
-                          >Edit player…</DropdownMenu.Item
-                        >
+                        <DropdownMenu.Item onSelect={() => edit(member)}>
+                          Edit player…
+                        </DropdownMenu.Item>
                         {#if season}
                           <DropdownMenu.Item onSelect={() => sell(player)}>
                             {selling(player) ? 'Remove from sell list' : 'Sell'}
@@ -515,9 +520,9 @@
                   {`${ageText(player)} · ${formatPositions(member.positions)}`}
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] font-semibold text-muted-foreground" aria-hidden="true"
-                    >CA</span
-                  >
+                  <span class="text-[10px] font-semibold text-muted-foreground" aria-hidden="true">
+                    CA
+                  </span>
                   <Stars
                     rating={{
                       kind: 'current_ability',
@@ -528,8 +533,10 @@
                   />
                   <span
                     class="ml-3 text-[10px] font-semibold text-muted-foreground"
-                    aria-hidden="true">PA</span
+                    aria-hidden="true"
                   >
+                    PA
+                  </span>
                   <Stars
                     rating={{
                       kind: 'potential_ability',
@@ -568,9 +575,9 @@
                 <th scope="col" class="px-2 py-2 font-medium">Potential</th>
                 <th scope="col" class="px-3 py-2 font-medium">Wage</th>
                 {#if formation}
-                  <th scope="col" class="px-3 py-2 font-medium"
-                    >{`Depth chart · ${formation.name}`}</th
-                  >
+                  <th scope="col" class="px-3 py-2 font-medium">
+                    {`Depth chart · ${formation.name}`}
+                  </th>
                 {/if}
                 {#if season}
                   <th scope="col" class="px-3 py-2 text-right font-medium">Sell</th>
@@ -588,9 +595,9 @@
                     <span class="inline-flex items-center gap-2 text-xs">
                       {@render bandMark(group.band)}
                       <span class="font-semibold tracking-[0.02em]">{BAND_LABELS[group.band]}</span>
-                      <span class="font-normal text-muted-foreground tabular-nums"
-                        >{group.members.length}</span
-                      >
+                      <span class="font-normal text-muted-foreground tabular-nums">
+                        {group.members.length}
+                      </span>
                     </span>
                   </th>
                 </tr>
@@ -628,9 +635,9 @@
                       </span>
                     </th>
                     <td class="px-2 py-1.5 text-right tabular-nums">{player.age ?? '?'}</td>
-                    <td class="px-3 py-1.5 whitespace-nowrap"
-                      >{formatPositions(member.positions)}</td
-                    >
+                    <td class="px-3 py-1.5 whitespace-nowrap">
+                      {formatPositions(member.positions)}
+                    </td>
                     <td class="px-2 py-1.5">
                       <Stars
                         rating={{
@@ -680,13 +687,13 @@
               </Card.Header>
               <Card.Content>{@render details(pickedMember)}</Card.Content>
               <Card.Footer class="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onclick={() => edit(pickedMember)}
-                  >Edit player…</Button
-                >
+                <Button variant="secondary" size="sm" onclick={() => edit(pickedMember)}>
+                  Edit player…
+                </Button>
                 <span class="grow"></span>
-                <Button variant="outline" size="sm" onclick={() => (deleting = true)}
-                  >Delete…</Button
-                >
+                <Button variant="outline" size="sm" onclick={() => (deleting = true)}>
+                  Delete…
+                </Button>
               </Card.Footer>
             </Card.Root>
           {/key}
@@ -715,9 +722,9 @@
       </Dialog.Header>
       {@render details(pickedMember)}
       <Dialog.Footer class="pb-[calc(1rem+env(safe-area-inset-bottom))]">
-        <Button variant="outline" onclick={() => ((sheetOpen = false), (deleting = true))}
-          >Delete…</Button
-        >
+        <Button variant="outline" onclick={() => ((sheetOpen = false), (deleting = true))}>
+          Delete…
+        </Button>
         <Button variant="secondary" onclick={() => edit(pickedMember)}>Edit player…</Button>
       </Dialog.Footer>
     </Dialog.Content>

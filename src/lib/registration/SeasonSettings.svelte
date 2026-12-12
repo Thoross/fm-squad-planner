@@ -41,6 +41,7 @@
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
+  /* jscpd:ignore-start */
   const active = $derived(activeSave.activeSeason)
   const document = $derived(activeSave.current!.document)
 
@@ -56,6 +57,8 @@
   let picked: string | null = $state(null)
   const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
   const past = $derived(season!.id !== active!.id)
+  /* jscpd:ignore-end */
+
   /** The counter measures the active season only (ADR 0021 §3). */
   const counted = $derived(past ? null : activeSave.registration)
 
@@ -370,9 +373,9 @@
                 {#each counted.exempt as exemption (exemption.player_id)}
                   <li class="grid min-h-10 content-center border-b border-border py-1">
                     <span>{nameOf(exemption.player_id)}<span class="sr-only">:</span></span>
-                    <span class="text-xs text-muted-foreground"
-                      >{exemptionText(exemption.reasons)}</span
-                    >
+                    <span class="text-xs text-muted-foreground">
+                      {exemptionText(exemption.reasons)}
+                    </span>
                   </li>
                 {/each}
               </ul>

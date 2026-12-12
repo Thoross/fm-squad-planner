@@ -8,7 +8,9 @@ import { MIGRATIONS, type MigrationChain } from '#lib/storage/local/migrations.t
 import { peek, poke } from './local/testing/peek'
 import { quotaFault } from './local/testing/quota-fault'
 import { describeSaveStore } from './save-store.conformance'
-import { batch, id, newSave, season, snapshotFor } from './testing/fixtures'
+import { batch, takeSeasonSnapshot } from './testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id } from '#specs/fixtures/utils.ts'
 
 /** A fresh database per store, so tests never see each other's saves. */
 function freshName(): string {
@@ -28,14 +30,16 @@ function chainTo2(step: (doc: Record<string, unknown>) => Record<string, unknown
   }
 }
 
-const renameManager = chainTo2((doc) => {
-  const stored = doc as { document: { save: Record<string, unknown> } }
-  return {
-    ...doc,
-    schema_version: 2,
-    document: { ...stored.document, save: { ...stored.document.save, manager_name: 'Migrated' } },
-  }
-})
+const updateSave = (change: Record<string, unknown>) =>
+  chainTo2((doc) => {
+    const stored = doc as { document: { save: Record<string, unknown> } }
+    return {
+      ...doc,
+      schema_version: 2,
+      document: { ...stored.document, save: { ...stored.document.save, ...change } },
+    }
+  })
+const renameManager = updateSave({ manager_name: 'Migrated' })
 
 async function kindOf(promise: Promise<unknown>): Promise<StorageErrorKind | 'resolved'> {
   try {
@@ -99,14 +103,7 @@ describe('the local store: schema migration', () => {
   it('writes nothing when the migrated document fails validation', async () => {
     const { name, saveId, original } = await savedByCurrentBuild()
     const before = await peek(name, 'saves', saveId)
-    const breaksTheSave = chainTo2((doc) => {
-      const stored = doc as { document: { save: Record<string, unknown> } }
-      return {
-        ...doc,
-        schema_version: 2,
-        document: { ...stored.document, save: { ...stored.document.save, active_club_id: id() } },
-      }
-    })
+    const breaksTheSave = updateSave({ active_club_id: id() })
 
     const newer = await openLocalStore({ name, migrations: breaksTheSave })
     expect(await kindOf(newer.loadSave(saveId))).toBe('unavailable')
@@ -289,21 +286,17 @@ describe('the local store: quota exceeded', () => {
       migrations: withBackup ? renameManager : undefined,
     })
     const loaded = await store.loadSave(saveId)
-    const theClub = loaded.document.clubs[0]
-    const next = season(theClub.id, 2027)
-    const snapshot = snapshotFor(theClub, next)
-    const taken = await store.applyBatch(
+    const { snapshot, revision } = await takeSeasonSnapshot(
+      store,
       saveId,
-      batch([{ op: 'create', entity: 'season', row: next }], { snapshot }),
+      loaded.document.clubs[0],
+      2027,
     )
-    if (taken.outcome !== 'applied') {
-      throw new Error('setup failed')
-    }
     const player = loaded.document.players[0]
     const edit = batch([
       { op: 'update', entity: 'player', row: { ...player, age: 40, version: 1 } },
     ])
-    return { name, saveId, store, fault, snapshot, revision: taken.revision, edit }
+    return { name, saveId, store, fault, snapshot, revision, edit }
   }
 
   it('drops the backup and retries once, applying the batch', async () => {

@@ -12,8 +12,10 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import { advanceDefaults, advanceSeason } from '#lib/season/advance.ts'
 import { undoAdvance, YOUNGEST_AGE } from '#lib/season/undo.ts'
-import { id, newSave, player } from '../storage/testing/fixtures'
-import { applied, stored } from './testing/advanced'
+import { applied } from './testing/advanced'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
 
 /** One edit a user could make between the advance and the undo. */
 const between = fc.oneof(
@@ -37,7 +39,7 @@ function saveWith(playerAges: (number | null)[]): SaveBundle {
   const save = newSave()
   const clubId = save.clubs[0].id
   save.players = playerAges.map((age, i) => ({ ...player(clubId, `Player ${i}`), age }))
-  return stored(save)
+  return storedSave(save)
 }
 
 const STAMPS = new Set(['version', 'created_at', 'updated_at'])

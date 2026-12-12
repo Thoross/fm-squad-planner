@@ -17,9 +17,10 @@
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { DatePicker, Select } from '@thoross/fm-squad-planner-design-system'
   import { LIMITS, TOGGLES } from '#lib/registration/season-fields.ts'
-  import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
   import { advanceDefaults, advanceSeason, lapsedContracts, type AdvanceInput } from './advance.ts'
   import { replaceText } from './undo.ts'
+  import DialogCancelButton from '#lib/components/DialogCancelButton.svelte'
+  import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 
   let { save }: { save: ActiveSave } = $props()
 
@@ -199,11 +200,7 @@
         {/if}
 
         <Dialog.Footer>
-          <Dialog.Close>
-            {#snippet child({ props })}
-              <Button variant="outline" {...props}>Cancel</Button>
-            {/snippet}
-          </Dialog.Close>
+          <DialogCancelButton />
           <Button type="submit">Advance Season</Button>
         </Dialog.Footer>
       </form>

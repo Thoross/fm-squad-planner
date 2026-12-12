@@ -8,6 +8,8 @@ import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 import { newDraft } from '#lib/players/draft.ts'
 import Harness, { type FormEvents } from './testing/FormHarness.svelte'
 import { named } from './testing/named.ts'
+import { expectEmptyNameFocused, fillRatings } from './testing/player-form.ts'
+import { expectListUnclipped } from '#specs/utils/combobox.ts'
 
 const ok = { ok: true } as const
 
@@ -39,10 +41,7 @@ function focused(): string {
 
 /** Ratings and a position: what a player needs beyond a name. */
 async function fillRequired() {
-  await userEvent.click(named('slider', 'Current ability'))
-  await userEvent.keyboard('3')
-  await userEvent.click(named('slider', 'Potential'))
-  await userEvent.keyboard('4')
+  await fillRatings()
   named('gridcell', 'DC, Centre-Back').element().focus()
   await userEvent.keyboard('{Shift>} {/Shift}')
 }
@@ -106,16 +105,13 @@ describe('the sign entry', () => {
 
   it('opens a position-only target on Name', async () => {
     setUp({ entry: 'sign', prefill: { name: '', positions: ['ST'], bestRole: '' } })
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+    await expectEmptyNameFocused()
   })
 
   it('requires a position where the group left it open', async () => {
     const events = setUp({ entry: 'sign', prefill: { name: 'Ben White', positions: [] } })
-    await userEvent.click(named('slider', 'Current ability'))
-    await userEvent.keyboard('3')
-    await userEvent.click(named('slider', 'Potential'))
-    await userEvent.keyboard('4{Enter}')
+    await fillRatings()
+    await userEvent.keyboard('{Enter}')
     expect(events.saved).toHaveLength(0)
     await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
   })
@@ -130,12 +126,7 @@ describe('the sign entry', () => {
 describe('the sections', () => {
   it("never clip a select's list, which lies over the section below", async () => {
     setUp()
-    await userEvent.click(named('combobox', 'Nationality'))
-    const list = page.getByRole('listbox', { name: 'Nationality' }).element()
-    await expect.poll(() => list.getBoundingClientRect().height).toBeGreaterThan(200)
-    const { left, width, bottom } = list.getBoundingClientRect()
-    const atFoot = document.elementFromPoint(left + width / 2, bottom - 4)
-    expect(list.contains(atFoot)).toBe(true)
+    await expectListUnclipped('Nationality', 200)
   })
 })
 

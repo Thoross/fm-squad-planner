@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { whatWillBeLost } from '#lib/save/replace.ts'
-import { fullSave, newSave, player } from '../storage/testing/fixtures'
+import { fullSave } from '../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { player } from '#specs/fixtures/utils.ts'
 
 describe('whatWillBeLost', () => {
   it('names the manager, the club, and what the save holds', () => {

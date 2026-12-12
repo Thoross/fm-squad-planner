@@ -2,7 +2,6 @@
 // by normalised name with nationality then age breaking ties, the four groups,
 // the diff of only what changes, and the user's decisions over all of it.
 import { describe, expect, it } from 'vitest'
-import { newSave } from '../storage/testing/fixtures'
 import {
   FIELD_LABELS,
   UNDECIDED,
@@ -15,6 +14,7 @@ import {
   type ProposedRow,
 } from '#lib/import/propose.ts'
 import { fileRows, member, raw, slice } from './testing/club'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 describe('matching a row to the squad', () => {
   it('updates the one player who shares the normalised name', () => {

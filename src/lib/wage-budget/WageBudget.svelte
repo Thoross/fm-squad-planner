@@ -9,7 +9,7 @@
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
-  import { Select } from '@thoross/fm-squad-planner-design-system'
+  import SeasonSelect from '#lib/components/SeasonSelect.svelte'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { wageBill } from './wage-bill.ts'
   import { headroomText, unwagedText, wageText } from './wage-text.ts'
@@ -47,22 +47,7 @@
 {#if season === null}
   <p class="text-muted-foreground">The club has no active season, so there is no budget to show.</p>
 {:else}
-  <div class="mb-4 flex flex-wrap items-end gap-4">
-    <div class="w-40">
-      <Select
-        id="season"
-        label="Season"
-        options={seasonOptions}
-        required
-        bind:value={() => season.id, (key) => (picked = key!)}
-      />
-    </div>
-    {#if past}
-      <p class="pb-1.5 text-sm font-medium text-muted-foreground">
-        {`Viewing ${season.label}, a past season`}
-      </p>
-    {/if}
-  </div>
+  <SeasonSelect {season} {seasonOptions} {past} onpick={(key) => (picked = key)} />
 
   <Card.Root class="max-w-xl">
     <Card.Content class="grid gap-4">

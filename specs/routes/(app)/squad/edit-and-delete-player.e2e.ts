@@ -1,27 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
+import { addCentreBack } from '../../testing/player-journey.ts'
+import { reloadAfterSave, startOnImport } from '../../testing/save-journey.ts'
 
 /** Setup, then one player added by keyboard: a centre-back on 3 stars. */
 async function withAPlayer(page: Page, name: string) {
-  await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Journeyman').check()
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByRole('button', { name: 'Start planning' }).click()
-  await expect(page).toHaveURL(/\/import$/)
+  await startOnImport(page)
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
   await expect(page).toHaveURL(/\/squad$/)
 
-  await page.getByRole('button', { name: 'Add a player…' }).click()
-  await page.keyboard.type(name)
-  await page.keyboard.press('Enter')
-  await page.getByRole('slider', { name: 'Current ability' }).focus()
-  await page.keyboard.type('3')
-  await page.getByRole('slider', { name: 'Potential', exact: true }).focus()
-  await page.keyboard.type('4')
-  await page.getByRole('gridcell', { name: 'DC, Centre-Back' }).focus()
-  await page.keyboard.press('Shift+Space')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog')).toBeHidden()
+  await addCentreBack(page, name)
 }
 
 // Editing a player (ADR 0006's edit entry): pick them in the squad list, open
@@ -42,9 +29,7 @@ test('an edited player keeps the change after a reload', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('row').filter({ hasText: 'Marc Guéhi' })).toContainText('25')
 
-  // Reloading mid-write would load the save from before the change.
-  await expect(page.getByText('Saving…')).toBeHidden()
-  await page.reload()
+  await reloadAfterSave(page)
   await page.getByRole('button', { name: 'Marc Guéhi', exact: true }).click()
   await page.getByRole('button', { name: 'Edit player…' }).click()
   await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toHaveValue('25')
@@ -64,8 +49,6 @@ test('a deleted player is gone after a reload', async ({ page }) => {
 
   await expect(confirm).toBeHidden()
   await expect(page.getByText('No players yet', { exact: true })).toBeVisible()
-  // Reloading mid-write would load the save from before the change.
-  await expect(page.getByText('Saving…')).toBeHidden()
-  await page.reload()
+  await reloadAfterSave(page)
   await expect(page.getByText('No players yet', { exact: true })).toBeVisible()
 })

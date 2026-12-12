@@ -1,58 +1,28 @@
 // The transfer planner, in Chromium over the one active save and a scripted
 // store, so every edit goes through the real queue.
 import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
-import type { Batch, SaveBundle } from '@thoross/fm-squad-planner-shared'
+import type { Batch } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
+import { expectEmptyNameFocused } from '#specs/lib/players/testing/player-form.ts'
 import { named } from '../players/testing/named.ts'
-import { appliedFor, type ScriptedStore } from '../save/testing/scripted-store'
+import {
+  expectCentreBackPrefill,
+  expectSignedTarget,
+  submitWithRatings,
+} from './testing/sign-form.ts'
 import { plannerSave, withPlan } from './testing/plan'
+import { usePlannerSave } from './testing/planner-save.ts'
 
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
-vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../save/testing/scripted-store')
-  const { plannerSave } = await import('./testing/plan')
-  const store = scriptedStore()
-  shared.store = store
-  const bundle = plannerSave()
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
-})
-
-const { store } = shared
-
-/** Load `doc` as the active save, as the store last returned it. */
-function load(doc: SaveBundle): void {
-  activeSave.current = { revision: 0, document: doc }
-}
-
-beforeEach(async () => {
-  await activeSave.boot()
-  await activeSave.settled()
-  load(plannerSave())
-})
-afterEach(() =>
-  vi.waitFor(() => {
-    for (const sent of store.sent.splice(0)) {
-      sent.resolve(appliedFor(sent.batch, 1))
-    }
-    expect(activeSave.saving).toBe('idle')
-  }),
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('./testing/planner-save.ts')).mockPlannerSave(importOriginal),
 )
 
-const doc = () => activeSave.current!.document
+const { store, load, doc } = usePlannerSave(activeSave)
+
 /** Every write the queue has sent so far, across batches. */
 const writes = () => store.sent.flatMap((sent: { batch: Batch }) => sent.batch.writes)
 const picker = () => named('combobox', 'Season')
@@ -485,17 +455,13 @@ describe('signing a target', () => {
       .elements()
       .map((button) => button.getAttribute('aria-label'))
 
-  /** The ratings a player needs beyond what the target prefills. */
-  async function rate() {
-    await userEvent.click(named('slider', 'Current ability'))
-    await userEvent.keyboard('3')
-    await userEvent.click(named('slider', 'Potential'))
-    await userEvent.keyboard('4')
+  function renderSigningPlan() {
+    load(signingSave())
+    render(TransferPlanner)
   }
 
   it('is offered on each outstanding row, named for its target', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('checkbox', 'Show signed (1)'))
 
@@ -514,35 +480,24 @@ describe('signing a target', () => {
   })
 
   it('opens the sign entry on the target, landing on Age', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
 
     await expect.element(page.getByRole('heading', { name: 'Sign Marc Guéhi' })).toBeVisible()
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
-    await expect
-      .element(named('gridcell', 'DC, Centre-Back'))
-      .toHaveAttribute('aria-selected', 'true')
-    await expect
-      .element(named('button', 'Contract & registration'))
-      .toHaveAttribute('aria-expanded', 'true')
+    await expectCentreBackPrefill('Marc Guéhi')
   })
 
   it('opens a position-only target on Name', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Striker · Poacher'))
 
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus()
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+    await expectEmptyNameFocused()
   })
 
   it('goes back to the row’s Sign… on Esc, saving nothing', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
     await userEvent.keyboard('24{Escape}')
@@ -553,8 +508,7 @@ describe('signing a target', () => {
   })
 
   it('goes back to the row’s Sign… when the dialog is closed', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
     await userEvent.click(named('button', 'Close'))
@@ -564,67 +518,48 @@ describe('signing a target', () => {
   })
 
   it('makes the player and marks the target signed in one batch', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-    const player = doc().players.find((p) => p.name === 'Marc Guéhi')!
-    expect(doc().transfer_plan_targets.find((t) => t.id === target.id)).toMatchObject({
-      signed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      signed_player_id: player.id,
-    })
-    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
-    expect(store.sent[0]!.batch.writes).toEqual([
-      expect.objectContaining({ op: 'create', entity: 'player' }),
-      expect.objectContaining({ op: 'update', entity: 'transfer_plan_target' }),
-    ])
+    await expectSignedTarget(doc, store, target.id, 'Marc Guéhi')
   })
 
   it('moves focus to the next outstanding row once the signed one leaves the list', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(named('button', 'Sign Striker · Poacher')).toHaveFocus()
     expect(named('button', 'Sign Marc Guéhi').query()).toBeNull()
   })
 
   it('moves focus to the blank row when no outstanding row is left', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('button', 'Sign Striker · Poacher'))
     await userEvent.keyboard('Ryan Striker')
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(named('textbox', 'New target name')).toHaveFocus()
   })
 
   it('returns focus to the row while signed rows are shown', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
 
     await userEvent.click(named('checkbox', 'Show signed (1)'))
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(named('textbox', 'Name for Marc Guéhi')).toHaveFocus()
     await expect.element(named('checkbox', 'Show signed (2)')).toBeChecked()
   })
 
   it('refuses a target signed while the form was open', async () => {
-    load(signingSave())
-    render(TransferPlanner)
+    renderSigningPlan()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
     await userEvent.click(named('button', 'Sign Marc Guéhi'))
@@ -635,8 +570,7 @@ describe('signing a target', () => {
         row: { ...target, signed_at: '2027-08-01' },
       },
     ])
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(page.getByText('This target is already signed.')).toBeVisible()
     expect(doc().players.some((p) => p.name === 'Marc Guéhi')).toBe(false)

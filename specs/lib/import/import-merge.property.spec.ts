@@ -12,8 +12,9 @@ import {
 import { normaliseName } from '@thoross/fm-squad-planner-shared/import-format'
 import { buildBatch, countsOf } from '#lib/import/batch.ts'
 import { UNDECIDED, clubSlice, propose, type Decisions } from '#lib/import/propose.ts'
-import { applied, stored } from '../season/testing/advanced'
+import { applied } from '../season/testing/advanced'
 import { fileRows } from './testing/club'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
 
 const half = fc.integer({ min: 0, max: 10 }).map((n) => n / 2)
 
@@ -85,7 +86,7 @@ describe('importing a file', () => {
   it('passes the package’s validators, deletes nobody, and proposes nothing on re-import', () => {
     fc.assert(
       fc.property(file, fc.array(fc.nat(), { maxLength: 3 }), (raws, unticked) => {
-        const save = stored()
+        const save = storedSave()
         const clubId = save.clubs[0]!.id
         const rows = fileRows(...raws)
         const decisions = decisionsFor(rows.length, unticked)

@@ -92,8 +92,10 @@
         size="sm"
         variant="outline"
         aria-label={`Change who ${name} imports as`}
-        onclick={edit}>Change</Button
+        onclick={edit}
       >
+        Change
+      </Button>
     </div>
   {/if}
 {/if}

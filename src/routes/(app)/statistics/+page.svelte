@@ -92,9 +92,9 @@
     <Empty.Root class="border">
       <Empty.Header>
         <Empty.Title>No players to describe yet.</Empty.Title>
-        <Empty.Description
-          >Bring your squad in from Football Manager to see its statistics.</Empty.Description
-        >
+        <Empty.Description>
+          Bring your squad in from Football Manager to see its statistics.
+        </Empty.Description>
       </Empty.Header>
       <Empty.Content>
         <Button href={resolve('/(app)/import')}>Import a squad from FM</Button>

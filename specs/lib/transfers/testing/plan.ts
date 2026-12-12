@@ -8,7 +8,9 @@ import {
   type TransferPlanSale,
   type TransferPlanTarget,
 } from '@thoross/fm-squad-planner-shared'
-import { newSave, player, season } from '../../storage/testing/fixtures'
+import { season } from '../../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { player } from '#specs/fixtures/utils.ts'
 
 export function plannerSave(): SaveBundle {
   const base = newSave()

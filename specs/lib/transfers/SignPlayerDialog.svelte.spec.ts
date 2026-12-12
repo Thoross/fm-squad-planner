@@ -1,58 +1,26 @@
 // *Sign a player* on the squad screen, in Chromium over the one active save
 // and a scripted store, so the signing goes through the real queue.
 import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import SignPlayerDialog from '#lib/transfers/SignPlayerDialog.svelte'
 import { named } from '../players/testing/named.ts'
-import { appliedFor, type ScriptedStore } from '../save/testing/scripted-store'
-import { plannerSave, withPlan } from './testing/plan'
+import {
+  expectCentreBackPrefill,
+  expectSignedTarget,
+  submitWithRatings,
+} from './testing/sign-form.ts'
+import { plannerSaveWithPlan, usePlannerSave } from './testing/planner-save.ts'
 
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
-vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../save/testing/scripted-store')
-  const { plannerSave } = await import('./testing/plan')
-  const store = scriptedStore()
-  shared.store = store
-  const bundle = plannerSave()
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
-})
-
-const { store } = shared
-
-/** Load `doc` as the active save, as the store last returned it. */
-function load(doc: SaveBundle): void {
-  activeSave.current = { revision: 0, document: doc }
-}
-
-beforeEach(async () => {
-  await activeSave.boot()
-  await activeSave.settled()
-  load(plannerSave())
-})
-afterEach(() =>
-  vi.waitFor(() => {
-    for (const sent of store.sent.splice(0)) {
-      sent.resolve(appliedFor(sent.batch, 1))
-    }
-    expect(activeSave.saving).toBe('idle')
-  }),
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('./testing/planner-save.ts')).mockPlannerSave(importOriginal),
 )
 
-const doc = () => activeSave.current!.document
+const { store, load, doc } = usePlannerSave(activeSave)
+
 const clubId = () => doc().clubs[0]!.id
 const picker = () => named('combobox', 'Target to sign')
 
@@ -63,7 +31,7 @@ function open(save: SaveBundle) {
 }
 
 const planned = () =>
-  withPlan(plannerSave(), '2027/28', {
+  plannerSaveWithPlan('2027/28', {
     targets: [
       { name: 'Low Target', priority: 'low' },
       { name: 'Marc Guéhi', position_group: 'Centre-Back', priority: 'high' },
@@ -71,13 +39,6 @@ const planned = () =>
       { name: 'Done Deal', signed_at: '2027-08-14' },
     ],
   })
-
-async function rate() {
-  await userEvent.click(named('slider', 'Current ability'))
-  await userEvent.keyboard('3')
-  await userEvent.click(named('slider', 'Potential'))
-  await userEvent.keyboard('4')
-}
 
 describe('the picker', () => {
   it('lists the active season’s outstanding targets, by priority', async () => {
@@ -93,7 +54,7 @@ describe('the picker', () => {
   })
 
   it('says the season has no plan, leaving out other seasons’ targets', async () => {
-    await open(withPlan(plannerSave(), '2026/27', { targets: [{ name: 'Last Year' }] }))
+    await open(plannerSaveWithPlan('2026/27', { targets: [{ name: 'Last Year' }] }))
 
     await expect
       .element(page.getByText(/There is no transfer plan for 2027\/28, so there is no buy list/))
@@ -107,7 +68,7 @@ describe('the picker', () => {
 
   it('says so when everyone on the buy list is signed', async () => {
     await open(
-      withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Done', signed_at: '2027-08-14' }] }),
+      plannerSaveWithPlan('2027/28', { targets: [{ name: 'Done', signed_at: '2027-08-14' }] }),
     )
 
     await expect
@@ -132,19 +93,20 @@ describe('the picker', () => {
 })
 
 describe('the form', () => {
-  it('opens on the chosen target in the sign entry', async () => {
+  async function expectDraftAge(target: string, age: number | null) {
+    await userEvent.keyboard(`${target}{Enter}`)
+    await expect.element(named('spinbutton', 'Age')).toHaveValue(age)
+  }
+
+  async function openMarc() {
     await open(planned())
-
     await userEvent.keyboard('marc{Enter}')
+  }
 
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
-    await expect
-      .element(named('gridcell', 'DC, Centre-Back'))
-      .toHaveAttribute('aria-selected', 'true')
-    await expect
-      .element(named('button', 'Contract & registration'))
-      .toHaveAttribute('aria-expanded', 'true')
+  it('opens on the chosen target in the sign entry', async () => {
+    await openMarc()
+
+    await expectCentreBackPrefill('Marc Guéhi')
   })
 
   it('opens a position-only target on Name, its two-sided position left to pick', async () => {
@@ -159,9 +121,7 @@ describe('the form', () => {
   })
 
   it('goes back to the picker on Esc, keeping a dirty draft for that target', async () => {
-    await open(planned())
-
-    await userEvent.keyboard('marc{Enter}')
+    await openMarc()
     await userEvent.keyboard('24{Escape}')
 
     await expect.element(picker()).toHaveFocus()
@@ -170,26 +130,21 @@ describe('the form', () => {
       .toBeVisible()
     await expect.element(page.getByRole('spinbutton', { name: 'Age' })).not.toBeInTheDocument()
 
-    await userEvent.keyboard('low{Enter}')
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(null)
+    await expectDraftAge('low', null)
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('status')).toHaveTextContent('')
 
-    await userEvent.keyboard('marc{Enter}')
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(24)
+    await expectDraftAge('marc', 24)
 
     // Undone back to the target as it opened, the draft is no longer kept.
     await userEvent.clear(page.getByRole('spinbutton', { name: 'Age' }))
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('status')).toHaveTextContent('')
-    await userEvent.keyboard('marc{Enter}')
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(null)
+    await expectDraftAge('marc', null)
   })
 
   it('drops a clean form on Esc, with nothing to say', async () => {
-    await open(planned())
-
-    await userEvent.keyboard('marc{Enter}')
+    await openMarc()
     await userEvent.keyboard('{Escape}')
 
     await expect.element(picker()).toHaveFocus()
@@ -197,24 +152,12 @@ describe('the form', () => {
   })
 
   it('makes the player, marks the target signed and closes', async () => {
-    await open(planned())
+    await openMarc()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
-    await userEvent.keyboard('marc{Enter}')
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-    const player = doc().players.find((p) => p.name === 'Marc Guéhi')!
-    expect(doc().transfer_plan_targets.find((t) => t.id === target.id)).toMatchObject({
-      signed_player_id: player.id,
-      signed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-    })
-    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
-    expect(store.sent[0]!.batch.writes.map((w) => [w.op, w.entity])).toEqual([
-      ['create', 'player'],
-      ['update', 'transfer_plan_target'],
-    ])
+    await expectSignedTarget(doc, store, target.id, 'Marc Guéhi')
 
     // A signed target is no longer offered.
     await userEvent.click(named('button', 'Sign a player…'))
@@ -227,8 +170,7 @@ describe('the form', () => {
 
     await userEvent.keyboard('full-back{Enter}')
     await userEvent.keyboard('Ben White')
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
     await expect.element(page.getByRole('dialog')).toBeVisible()
@@ -236,29 +178,24 @@ describe('the form', () => {
   })
 
   it('drops a kept draft when the dialog closes', async () => {
-    await open(planned())
-
-    await userEvent.keyboard('marc{Enter}')
+    await openMarc()
     await userEvent.keyboard('24{Escape}')
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 
     await userEvent.click(named('button', 'Sign a player…'))
     await expect.element(page.getByRole('status')).toHaveTextContent('')
-    await userEvent.keyboard('marc{Enter}')
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(null)
+    await expectDraftAge('marc', null)
   })
 
   it('refuses a target signed while the form was open, and stays open', async () => {
-    await open(planned())
+    await openMarc()
     const target = doc().transfer_plan_targets.find((t) => t.name === 'Marc Guéhi')!
 
-    await userEvent.keyboard('marc{Enter}')
     activeSave.edit([
       { op: 'update', entity: 'transfer_plan_target', row: { ...target, signed_at: '2027-08-01' } },
     ])
-    await rate()
-    await userEvent.keyboard('{Enter}')
+    await submitWithRatings()
 
     await expect.element(page.getByText('This target is already signed.')).toBeVisible()
     await expect.element(page.getByRole('dialog')).toBeVisible()

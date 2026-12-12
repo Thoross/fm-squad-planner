@@ -1,87 +1,98 @@
-// The depth chart screen (ADR 0029, with ADR 0019 §§6–9): the pitch, the position panel and the drags.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { render } from 'vitest-browser-svelte'
-import '../../../src/routes/layout.css'
-import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
-import { activeSave } from '#lib/save/active-save.svelte.ts'
-import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
-import Page from '../../../src/routes/(app)/+page.svelte'
-import { named } from '../../lib/players/testing/named.ts'
-import { boot, club, doc, drain, given, settle, store } from './testing/depth-chart-screen'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import {
+  club,
+  doc,
+  drain,
+  getActiveNames,
+  given,
+  resetDoc,
+  resetStore,
+} from '#specs/fixtures/(app)/+page/utils.ts'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
-  (await import('./testing/depth-chart-screen')).mockActiveSave(importOriginal),
+  (await import('../../../utils/mocks.ts')).mockActiveSave(importOriginal),
 )
+import { activeSave } from '#lib/save/active-save.svelte.ts'
+import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
+import { render } from 'vitest-browser-svelte'
+import '../../../../src/routes/layout.css'
+import Page from '../../../../src/routes/(app)/+page.svelte'
+import { shared } from '../../../utils/mocks.ts'
+import { page, userEvent } from 'vitest/browser'
+import { named } from '#specs/lib/players/testing/named.ts'
+import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
+import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
+import '../../../../src/routes/layout.css'
 
-beforeEach(boot)
-afterEach(settle)
+const store: ScriptedStore = shared.store
+
+beforeEach(resetDoc(activeSave))
+
+afterEach(resetStore(store))
+
+const pitch = () => page.getByRole('group', { name: 'Depth chart' })
+/** The position card for a slot code. */
+const card = (code: string) => pitch().getByRole('button', { name: new RegExp(`^${code} `) })
+const cardEl = (code: string) => card(code).element() as HTMLElement
+const panel = () => page.getByRole('region', { name: / · / })
+const announced = () => page.getByTestId('announcer')
+const slotsAt = (code: string) => {
+  const position = doc(activeSave).formation_positions.find(
+    (fp) => fp.slot_code === code && fp.formation_id === club(activeSave).active_formation_id,
+  )!
+  return getActiveNames(activeSave, (s) => s.formation_position_id === position.id)
+}
+
+/**
+ * A 4-2-3-1 open, Alan Able a natural AMC and Bob Baker a natural ST. Neither
+ * is foreign, so neither carries a registration tag.
+ */
+const chart = async () => {
+  activeSave.edit([
+    {
+      op: 'update',
+      entity: 'player',
+      row: { ...doc(activeSave).players[0], counts_as_foreign: false },
+      positions: ['AMC'],
+    },
+    {
+      op: 'update',
+      entity: 'player',
+      row: { ...doc(activeSave).players[1], best_role: 'Poacher', counts_as_foreign: false },
+      positions: ['ST'],
+    },
+  ])
+  await given(store, activeSave, '4-2-3-1')
+  render(Page)
+  await expect.element(pitch()).toBeVisible()
+}
+
+/** The store reloads what the screen shows, so put the squad back after the test. */
+const keepSquad = () => {
+  const { players, player_positions } = doc(activeSave)
+  onTestFinished(() => {
+    // Slots first: none may point at a player the squad no longer has.
+    doc(activeSave).depth_slots = []
+    doc(activeSave).players = players
+    doc(activeSave).player_positions = player_positions
+  })
+}
+
+/** Add the player whose name starts `name` at the panel's next rank, from the whole squad. */
+const add = async (name: string) => {
+  const whole = panel().getByRole('button', { name: 'Show the whole squad' })
+  if (whole.query()) {
+    await whole.click()
+  }
+  await panel()
+    .getByRole('button', { name: new RegExp(`^Add as #\\d+, ${name}`) })
+    .click()
+}
 
 describe('the depth chart', () => {
   // Wide enough for the squad list to sit beside the pitch, so a drag's source
   // and target are on screen together.
   beforeEach(() => page.viewport(1440, 1100))
-  const pitch = () => page.getByRole('group', { name: 'Depth chart' })
-  /** The position card for a slot code. */
-  const card = (code: string) => pitch().getByRole('button', { name: new RegExp(`^${code} `) })
-  const cardEl = (code: string) => card(code).element() as HTMLElement
-  const panel = () => page.getByRole('region', { name: / · / })
-  const announced = () => page.getByTestId('announcer')
-  const slotsAt = (code: string) => {
-    const position = doc().formation_positions.find(
-      (fp) => fp.slot_code === code && fp.formation_id === club().active_formation_id,
-    )!
-    return doc()
-      .depth_slots.filter((s) => s.formation_position_id === position.id)
-      .sort((a, b) => a.rank - b.rank)
-      .map((s) => doc().players.find((p) => p.id === s.player_id)!.name)
-  }
-
-  /**
-   * A 4-2-3-1 open, Alan Able a natural AMC and Bob Baker a natural ST. Neither
-   * is foreign, so neither carries a registration tag.
-   */
-  async function chart() {
-    activeSave.edit([
-      {
-        op: 'update',
-        entity: 'player',
-        row: { ...doc().players[0], counts_as_foreign: false },
-        positions: ['AMC'],
-      },
-      {
-        op: 'update',
-        entity: 'player',
-        row: { ...doc().players[1], best_role: 'Poacher', counts_as_foreign: false },
-        positions: ['ST'],
-      },
-    ])
-    await given('4-2-3-1')
-    render(Page)
-    await expect.element(pitch()).toBeVisible()
-  }
-
-  /** The store reloads what the screen shows, so put the squad back after the test. */
-  function keepSquad() {
-    const { players, player_positions } = doc()
-    onTestFinished(() => {
-      // Slots first: none may point at a player the squad no longer has.
-      doc().depth_slots = []
-      doc().players = players
-      doc().player_positions = player_positions
-    })
-  }
-
-  /** Add the player whose name starts `name` at the panel's next rank, from the whole squad. */
-  async function add(name: string) {
-    const whole = panel().getByRole('button', { name: 'Show the whole squad' })
-    if (whole.query()) {
-      await whole.click()
-    }
-    await panel()
-      .getByRole('button', { name: new RegExp(`^Add as #\\d+, ${name}`) })
-      .click()
-  }
 
   it('selects the first finding’s position on open, the first in sort order', async () => {
     await chart()
@@ -93,12 +104,12 @@ describe('the depth chart', () => {
 
   it('selects the first position in sort order when there are no findings', async () => {
     keepSquad()
-    await given('4-2-3-1')
+    await given(store, activeSave, '4-2-3-1')
     // Two like-for-like 24-year-olds in every position: no risk anywhere.
     const pair = ['Cover One', 'Cover Two'].map((name) =>
       ENTITY_SCHEMAS.player.parse({
         id: crypto.randomUUID(),
-        club_id: club().id,
+        club_id: club(activeSave).id,
         name,
         age: 24,
         current_ability_stars: 3,
@@ -107,8 +118,8 @@ describe('the depth chart', () => {
         potential_ceiling: 4,
       }),
     )
-    const positions = doc().formation_positions.filter(
-      (fp) => fp.formation_id === club().active_formation_id,
+    const positions = doc(activeSave).formation_positions.filter(
+      (fp) => fp.formation_id === club(activeSave).active_formation_id,
     )
     activeSave.edit([
       ...pair.map((row) => ({
@@ -159,7 +170,7 @@ describe('the depth chart', () => {
     await expect.element(card('DMR')).toHaveAttribute('aria-pressed', 'true')
     await expect.element(panel()).toHaveAccessibleName('DMR · Defensive Midfield')
 
-    await drain()
+    await drain(store)
     await userEvent.keyboard('{Delete}{Backspace}')
     expect(store.sent).toEqual([])
     await expect.element(card('DMR')).toHaveFocus()
@@ -221,7 +232,7 @@ describe('the depth chart', () => {
         'Bob Baker taken out of AMC #1. Alan Able moved up one. Now unassigned — still in the squad.',
       )
     expect(slotsAt('AMC')).toEqual(['Alan Able'])
-    expect(doc().players.map((p) => p.name)).toContain('Bob Baker')
+    expect(doc(activeSave).players.map((p) => p.name)).toContain('Bob Baker')
     await expect
       .element(panel().getByRole('button', { name: 'Remove Alan Able from AMC' }))
       .toHaveFocus()
@@ -291,7 +302,9 @@ describe('the depth chart', () => {
   it('reads the selected position’s findings in the panel', async () => {
     keepSquad()
     await chart()
-    activeSave.edit([{ op: 'update', entity: 'player', row: { ...doc().players[0], age: 31 } }])
+    activeSave.edit([
+      { op: 'update', entity: 'player', row: { ...doc(activeSave).players[0], age: 31 } },
+    ])
     await card('AMC').click()
     await add('Alan')
 
@@ -304,7 +317,11 @@ describe('the depth chart', () => {
     keepSquad()
     await chart()
     activeSave.edit([
-      { op: 'update', entity: 'player', row: { ...doc().players[0], nationality: 'GB-ENG' } },
+      {
+        op: 'update',
+        entity: 'player',
+        row: { ...doc(activeSave).players[0], nationality: 'GB-ENG' },
+      },
     ])
     await card('AMC').click()
     const natural = panel().getByRole('region', { name: 'Also natural at AMC' })
@@ -315,13 +332,13 @@ describe('the depth chart', () => {
     await panel().getByRole('button', { name: 'Remove Alan Able from AMC' }).click()
 
     // Fill AMC to the most ranks with other players: nowhere left for Alan.
-    const amc = doc().formation_positions.find(
-      (fp) => fp.slot_code === 'AMC' && fp.formation_id === club().active_formation_id,
+    const amc = doc(activeSave).formation_positions.find(
+      (fp) => fp.slot_code === 'AMC' && fp.formation_id === club(activeSave).active_formation_id,
     )!
     const fillers = Array.from({ length: MAX_DEPTH }, (_, index) =>
       ENTITY_SCHEMAS.player.parse({
         id: crypto.randomUUID(),
-        club_id: club().id,
+        club_id: club(activeSave).id,
         name: `Filler ${index + 1}`,
         current_ability_stars: 3,
         current_ability_scale: 'first_team',
@@ -359,7 +376,11 @@ describe('the depth chart', () => {
   it('shows the first choice, their tags and the worst finding on the card', async () => {
     await chart()
     activeSave.edit([
-      { op: 'update', entity: 'player', row: { ...doc().players[0], counts_as_foreign: null } },
+      {
+        op: 'update',
+        entity: 'player',
+        row: { ...doc(activeSave).players[0], counts_as_foreign: null },
+      },
     ])
     await card('AMC').click()
     await add('Alan')
@@ -415,33 +436,32 @@ describe('the depth chart', () => {
   })
 
   it('sets the selected position’s roles', async () => {
+    const findPlayerPosition = () => {
+      return doc(activeSave).formation_positions.find(
+        (fp) => fp.slot_code === 'AMR' && fp.formation_id === club(activeSave).active_formation_id,
+      )
+    }
     await chart()
     await card('AMR').click()
     await userEvent.click(panel().getByRole('combobox', { name: 'Out of possession' }))
     await userEvent.keyboard('{Enter}')
-    await vi.waitFor(() =>
-      expect(
-        doc().formation_positions.find(
-          (fp) => fp.slot_code === 'AMR' && fp.formation_id === club().active_formation_id,
-        )!.out_of_possession_role,
-      ).toBe('Inside Outlet Winger'),
-    )
+    await vi.waitFor(() => {
+      const positions = findPlayerPosition()
+      return expect(positions!.out_of_possession_role).toBe('Inside Outlet Winger')
+    })
     await userEvent.click(panel().getByRole('combobox', { name: 'In possession' }))
     await userEvent.keyboard('{Enter}')
-    await vi.waitFor(() =>
-      expect(
-        doc().formation_positions.find(
-          (fp) => fp.slot_code === 'AMR' && fp.formation_id === club().active_formation_id,
-        )!.in_possession_role,
-      ).not.toBeNull(),
-    )
+    await vi.waitFor(() => {
+      const positions = findPlayerPosition()
+      return expect(positions!.in_possession_role).not.toBeNull()
+    })
   })
 
   it('says a player placed on their own slot was already there, writing nothing', async () => {
     await chart()
     await userEvent.dragAndDrop(named('option', 'Bob Baker, unassigned'), card('ST'))
     await expect.element(announced()).toHaveTextContent('Bob Baker placed at ST #1.')
-    await drain()
+    await drain(store)
 
     await userEvent.dragAndDrop(named('option', 'Bob Baker, ST #1'), card('ST'))
 
@@ -482,7 +502,6 @@ describe('the depth chart', () => {
 
   /** Press on `from` and move onto `to` (or just off `from`), not yet dropping. */
   async function carry(from: Element, to: Element | null) {
-    // elementFromPoint finds nothing off-screen, and the squad list runs past the viewport.
     to?.scrollIntoView({ block: 'center' })
     const start = centre(from)
     pointer('pointerdown', from, start)
@@ -564,7 +583,7 @@ describe('the depth chart', () => {
     await chart()
     await userEvent.dragAndDrop(named('option', 'Alan Able, unassigned'), card('AMC'))
     await expect.element(announced()).toHaveTextContent('Alan Able placed at AMC #1.')
-    await drain()
+    await drain(store)
 
     const alan = row('Alan Able, AMC #1')
     const label = await carry(alan, squadList())
@@ -581,14 +600,14 @@ describe('the depth chart', () => {
       .element(announced())
       .toHaveTextContent('Alan Able taken out of AMC #1. Now unassigned — still in the squad.')
     expect(slotsAt('AMC')).toEqual([])
-    expect(doc().players.map((p) => p.name)).toContain('Alan Able')
+    expect(doc(activeSave).players.map((p) => p.name)).toContain('Alan Able')
   })
 
   it('draws eleven empty cards and the Empty card for an empty squad', async () => {
     keepSquad()
-    doc().players = []
-    doc().player_positions = []
-    await given('4-2-3-1')
+    doc(activeSave).players = []
+    doc(activeSave).player_positions = []
+    await given(store, activeSave, '4-2-3-1')
     render(Page)
 
     await expect.element(pitch()).toBeVisible()
@@ -611,6 +630,8 @@ describe('the depth chart', () => {
     await userEvent.keyboard('{Shift>} {/Shift}{Enter}')
 
     await expect.element(page.getByRole('option', { name: /^Gabriel, unassigned/ })).toBeVisible()
-    expect(doc().players.find((p) => p.name === 'Gabriel')!.club_id).toBe(club().id)
+    expect(doc(activeSave).players.find((p) => p.name === 'Gabriel')!.club_id).toBe(
+      club(activeSave).id,
+    )
   })
 })

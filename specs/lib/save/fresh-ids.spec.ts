@@ -1,7 +1,9 @@
 import { validateSave } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it } from 'vitest'
 import { mintFreshIds } from '#lib/save/fresh-ids.ts'
-import { fullSave, id, newSave } from '../storage/testing/fixtures'
+import { fullSave } from '../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id } from '#specs/fixtures/utils.ts'
 
 /** A mint that counts, so a test can map each fresh id back to the one it replaced. */
 function counting() {

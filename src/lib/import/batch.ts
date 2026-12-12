@@ -9,8 +9,8 @@ import type {
   SaveBundle,
 } from '@thoross/fm-squad-planner-shared'
 import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
-import type { ClubSlice, Potential, Proposal, ProposedRow } from './propose.ts'
-import type { RatedCurrentAbility } from '#lib/ratings/compare.ts'
+import type { ClubSlice, Proposal, ProposedRow, RowEdits } from './propose.ts'
+import { fieldsForChange } from './proposal-diff.ts'
 import { newPlayerKey, xiWrites, type StartingXi } from './starting-xi.ts'
 
 /** The proposal's rows, counted as the header and the result notice count them. */
@@ -28,9 +28,10 @@ export function countsOf(proposal: Proposal): ImportCounts {
   const included = (group: ProposedRow['group']) =>
     proposal.rows.filter((r) => r.included && r.group === group)
   const updates = included('update') as Extract<ProposedRow, { group: 'update' }>[]
+  const updated = updates.filter((r) => r.diff.length > 0).length
   return {
-    updated: updates.filter((r) => r.diff.length > 0).length,
-    unchanged: updates.filter((r) => r.diff.length === 0).length,
+    updated,
+    unchanged: updates.length - updated,
     added: included('add').length,
     ambiguous: included('ambiguous').map((r) => r.name),
     notImported: proposal.rows
@@ -120,7 +121,7 @@ export interface Commit {
 }
 
 export function buildCommit(proposal: Proposal, slice: ClubSlice, placement?: XiPlacement): Commit {
-  if (countsOf(proposal).ambiguous.length > 0) {
+  if (proposal.rows.some((row) => row.included && row.group === 'ambiguous')) {
     throw new Error('an included row is ambiguous')
   }
   const players = new Map(slice.players.map((m) => [m.player.id, m.player]))
@@ -138,31 +139,15 @@ export function buildCommit(proposal: Proposal, slice: ClubSlice, placement?: Xi
     if (r.group !== 'update' || r.diff.length === 0) {
       return []
     }
-    const row: Record<string, unknown> = { ...players.get(r.player_id)! }
-    let positions: readonly string[] | undefined
-    for (const change of r.diff) {
-      switch (change.field) {
-        case 'current_ability':
-          Object.assign(row, change.to as RatedCurrentAbility)
-          break
-        case 'potential': {
-          const to = change.to as Potential
-          row.potential_floor = to.floor
-          row.potential_ceiling = to.ceiling
-          break
-        }
-        case 'positions':
-          positions = change.to as readonly string[]
-          break
-        default:
-          row[change.field] = change.to
-      }
-    }
+    const { positions, ...columns }: RowEdits = Object.assign(
+      {},
+      ...r.diff.map(({ field, to }) => fieldsForChange(field, to)),
+    )
     const write = {
       op: 'update',
       entity: 'player',
-      row,
-      ...(positions === undefined ? {} : { positions: [...positions] }),
+      row: { ...players.get(r.player_id)!, ...columns },
+      ...(positions === undefined ? {} : { positions }),
     } as unknown as BatchWrite
     return [{ index: r.index, write }]
   })

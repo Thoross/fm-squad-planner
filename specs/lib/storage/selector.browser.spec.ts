@@ -3,7 +3,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { LOCAL_DB_NAME, openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { selectStore } from '#lib/storage/selector.ts'
-import { id, newSave } from './testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { id } from '#specs/fixtures/utils.ts'
 
 const opened: LocalStore[] = []
 

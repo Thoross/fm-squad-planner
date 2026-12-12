@@ -12,7 +12,7 @@ import {
   startPlan,
   toggleSell,
 } from '#lib/transfers/plan.ts'
-import { newSave } from '../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 const seasonOf = (save: SaveBundle) => save.seasons[0]!.id
 const playerIds = (save: SaveBundle) => save.players.map((p) => p.id)

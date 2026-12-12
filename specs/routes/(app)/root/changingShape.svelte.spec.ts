@@ -1,20 +1,34 @@
-// The depth chart screen (ADR 0029, with ADR 0019 §§6–9): changing a formation's shape.
-import { page, userEvent } from 'vitest/browser'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-svelte'
-import '../../../src/routes/layout.css'
-import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
-import { activeSave } from '#lib/save/active-save.svelte.ts'
-import Page from '../../../src/routes/(app)/+page.svelte'
-import { named } from '../../lib/players/testing/named.ts'
-import { boot, doc, drain, given, settle, store, tabNames } from './testing/depth-chart-screen'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { type ScriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
+import {
+  doc,
+  drain,
+  getActiveNames,
+  given,
+  resetDoc,
+  resetStore,
+  tabNames,
+} from '#specs/fixtures/(app)/+page/utils.ts'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
-  (await import('./testing/depth-chart-screen')).mockActiveSave(importOriginal),
+  (await import('../../../utils/mocks.ts')).mockActiveSave(importOriginal),
 )
+import { activeSave } from '#lib/save/active-save.svelte.ts'
+import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
+import { render } from 'vitest-browser-svelte'
+import '../../../../src/routes/layout.css'
+import Page from '../../../../src/routes/(app)/+page.svelte'
+import { shared } from '../../../utils/mocks.ts'
+import { page, userEvent } from 'vitest/browser'
+import { named } from '#specs/lib/players/testing/named.ts'
 
-beforeEach(boot)
-afterEach(settle)
+import '../../../../src/routes/layout.css'
+
+const store: ScriptedStore = shared.store
+
+beforeEach(resetDoc(activeSave))
+
+afterEach(resetStore(store))
 
 describe('changing shape', () => {
   const dialog = () => page.getByRole('dialog')
@@ -26,17 +40,16 @@ describe('changing shape', () => {
       .map((el) => (el as HTMLElement).dataset.code)
   const open = () => activeSave.activeFormation!
   const at = (code: string) =>
-    doc().formation_positions.find((p) => p.formation_id === open().id && p.slot_code === code)
+    doc(activeSave).formation_positions.find(
+      (p) => p.formation_id === open().id && p.slot_code === code,
+    )
   const namesAt = (code: string) =>
-    doc()
-      .depth_slots.filter((s) => s.formation_position_id === at(code)!.id)
-      .sort((a, b) => a.rank - b.rank)
-      .map((s) => doc().players.find((p) => p.id === s.player_id)!.name)
+    getActiveNames(activeSave, (s) => s.formation_position_id === at(code)!.id)
 
   /** A 4-2-3-1 open: Bob Baker at DML, Alan Able at AMC and GK. */
   async function chart() {
-    await given('4-2-3-1')
-    const [alan, bob] = doc().players
+    await given(store, activeSave, '4-2-3-1')
+    const [alan, bob] = doc(activeSave).players
     activeSave.edit(
       (
         [
@@ -55,7 +68,7 @@ describe('changing shape', () => {
         }),
       })),
     )
-    await drain()
+    await drain(store)
     render(Page)
     await named('button', 'Change shape…').click()
   }
@@ -97,7 +110,7 @@ describe('changing shape', () => {
     await named('button', 'Change shape').click()
 
     await expect.element(dialog()).not.toBeInTheDocument()
-    expect(tabNames()).toEqual(['4-2-3-1'])
+    expect(tabNames(page)).toEqual(['4-2-3-1'])
     expect(at('AMC')).toBeUndefined()
     expect(namesAt('DM')).toEqual(['Bob Baker'])
     expect(namesAt('MCL')).toEqual([])
@@ -105,7 +118,7 @@ describe('changing shape', () => {
     await expect
       .element(announced())
       .toHaveTextContent('Alan Able comes off AMC and stays on the chart elsewhere.')
-    await drain()
+    await drain(store)
     expect(store.sent).toEqual([])
   })
 

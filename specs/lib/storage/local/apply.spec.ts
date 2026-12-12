@@ -2,7 +2,9 @@
 // does through the store; this covers the one guard the store cannot reach.
 import { describe, expect, it } from 'vitest'
 import { applyBatchToBundle, deleteFromBundle } from '#lib/storage/local/apply.ts'
-import { batch, newSave, player } from '../testing/fixtures'
+import { batch } from '../testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { player } from '#specs/fixtures/utils.ts'
 
 describe('applyBatchToBundle', () => {
   it('refuses a write the version check gave no version for', () => {

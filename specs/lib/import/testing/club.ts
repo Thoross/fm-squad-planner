@@ -6,7 +6,7 @@ import { validateCanonicalRow } from '@thoross/fm-squad-planner-shared/import-fo
 import type { FileRow } from '#lib/import/decode.ts'
 import type { ClubSlice } from '#lib/import/propose.ts'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
-import { id } from '../../storage/testing/fixtures'
+import { id } from '#specs/fixtures/utils.ts'
 
 export const CLUB = id()
 

@@ -7,6 +7,7 @@ import '../../../src/routes/layout.css'
 import FormationDialog from '#lib/formations/FormationDialog.svelte'
 import type { EditResult } from '#lib/save/active-save.svelte.ts'
 import { named } from '../players/testing/named.ts'
+import { refusedFormationEdit } from './testing/refused-edit.ts'
 
 const dialog = () => page.getByRole('dialog', { name: 'New formation' })
 const nameField = () => page.getByLabelText('Name', { exact: true })
@@ -170,21 +171,7 @@ describe('the grid dialog', () => {
     const onsave = open(
       vi
         .fn((): EditResult => ({ ok: false, reason: 'reloading' }))
-        .mockReturnValueOnce({
-          ok: false,
-          reason: 'invalid',
-          rejections: [
-            {
-              entity: 'formation',
-              id: null,
-              label: null,
-              index: null,
-              rule: 'shape',
-              path: [],
-              message: 'The store said no.',
-            },
-          ],
-        }),
+        .mockReturnValueOnce(refusedFormationEdit()),
     )
     await preset('4-4-2').click()
 

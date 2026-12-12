@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSaveMenuItem, reloadAfterSave, startOnImport } from '../../testing/save-journey.ts'
 
 const FILE = [
   'name,positions,current_ability_stars,current_ability_scale,potential_floor,potential_ceiling,age',
@@ -6,16 +7,6 @@ const FILE = [
   'Bukayo Saka,AMR;MR,4,first_team,4,5,23',
   'Broken Row,DC,9,first_team,3,4,30',
 ].join('\n')
-
-/** Setup, which lands on `/import`. */
-async function startOnImport(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Journeyman').check()
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByRole('button', { name: 'Start planning' }).click()
-  await expect(page).toHaveURL(/\/import$/)
-}
 
 /** Setup, then the file picked. */
 async function pickFile(page: Page) {
@@ -54,13 +45,11 @@ test('an imported squad lands on the squad screen, and survives a reload', async
     /Imported: 0 updated, 2 added, 0 unchanged, 1 not imported: Broken Row\./,
   )
   await expect(page.getByRole('row').filter({ hasText: 'Bukayo Saka' })).toContainText('23')
-  await expect(page.getByText('Saving…')).toBeHidden()
-  await page.reload()
+  await reloadAfterSave(page)
   await expect(page.getByRole('button', { name: 'Marc Guéhi', exact: true })).toBeVisible()
 
   // The same file again proposes no changes.
-  await page.getByRole('button', { name: 'Save menu' }).click()
-  await page.getByRole('menuitem', { name: 'Import' }).click()
+  await openSaveMenuItem(page, 'Import')
   await page.getByLabel('Squad file').setInputFiles({
     name: 'squad.csv',
     mimeType: 'text/csv',

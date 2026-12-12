@@ -25,11 +25,12 @@
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { DatePicker, SettingsSection, ThemeSwitch } from '@thoross/fm-squad-planner-design-system'
+  import ProblemsAlert from '#lib/components/ProblemsAlert.svelte'
+  import RadioChoiceField from '#lib/components/RadioChoiceField.svelte'
   import { downloadFile } from '#lib/save/download.ts'
   import ImportSave from '#lib/save/ImportSave.svelte'
   import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
-  import * as RadioGroup from '@thoross/fm-squad-planner-design-system/ui/radio-group'
   import { Spinner } from '@thoross/fm-squad-planner-design-system/ui/spinner'
   import * as ToggleGroup from '@thoross/fm-squad-planner-design-system/ui/toggle-group'
   import SquadStartField from '#lib/save/SquadStartField.svelte'
@@ -258,18 +259,7 @@
     <Card.Root class="overflow-visible">
       <form onsubmit={submit} novalidate>
         <Card.Content>
-          {#if problems.length > 0}
-            <Alert.Root variant="destructive" class="mb-4">
-              <Alert.Title>Check these and try again:</Alert.Title>
-              <Alert.Description>
-                <ul class="list-disc pl-5">
-                  {#each problems as problem, index (index)}
-                    <li>{problem}</li>
-                  {/each}
-                </ul>
-              </Alert.Description>
-            </Alert.Root>
-          {/if}
+          <ProblemsAlert title="Check these and try again:" {problems} class="mb-4" />
 
           <SettingsSection
             id="you"
@@ -311,39 +301,13 @@
                 </ToggleGroup.Root>
               </Field.Set>
             </div>
-            <Field.Set>
-              <Field.Legend variant="label">Save type</Field.Legend>
-              <RadioGroup.Root
-                name="save_type"
-                bind:value={fields.save_type}
-                class="grid gap-2 sm:grid-cols-2"
-              >
-                <!-- Per-choice attributes are spread so the compiled markup
-                     has no branch that only its first render takes. -->
-                {#each SAVE_TYPE_CHOICES as choice (choice.key)}
-                  <Field.Label {...{ for: `save-type-${choice.key}` }}>
-                    <Field.Field orientation="horizontal">
-                      <RadioGroup.Item
-                        {...{
-                          value: choice.key,
-                          id: `save-type-${choice.key}`,
-                          'aria-labelledby': `save-type-${choice.key}-label`,
-                          'aria-describedby': `save-type-${choice.key}-hint`,
-                        }}
-                      />
-                      <Field.Content>
-                        <Field.Title {...{ id: `save-type-${choice.key}-label` }}>
-                          {choice.label}
-                        </Field.Title>
-                        <Field.Description {...{ id: `save-type-${choice.key}-hint` }}>
-                          {choice.hint}
-                        </Field.Description>
-                      </Field.Content>
-                    </Field.Field>
-                  </Field.Label>
-                {/each}
-              </RadioGroup.Root>
-            </Field.Set>
+            <RadioChoiceField
+              legend="Save type"
+              name="save_type"
+              id="save-type"
+              choices={SAVE_TYPE_CHOICES}
+              bind:value={fields.save_type}
+            />
           </SettingsSection>
 
           <SettingsSection id="club" title="Your club" description="As FM spells it.">

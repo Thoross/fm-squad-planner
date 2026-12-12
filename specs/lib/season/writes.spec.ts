@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { deleteOf, updateOf } from '#lib/season/writes.ts'
-import { newSave } from '../storage/testing/fixtures'
-import { stored } from './testing/advanced'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 describe('the season batches’ writes', () => {
   it('are conditional on the version each row was loaded with', () => {
-    const save = stored()
+    const save = storedSave()
 
     expect(updateOf('club', save.clubs[0], { name: 'Club A' })).toMatchObject({
       op: 'update',

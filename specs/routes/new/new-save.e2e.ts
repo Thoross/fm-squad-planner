@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { submitNewSave } from '../testing/save-journey.ts'
 
 test('a first visit opens setup', async ({ page }) => {
   await page.goto('/')
@@ -12,10 +13,7 @@ test('a new save survives a reload with no network call', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/new$/)
 
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Journeyman').check()
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page, { journeyman: true })
 
   await expect(page).toHaveURL(/\/import$/)
   await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2025\/26/)
@@ -37,12 +35,7 @@ test('a new save survives a reload with no network call', async ({ page }) => {
 // written with the save (ADR 0019 §6), and the formation survives a reload.
 test('a hand-built squad starts on the depth chart with its preset', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByLabel('Build it by hand').check()
-  await page.getByRole('combobox', { name: 'Formation' }).fill('4-2-3-1')
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page, { handBuilt: { formation: '4-2-3-1' } })
 
   await expect(page).toHaveURL(/\/$/)
   const tab = page.getByRole('tab', { name: '4-2-3-1' })

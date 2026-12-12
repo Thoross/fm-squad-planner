@@ -3,42 +3,23 @@
 import { page, userEvent } from 'vitest/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { StorageError } from '@thoross/fm-squad-planner-shared'
 import { goto } from '$app/navigation'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import { SAVE_FILE_FORMAT, exportSave } from '#lib/save/save-file.ts'
 import ImportSave from '#lib/save/ImportSave.svelte'
-import type { ScriptedStore } from './testing/scripted-store'
-import { newSave } from '../storage/testing/fixtures'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
-const shared = vi.hoisted(() => ({
-  store: null as unknown as ScriptedStore,
-  held: null as unknown,
-}))
-vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('./testing/scripted-store')
-  const { newSave } = await import('../storage/testing/fixtures')
-  const store = scriptedStore()
-  const bundle = newSave()
-  shared.store = store
-  shared.held = bundle
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-      storage: null,
-    }),
-  }
-})
+import { shared } from '#specs/utils/mocks.ts'
+
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('#specs/utils/mocks.ts')).mockActiveSave(importOriginal, undefined, {
+    storage: null,
+  }),
+)
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 
-const store = shared.store
-const held = shared.held as SaveBundle
+const { store, bundle: held } = shared
 
 const NOW = new Date(2026, 10, 18)
 const picker = () => page.getByLabelText('Import a save')

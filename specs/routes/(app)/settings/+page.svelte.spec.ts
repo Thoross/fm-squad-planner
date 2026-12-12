@@ -3,31 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
-import type * as ActiveSaveModule from '#lib/save/active-save.svelte.ts'
 import Page from '../../../../src/routes/(app)/settings/+page.svelte'
-import { appliedFor, type ScriptedStore } from '../../../lib/save/testing/scripted-store'
+import { acknowledgeWrites, settleWrites, shared } from '#specs/utils/mocks.ts'
 
 // The one active save, over a scripted store that loads a fixture save, so
 // edits go through the real queue.
-const shared = vi.hoisted(() => ({ store: null as unknown as ScriptedStore }))
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof ActiveSaveModule>()
-  const { scriptedStore } = await import('../../../lib/save/testing/scripted-store')
-  const { newSave } = await import('../../../lib/storage/testing/fixtures')
-  const store = scriptedStore()
-  shared.store = store
+  const { mockActiveSave } = await import('#specs/utils/mocks.ts')
+  const { newSave } = await import('#specs/fixtures/newSave.ts')
   // Stored, as the store would return it: the save row has a version.
   const fresh = newSave()
-  const bundle = { ...fresh, save: { ...fresh.save, version: 1 } }
-  vi.mocked(store.loadSave).mockImplementation(() =>
-    Promise.resolve({ revision: 0, document: structuredClone(bundle) }),
-  )
-  return {
-    ...actual,
-    activeSave: actual.createActiveSave({
-      select: () => Promise.resolve({ mode: 'local' as const, store, saveId: bundle.save.id }),
-    }),
-  }
+  return mockActiveSave(importOriginal, { ...fresh, save: { ...fresh.save, version: 1 } })
 })
 
 const { store } = shared
@@ -36,20 +22,8 @@ const saveType = () => page.getByRole('combobox', { name: 'Save type' })
 const game = () => page.getByRole('combobox', { name: 'Game' })
 const saved = () => activeSave.current?.document.save
 
-/** Store every batch sent so far, as the local store would. */
-function storeSent(): void {
-  for (const sent of store.sent.splice(0)) {
-    sent.resolve(appliedFor(sent.batch, 1))
-  }
-}
-
 beforeEach(() => activeSave.boot())
-afterEach(() =>
-  vi.waitFor(() => {
-    storeSent()
-    expect(activeSave.saving).toBe('idle')
-  }),
-)
+afterEach(() => settleWrites(activeSave, store))
 
 it('names the screen', async () => {
   render(Page)
@@ -102,7 +76,7 @@ describe('the save type', () => {
         row: expect.objectContaining({ save_type: 'journeyman' }),
       }),
     ])
-    storeSent()
+    acknowledgeWrites(store)
 
     await userEvent.keyboard('single')
     await userEvent.tab()

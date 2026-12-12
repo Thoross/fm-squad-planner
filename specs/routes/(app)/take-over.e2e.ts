@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { openSaveMenuItem, reloadAfterSave, submitNewSave } from '../testing/save-journey.ts'
 
 // Taking over a club in local mode (ADR 0009 §§3, 5, 6, 12, ADR 0019 §6): a
 // single-club save takes over from the save menu, behind the confirm that it
@@ -8,25 +9,15 @@ import { expect, test, type Page } from '@playwright/test'
 // shows it was left, without Advance Season, and it stays editable. Everything
 // survives a reload.
 
-/** Wait for the write to land: reloading mid-write would load the save from before it. */
-async function reload(page: Page) {
-  await expect(page.getByText('Saving…')).toBeHidden()
-  await page.reload()
-}
-
 test('a single-club save takes over a club, becomes journeyman, and switches back', async ({
   page,
 }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByLabel('Build it by hand').check()
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page, { handBuilt: {} })
   await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Leyton Orient', exact: true })).toBeHidden()
 
-  await page.getByRole('button', { name: 'Save menu' }).click()
-  await page.getByRole('menuitem', { name: 'Take over a new club…' }).click()
+  await openSaveMenuItem(page, 'Take over a new club…')
   const dialog = page.getByRole('dialog', { name: 'Take over a new club' })
   await dialog.getByRole('button', { name: 'Make it journeyman' }).click()
   await dialog.getByLabel('Club name').fill('Wrexham')
@@ -43,7 +34,7 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await expect(page.getByRole('tab', { name: '4-4-2' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeVisible()
 
-  await reload(page)
+  await reloadAfterSave(page)
   await page.getByRole('button', { name: 'Wrexham', exact: true }).click()
   await expect(page.getByRole('menuitemradio')).toHaveText(['Wrexham', 'Leyton Orient'])
   await page.getByRole('menuitemradio', { name: 'Leyton Orient' }).click()
@@ -53,11 +44,10 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeHidden()
 
   // A past club stays editable.
-  await page.getByRole('button', { name: 'Save menu' }).click()
-  await page.getByRole('menuitem', { name: 'Save settings' }).click()
+  await openSaveMenuItem(page, 'Save settings')
   await page.getByRole('textbox', { name: 'League', exact: true }).fill('League One')
 
-  await reload(page)
+  await reloadAfterSave(page)
   await expect(page.getByText('You left Leyton Orient on 15 Jul 2025')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'League', exact: true })).toHaveValue('League One')
 })

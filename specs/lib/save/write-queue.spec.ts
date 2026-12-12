@@ -11,8 +11,11 @@ import {
   type Edit,
   type QueueHost,
 } from '#lib/save/write-queue.ts'
-import { batch, newSave, player, season, snapshotFor } from '../storage/testing/fixtures'
-import { appliedFor, flush, scriptedStore } from './testing/scripted-store'
+import { batch, season, snapshotFor } from '../storage/testing/fixtures'
+import { appliedFor, scriptedStore, type Sent } from './testing/scripted-store'
+import { newSave } from '#specs/fixtures/newSave.ts'
+import { player } from '#specs/fixtures/utils.ts'
+import { flushPromises } from '#specs/utils/flushPromises.ts'
 
 /** `save` as a store hands it back: every row at version 1. */
 function stored(save: SaveBundle): SaveBundle {
@@ -62,6 +65,11 @@ function harness(doc: SaveBundle = stored(newSave())) {
   return { store, state, host, queue, act, clubId: doc.clubs[0].id }
 }
 
+async function applySent(sent: Sent, revision: number) {
+  sent.resolve(appliedFor(sent.batch, revision))
+  await flushPromises()
+}
+
 describe('the write queue', () => {
   it('sends a user action as one batch, built when it is sent', async () => {
     const { store, act, clubId, queue } = harness()
@@ -87,8 +95,7 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: third }])
     expect(store.sent).toHaveLength(1)
 
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent).toHaveLength(2)
     expect(store.sent[1].batch.writes.map((w) => w.op === 'create' && w.row.id)).toEqual([
@@ -104,8 +111,7 @@ describe('the write queue', () => {
 
     act([{ op: 'create', entity: 'player', row: added }])
     act([{ op: 'update', entity: 'player', row: { ...added, age: 30 } }])
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent[1].batch.writes).toEqual([
       { op: 'update', entity: 'player', row: { ...added, age: 30, version: 1 } },
@@ -125,8 +131,7 @@ describe('the write queue', () => {
     act([{ op: 'update', entity: 'player', row: { ...added, age: 20 }, positions: ['DC'] }])
     act([{ op: 'update', entity: 'player', row: { ...existing, age: 31 } }])
     act([{ op: 'update', entity: 'player', row: { ...existing, age: 32 } }])
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent[1].batch.writes).toEqual([
       { op: 'create', entity: 'player', row: { ...added, age: 20 }, positions: ['DC'] },
@@ -156,8 +161,7 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: blocker }])
     act([{ op: 'update', entity: 'player', row: { ...existing, age: 40 } }])
     act([{ op: 'delete', entity: 'player', id: existing.id }])
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent[1].batch.writes).toEqual([
       { op: 'delete', entity: 'player', id: existing.id, version: 1 },
@@ -170,8 +174,7 @@ describe('the write queue', () => {
 
     act([{ op: 'create', entity: 'player', row: added }])
     act([{ op: 'delete', entity: 'player', id: added.id }])
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent[1].batch.writes).toEqual([
       { op: 'delete', entity: 'player', id: added.id, version: 1 },
@@ -185,7 +188,7 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: added }])
     act([{ op: 'delete', entity: 'player', id: added.id }])
     store.sent[0].resolve({ ...appliedFor(store.sent[0].batch, 1), versions: [] })
-    await flush()
+    await flushPromises()
 
     expect(store.sent).toHaveLength(1)
     await queue.settled()
@@ -199,8 +202,7 @@ describe('the write queue', () => {
     act([{ op: 'update', entity: 'save', row: { ...state.doc.save, manager_name: 'Busy' } }])
     act([{ op: 'update', entity: 'player', row: { ...existing, age: 33 } }])
     act([{ op: 'delete', entity: 'club', id: club.id }])
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
 
     expect(store.sent[1].batch.writes).toEqual([
       { op: 'delete', entity: 'club', id: club.id, version: 1 },
@@ -214,7 +216,7 @@ describe('the write queue', () => {
       const result = appliedFor(store.sent[0].batch, 1)
 
       store.sent[0].resolve(result)
-      await flush()
+      await flushPromises()
 
       expect(host.stamp).toHaveBeenCalledWith(result.versions, 1)
       expect(host.reload).not.toHaveBeenCalled()
@@ -225,8 +227,7 @@ describe('the write queue', () => {
       const { store, act, clubId, host } = harness()
       act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
-      store.sent[0].resolve(appliedFor(store.sent[0].batch, 5))
-      await flush()
+      await applySent(store.sent[0], 5)
 
       expect(host.reload).toHaveBeenCalledWith('stale')
     })
@@ -235,8 +236,7 @@ describe('the write queue', () => {
       const { store, act, state, host } = harness()
       act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
 
-      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-      await flush()
+      await applySent(store.sent[0], 1)
 
       expect(host.reload).toHaveBeenCalledWith('stale')
     })
@@ -253,7 +253,7 @@ describe('the write queue', () => {
       expect(store.sent.map((s) => s.batch)).toEqual([built])
       expect(queue.busy).toBe(true)
       store.sent[0].resolve(appliedFor(built, 1))
-      await flush()
+      await flushPromises()
       expect(store.sent).toHaveLength(2)
       expect(store.sent[1].batch.writes[0].entity).toBe('player')
       expect(state.statuses.at(-1)).toBe('saving')
@@ -267,8 +267,7 @@ describe('the write queue', () => {
       queue.send(built)
 
       expect(store.sent).toHaveLength(1)
-      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-      await flush()
+      await applySent(store.sent[0], 1)
       expect(store.sent[1].batch).toBe(built)
     })
 
@@ -279,13 +278,11 @@ describe('the write queue', () => {
 
       queue.send(batch([{ op: 'create', entity: 'season', row: created }], { snapshot }))
       expect(host.snapshotChanged).not.toHaveBeenCalled()
-      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-      await flush()
+      await applySent(store.sent[0], 1)
       expect(state.snapshot).toEqual(snapshot)
 
       queue.send(batch([], { consume_snapshot: true }))
-      store.sent[1].resolve(appliedFor(store.sent[1].batch, 2))
-      await flush()
+      await applySent(store.sent[1], 2)
       expect(state.snapshot).toBeNull()
     })
 
@@ -299,7 +296,7 @@ describe('the write queue', () => {
         batch_id: store.sent[0].batch.batch_id,
         rejections: [],
       })
-      await flush()
+      await flushPromises()
 
       expect(host.reload).toHaveBeenCalledWith('invalid')
       expect(store.sent).toHaveLength(1)
@@ -319,8 +316,7 @@ describe('the write queue', () => {
         act([{ op: 'delete', entity, id: entity === 'season' ? created.id : clubId }])
 
         expect(store.sent[0].batch.consume_snapshot).toBe(true)
-        store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-        await flush()
+        await applySent(store.sent[0], 1)
         expect(state.snapshot).toBeNull()
       },
     )
@@ -329,8 +325,7 @@ describe('the write queue', () => {
       const { store, act, clubId, state } = harness()
       act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
       expect(store.sent[0].batch.consume_snapshot).toBeUndefined()
-      store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-      await flush()
+      await applySent(store.sent[0], 1)
 
       state.snapshot = snapshotFor(state.doc.clubs[0], season(clubId, 2027))
       act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
@@ -351,7 +346,7 @@ describe('the write queue', () => {
           ? { outcome, batch_id: batch.batch_id, revision: 3, rows: [] }
           : { outcome, batch_id: batch.batch_id, rejections: [] },
       )
-      await flush()
+      await flushPromises()
 
       expect(host.reload).toHaveBeenCalledWith(outcome)
       expect(store.sent).toHaveLength(1)
@@ -364,7 +359,7 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
     store.sent[0].reject(new StorageError('full', 'full'))
-    await flush()
+    await flushPromises()
 
     expect(host.reload).toHaveBeenCalledWith('full')
     expect(queue.busy).toBe(false)
@@ -376,7 +371,7 @@ describe('the write queue', () => {
       act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
       store.sent[0].reject(new StorageError('unavailable', 'down'))
-      await flush()
+      await flushPromises()
       act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
       expect(store.sent).toHaveLength(1)
@@ -397,14 +392,13 @@ describe('the write queue', () => {
       const { store, act, clubId, queue } = harness()
       act([{ op: 'create', entity: 'player', row: player(clubId) }])
       store.sent[0].reject(new StorageError('unavailable', 'down'))
-      await flush()
+      await flushPromises()
       const later = player(clubId, 'Later')
       act([{ op: 'create', entity: 'player', row: later }])
 
       queue.retry()
       expect(store.sent[1].batch).toBe(store.sent[0].batch)
-      store.sent[1].resolve(appliedFor(store.sent[1].batch, 1))
-      await flush()
+      await applySent(store.sent[1], 1)
 
       expect(store.sent[2].batch.writes).toEqual([{ op: 'create', entity: 'player', row: later }])
     })
@@ -414,7 +408,7 @@ describe('the write queue', () => {
       act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
       store.sent[0].reject(new Error('a bug'))
-      await flush()
+      await flushPromises()
 
       expect(state.statuses.at(-1)).toBe('held')
     })
@@ -425,7 +419,7 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: player(clubId) }])
 
     store.sent[0].reject(new StorageError('outdated', 'newer'))
-    await flush()
+    await flushPromises()
 
     expect(host.outdated).toHaveBeenCalled()
     expect(host.reload).not.toHaveBeenCalled()
@@ -439,11 +433,10 @@ describe('the write queue', () => {
     act([{ op: 'create', entity: 'player', row: player(clubId) }])
     let settled = false
     void queue.settled().then(() => (settled = true))
-    await flush()
+    await flushPromises()
     expect(settled).toBe(false)
 
-    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
-    await flush()
+    await applySent(store.sent[0], 1)
     expect(settled).toBe(true)
   })
 })

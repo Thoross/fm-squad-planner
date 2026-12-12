@@ -15,11 +15,13 @@ import {
   undoRemovals,
   undoText,
 } from '#lib/season/undo.ts'
-import { id, player, season as seasonRow } from '../storage/testing/fixtures'
-import { applied, stored } from './testing/advanced'
+import { season as seasonRow } from '../storage/testing/fixtures'
+import { applied } from './testing/advanced'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { storedSave } from '#specs/fixtures/storedSave.ts'
 
 /** A stored save advanced once, as the store leaves it, and its snapshot. */
-function advanced(save: SaveBundle = stored()): { save: SaveBundle; snapshot: Snapshot } {
+function advanced(save: SaveBundle = storedSave()): { save: SaveBundle; snapshot: Snapshot } {
   const batch = advanceSeason(save, advanceDefaults(save, save.clubs[0].id))
   return { save: applied(save, batch), snapshot: batch.snapshot! }
 }
@@ -55,7 +57,7 @@ function plan(save: SaveBundle, seasonId: string, sales: string[], targets: (str
 
 describe('undoAdvance', () => {
   it('removes the created season, points the club back and counts ages back', () => {
-    const before = stored()
+    const before = storedSave()
     const { save, snapshot } = advanced(before)
 
     const batch = undoAdvance(save, snapshot)
@@ -129,7 +131,7 @@ describe('undoAdvance', () => {
   })
 
   it('puts a club that had no season back to none, whatever was added since', () => {
-    const before = stored()
+    const before = storedSave()
     before.clubs[0].active_season_id = null
     before.seasons = []
     const batch = advanceSeason(before, {

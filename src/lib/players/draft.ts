@@ -32,7 +32,17 @@ import {
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
+import type { FieldKey } from './draft-fields.ts'
 import type { PlayerWithPositions } from './squad.ts'
+
+export {
+  fieldOf,
+  firstInvalid,
+  openOnEntry,
+  sectionOf,
+  type FieldKey,
+  type Section,
+} from './draft-fields.ts'
 
 /**
  * Where the form is opened from (ADR 0006 §1): adding a player, signing a
@@ -260,14 +270,8 @@ function basesOf(positions: readonly SlotCode[]): BasePosition[] {
  * dropped, as the package would refuse it.
  */
 export function setBestPosition(draft: PlayerDraft, key: string | null): void {
-  draft.bestPosition = keyIn(
-    bestPositionOptions(draft.positions).map((option) => option.key as BasePosition),
-    key,
-  )
-  const fits = playingTimeOptions(draft.bestPosition).map((option) => option.key)
-  if (draft.playingTime !== null && !fits.includes(draft.playingTime)) {
-    draft.playingTime = null
-  }
+  draft.bestPosition = keyIn(basesOf(draft.positions), key)
+  draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
 }
 
 /** Set the position set, clearing a best position it no longer covers. */
@@ -305,55 +309,6 @@ export const HIERARCHY_LABELS: Record<Hierarchy, string> = {
 /** The vocabulary value a select handed back, typed. */
 export function keyIn<K extends string>(keys: readonly K[], key: string | null): K | null {
   return keys.find((k) => k === key) ?? null
-}
-
-/** The form's accordion sections, in order (ADR 0006 §2, amended). */
-export type Section = 'details' | 'ratings' | 'positions' | 'contract' | 'status'
-
-/** The sections open on entry: all of them to edit, and all but the last two to add. */
-export function openOnEntry(entry: Entry): Section[] {
-  switch (entry) {
-    case 'add':
-      return ['details', 'ratings', 'positions']
-    case 'sign':
-      return ['details', 'ratings', 'positions', 'contract']
-    case 'edit':
-      return ['details', 'ratings', 'positions', 'contract', 'status']
-  }
-}
-
-/** The form's fields in Tab order, each with the section it sits in. */
-const FIELD_SECTIONS = [
-  ['name', 'details'],
-  ['age', 'details'],
-  ['nationality', 'details'],
-  ['current_ability', 'ratings'],
-  ['potential', 'ratings'],
-  ['positions', 'positions'],
-  ['best_position', 'positions'],
-  ['contract_expiry', 'contract'],
-  ['wage', 'contract'],
-  ['transfer_value', 'contract'],
-  ['contract_type', 'contract'],
-  ['playing_time', 'contract'],
-  ['ownership', 'contract'],
-  ['homegrown_status', 'contract'],
-  ['counts_as_foreign', 'contract'],
-  ['best_role', 'status'],
-  ['hierarchy', 'status'],
-  ['availability', 'status'],
-  ['availability_note', 'status'],
-  ['notes', 'status'],
-] as const satisfies readonly (readonly [string, Section])[]
-
-/** A field of the form; `form` is where a refusal that owns no field shows. */
-export type FieldKey = (typeof FIELD_SECTIONS)[number][0] | 'form'
-
-const FIELDS: readonly FieldKey[] = FIELD_SECTIONS.map(([field]) => field)
-
-/** The section a field sits in, so a refused save can open it first. */
-export function sectionOf(field: FieldKey): Section | null {
-  return FIELD_SECTIONS.find(([key]) => key === field)?.[1] ?? null
 }
 
 /** The fields the vocabulary selects edit. */
@@ -439,33 +394,6 @@ export const AVAILABILITY_CHOICE: Choice = {
 export function choose(draft: PlayerDraft, choice: Choice, key: string | null): void {
   const keys = choice.options(draft).map((option) => option.key)
   ;(draft as unknown as Record<ChoiceKey, string | null>)[choice.key] = keyIn(keys, key)
-}
-
-/** Which form field a stored column's refusal belongs to, where they differ. */
-const FIELD_OF_COLUMN: Record<string, FieldKey> = {
-  current_ability_stars: 'current_ability',
-  current_ability_scale: 'current_ability',
-  potential_floor: 'potential',
-  potential_ceiling: 'potential',
-  wage_amount: 'wage',
-  wage_period: 'wage',
-  transfer_value_low: 'transfer_value',
-  transfer_value_high: 'transfer_value',
-}
-
-/** The field that owns a rejection's path, where it is shown. */
-export function fieldOf(path: readonly (string | number)[]): FieldKey {
-  const head = String(path[0])
-  if (head in FIELD_OF_COLUMN) {
-    return FIELD_OF_COLUMN[head]!
-  }
-  return (FIELDS as readonly string[]).includes(head) ? (head as FieldKey) : 'form'
-}
-
-/** Where focus goes after a refused save: the first invalid field in Tab order. */
-export function firstInvalid(rejections: readonly Rejection[]): FieldKey | null {
-  const owners = new Set(rejections.map((r) => fieldOf(r.path)))
-  return FIELDS.find((field) => owners.has(field)) ?? (owners.size > 0 ? 'form' : null)
 }
 
 /**

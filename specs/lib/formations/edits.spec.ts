@@ -19,7 +19,8 @@ import {
   switchFormation,
 } from '#lib/formations/edits.ts'
 import { applyEdits, type Edit } from '#lib/save/write-queue.ts'
-import { id, newSave, player } from '../storage/testing/fixtures'
+import { id, player } from '#specs/fixtures/utils.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 
 const [fourFourTwo, fourTwoThreeOne, holding] = PRESETS
 

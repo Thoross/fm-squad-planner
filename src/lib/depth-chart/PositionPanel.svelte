@@ -12,10 +12,11 @@
      The panel builds each action; the page writes it and announces it. After
      an action, focus moves to the control that carries on from it. -->
 <script lang="ts">
-  import type { FormationPosition, SaveBundle } from '@thoross/fm-squad-planner-shared'
+  import type { FormationPosition, Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
   import {
     inPossessionRolesOf,
     outOfPossessionRolesOf,
+    type NationCode,
   } from '@thoross/fm-squad-planner-shared/catalogue'
   import {
     Flag,
@@ -136,21 +137,26 @@
   </span>
 {/snippet}
 
+{#snippet flagsAndTags(nation: NationCode | null | undefined, player: Player)}
+  {#if nation}<Flag code={nation} />{/if}
+  <RegistrationTags tags={tagsOf(player.id).slice(0, 2)} />
+{/snippet}
+
 <!-- Visible overflow: the Select lists open inside the card and would be clipped. -->
 <Card.Root role="region" aria-labelledby="position-panel-title" class="overflow-visible">
   <Card.Header>
     <Card.Title id="position-panel-title">
       <h2 class="flex items-center gap-2.5 font-heading text-md font-semibold">
         <!-- The chip is for the eye: the heading reads the code once, from the sr-only text. -->
-        <span aria-hidden="true" class="contents"
-          ><SlotChip {code} band={GROUP_STYLE[group].band} /></span
-        >
+        <span aria-hidden="true" class="contents">
+          <SlotChip {code} band={GROUP_STYLE[group].band} />
+        </span>
         <span><span class="sr-only">{`${code} · `}</span>{`${group}`}</span>
       </h2>
     </Card.Title>
-    <Card.Description class="max-w-[75ch]"
-      >{`${status} Arrow keys move between positions on the pitch.`}</Card.Description
-    >
+    <Card.Description class="max-w-[75ch]">
+      {`${status} Arrow keys move between positions on the pitch.`}
+    </Card.Description>
   </Card.Header>
   <!-- From 1200px Roles, Depth and the add list sit side by side, so no row stretches past its content. -->
   <Card.Content class="grid content-start gap-5 min-[1200px]:grid-cols-3">
@@ -242,8 +248,7 @@
                 <span class="min-w-0 truncate text-md leading-[22px] font-semibold">
                   {`${player.name}`}
                 </span>
-                {#if nation}<Flag code={nation} />{/if}
-                <RegistrationTags tags={tagsOf(player.id).slice(0, 2)} />
+                {@render flagsAndTags(nation, player)}
               </span>
               {@render rating('CA', {
                 kind: 'current_ability',
@@ -355,8 +360,7 @@
           {#each candidates as { player, nation, natural } (player.id)}
             <li class="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 pr-1 pl-2">
               <span class="font-semibold">{`${player.name}`}</span>
-              {#if nation}<Flag code={nation} />{/if}
-              <RegistrationTags tags={tagsOf(player.id).slice(0, 2)} />
+              {@render flagsAndTags(nation, player)}
               <span class="text-xs text-muted-foreground">{where(player.id, natural)}</span>
               {#if !full}
                 <Button

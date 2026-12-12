@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { openSaveMenuItem, submitNewSave } from '../../testing/save-journey.ts'
 
 // JSON save export and import (ADR 0017): a save exported from settings comes
 // back through the one import path as a new save with fresh ids, after local
 // mode's replace confirm (ADR 0009 §10), and survives a reload.
 
 async function exportSave(page: Page) {
-  await page.getByRole('button', { name: 'Save menu' }).click()
-  await page.getByRole('menuitem', { name: 'Save settings' }).click()
+  await openSaveMenuItem(page, 'Save settings')
   const downloading = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export save' }).click()
   const download = await downloading
@@ -17,12 +17,7 @@ async function exportSave(page: Page) {
 
 test('an exported save imports back as a new save', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByLabel('Build it by hand').check()
-  await page.getByRole('combobox', { name: 'Formation' }).fill('4-2-3-1')
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page, { handBuilt: { formation: '4-2-3-1' } })
   await expect(page.getByRole('tab', { name: '4-2-3-1' })).toBeVisible()
 
   const exported = await exportSave(page)
@@ -48,11 +43,8 @@ test('an exported save imports back as a new save', async ({ page }) => {
 
 test('a file that is not a save is refused, and the save is kept', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByRole('button', { name: 'Start planning' }).click()
-  await page.getByRole('button', { name: 'Save menu' }).click()
-  await page.getByRole('menuitem', { name: 'Save settings' }).click()
+  await submitNewSave(page)
+  await openSaveMenuItem(page, 'Save settings')
 
   await page.getByLabel('Import a save').setInputFiles({
     name: 'notes.json',
@@ -71,9 +63,7 @@ test('a save exported in one browser imports into another from setup', async ({
   browser,
 }) => {
   await page.goto('/')
-  await page.getByLabel('Manager name').fill('Pep Ferguson')
-  await page.getByLabel('Club name').fill('Leyton Orient')
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await submitNewSave(page)
   await expect(page).toHaveURL(/\/import$/)
   const exported = await exportSave(page)
 
