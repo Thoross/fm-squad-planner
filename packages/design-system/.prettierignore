@@ -1,0 +1,7 @@
+mirror
+storybook-static
+node_modules
+package-lock.json
+.claude/skills
+stories/*.stories.ts
+coverage

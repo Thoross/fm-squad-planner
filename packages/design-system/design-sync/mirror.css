@@ -1,0 +1,52 @@
+/* The mirror's stylesheet: the design system's own (tokens, theme, the
+   shadcn-svelte bridge) plus the utilities a page written in Claude Design
+   may use. Imported as a string so the Tailwind CLI inlines it; a url()
+   import would stay a reference and break once uploaded.
+
+   Built by `npm run mirror` into mirror/project/components/bundle.css. Fonts
+   are not here: the design system page loads them from tokens.json. */
+@import '../src/styles.css';
+
+/* Classes used by the components and the previews. */
+@source '../src/lib';
+@source './examples.ts';
+
+/* Tailwind also scans the repo on its own. Keep out the files that only name
+   classes as examples, so palette colours the README forbids (bg-blue-600 and
+   the like) never reach bundle.css. */
+@source not '../.claude';
+@source not './conventions.md';
+@source not './docs';
+
+/* Layout utilities Claude may write around the components. Generated from
+   patterns, not from files, so they exist even though no file uses them.
+   Keep design-sync/conventions.md's list of utilities in step with this. */
+@source inline('{sm:,md:,lg:,}{block,inline-block,inline,flex,inline-flex,grid,hidden,contents}');
+@source inline('{sm:,md:,lg:,}{flex-row,flex-col,flex-wrap,flex-1,flex-none,shrink-0,grow}');
+@source inline('{sm:,md:,lg:,}grid-cols-{1,2,3,4,5,6,8,12}');
+@source inline('{sm:,md:,lg:,}col-span-{1,2,3,4,6,full}');
+@source inline('{sm:,md:,lg:,}{items,self}-{start,center,end,stretch,baseline}');
+@source inline('{sm:,md:,lg:,}justify-{start,center,end,between,around}');
+@source inline('{sm:,md:,lg:,}{gap,gap-x,gap-y,space-x,space-y}-{0,0.5,1,1.5,2,3,4,5,6,8,10,12}');
+@source inline(
+  '{sm:,md:,lg:,}{p,px,py,pt,pr,pb,pl,m,mx,my,mt,mr,mb,ml}-{0,0.5,1,1.5,2,3,4,5,6,8,10,12,16}'
+);
+@source inline('{mx,ml,mr}-auto');
+@source inline('{sm:,md:,lg:,}{w,h,min-w,min-h}-{full,screen,fit,auto,0,8,24,32,48,64,80,96}');
+@source inline('{sm:,md:,lg:,}max-w-{xs,sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl,7xl,prose,full,none}');
+@source inline('size-{4,5,6,8}');
+@source inline('{sm:,md:,lg:,}text-{2xs,xs,sm,base,md,lg,xl,2xl}');
+@source inline('text-{left,center,right}');
+@source inline('font-{sans,heading,mono,normal,medium,semibold,bold}');
+@source inline(
+  '{tabular-nums,truncate,whitespace-nowrap,uppercase,underline,leading-none,leading-tight,leading-normal}'
+);
+@source inline(
+  '{bg,text,border}-{background,foreground,card,card-foreground,popover,primary,primary-foreground,secondary,secondary-foreground,muted,muted-foreground,accent,accent-foreground,destructive,border,input,ring,selected}'
+);
+@source inline('{border,border-0,border-2,border-t,border-b,border-l,border-r,border-dashed}');
+@source inline('rounded{,-sm,-md,-lg,-xl,-full,-none}');
+@source inline(
+  '{shadow-none,overflow-hidden,overflow-auto,overflow-x-auto,relative,absolute,sticky,top-0,inset-0,z-10}'
+);
+@source inline('{divide-y,divide-border}');

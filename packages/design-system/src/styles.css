@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import './lib/design-system/tokens.css';
+
+/* The components' own classes. Tailwind skips node_modules when it looks for
+   classes, so an app that installs this package would otherwise drop every
+   class only the components use. */
+@source './lib';
+
+/* Type and radii are theme values, so `text-sm` and `--text-sm` are one thing.
+   Domine for headings, National Park for body text and Nova Mono for
+   monospace, served from the Fontsource packages that +layout.svelte imports,
+   with system fallbacks. 14px body for the dense squad view, and the scale
+   10/12/13/14/16/20/24/32. Tailwind's own sizes and radii are reset, so the
+   scale is closed. `static` emits every value, used or not. */
+@theme static {
+  --text-*: initial;
+  --radius-*: initial;
+  --font-heading: 'Domine Variable', Georgia, serif;
+  --font-sans:
+    'National Park Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Nova Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-2xs: 10px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  /* The shadcn-svelte components round controls with `rounded-lg` and cards
+     with `rounded-xl`. */
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+}
+
+/* The shadcn-svelte bridge (ADR 0027). The components colour themselves
+   through Tailwind's semantic names (`bg-primary`, `text-muted-foreground`,
+   `border-input`, …). Each name points at a token in tokens.css, so the
+   palette and its contrast specs stay the one source, and both themes follow.
+   shadcn's own `--accent` and `--border` mean something else here, so its
+   names are mapped only as Tailwind colours, never as raw variables. */
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--raised);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--raised);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--text);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--error);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+  --color-selected: var(--selected);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-text);
+  --color-warning-edge: var(--warning-edge);
+  --color-pitch: var(--pitch);
+  --color-pitch-alt: var(--pitch-alt);
+  --color-pitch-edge: var(--pitch-edge);
+  --color-pitch-line: var(--pitch-line);
+}
+
+/* The two shadcn variables the components read raw, in color-mix() hovers. */
+:root {
+  --foreground: var(--text);
+  --secondary: var(--surface-2);
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+  }
+  /* Body links are always underlined, in both themes. In light the muted text
+     is the accent's maroon, so the underline, not the colour, marks a link.
+     A shadcn-svelte primitive drawn as a link (it carries `data-slot`, such as
+     a Button with an href) keeps its own look. */
+  a:not([data-slot]) {
+    color: var(--accent);
+    text-decoration-line: underline;
+  }
+}
+
+/* Dark mode.
+   `dark:` follows the OS preference by default, and an explicit
+   `data-theme="light"|"dark"` on <html> overrides it. No JavaScript, so there
+   is no flash of the wrong theme on first paint. The tokens in
+   lib/design-system/tokens.css follow the same rule. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme='light']), :not([data-theme='light']) *) {
+      @slot;
+    }
+  }
+  &:where([data-theme='dark'], [data-theme='dark'] *) {
+    @slot;
+  }
+}
+
+/* Keep native UI — form controls, scrollbars, caret — in step with the theme. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

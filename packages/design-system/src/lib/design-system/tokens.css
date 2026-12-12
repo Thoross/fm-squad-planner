@@ -1,0 +1,164 @@
+/* The design system's colour, spacing and star tokens (client ticket 03).
+
+   Palette: coolors a7a5c6-636b61-8c1c13-fdfcdc-1b264f — lavender, grey-green,
+   maroon, cream, navy — as preset P7 maps it. Light is the base. Dark follows
+   the OS unless `data-theme` overrides it, the same rule as the `dark:`
+   variant in routes/layout.css. Tokens are declared on [data-theme] as well as
+   :root, so a region can force one theme.
+
+   The type scale, the font stacks and the radii are Tailwind theme values, in
+   routes/layout.css, so the utilities and the tokens are one set. */
+
+:root,
+[data-theme='light'] {
+  --bg: #fdfcdc;
+  --surface: #f2f2d3;
+  --surface-2: #e4e5c8;
+  --border: #bfc2ab;
+  /* The palette's lavender, for the edges of controls and raised cards. Plain
+     dividers stay `--border`. */
+  --border-strong: #a7a5c6;
+  --text: #1b264f;
+  --text-muted: #8c1c13;
+  /* The accent is maroon in light and lavender in dark. It must never read as
+     "problem": errors get their own bright red, and nothing else uses it. */
+  --accent: #8c1c13;
+  --error: #c62828;
+  --chrome-bg: #1b264f;
+  --chrome-text: #fdfcdc;
+  --selected: #edddc0;
+  /* A card raised off the page: `--raised` on `--canvas`, lifted by
+     `--shadow-raised`. Light raises the cream; dark raises the lighter navy,
+     so the card always reads as nearer than the page behind it. */
+  --canvas: #f2f2d3;
+  --raised: #fdfcdc;
+  --shadow-raised: 0 8px 24px rgb(27 38 79 / 0.12);
+
+  /* Star gold and grey are FM's, not palette colours. The hollow outline is a
+     graphic, so it reaches 3:1 on every ground a star sits on (bg, surface,
+     surface-2, selected), and it must still contrast with headroom grey by
+     1.75:1 (ADR 0016 §7.3). So the grey sits darker than FM's, and in dark
+     lighter, to keep the two apart. A half star splits gold from grey, so
+     the two stay 1.3:1 apart as well; dark gold is brighter than FM's for
+     that. */
+  --star-gold: #b07d00;
+  --star-grey: #515962;
+  --star-hollow: #7b79ac;
+
+  /* The formation field view's bands (ADR 0007, client ticket 12): keeper,
+     defence, midfield and attack. Each position group is its band's colour in
+     its own shape, so colour is never the only cue. Graphics, so 3:1 against
+     the page at least. */
+  --band-keeper: #9a6700;
+  --band-defence: #1f5fa8;
+  --band-midfield: #2e7d32;
+  --band-attack: #b3261e;
+
+  /* Warning: a risk worth a look, short of an error (a depth-risk warning, a
+     limit close to breaking). Always with its marker `!`, so it never relies on
+     hue to stand apart from the error red. The fill is soft, so the edge is
+     what reaches 3:1 on the page; text on the fill is `--warning-text`. */
+  --warning: #f0a35c;
+  --warning-text: #1b264f;
+  --warning-edge: #a34a00;
+
+  /* The pitch: the depth chart's grass, two stripes and an edge, with white
+     markings at `--pitch-line`. Each stripe is 3:1 or better against `--bg`,
+     the fill of a position card, so a card reads as a control on the grass. */
+  --pitch: #6f9a52;
+  --pitch-alt: #6a944d;
+  --pitch-edge: #557d3d;
+  --pitch-line: rgb(255 255 255 / 0.55);
+
+  /* A flag's edge. Pale flags (England, Japan, Finland) lose it on `bg` and
+     `raised`, so in light a flag casts this. Dark has none: flags read on navy. */
+  --shadow-flag: 0 1px 3px rgb(27 38 79 / 0.35), 0 0 1px rgb(27 38 79 / 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #1b264f;
+    --surface: #242f55;
+    --surface-2: #2f395c;
+    --border: #3b4557;
+    --border-strong: #a7a5c6;
+    --text: #fdfcdc;
+    --text-muted: #cdd0bc;
+    --accent: #a7a5c6;
+    --error: #f47774;
+    --chrome-bg: #121933;
+    --chrome-text: #fdfcdc;
+    --selected: #141c3d;
+    --canvas: #1b264f;
+    --raised: #242f55;
+    --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
+    --star-gold: #f2c94f;
+    --star-grey: #abb2ba;
+    --star-hollow: #7882ac;
+    --band-keeper: #e3b341;
+    --band-defence: #7fb2ff;
+    --band-midfield: #7bc47f;
+    --band-attack: #ff8a80;
+    --warning: #f0a35c;
+    --warning-text: #1b264f;
+    --warning-edge: #f0a35c;
+    --pitch: #578450;
+    --pitch-alt: #548049;
+    --pitch-edge: #6a9a5e;
+    --pitch-line: rgb(255 255 255 / 0.35);
+    --shadow-flag: none;
+  }
+}
+
+[data-theme='dark'] {
+  --bg: #1b264f;
+  --surface: #242f55;
+  --surface-2: #2f395c;
+  --border: #3b4557;
+  --border-strong: #a7a5c6;
+  --text: #fdfcdc;
+  --text-muted: #cdd0bc;
+  --accent: #a7a5c6;
+  --error: #f47774;
+  --chrome-bg: #121933;
+  --chrome-text: #fdfcdc;
+  --selected: #141c3d;
+  --canvas: #1b264f;
+  --raised: #242f55;
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.36);
+  --star-gold: #f2c94f;
+  --star-grey: #abb2ba;
+  --star-hollow: #7882ac;
+  --band-keeper: #e3b341;
+  --band-defence: #7fb2ff;
+  --band-midfield: #7bc47f;
+  --band-attack: #ff8a80;
+  --warning: #f0a35c;
+  --warning-text: #1b264f;
+  --warning-edge: #f0a35c;
+  --pitch: #578450;
+  --pitch-alt: #548049;
+  --pitch-edge: #6a9a5e;
+  --pitch-line: rgb(255 255 255 / 0.35);
+  --shadow-flag: none;
+}
+
+:root {
+  /* Spacing: a 4px grid, plus a 2px step for dense tables. */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Star sizes. Even only, so a half star splits on a whole pixel. Nothing
+     draws stars at any other size. `--star-16` is named by its size, so any
+     screen can use it; the depth chart's position cards do. */
+  --star-sm: 12px;
+  --star-md: 14px;
+  --star-16: 16px;
+  --star-lg: 20px;
+}

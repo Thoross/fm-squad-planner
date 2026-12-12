@@ -1,0 +1,17 @@
+{
+  "url": "https://claude.ai/artifact/DQ8kcNqf6P7Wk6eo2ypSmD",
+  "index": {
+    "v": 3,
+    "layout": "files",
+    "createdOnFiles": { "v": 1, "at": "2026-11-14T18:15:04Z" },
+    "title": "FM Squad Planner",
+    "namespace": "FMSP",
+    "libraries": [],
+    "groups": [],
+    "assetGroups": {},
+    "sections": {},
+    "blobs": {},
+    "docs": { "readme": "project/README.md", "sections": [] },
+    "editing": "code"
+  }
+}

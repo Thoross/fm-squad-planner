@@ -1,0 +1,115 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>cover</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      .cover {
+        position: relative;
+        width: 960px;
+        height: 288px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+      }
+      .art {
+        position: absolute;
+        inset: 0;
+      }
+      .b,
+      .tile {
+        rx: var(--radius-sm);
+      }
+      .accent {
+        fill: var(--accent);
+      }
+      .gold {
+        fill: var(--star-gold);
+      }
+      .note {
+        fill: var(--border-strong);
+      }
+      .slab {
+        fill: var(--text);
+      }
+      .tile.on {
+        fill: var(--bg);
+      }
+      .tile.off {
+        fill: none;
+        stroke: var(--star-hollow);
+        stroke-width: 1.5;
+      }
+      .words {
+        position: absolute;
+        left: 40px;
+        bottom: 36px;
+        max-width: 420px;
+      }
+      .name {
+        margin: 0;
+        font-family: var(--font-heading);
+        font-size: 80px;
+        line-height: 0.95;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--text);
+      }
+      .tag {
+        margin: 12px 0 0;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cover">
+      <svg class="art" viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+        <!-- blocks: accent 96x128, star-gold 96x48, border-strong 96x80 (column at x=480, gaps space-4); text slab 368x288 bleeding top, right, bottom
+     arrangement: one tall slab with a stacked column of satellites to its left, all right of x=480
+     pattern: geometric, modular, dense UI -> tiles cut by radius-sm; the tiles are FM's 24-slot positions grid with a 4-2-3-1 chosen, the one picture only this planner has
+     scales: tiles 48x24 (control-height-dense x2 by 1), pitch 56x32 (gap space-2), radius-sm on every block and tile -->
+        <rect class="b accent" x="480" y="-8" width="96" height="136" />
+        <rect class="b gold" x="480" y="144" width="96" height="48" />
+        <rect class="b note" x="480" y="208" width="96" height="88" />
+        <rect class="b slab" x="592" y="-8" width="376" height="304" />
+        <rect class="tile off" x="696" y="52" width="48" height="24" />
+        <rect class="tile on" x="752" y="52" width="48" height="24" />
+        <rect class="tile off" x="808" y="52" width="48" height="24" />
+        <rect class="tile on" x="640" y="84" width="48" height="24" />
+        <rect class="tile off" x="696" y="84" width="48" height="24" />
+        <rect class="tile on" x="752" y="84" width="48" height="24" />
+        <rect class="tile off" x="808" y="84" width="48" height="24" />
+        <rect class="tile on" x="864" y="84" width="48" height="24" />
+        <rect class="tile off" x="640" y="116" width="48" height="24" />
+        <rect class="tile off" x="696" y="116" width="48" height="24" />
+        <rect class="tile off" x="752" y="116" width="48" height="24" />
+        <rect class="tile off" x="808" y="116" width="48" height="24" />
+        <rect class="tile off" x="864" y="116" width="48" height="24" />
+        <rect class="tile off" x="640" y="148" width="48" height="24" />
+        <rect class="tile on" x="696" y="148" width="48" height="24" />
+        <rect class="tile off" x="752" y="148" width="48" height="24" />
+        <rect class="tile on" x="808" y="148" width="48" height="24" />
+        <rect class="tile off" x="864" y="148" width="48" height="24" />
+        <rect class="tile on" x="640" y="180" width="48" height="24" />
+        <rect class="tile on" x="696" y="180" width="48" height="24" />
+        <rect class="tile off" x="752" y="180" width="48" height="24" />
+        <rect class="tile on" x="808" y="180" width="48" height="24" />
+        <rect class="tile on" x="864" y="180" width="48" height="24" />
+        <rect class="tile on" x="752" y="212" width="48" height="24" />
+      </svg>
+      <div class="words">
+        <h1 class="name">FM Squad<br />Planner</h1>
+        <p class="tag">Squad depth for Football Manager, drawn the way FM draws it.</p>
+      </div>
+    </div>
+  </body>
+</html>
