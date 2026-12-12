@@ -78,6 +78,7 @@
   },
   "devDependencies": {
     "@storybook/addon-svelte-csf": "^5.1.6",
+    "@storybook/svelte": "^11.0.5",
     "@storybook/svelte-vite": "^11.0.5",
     "@sveltejs/vite-plugin-svelte": "^7.2.0",
     "@tailwindcss/cli": "^4.3.0",
