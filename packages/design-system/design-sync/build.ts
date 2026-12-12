@@ -294,7 +294,8 @@ const fonts = [
 ] as const
 mkdirSync(out('fonts'), { recursive: true })
 for (const [, path] of fonts) {
-  copyFileSync(at(`node_modules/${path}`), out(`fonts/${path.split('/').pop()}`))
+  // The monorepo root's node_modules, where npm hoists the fonts.
+  copyFileSync(at(`../../node_modules/${path}`), out(`fonts/${path.split('/').pop()}`))
 }
 
 const tokens = {

@@ -45,7 +45,6 @@
     "lint": "prettier --check .",
     "format": "prettier --write .",
     "check:consumer-pins": "node scripts/check-consumer-pins.mjs",
-    "prepare": "git config core.hooksPath .githooks",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

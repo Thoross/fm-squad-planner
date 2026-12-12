@@ -1,7 +1,7 @@
 // Which flags the page has fetched, read from the browser's resource timings.
-import { FLAG_DIR } from '#lib/nations/flags.ts'
-
-const FLAG = new RegExp(`${FLAG_DIR}([\\w-]+)\\.svg`)
+// Matched on the package's own folder: how the dev server spells the rest of
+// the URL depends on where npm installed `flag-icons`.
+const FLAG = /\/flag-icons\/flags\/4x3\/([\w-]+)\.svg/
 
 /** The lower-cased code of the flag at this URL, if it is one. */
 export function flagIn(url: string): string | undefined {
