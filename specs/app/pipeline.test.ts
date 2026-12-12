@@ -273,11 +273,8 @@ describe('route groups stay terminal', () => {
     expect(await res.text()).toBe('')
   })
 
-  it('answers identity events with 404, not the wire check, when the secret is valid', async () => {
-    const res = await app().request('/v1/identity-events', {
-      method: 'POST',
-      headers: originHeaders(),
-    })
+  it('answers an unmatched method on identity events with 404, not the wire check', async () => {
+    const res = await app().request('/v1/identity-events', { headers: originHeaders() })
     expect(res.status).toBe(404)
   })
 })
@@ -381,7 +378,7 @@ describe('body limits', () => {
       headers: { ...originHeaders(), ...sized(BODY_LIMIT.identityEvents) },
       body: body(BODY_LIMIT.identityEvents),
     })
-    expect(res.status).toBe(404)
+    expect(res.status).toBe(401)
   })
 
   it('runs the origin check first on identity events, so an oversized body gets a bare 404', async () => {

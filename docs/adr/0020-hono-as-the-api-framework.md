@@ -85,7 +85,7 @@ middleware checks the path.
 |---|---|---|
 | probe | the health path | none. Cloud Run's probes hit the container directly (ADR 0013), and the check stays database-free (ADR 0011) |
 | wake | `/v1/wake` | origin check → CORS → handler (ADR 0009, ADR 0011) |
-| identity events | `/v1/identity-events` | origin check → body limit → handler, which verifies Kinde's JWT, dedupes on `webhook-id` and checks `timestamp` (ADR 0014). No CORS, no `FMSP-Wire`, no bearer |
+| identity events | `/v1/identity-events` | origin check → body limit → handler, which verifies Kinde's JWT and checks `timestamp`; a repeated event is harmless (ADR 0014). No CORS, no `FMSP-Wire`, no bearer |
 | API | every other `/v1` route | origin check → CORS → `FMSP-Wire` → session (ADR 0015, then `resolve_user`, ADR 0016) → body limit → Group A → Group C → handler in one `withUser` transaction |
 
 The **origin check** (ADR 0013) is one middleware shared by three groups: it

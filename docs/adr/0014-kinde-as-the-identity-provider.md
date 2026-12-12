@@ -162,6 +162,12 @@ nothing left to apply to.
    subject Kinde no longer has. Kinde auto-disables a webhook after 72 hours of
    failures and queues nothing, so the sweep cannot be optional. **The maximum
    drift is 24 hours.**
+   *As built (server v1 ticket 16):* Kinde's event JWT carries no `iss`, `aud`,
+   `exp` or `sub`, so the webhook shares the access tokens' keys and JWKS cache
+   but not their claim checks. An event is refused once its `timestamp` is over
+   24 hours old: Kinde retries for about 13.5 hours, so a shorter cutoff could
+   refuse its own retries. No `webhook-id` is stored, since the delete is
+   idempotent and a duplicate changes nothing.
 5. **RLS keeps its predicate.** The API sets our `users.id` per transaction.
    The mechanism is ticket 08's.
 

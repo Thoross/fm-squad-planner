@@ -204,7 +204,10 @@ describe.skipIf(!appUrl || !ownerUrl)('the bearer check', () => {
 describe('the bearer check on an unexpected verifier error', () => {
   it('rethrows it to the error handler instead of answering 401 or 503', async () => {
     const failure = new Error('verifier bug')
-    const verifier: TokenVerifier = { verify: () => Promise.reject(failure) }
+    const verifier: TokenVerifier = {
+      verify: () => Promise.reject(failure),
+      verifyEvent: () => Promise.reject(failure),
+    }
     const app = new Hono<AuthedEnv>()
     let caught: unknown
     app.onError((error, c) => {

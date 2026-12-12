@@ -17,6 +17,18 @@ describe('createIpCounter', () => {
     expect(counter.hit('a')?.retryAfter).toBe(1)
   })
 
+  it('answers a spent IP without counting', () => {
+    const clock = movableClock('2102-05-01T10:00:00Z')
+    const counter = createIpCounter(withMax(DEFAULT_LIMITS.identityEvents, 1), clock.now)
+    expect(counter.spent('a')).toBeUndefined()
+    expect(counter.spent('a')).toBeUndefined()
+    counter.hit('a')
+    expect(counter.spent('a')).toEqual({ reason: 'identity_events', scope: 'ip', retryAfter: 60 })
+    expect(counter.spent('b')).toBeUndefined()
+    clock.set('2102-05-01T10:01:00Z')
+    expect(counter.spent('a')).toBeUndefined()
+  })
+
   it('keeps each IP apart, and pools requests with none', () => {
     const clock = movableClock('2102-05-01T10:00:00Z')
     const counter = createIpCounter(withMax(DEFAULT_LIMITS.wake, 1), clock.now)

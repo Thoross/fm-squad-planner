@@ -2,7 +2,7 @@ import { importJWK, type CryptoKey, type JWK } from 'jose'
 
 // ADR 0015 §3: the issuer's signing keys, fetched lazily and cached in memory
 // for the life of the instance. One cache serves the bearer check and the
-// identity-events webhook (ticket 16), so both share the fetch budget below.
+// identity-events webhook, so both share the fetch budget below.
 //
 // The cache honours the response's Cache-Control: max-age, up to an hour. On top of that,
 // the issuer is fetched at most once per 30 s, whatever asks: an unknown kid,

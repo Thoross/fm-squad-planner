@@ -3,6 +3,7 @@ import type { TokenVerifier } from '../auth/verifier.js'
 import type { Db } from '../db/client.js'
 import type { NeonQuotaReporter } from '../db/neon-quota.js'
 import type { Logger } from '../logger/index.js'
+import { createIdentityEvents } from '../services/identity-events/index.js'
 import { createWake } from '../services/wake/index.js'
 import type { AppConfig } from './config.js'
 import { corsGuard } from './cors.js'
@@ -12,7 +13,7 @@ import { wireCheck } from './wire.js'
 import { bareNotFound } from '../utils/notFound.js'
 import type { ApiEnv, AuthedEnv } from './env.js'
 import { bearerAuth } from './auth.js'
-import { ipLimit } from './ip-limit.js'
+import { createIpCounter, ipFailureLimit, ipLimit } from './ip-limit.js'
 import type { RateLimiting } from './rate-limit.js'
 import { BODY_LIMIT } from '../limits.js'
 import { limitBody } from './bodyLimit.js'
@@ -48,15 +49,27 @@ export const createWakeGroup = (
   return wake
 }
 
-// identity events: origin check → body limit → handler. No CORS, no
-// FMSP-Wire, no bearer (ADR 0020 §3). The 64 KiB limit sits under the
-// large-body threshold, so no request here needs a slot. The webhook handler
-// arrives with ticket 16, so for now the group answers only the origin check. Ticket 16 must register its route before the
-// catch-all below, or the route will never match, and should take the app's
-// one TokenVerifier (built in app.ts) so both share one JWKS cache.
-export const createIdentityEventsGroup = (config: AppConfig) => {
+// identity events: origin check → failed-verification limit → body limit →
+// handler, which verifies Kinde's JWT (ADR 0020 §3, ADR 0023 §8). No CORS, no
+// FMSP-Wire, no bearer. The 64 KiB limit sits under the large-body threshold,
+// so no request here needs a slot.
+export const createIdentityEventsGroup = (
+  db: Db,
+  log: Logger,
+  config: AppConfig,
+  verifier: TokenVerifier | undefined,
+  limiting: RateLimiting,
+) => {
+  const failures = createIpCounter(limiting.limits.identityEvents, limiting.now)
   const events = new Hono<ApiEnv>()
-  events.use('*', noStore, originCheck(config.originSecrets), limitBody(BODY_LIMIT.identityEvents))
+  events.use(
+    '*',
+    noStore,
+    originCheck(config.originSecrets),
+    ipFailureLimit(failures),
+    limitBody(BODY_LIMIT.identityEvents),
+  )
+  events.route('/', createIdentityEvents(db, verifier, failures, log, limiting.now))
   events.all('*', (c) => bareNotFound(c))
   return events
 }

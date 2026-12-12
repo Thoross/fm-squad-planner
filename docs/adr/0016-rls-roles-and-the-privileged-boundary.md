@@ -82,7 +82,7 @@ Rules for every one:
 | `resolve_user(subject text) → uuid` | `insert … on conflict (subject) do nothing`, returns `id`; returns **null** for a subject in `pending_identity_deletions` (→ `401`, ADR 0014 step 3) | ✓ | |
 | `delete_own_account()` | deletes the user named by `app_user_id()` and writes the outbox row; full semantics are ticket 11's | ✓ | |
 | `record_identity_deleted(subject text)` | sets `identity_deleted_at` on that subject's outbox row if it has none; creates no row (ADR 0018 §3, server v1 ticket 14) | ✓ | |
-| `delete_user_by_subject(subject text)` | idempotent local delete; a missing row is a no-op | ✓ (webhook, after JWT verification) | ✓ |
+| `delete_user_by_subject(subject text)` | idempotent local delete. It also writes the subject's outbox row, or confirms the one there, by setting `identity_deleted_at`, with or without a `users` row, so a token that outlives the identity gets `401` (ADR 0018 §4, server v1 ticket 16) | ✓ (webhook, after JWT verification) | ✓ |
 | `list_subjects()` and the outbox retry helpers | enumeration for the sweep | | ✓ |
 
 **Enumeration stays out of the request-serving process.** A compromised `app`

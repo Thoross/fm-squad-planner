@@ -65,7 +65,7 @@ export function createApp(
   // their own routes, so the API group's /v1/* stack never runs for them. The
   // API group is the catch-all for every other /v1 route (ADR 0020 §3).
   app.route('/v1/wake', createWakeGroup(db, log, config, reportNeonQuota, limiting))
-  app.route('/v1/identity-events', createIdentityEventsGroup(config))
+  app.route('/v1/identity-events', createIdentityEventsGroup(db, log, config, verifier, limiting))
 
   const api = createApiGroup(config, db, verifier, limiting)
   api.route('/saves', createSaves(db, limiting))

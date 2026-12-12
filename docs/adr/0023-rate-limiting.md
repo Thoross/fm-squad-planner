@@ -155,7 +155,7 @@ bounds each account, not how many accounts exist.
 - **Identity events: only failed verifications count**, 20 a minute per IP per
   instance. Over the limit the route answers `429` before reading the body.
   Verified events are never limited: they come from Kinde's IPs, Kinde retries,
-  and the handler dedupes on `webhook-id`, so throttling would only delay
+  and a repeated event is harmless, so throttling would only delay
   deletions. Forged traffic is already bounded by the 64 KiB body limit and a
   cheap JWT check against a cached JWKS.
 - **The probe is never limited.** It is public (ADR 0013 exempts it from the

@@ -11,7 +11,9 @@ import { startTestIssuer, type TestIssuer } from '../../fixtures/testIssuer.ts'
 // signed-in user: Advance Season stores its undo record with its batch,
 // GET /v1/saves/{id}/snapshot returns it, and the undo is an ordinary batch
 // that consumes it.
-const appUrl = process.env.PGBOUNCER_APP_URL
+// Direct, not through PgBouncer: its one backend is shared with every spec, so
+// another spec's delete waiting on withSnapshotsLocked would stall this one.
+const appUrl = process.env.APP_DATABASE_URL
 const ownerUrl = process.env.TEST_DATABASE_URL
 
 type Write = Record<string, unknown>

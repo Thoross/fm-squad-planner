@@ -21,6 +21,8 @@ const WINDOW_MS: Record<LimitWindow, number> = {
 export interface IpCounter {
   // Counts one attempt from `ip`, and answers the refusal if it is over.
   hit(ip: string | undefined): Refusal | undefined
+  // The refusal for an `ip` that has used its figure up. Counts nothing.
+  spent(ip: string | undefined): Refusal | undefined
   // How many IPs the current window holds.
   readonly size: number
 }
@@ -32,23 +34,33 @@ export function createIpCounter(limit: Limit, now: () => Date): IpCounter {
   let windowStart = Number.NEGATIVE_INFINITY
   let counts = new Map<string, number>()
 
+  // Rolls the window if its time is up, and answers the moment it measured.
+  const roll = (): number => {
+    const at = now().getTime()
+    const start = Math.floor(at / length) * length
+    if (start !== windowStart) {
+      windowStart = start
+      counts = new Map()
+    }
+    return at
+  }
+  const refusal = (at: number): Refusal => ({
+    reason: limit.reason,
+    scope: limit.scope,
+    retryAfter: Math.max(1, Math.ceil((windowStart + length - at) / 1000)),
+  })
+
   return {
     hit(ip) {
-      const at = now().getTime()
-      const start = Math.floor(at / length) * length
-      if (start !== windowStart) {
-        windowStart = start
-        counts = new Map()
-      }
+      const at = roll()
       const key = ipKey(ip)
       const count = (counts.get(key) ?? 0) + 1
       counts.set(key, count)
-      if (count <= limit.max) return undefined
-      return {
-        reason: limit.reason,
-        scope: limit.scope,
-        retryAfter: Math.max(1, Math.ceil((start + length - at) / 1000)),
-      }
+      return count <= limit.max ? undefined : refusal(at)
+    },
+    spent(ip) {
+      const at = roll()
+      return (counts.get(ipKey(ip)) ?? 0) < limit.max ? undefined : refusal(at)
     },
     get size() {
       return counts.size
@@ -56,11 +68,18 @@ export function createIpCounter(limit: Limit, now: () => Date): IpCounter {
   }
 }
 
-export function ipLimit(limit: Limit, now: () => Date): MiddlewareHandler<ApiEnv> {
-  const counter = createIpCounter(limit, now)
-  return async (c, next) => {
-    const refusal = counter.hit(c.get('clientIp'))
+const refuseOn =
+  (check: IpCounter['hit']): MiddlewareHandler<ApiEnv> =>
+  async (c, next) => {
+    const refusal = check(c.get('clientIp'))
     if (refusal !== undefined) return rateLimited(c, refusal)
     await next()
   }
-}
+
+export const ipLimit = (limit: Limit, now: () => Date): MiddlewareHandler<ApiEnv> =>
+  refuseOn(createIpCounter(limit, now).hit)
+
+// For a limit on failures: the handler counts them with `hit`, and this step
+// refuses an IP that has used its figure up.
+export const ipFailureLimit = (failures: IpCounter): MiddlewareHandler<ApiEnv> =>
+  refuseOn(failures.spent)
