@@ -1,0 +1,18 @@
+{
+  // The client is a static SPA served from build/ by Cloudflare Workers static
+  // assets (ADR 0011). This file declares only the staging Worker. Its custom
+  // domain and production's Worker are configured on Cloudflare, not here, so
+  // no route or domain is committed (server ADR 0028).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fmsp-client-staging",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./build",
+    "not_found_handling": "single-page-application",
+  },
+  // Staging is served only on its custom domain; the hostname picks the Kinde
+  // settings (ADR 0025). workers_dev defaults to true when omitted, so it is
+  // set explicitly. Version URLs are separate and stay on for PR previews.
+  "workers_dev": false,
+  "preview_urls": true,
+}

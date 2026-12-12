@@ -1,0 +1,63 @@
+node_modules
+
+# Output
+.output
+.wrangler
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# Playwright
+test-results
+playwright-report
+/blob-report
+/playwright/.cache
+coverage
+report
+
+# Agent-local, never shared
+
+# Research-subagent worktrees created while working a wayfinder map.
+# Each is a full checkout of this repo — never commit one.
+.claude/worktrees/
+.claude/launch.json
+
+# Per-machine permission grants.
+.claude/settings.local.json
+
+# Wayfinder maps, tickets and the generated TRACKER.md live in the Obsidian
+# vault at "$FM_VAULT", outside this repo, so they need no
+# ignore. .scratch/ is the tracker default this repo overrides — if a session
+# falls back to it anyway, the files are scratch, not history.
+.scratch/
+
+# ---------------------------------------------------------------------------
+# Agent local state
+# ---------------------------------------------------------------------------
+# Transient checkouts created by subagents working in isolation. Never shared,
+# and committing one would nest a second copy of the repo inside itself.
+.claude/worktrees/
+
+# Machine-local settings. Shared project settings (.claude/settings.json) and
+# agent definitions (.claude/agents/) are deliberately NOT ignored, so they can
+# be committed and shared.
+.claude/settings.local.json
+
+# Note: .env rules above (from `sv create`) already cover the Supabase keys.
+# Wayfinder's map, tickets, TRACKER.md and status script live outside this repo
+# in the shared Obsidian vault, so git never sees them. Research findings under
+# docs/research/ ARE version-controlled on purpose. See docs/agents/issue-tracker.md.

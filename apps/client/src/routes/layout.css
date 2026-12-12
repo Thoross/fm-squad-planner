@@ -1,0 +1,5 @@
+/* The design system's stylesheet: Tailwind, the tokens, the shadcn-svelte
+   bridge, the type scale and the dark-mode variant (ADR 0028). Tailwind finds
+   this app's classes in src/ on its own; the package's stylesheet adds its
+   components' classes. */
+@import '@thoross/fm-squad-planner-design-system/styles.css';

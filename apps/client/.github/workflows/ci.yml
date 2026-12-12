@@ -1,0 +1,149 @@
+name: CI
+
+# Every PR runs the checks that can run before the server exists (ADR 0020).
+# A merge to main deploys staging (ADR 0011). Production waits for a v* tag,
+# which is a later ticket.
+#
+# The app is built once, in `build`. Playwright tests that build/, and the
+# preview and staging deploy ship the same bytes (ADR 0011 §5).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push supersedes a PR run, but never cancels a staging deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Production build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: build/
+          if-no-files-found: error
+          retention-days: 7
+
+  checks:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Lint and guardrails
+        run: npm run lint
+      - name: Types
+        run: npm run check
+      # The node project only. The browser-mode project runs in `browser`.
+      - name: Unit tests
+        run: npm run test:unit -- --run --project server
+
+  browser:
+    name: Browser tests
+    needs: build
+    runs-on: ubuntu-latest
+    # Chromium and its system libraries come with Playwright's image, so no job
+    # installs a browser. The tag must match the Playwright version in
+    # package-lock.json; on a mismatch Playwright fails to launch and says so.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build/
+      # With CI set, Playwright serves the downloaded build/ instead of
+      # building its own (playwright.config.ts).
+      # Coverage needs both projects in one run, so the node project runs
+      # again here; `checks` keeps it for fast feedback. Below 100% fails.
+      - name: Unit tests with coverage, and journeys
+        run: |
+          npm run test:unit -- --run --coverage
+          npx playwright test
+
+  preview:
+    name: Upload a preview version
+    # PRs from forks get no preview: their runs cannot read the Cloudflare
+    # secrets, so the upload could not succeed.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [build, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build/
+      # Creates a version of the staging Worker without deploying it. The
+      # preview runs local mode only: it is not on a host that has an API, so it
+      # can never reach staging or production auth (ADR 0011 §5).
+      - name: Upload the version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -eu
+          npx wrangler versions upload \
+            --message "PR #${{ github.event.number }} ${{ github.event.pull_request.head.sha }}" \
+            | tee upload.log
+          url=$(grep -oE 'https://[^ ]+\.workers\.dev' upload.log | head -n1)
+          test -n "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment the preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          set -eu
+          body="Preview (local mode only): $URL"
+          gh pr comment "${{ github.event.number }}" --repo "${{ github.repository }}" --body "$body"
+
+  deploy-staging:
+    name: Deploy staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, browser]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build/
+      - name: Deploy fmsp-client-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy

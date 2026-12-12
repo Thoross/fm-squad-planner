@@ -1,0 +1,15 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# Agent and research docs. Prettier rewrites Markdown emphasis (*x* -> _x_) and
+# reflows prose, which churns docs owned by other efforts and by the wayfinder
+# maps. Formatting is not this repo's business here.
+/docs/
+

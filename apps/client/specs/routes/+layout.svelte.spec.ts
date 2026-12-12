@@ -1,0 +1,64 @@
+import { page } from 'vitest/browser'
+import { createRawSnippet } from 'svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { activeSave } from '#lib/save/active-save.svelte.ts'
+import Layout from '../../src/routes/+layout.svelte'
+
+vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
+  (await import('./testing/mock-active-save')).mockActiveSave(importOriginal),
+)
+
+const children = createRawSnippet(() => ({ render: () => '<p>The page itself</p>' }))
+
+afterEach(() => {
+  activeSave.status = 'booting'
+})
+
+describe('the root layout', () => {
+  it('renders the page inside it', async () => {
+    render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByText('The page itself')).toBeVisible()
+  })
+
+  it('gives the document the app icon', () => {
+    render(Layout, { children, params: {}, data: {} })
+
+    expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toMatch(
+      /favicon.*\.svg/,
+    )
+  })
+
+  it('boots the active save, and watches it until unmounted', async () => {
+    const boot = vi.spyOn(activeSave, 'boot')
+    const stop = vi.fn()
+    vi.spyOn(activeSave, 'watch').mockReturnValue(stop)
+
+    const { unmount } = await render(Layout, { children, params: {}, data: {} })
+    expect(boot).toHaveBeenCalled()
+
+    await unmount()
+    expect(stop).toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the blocking screen in place of the page when storage is blocked', async () => {
+    render(Layout, { children, params: {}, data: {} })
+    activeSave.status = 'blocked'
+
+    await expect
+      .element(page.getByRole('heading', { name: /preventing FM Squad Planner/ }))
+      .toBeVisible()
+    expect(page.getByText('The page itself').query()).toBeNull()
+  })
+
+  it('puts the outdated overlay over the page', async () => {
+    render(Layout, { children, params: {}, data: {} })
+    activeSave.status = 'outdated'
+
+    await expect
+      .element(page.getByRole('alertdialog', { name: 'A newer version is open' }))
+      .toBeVisible()
+  })
+})

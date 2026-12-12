@@ -1,0 +1,20 @@
+name: Set up Node and install
+description: Node 26, the GitHub package registry for @thoross, and npm ci. Run actions/checkout first.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '26'
+        cache: npm
+        registry-url: https://npm.pkg.github.com
+        scope: '@thoross'
+    # Installs @thoross/fm-squad-planner-shared with GITHUB_TOKEN. The package
+    # grants this repo read access, so no PAT is needed (ADR 0011 §4). The
+    # calling job needs `packages: read`.
+    - name: Install
+      shell: bash
+      run: npm ci
+      env:
+        NODE_AUTH_TOKEN: ${{ github.token }}
