@@ -21,3 +21,5 @@ Thumbs.db
 # This repo holds no issues of its own: it records no decisions, so it has no
 # wayfinder effort and no vault issues folder. See CLAUDE.md.
 .scratch/
+report
+coverage

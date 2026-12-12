@@ -17,14 +17,14 @@
  *
  * Matching, the merge and the batch are the client's.
  */
-export * from './schema.js';
-export * from './codec.js';
-export * from './normalise.js';
-export * from './document.js';
+export * from './schema.js'
+export * from './codec.js'
+export * from './normalise.js'
+export * from './document.js'
 
 /** Where the format was decided, for a reader who lands here looking for it. */
 export const IMPORT_FORMAT_ADR =
-	'fm-squad-planner-server docs/adr/0008-canonical-import-format.md' as const;
+  'fm-squad-planner-server docs/adr/0008-canonical-import-format.md' as const
 
 /** Whether this subpath carries the schema. It does, as of `0.3.0`. */
-export const IMPORT_FORMAT_DECIDED = true as const;
+export const IMPORT_FORMAT_DECIDED = true as const

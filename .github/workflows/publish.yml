@@ -32,8 +32,7 @@ jobs:
       # halves apply whatever is published, including the server on every write.
       - run: npm test
 
-      # `tsc` first, as the checklist requires — the package ships compiled
-      # ESM plus .d.ts, so a type error would publish a broken artifact.
+      # Build the ESM bundles and emit declarations before publishing.
       - run: npm run build
 
       - name: Check the tag matches the version in package.json

@@ -1,6 +1,10 @@
-export default {
-	useTabs: true,
-	singleQuote: true,
-	trailingComma: 'none',
-	printWidth: 100
-};
+/** @type {import("prettier").Config} */
+const config = {
+  useTabs: false,
+  singleQuote: true,
+  trailingComma: 'all',
+  semi: false,
+  printWidth: 100,
+}
+
+export default config

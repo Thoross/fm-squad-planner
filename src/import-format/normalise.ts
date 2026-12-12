@@ -12,25 +12,26 @@
  * Þórðarson).
  */
 const UNDECOMPOSED: Readonly<Record<string, string>> = {
-	ø: 'o',
-	ł: 'l',
-	đ: 'd',
-	ð: 'd',
-	þ: 'th',
-	æ: 'ae',
-	œ: 'oe',
-	ß: 'ss',
-	ı: 'i',
-	ħ: 'h'
-};
+  ø: 'o',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  æ: 'ae',
+  œ: 'oe',
+  ß: 'ss',
+  ı: 'i',
+  ħ: 'h',
+}
+const UNDECOMPOSED_LETTERS = new RegExp(`[${Object.keys(UNDECOMPOSED).join('')}]`, 'gu')
 
 /** The key two names must share to be proposed as the same player. */
 export function normaliseName(name: string): string {
-	return name
-		.normalize('NFD')
-		.replace(/\p{M}/gu, '')
-		.toLowerCase()
-		.replace(/[øłđðþæœßıħ]/gu, (ch) => UNDECOMPOSED[ch] ?? ch)
-		.replace(/\s+/gu, ' ')
-		.trim();
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(UNDECOMPOSED_LETTERS, (ch) => UNDECOMPOSED[ch]!)
+    .replace(/\s+/gu, ' ')
+    .trim()
 }

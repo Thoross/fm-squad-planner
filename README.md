@@ -51,18 +51,18 @@ layer, which would ship the credential to anyone who can pull the image.
 ## Use
 
 ```ts
-import { validateRecord, validateSave, formatRejections } from '@thoross/fm-squad-planner-shared';
-import { positionGroupOf, inPossessionRolesOf } from '@thoross/fm-squad-planner-shared/catalogue';
+import { validateRecord, validateSave, formatRejections } from '@thoross/fm-squad-planner-shared'
+import { positionGroupOf, inPossessionRolesOf } from '@thoross/fm-squad-planner-shared/catalogue'
 
 // Group A: one record is enough.
-const result = validateRecord('player', row);
-if (!result.ok) console.log(formatRejections(result.rejections));
+const result = validateRecord('player', row)
+if (!result.ok) console.log(formatRejections(result.rejections))
 
 // Group A then Group B, across a whole save.
-const save = validateSave(bundle);
+const save = validateSave(bundle)
 
 // The catalogue: a role's identity is (position group, name), never the name.
-inPossessionRolesOf(positionGroupOf('DCR')!); // → Centre-Back's roles
+inPossessionRolesOf(positionGroupOf('DCR')!) // → Centre-Back's roles
 ```
 
 ### The storage interface's shared half
@@ -73,25 +73,25 @@ one rule both must apply identically:
 
 ```ts
 import {
-	validateBatch,
-	checkBatchVersions,
-	bundleLookup,
-	validateSaveAfterBatch,
-	WIRE_VERSION,
-	WIRE_HEADER
-} from '@thoross/fm-squad-planner-shared';
+  validateBatch,
+  checkBatchVersions,
+  bundleLookup,
+  validateSaveAfterBatch,
+  WIRE_VERSION,
+  WIRE_HEADER,
+} from '@thoross/fm-squad-planner-shared'
 
 // Group A for a batch: rows, create-without-version / update-with-version,
 // each row once, a player's position set, the snapshot's shape.
-const parsed = validateBatch(body);
+const parsed = validateBatch(body)
 
 // Server ADR 0006's table: stale / gone / apply, against the rows before the batch.
-const check = checkBatchVersions(batch, bundleLookup(storedSave));
+const check = checkBatchVersions(batch, bundleLookup(storedSave))
 
 // Group B against the save as the batch leaves it, snapshot ids included.
-const rejections = validateSaveAfterBatch(batch, after);
+const rejections = validateSaveAfterBatch(batch, after)
 
-fetch(url, { headers: { [WIRE_HEADER]: String(WIRE_VERSION) } });
+fetch(url, { headers: { [WIRE_HEADER]: String(WIRE_VERSION) } })
 ```
 
 Also: `LoadedSave`, `SaveSummary`, `Batch`, `BatchResult`, `DeleteSaveResult`,
@@ -102,11 +102,11 @@ request or response shape changes — never for a validator or catalogue change.
 ### Nations
 
 ```ts
-import { NATIONS, isNationCode, nationOf } from '@thoross/fm-squad-planner-shared/catalogue';
+import { NATIONS, isNationCode, nationOf } from '@thoross/fm-squad-planner-shared/catalogue'
 
-isNationCode('GB-ENG'); // true — FM's home nations are ISO 3166-2
-isNationCode('GB'); // false — FM has no UK nation
-nationOf('DE'); // { code: 'DE', name: 'Germany', short: 'GER', aliases: [] }
+isNationCode('GB-ENG') // true — FM's home nations are ISO 3166-2
+isNationCode('GB') // false — FM has no UK nation
+nationOf('DE') // { code: 'DE', name: 'Germany', short: 'GER', aliases: [] }
 ```
 
 `nations.json` (client ADR 0013) is frozen: ISO 3166-1 plus `XK` and the four
@@ -123,17 +123,17 @@ pipeline and any later adapter share.
 
 ```ts
 import {
-	fromCsv,
-	fromJson,
-	validateCanonicalRows,
-	normaliseName,
-	renderFormatDocument
-} from '@thoross/fm-squad-planner-shared/import-format';
+  fromCsv,
+  fromJson,
+  validateCanonicalRows,
+  normaliseName,
+  renderFormatDocument,
+} from '@thoross/fm-squad-planner-shared/import-format'
 
-const decoded = fromCsv(text); // or fromJson — one schema, two decoders
-if (!decoded.ok) show(decoded.errors); // the file itself is unreadable
-const { accepted, rejected } = validateCanonicalRows(decoded.rows); // partial success
-normaliseName('José  Gómez'); // 'jose gomez' — the matching key
+const decoded = fromCsv(text) // or fromJson — one schema, two decoders
+if (!decoded.ok) show(decoded.errors) // the file itself is unreadable
+const { accepted, rejected } = validateCanonicalRows(decoded.rows) // partial success
+normaliseName('José  Gómez') // 'jose gomez' — the matching key
 ```
 
 An optional field a row does not supply is **absent** on the validated row,
@@ -159,14 +159,14 @@ in the consumer before checking a deploy so it uses the pinned release.
 
 ## Commands
 
-| Command                       | What it does                                        |
-| ----------------------------- | --------------------------------------------------- |
-| `npm run build`               | `tsc` to compiled ESM + `.d.ts`, then ship the JSON |
-| `npm run watch`               | `tsc --watch`, for use while linked                 |
-| `npm run check`               | Typecheck everything, including tests               |
-| `npm test`                    | Vitest, including the DDL drift test                |
-| `npm run lint` / `format`     | Prettier                                            |
-| `npm run check:consumer-pins` | Both consumers pin the same exact version           |
+| Command                       | What it does                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `npm run build`               | Bundle ESM with Vite, emit TypeScript declarations, and ship the catalogue JSON |
+| `npm run watch`               | Rebuild the package with Vite when source files change, for use while linked    |
+| `npm run check`               | Typecheck everything, including tests                                           |
+| `npm test`                    | Vitest, including the DDL drift test                                            |
+| `npm run lint` / `format`     | Prettier                                                                        |
+| `npm run check:consumer-pins` | Both consumers pin the same exact version                                       |
 
 ## Releasing
 
