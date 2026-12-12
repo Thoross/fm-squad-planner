@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { timestampSchema, uuidSchema } from '../scalars.js'
 
 /**

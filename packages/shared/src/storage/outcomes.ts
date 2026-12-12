@@ -2,7 +2,7 @@
 // Outcomes
 // ---------------------------------------------------------------------------
 
-import z from 'zod'
+import { z } from 'zod'
 import { revisionSchema, type Revision } from './wire.js'
 import type { ConflictRow, StaleRow, WrittenVersion } from './version.js'
 import { rejectionSchema, type Rejection } from '../rejection.js'

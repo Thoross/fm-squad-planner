@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { dateSchema, uuidSchema } from '../scalars.js'
 import { stamps } from './utils.js'
 import { prioritySchema } from '../vocabularies.js'

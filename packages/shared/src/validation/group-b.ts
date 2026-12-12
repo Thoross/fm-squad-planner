@@ -50,6 +50,9 @@ import {
   hasValidTransferSalesPlans,
 } from './group-b/transferPlans.js'
 
+/** The size a formation must be: part of the package's API since 0.1. */
+export { FORMATION_SIZE } from './group-b/formations.js'
+
 /**
  * Check every Group B invariant against a whole save.
  *

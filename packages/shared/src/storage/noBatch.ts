@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { uuidSchema } from '../scalars.js'
 import { saveBundleSchema } from '../entities.js'
 

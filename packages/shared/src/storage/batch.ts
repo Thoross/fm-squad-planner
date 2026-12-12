@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { ENTITY_SCHEMAS, versionSchema, type EntityName, type SaveBundle } from '../entities.js'
 import {
   rejection,

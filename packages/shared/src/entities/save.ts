@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { currencyCodeSchema, nonEmptyTextSchema, uuidSchema } from '../scalars.js'
 import { gameLabelSchema, saveTypeSchema } from '../vocabularies.js'
 import { stamps } from './utils.js'

@@ -1,4 +1,4 @@
-import z from 'zod'
+import { z } from 'zod'
 import { dateSchema, moneySchema, nonEmptyTextSchema, starsSchema, uuidSchema } from '../scalars.js'
 import {
   availabilitySchema,
