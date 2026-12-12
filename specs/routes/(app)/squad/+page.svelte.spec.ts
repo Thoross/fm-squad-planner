@@ -594,6 +594,43 @@ describe('registration tags', () => {
   })
 })
 
+describe('the wage column', () => {
+  const doc = () => activeSave.current!.document
+  const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
+  let kept: typeof activeSave.current
+
+  beforeEach(() => {
+    kept = activeSave.current
+    const fresh = newSave()
+    activeSave.current = {
+      revision: 0,
+      document: { ...fresh, players: fresh.players.map((row) => ({ ...row, version: 1 })) },
+    }
+  })
+  afterEach(() => {
+    activeSave.current = kept
+  })
+
+  it('shows each wage with the season’s period, and $0 for a player with none', async () => {
+    Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
+    doc().seasons[0]!.wage_budget_period = 'per_week'
+    render(Page)
+
+    await expect
+      .element(page.getByRole('row', { name: /Alan Able/ }))
+      .toMatchTextContent(`$${(12000).toLocaleString()} p/w`)
+    await expect.element(page.getByRole('row', { name: /Bob Baker/ })).toMatchTextContent('$0 p/w')
+  })
+
+  it('shows a bare wage when the season sets no period', async () => {
+    Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
+    render(Page)
+
+    const alan = page.getByRole('row', { name: /Alan Able/ })
+    await expect.element(alan).toMatchTextContent(`$${(12000).toLocaleString()} Sell`)
+  })
+})
+
 describe('the Sell toggle', () => {
   const sell = (name: string) => named('button', `Sell ${name}`)
   const doc = () => activeSave.current!.document

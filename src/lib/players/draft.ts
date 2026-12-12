@@ -290,6 +290,11 @@ export const WAGE_PERIOD_LABELS: Record<WagePeriod, string> = {
   per_annum: 'Per annum',
 }
 
+export const WAGE_PERIOD_SHORT_LABELS: Record<WagePeriod, string> = {
+  per_annum: 'p/a',
+  per_week: 'p/w',
+}
+
 export const HIERARCHY_LABELS: Record<Hierarchy, string> = {
   team_leader: 'Team leader',
   highly_influential: 'Highly influential',

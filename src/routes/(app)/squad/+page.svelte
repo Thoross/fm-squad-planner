@@ -44,6 +44,7 @@
   import {
     COUNTS_AS_FOREIGN_OPTIONS,
     COUNTS_AS_FOREIGN_STORED,
+    WAGE_PERIOD_SHORT_LABELS,
     type CountsAsForeign,
   } from '#lib/players/draft.ts'
   import { depthSlotsOf, squadOf, type OccupiedSlot, type SquadMember } from '#lib/players/squad.ts'
@@ -353,6 +354,13 @@
   </span>
 {/snippet}
 
+{#snippet playerWage(player: Player)}
+  {@const wage = player.wage_amount?.toLocaleString() ?? '0'}
+  {@const wagePeriod = season?.wage_budget_period}
+
+  ${`${wage} ${wagePeriod ? `${WAGE_PERIOD_SHORT_LABELS[wagePeriod]}` : ''}`}
+{/snippet}
+
 <div class="flex min-w-0 flex-col gap-3">
   <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
     <div class="flex items-baseline gap-3">
@@ -558,6 +566,7 @@
                   </button>
                 </th>
                 <th scope="col" class="px-2 py-2 font-medium">Potential</th>
+                <th scope="col" class="px-3 py-2 font-medium">Wage</th>
                 {#if formation}
                   <th scope="col" class="px-3 py-2 font-medium"
                     >{`Depth chart · ${formation.name}`}</th
@@ -642,6 +651,7 @@
                         size="sm"
                       />
                     </td>
+                    <td class="px-3 py-1.5">{@render playerWage(player)}</td>
                     {#if formation}
                       <td class="px-3 py-1.5">{@render activeSlots(member)}</td>
                     {/if}
