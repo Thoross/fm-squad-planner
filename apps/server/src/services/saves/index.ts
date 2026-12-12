@@ -64,7 +64,8 @@ const respond = (c: Context<AuthedEnv>, outcome: WriteOutcome): Response => {
 }
 
 type Budgeted =
-  { kind: 'refused'; refusal: Refusal } | { kind: 'read'; body: string; globalBytes: number }
+  | { kind: 'refused'; refusal: Refusal }
+  | { kind: 'read'; body: string; globalBytes: number }
 
 type Read =
   | { kind: 'not_found' }

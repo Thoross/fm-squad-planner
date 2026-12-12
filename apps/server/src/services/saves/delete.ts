@@ -6,7 +6,9 @@ import { readRevision } from './revision.js'
 // another device.
 
 export type DeleteOutcome =
-  { kind: 'deleted' } | { kind: 'not_found' } | { kind: 'conflict'; revision: number }
+  | { kind: 'deleted' }
+  | { kind: 'not_found' }
+  | { kind: 'conflict'; revision: number }
 
 // The revision row is taken for update, so a batch on the save waits for the
 // delete and then finds no save. Deleting the save row cascades through the

@@ -32,7 +32,8 @@ async function harness(doc: SaveBundle = journeyman()) {
   return { save, edit, dialog }
 }
 
-const edited = (edit: Awaited<ReturnType<typeof harness>>['edit']): readonly Edit[] => edit.mock.calls[0][0]
+const edited = (edit: Awaited<ReturnType<typeof harness>>['edit']): readonly Edit[] =>
+  edit.mock.calls[0][0]
 
 const created = (edits: readonly Edit[], entity: string) => {
   const edit = edits.find((e) => e.op === 'create' && e.entity === entity)
@@ -44,7 +45,10 @@ async function pickDate(name: string, date: string) {
   await page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) }).click()
 }
 
-async function buildSquadByHand(dialog: Awaited<ReturnType<typeof harness>>['dialog'], formation: string) {
+async function buildSquadByHand(
+  dialog: Awaited<ReturnType<typeof harness>>['dialog'],
+  formation: string,
+) {
   await dialog.getByRole('radio', { name: 'Build it by hand' }).click()
   await dialog.getByRole('combobox', { name: 'Formation' }).click()
   await page.getByRole('option', { name: formation, exact: true }).click()

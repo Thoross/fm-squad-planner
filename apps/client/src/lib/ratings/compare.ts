@@ -11,7 +11,8 @@ export interface RatedCurrentAbility {
 }
 
 export type CurrentAbilityComparison =
-  { readonly comparable: true; readonly difference: number } | { readonly comparable: false }
+  | { readonly comparable: true; readonly difference: number }
+  | { readonly comparable: false }
 
 /**
  * `a` less `b` in stars, when both are on one scale. A caller can't get a

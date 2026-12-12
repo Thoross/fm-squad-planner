@@ -27,7 +27,8 @@ export const invalidBatch = (batchId: string, rejections: readonly Rejection[]):
 }
 
 type PreparedBatch =
-  { ok: false; result: InvalidResult } | { ok: true; result: AppliedResult; next: StoredSave }
+  | { ok: false; result: InvalidResult }
+  | { ok: true; result: AppliedResult; next: StoredSave }
 
 /** Project a batch whose row versions have already been checked, ready to persist. */
 export const prepareBatch = (

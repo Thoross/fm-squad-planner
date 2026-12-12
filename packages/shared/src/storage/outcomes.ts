@@ -92,7 +92,8 @@ export const batchResultSchema: z.ZodType<BatchResult> = z.discriminatedUnion('o
  * again. A save already gone counts as `deleted`.
  */
 export type DeleteSaveResult =
-  { readonly outcome: 'deleted' } | { readonly outcome: 'conflict'; readonly revision: Revision }
+  | { readonly outcome: 'deleted' }
+  | { readonly outcome: 'conflict'; readonly revision: Revision }
 
 /** The wire form of `deleteSave`'s `409` body. */
 export const deleteSaveConflictSchema = z.object({

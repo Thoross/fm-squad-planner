@@ -17,7 +17,8 @@ async function harness(doc: SaveBundle = storedSave()) {
   return { save, doc, commit }
 }
 
-const committed = (commit: Awaited<ReturnType<typeof harness>>['commit']): Batch => commit.mock.calls[0][0]
+const committed = (commit: Awaited<ReturnType<typeof harness>>['commit']): Batch =>
+  commit.mock.calls[0][0]
 
 async function open() {
   await page.getByRole('button', { name: 'Advance Season' }).click()

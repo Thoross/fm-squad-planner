@@ -1,21 +1,19 @@
 {
   "name": "@thoross/fm-squad-planner-shared",
   "version": "0.5.0",
+  "private": false,
   "description": "Shared domain types, closed vocabularies, the FM role catalogue and the Group A/B validators for both halves of FM Squad Planner",
   "license": "UNLICENSED",
-  "private": false,
-  "type": "module",
-  "engines": {
-    "node": ">=26"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Thoross/fm-squad-planner-shared.git"
   },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
-  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -30,11 +28,10 @@
       "import": "./dist/import-format/index.js"
     }
   },
-  "files": [
-    "dist",
-    "src"
-  ],
-  "sideEffects": false,
+  "publishConfig": {
+    "access": "restricted",
+    "registry": "https://npm.pkg.github.com"
+  },
   "scripts": {
     "build": "vp build",
     "watch": "vp build --watch",
@@ -59,7 +56,10 @@
     "prettier": "^3.8.3",
     "typescript": "^6.0.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-    "vitest": "5.1.2",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

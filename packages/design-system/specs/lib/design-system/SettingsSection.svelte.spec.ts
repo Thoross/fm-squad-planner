@@ -29,7 +29,12 @@ describe('a settings section', () => {
   })
 
   it('takes an h3 inside a scoped group, and needs no description', async () => {
-    await render(SettingsSection, { id: 'limits', title: 'Registration limits', level: 3, children })
+    await render(SettingsSection, {
+      id: 'limits',
+      title: 'Registration limits',
+      level: 3,
+      children,
+    })
 
     await expect
       .element(page.getByRole('heading', { level: 3, name: 'Registration limits' }))

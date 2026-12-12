@@ -28,7 +28,12 @@ export interface RowFields {
 
 /** The pane's fields, each owning the rejections on its columns. */
 export type PaneField =
-  'age' | 'nationality' | 'positions' | 'current_ability' | 'potential' | 'selected_slot'
+  | 'age'
+  | 'nationality'
+  | 'positions'
+  | 'current_ability'
+  | 'potential'
+  | 'selected_slot'
 
 const OWNER: Partial<Record<CanonicalField, PaneField>> = {
   age: 'age',

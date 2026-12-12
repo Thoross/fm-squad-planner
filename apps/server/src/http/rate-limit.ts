@@ -37,7 +37,11 @@ export const rateLimited = (c: Context, refusal: Refusal) => {
 // the declarations of the routes the request matched. Nothing matches on a
 // path: the route's own registration says what it costs.
 export type AccountLimitKey =
-  'batches' | 'createSave' | 'capacityCheck' | 'passwordChangePerHour' | 'passwordChangePerDay'
+  | 'batches'
+  | 'createSave'
+  | 'capacityCheck'
+  | 'passwordChangePerHour'
+  | 'passwordChangePerDay'
 
 const declared = new WeakMap<Handler, readonly AccountLimitKey[]>()
 

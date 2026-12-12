@@ -29,7 +29,11 @@ describe('a finding', () => {
   })
 
   it('wraps its sentence', async () => {
-    await render(Finding, { severity: 'note', position: 'MC', text: 'A long sentence. '.repeat(20) })
+    await render(Finding, {
+      severity: 'note',
+      position: 'MC',
+      text: 'A long sentence. '.repeat(20),
+    })
 
     expect(getComputedStyle(page.getByRole('button').element()).whiteSpace).toBe('normal')
   })

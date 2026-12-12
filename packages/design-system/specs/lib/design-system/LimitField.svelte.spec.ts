@@ -37,7 +37,12 @@ describe('a limit field', () => {
   })
 
   it('shows the count with no marker while no limit is set', async () => {
-    await render(LimitField, { id: 'squad', label: 'Squad maximum', value: null, count: '22 counted' })
+    await render(LimitField, {
+      id: 'squad',
+      label: 'Squad maximum',
+      value: null,
+      count: '22 counted',
+    })
 
     await expect.element(input()).toHaveAccessibleDescription('22 counted')
     expect(count().dataset.status).toBe('unset')

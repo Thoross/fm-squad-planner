@@ -195,7 +195,8 @@ class Local implements LocalStore {
             meta.delete(META_KEYS.activeSave)
           }
           const pending = (await request(meta.get(META_KEYS.pendingUpload))) as
-            { save_id?: unknown } | undefined
+            | { save_id?: unknown }
+            | undefined
           if (pending?.save_id === saveId) {
             meta.delete(META_KEYS.pendingUpload)
           }
