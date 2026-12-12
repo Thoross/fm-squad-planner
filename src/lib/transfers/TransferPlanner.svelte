@@ -100,6 +100,43 @@
 
   const edit = (edits: Edit[]) => activeSave.edit(edits)
 
+  /** The last row removed, and its list, until Undo puts it back or another goes. */
+  let removed: { list: 'sell' | 'buy'; name: string; restore: Edit } | null = $state.raw(null)
+
+  function remove(
+    entity: 'transfer_plan_sale' | 'transfer_plan_target',
+    row: TransferPlanSale | TransferPlanTarget,
+    name: string,
+  ): void {
+    const { version, ...kept } = row
+    void version
+    edit(removeEntry(entity, row.id))
+    removed = {
+      list: entity === 'transfer_plan_sale' ? 'sell' : 'buy',
+      name,
+      // A fresh id: the old one went with the delete.
+      restore: {
+        op: 'create',
+        entity,
+        row: { ...$state.snapshot(kept), id: crypto.randomUUID() },
+      } as Edit,
+    }
+  }
+
+  function undo(): void {
+    const { restore } = removed!
+    removed = null
+    // Picking the player again since leaves nothing to put back.
+    if (
+      restore.op === 'create' &&
+      restore.entity === 'transfer_plan_sale' &&
+      onSellList.has(restore.row.player_id)
+    ) {
+      return
+    }
+    edit([restore])
+  }
+
   /** The target the sign dialog is open on (ADR 0023 §6). */
   let signing: TransferPlanTarget | null = $state(null)
   let signDraft: PlayerDraft | null = $state(null)
@@ -233,7 +270,7 @@
   </div>
 
   {#if plan === null}
-    <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border border-dashed p-6">
+    <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border p-6">
       <h2 class="text-lg font-semibold">{`No transfer plan for ${season.label}`}</h2>
       {#if past}
         <p class="text-sm text-muted-foreground">
@@ -257,7 +294,7 @@
 
       <section aria-labelledby="sell-heading" class="grid gap-2">
         <h2 id="sell-heading" class="text-lg font-semibold">Sell</h2>
-        <table class="w-full text-sm" aria-labelledby="sell-heading">
+        <table class="plan sell w-full text-sm" aria-labelledby="sell-heading">
           <thead class="text-left text-muted-foreground">
             <tr>
               <th scope="col" class="py-2 font-medium">Player</th>
@@ -284,7 +321,7 @@
                       .join(' · ')}
                   </span>
                 </th>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Priority">
                   <Select
                     id={`priority-${sale.id}`}
                     label={`Priority for ${player.name}`}
@@ -297,7 +334,7 @@
                     }
                   />
                 </td>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Notes">
                   <Input
                     aria-label={`Notes for ${player.name}`}
                     value={sale.notes ?? ''}
@@ -309,7 +346,7 @@
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Remove ${player.name}`}
-                    onclick={() => edit(removeEntry('transfer_plan_sale', sale.id))}
+                    onclick={() => remove('transfer_plan_sale', sale, player.name)}
                   >
                     <XIcon />
                   </Button>
@@ -322,6 +359,12 @@
             {/each}
           </tbody>
         </table>
+        {#if removed?.list === 'sell'}
+          <p role="status" class="flex items-center gap-2 text-sm">
+            <span>{`Removed ${removed.name} from the sell list.`}</span>
+            <Button variant="link" size="sm" class="px-0" onclick={undo}>Undo</Button>
+          </p>
+        {/if}
         <div class="w-64">
           <Select
             id="add-sale"
@@ -340,7 +383,7 @@
             <Label for="show-signed">{`Show signed (${signed.length})`}</Label>
           </div>
         </div>
-        <table class="w-full text-sm" aria-labelledby="buy-heading">
+        <table class="plan buy w-full text-sm" aria-labelledby="buy-heading">
           <thead class="text-left text-muted-foreground">
             <tr>
               <th scope="col" class="py-2 font-medium">Target</th>
@@ -401,7 +444,7 @@
                     </p>
                   {/if}
                 </td>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Position group">
                   <Select
                     id={`group-${target.id}`}
                     label={`Position group for ${display}`}
@@ -413,7 +456,7 @@
                     }
                   />
                 </td>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Role">
                   {#if target.position_group === null}
                     <span class="block py-1.5 text-muted-foreground">Pick a group first</span>
                   {:else}
@@ -436,7 +479,7 @@
                     />
                   {/if}
                 </td>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Priority">
                   <Select
                     id={`priority-${target.id}`}
                     label={`Priority for ${display}`}
@@ -449,7 +492,7 @@
                     }
                   />
                 </td>
-                <td class="py-2 pr-2">
+                <td class="py-2 pr-2" data-cap="Notes">
                   <Input
                     aria-label={`Notes for ${display}`}
                     value={target.notes ?? ''}
@@ -475,7 +518,7 @@
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Remove ${display}`}
-                    onclick={() => edit(removeEntry('transfer_plan_target', target.id))}
+                    onclick={() => remove('transfer_plan_target', target, display)}
                   >
                     <XIcon />
                   </Button>
@@ -489,7 +532,7 @@
               {/if}
             {/each}
             <!-- The blank row: Enter in any of its cells adds the target. -->
-            <tr class="border-2 border-dashed border-border align-top" onkeydown={onDraftKeydown}>
+            <tr class="border-t border-border align-top" onkeydown={onDraftKeydown}>
               <td class="py-2 pr-2">
                 <Input
                   bind:ref={draftName}
@@ -498,7 +541,7 @@
                   bind:value={draft.name}
                 />
               </td>
-              <td class="py-2 pr-2">
+              <td class="py-2 pr-2" data-cap="Position group">
                 <Select
                   id="new-target-group"
                   label="New target position group"
@@ -509,7 +552,7 @@
                   }
                 />
               </td>
-              <td class="py-2 pr-2">
+              <td class="py-2 pr-2" data-cap="Role">
                 {#if draft.position_group === null}
                   <span class="block py-1.5 text-muted-foreground">Pick a group first</span>
                 {:else}
@@ -533,6 +576,12 @@
             </tr>
           </tbody>
         </table>
+        {#if removed?.list === 'buy'}
+          <p role="status" class="flex items-center gap-2 text-sm">
+            <span>{`Removed ${removed.name} from the buy list.`}</span>
+            <Button variant="link" size="sm" class="px-0" onclick={undo}>Undo</Button>
+          </p>
+        {/if}
       </section>
     </div>
   {/if}
@@ -561,3 +610,70 @@
     {/if}
   </Dialog.Content>
 </Dialog.Root>
+
+<style>
+  /* Below 768px each row becomes a card: the header row is kept for screen
+     readers, and each control gets its column's caption above it. */
+  @media (max-width: 767px) {
+    .plan,
+    .plan tbody {
+      display: block;
+    }
+    .plan thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .plan tbody tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: 'name name' 'notes notes' 'prio acts';
+      gap: var(--space-2);
+      padding-block: var(--space-3);
+    }
+    .buy tbody tr {
+      grid-template-areas: 'name name' 'group group' 'role role' 'notes notes' 'prio acts';
+    }
+    .plan tbody tr > * {
+      display: block;
+      width: auto;
+      padding: 0;
+    }
+    .plan tbody tr > :empty {
+      display: none;
+    }
+    .plan tbody tr > :nth-child(1) {
+      grid-area: name;
+    }
+    .sell tbody tr > :nth-child(2),
+    .buy tbody tr > :nth-child(4) {
+      grid-area: prio;
+    }
+    .sell tbody tr > :nth-child(3),
+    .buy tbody tr > :nth-child(5) {
+      grid-area: notes;
+    }
+    .sell tbody tr > :nth-child(4),
+    .buy tbody tr > :nth-child(6) {
+      grid-area: acts;
+      display: flex;
+      align-items: end;
+      gap: var(--space-1);
+    }
+    .buy tbody tr > :nth-child(2) {
+      grid-area: group;
+    }
+    .buy tbody tr > :nth-child(3) {
+      grid-area: role;
+    }
+    [data-cap]::before {
+      content: attr(data-cap) / '';
+      display: block;
+      margin-bottom: var(--space-1);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+  }
+</style>

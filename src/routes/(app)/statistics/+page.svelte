@@ -89,7 +89,7 @@
 
 {#if stats}
   {#if stats.headcount.total + stats.headcount.loaned_out === 0}
-    <Empty.Root class="border border-dashed">
+    <Empty.Root class="border">
       <Empty.Header>
         <Empty.Title>No players to describe yet.</Empty.Title>
         <Empty.Description
@@ -268,26 +268,33 @@
 
           <section aria-labelledby="playing-time">
             <h2 id="playing-time">Playing time</h2>
-            <table class="playing-time">
-              <thead class="sr-only">
-                <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col">Players</th>
-                </tr>
-              </thead>
-              <tbody>
-                {#each stats.playing_time.entries as { category, count } (category)}
+            {#if stats.playing_time.entries.every((e) => e.count === 0)}
+              <!-- Nothing recorded: a column of zeros would say nothing. -->
+              <p class="text-sm text-muted-foreground">
+                {`No playing time is set for ${stats.playing_time.unset === 1 ? 'the 1 player' : `any of the ${stats.playing_time.unset} players`}. Set it in a player’s editor, or import it from FM.`}
+              </p>
+            {:else}
+              <table class="playing-time">
+                <thead class="sr-only">
                   <tr>
-                    <th scope="row">{playingTimeLabelOf(category)}</th>
-                    <td>{count}</td>
+                    <th scope="col">Category</th>
+                    <th scope="col">Players</th>
                   </tr>
-                {/each}
-                <tr class="unset">
-                  <th scope="row">Unset</th>
-                  <td>{stats.playing_time.unset}</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {#each stats.playing_time.entries as { category, count } (category)}
+                    <tr>
+                      <th scope="row">{playingTimeLabelOf(category)}</th>
+                      <td>{count}</td>
+                    </tr>
+                  {/each}
+                  <tr class="unset">
+                    <th scope="row">Unset</th>
+                    <td>{stats.playing_time.unset}</td>
+                  </tr>
+                </tbody>
+              </table>
+            {/if}
           </section>
         </div>
       </div>

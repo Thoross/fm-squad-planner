@@ -130,6 +130,17 @@ describe('on the active season', () => {
       .element(page.getByRole('link', { name: 'Set one in season settings' }))
       .toHaveAttribute('href', '/settings')
   })
+
+  it('says there is no bill, rather than 0, while nobody is in the squad', async () => {
+    activeSave.current!.document.players = []
+    render(WageBudget)
+
+    await expect
+      .element(page.getByText('Nobody is in the squad yet, so there is no wage bill.'))
+      .toBeVisible()
+    expect(page.getByText(/headroom|over budget/).query()).toBeNull()
+    expect(loanedOut().query()).toBeNull()
+  })
 })
 
 describe('the season picker', () => {

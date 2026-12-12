@@ -259,6 +259,23 @@ describe('the statistics screen', () => {
     expect(cells(row(time, 'Unset'))).toEqual(['2'])
   })
 
+  it('says so, rather than listing zeros, when nobody’s playing time is set', async () => {
+    loaded(
+      withSquad([
+        [{}, []],
+        [{}, []],
+      ]),
+      activeSave,
+    )
+    render(Page)
+
+    const time = section('Playing time')
+    await expect
+      .element(time.getByText(/^No playing time is set for any of the 2 players\./))
+      .toBeVisible()
+    expect(time.getByRole('table').query()).toBeNull()
+  })
+
   it('shows coverage of every position group, marking the active formation’s', async () => {
     render(Page)
 

@@ -163,6 +163,10 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
     expect(page.getByRole('alert').element().textContent).toMatch(
       /^\s*The pasted text can’t be imported:\s*Not valid JSON/,
     )
+    // The parser's reason, then what to do about it.
+    expect(page.getByRole('alert').element().textContent).toContain(
+      'Paste only the JSON, from its first { to its last }, without the AI’s words around it.',
+    )
     await expect.element(page.getByLabelText('Paste the AI’s answer')).toBeVisible()
   })
 })

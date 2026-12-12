@@ -2,6 +2,7 @@
 // one Finding row each (ADR 0029 §4), in real Chromium.
 import { page } from 'vitest/browser'
 import { describe, expect, it, vi } from 'vitest'
+import { flushSync } from 'svelte'
 import { render } from 'vitest-browser-svelte'
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import '../../../src/routes/layout.css'
@@ -9,18 +10,29 @@ import DepthRiskFindings from '#lib/depth-risk/DepthRiskFindings.svelte'
 import { depthRisk, formationSlice } from '#lib/depth-risk/depth-risk.ts'
 import { chartSave, slotted } from '../depth-chart/testing/chart-save'
 
-/** Each row as `Warning: DL No backup for Lone.`: the badge's name, then the row's words. */
+/**
+ * Each row as `Warning: DL No backup for Lone.`: the badge's name, then the
+ * row's words, every finding shown first.
+ */
 const findings = () =>
-  page
+  (showAll(), page)
     .getByRole('region', { name: 'Depth risk' })
     .getByRole('button')
     .elements()
+    .filter((row) => row.querySelector('[data-slot="depth-badge"]') !== null)
     .map((row) => {
       const badge = row.querySelector('[data-slot="depth-badge"]')!.getAttribute('aria-label')
       return `${badge}: ${row.lastElementChild!.textContent!.replace(/\s+/g, ' ').trim()}`
     })
 
 const onselect = vi.fn()
+
+/** Open every finding, if the card is showing only the worst. */
+function showAll(): void {
+  const button = page.getByRole('button', { name: /^Show all \d+$/ }).query()
+  ;(button as HTMLElement | null)?.click()
+  flushSync()
+}
 
 function show(save: SaveBundle, formationId: string, emptySquad = false) {
   const found = depthRisk(formationSlice(save, formationId))

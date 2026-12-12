@@ -97,4 +97,16 @@ describe('a player’s registration tags', () => {
   it('gives a registered player who is not foreign no tags', () => {
     expect(tagsOf(p('Local'))).toEqual([])
   })
+  it('leads with whether they can play and whose they are', () => {
+    const text = (player: Player, season?: Season) => tagsOf(player, season).map((t) => t.text)
+    const hurt = p('Hurt', { availability: 'injured', availability_note: 'Hamstring' })
+    expect(tagsOf(hurt)[0]).toMatchObject({ text: 'Injured', meaning: 'Injured: Hamstring' })
+    expect(text(p('Away', { availability: 'long_term_absent' }))).toEqual(['Absent'])
+    expect(text(p('Guest', { ownership: 'on_loan' }))).toEqual(['On loan'])
+    expect(text(p('Lent', { ownership: 'loaned_out' }))).toEqual(['Loaned out'])
+    // Exempt for it, the exemption's `Out` says so already.
+    expect(text(p('Lent', { ownership: 'loaned_out' }), s({ counts_loaned_out: false }))).toEqual([
+      'Out',
+    ])
+  })
 })

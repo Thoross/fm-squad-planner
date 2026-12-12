@@ -5,7 +5,15 @@ import type { Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { ExemptReason, Registration } from './registration.ts'
 import { exemptionText } from './season-fields.ts'
 
-export type TagKind = 'exempt' | 'foreign' | 'foreign_unknown' | 'age_unknown'
+export type TagKind =
+  | 'injured'
+  | 'absent'
+  | 'on_loan'
+  | 'loaned_out'
+  | 'exempt'
+  | 'foreign'
+  | 'foreign_unknown'
+  | 'age_unknown'
 
 export interface Tag {
   readonly kind: TagKind
@@ -24,13 +32,37 @@ const SHORT: Record<ExemptReason, string> = {
 }
 
 /**
- * `player`'s tags under `counted`. An exempt player has one tag joining every
+ * Whether `player` can play and whose they are, ahead of the registration tags
+ * since a card shows only the first two. A loaned-out player exempt for it
+ * already reads `Out`, so gets no second tag.
+ */
+function statusTags(player: Player, exempt: readonly ExemptReason[]): Tag[] {
+  const tags: Tag[] = []
+  const note = player.availability_note === null ? '' : `: ${player.availability_note}`
+  if (player.availability === 'injured') {
+    tags.push({ kind: 'injured', text: 'Injured', meaning: `Injured${note}` })
+  } else if (player.availability === 'long_term_absent') {
+    tags.push({ kind: 'absent', text: 'Absent', meaning: `Long-term absent${note}` })
+  }
+  if (player.ownership === 'on_loan') {
+    tags.push({ kind: 'on_loan', text: 'On loan', meaning: 'On loan from another club' })
+  } else if (player.ownership === 'loaned_out' && !exempt.includes('loaned_out')) {
+    tags.push({ kind: 'loaned_out', text: 'Loaned out', meaning: 'Loaned out to another club' })
+  }
+  return tags
+}
+
+/**
+ * `player`'s tags under `counted`: whether they can play and whose they are,
+ * then registration. An exempt player has one registration tag joining every
  * reason, and no `F`, because they take no foreign place.
  */
 export function playerTags(counted: Registration, player: Player): Tag[] {
   const exemption = counted.exempt.find((e) => e.player_id === player.id)
+  const tags = statusTags(player, exemption?.reasons ?? [])
   if (exemption) {
     return [
+      ...tags,
       {
         kind: 'exempt',
         text: exemption.reasons.map((reason) => SHORT[reason]).join(' · '),
@@ -38,7 +70,6 @@ export function playerTags(counted: Registration, player: Player): Tag[] {
       },
     ]
   }
-  const tags: Tag[] = []
   if (player.counts_as_foreign === true) {
     tags.push({ kind: 'foreign', text: 'F', meaning: 'Registered and counts as foreign' })
   } else if (player.counts_as_foreign === null) {

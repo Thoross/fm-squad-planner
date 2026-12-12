@@ -39,7 +39,9 @@
   const namesOf = (ids: readonly string[]) => ids.map((id) => names.get(id)!).join(', ')
 
   /** The bill, measured against the active season only. */
-  const bill = $derived(past ? null : wageBill(players, active!, { includeLoanedOut }))
+  const bill = $derived(
+    past || players.length === 0 ? null : wageBill(players, active!, { includeLoanedOut }),
+  )
 </script>
 
 {#if season === null}
@@ -64,16 +66,34 @@
 
   <Card.Root class="max-w-xl">
     <Card.Content class="grid gap-4">
+      <!-- The answer first, and largest; the figures it comes from below it. -->
+      {#if bill && bill.headroom !== null}
+        {@const over = Math.round(bill.headroom) < 0}
+        <div
+          class={[
+            'flex items-baseline gap-2 text-xl font-semibold',
+            over ? 'text-destructive' : 'text-foreground',
+          ]}
+        >
+          <span aria-hidden="true">{over ? '✕' : '✓'}</span>
+          <p data-status={over ? 'over' : 'ok'}>{headroomText(bill.headroom, bill.period)}</p>
+        </div>
+      {/if}
+      {#if !past && players.length === 0}
+        <p class="text-sm text-muted-foreground">
+          Nobody is in the squad yet, so there is no wage bill.
+        </p>
+      {/if}
       <dl class="grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-2">
         {#if bill}
           <dt id="wage-bill-term" class="text-sm text-muted-foreground">Wage bill</dt>
-          <dd aria-labelledby="wage-bill-term" class="font-heading text-2xl tabular-nums">
+          <dd aria-labelledby="wage-bill-term" class="text-lg font-semibold tabular-nums">
             {wageText(bill.total, bill.period)}
           </dd>
         {/if}
         {#if season.wage_budget !== null && season.wage_budget_period !== null}
           <dt id="wage-budget-term" class="text-sm text-muted-foreground">Wage budget</dt>
-          <dd aria-labelledby="wage-budget-term" class="font-heading text-2xl tabular-nums">
+          <dd aria-labelledby="wage-budget-term" class="text-lg font-semibold tabular-nums">
             {wageText(season.wage_budget, season.wage_budget_period)}
           </dd>
         {/if}
@@ -87,16 +107,6 @@
       {/if}
 
       {#if bill}
-        {#if bill.headroom !== null}
-          {@const over = Math.round(bill.headroom) < 0}
-          <p
-            class={['font-semibold', over ? 'text-destructive' : 'text-foreground']}
-            data-status={over ? 'over' : 'ok'}
-          >
-            {headroomText(bill.headroom, bill.period)}
-          </p>
-        {/if}
-
         {@const unwaged = unwagedText(bill.unwaged.length)}
         {#if unwaged}
           <p class="text-sm text-muted-foreground">

@@ -264,7 +264,8 @@ describe('the Registered and Exempt lists', () => {
       'Alan Able F',
       'Bob Baker',
       expect.stringMatching(/^Cara Unknown age\? ?Yes ?No ?Unknown$/),
-      'Dan Out',
+      // Loaned out, and counted while loaned-out players count.
+      'Dan Out Loaned out',
     ])
     expect(items(/^Exempt/)).toEqual(['Liam Croft: Under 21', 'Theo Blake: Under 21'])
   })

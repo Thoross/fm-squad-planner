@@ -129,9 +129,11 @@
   // Read only under an open tab.
   const positions = $derived(positionsOf(save, open!.id))
   /** The open tab's findings (ADR 0012 §8), not only the active formation's. */
-  const findings = $derived(depthRisk(formationSlice(save, open!.id)))
-  const findingsAt = $derived(groupByPosition(findings))
   const emptySquad = $derived(!save.players.some((p) => p.club_id === club.id))
+  // An empty squad's every position is "nobody assigned": that's a new save, not
+  // eleven problems, so its pitch shows no findings.
+  const findings = $derived(emptySquad ? [] : depthRisk(formationSlice(save, open!.id)))
+  const findingsAt = $derived(groupByPosition(findings))
 
   /** The position picked on this tab, kept on the screen only (ADR 0029 §2). */
   let picked: { formationId: string; positionId: string } | null = $state(null)
@@ -325,9 +327,10 @@
     {#if open}
       <Tabs.Content value={open.id} class="grid gap-4">
         <DepthRiskFindings {save} {findings} {emptySquad} onselect={selectFromFinding} />
-        <!-- The squad list sits beside the pitch on wide screens and wraps below it. -->
+        <!-- The squad list sits beside the pitch from 1440px and wraps below it
+             before then, so the cards are wide enough for a full name. -->
         <div
-          class="grid content-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(240px,320px)]"
+          class="grid content-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(240px,320px)]"
           {@attach drag.attach}
         >
           <!-- Below 640px four cards don't fit side by side, so the pitch scrolls. -->

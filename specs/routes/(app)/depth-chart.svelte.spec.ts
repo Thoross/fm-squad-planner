@@ -168,6 +168,8 @@ describe('the depth chart', () => {
   it('selects a finding’s position, moving focus to its card', async () => {
     await chart()
 
+    // The card shows the worst three until asked for the rest.
+    await page.getByRole('button', { name: 'Show all 11' }).click()
     await page.getByRole('button', { name: /AMC Nobody is assigned/ }).click()
 
     await expect.element(card('AMC')).toHaveFocus()
@@ -380,6 +382,8 @@ describe('the depth chart', () => {
     await chart()
     const risk = page.getByRole('region', { name: 'Depth risk' })
     await expect.element(risk.getByText('11 findings')).toBeVisible()
+    expect(risk.getByRole('button', { name: /Nobody is assigned/ }).elements()).toHaveLength(3)
+    await risk.getByRole('button', { name: 'Show all 11' }).click()
 
     await card('AMC').click()
     await add('Alan')

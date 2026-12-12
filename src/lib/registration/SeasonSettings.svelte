@@ -321,7 +321,7 @@
               {#each counted.registered as id (id)}
                 {@const player = players.get(id)!}
                 <li
-                  class="flex min-h-10 items-center justify-between gap-3 border-b border-border py-1"
+                  class="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border py-1"
                 >
                   <span class="flex min-w-0 items-center gap-2">
                     <span class="truncate">{player.name}</span>

@@ -133,6 +133,12 @@
           <li>{error.line === null ? error.message : `Line ${error.line}: ${error.message}`}</li>
         {/each}
       </ul>
+      {#if refusedSubject === 'The pasted text' && errors.some( (e) => e.message.startsWith('Not valid JSON') )}
+        <!-- The decoder's reason is a parser's; this says what to do about it. -->
+        <p class="mt-2">
+          {'Paste only the JSON, from its first { to its last }, without the AI’s words around it.'}
+        </p>
+      {/if}
     </div>
   {/if}
 {:else}

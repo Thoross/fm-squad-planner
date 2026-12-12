@@ -209,6 +209,34 @@ describe('the sell list', () => {
     await expect.element(page.getByText('Nobody on the sell list')).toBeVisible()
     expect(doc().transfer_plan_sales).toEqual([])
   })
+  it('puts a removed sale back, notes and all, with Undo', async () => {
+    load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
+    render(TransferPlanner)
+    await userEvent.type(named('textbox', 'Notes for Alan Able'), 'Offers over 2m')
+    await expect.poll(() => doc().transfer_plan_sales[0]?.notes).toBe('Offers over 2m')
+
+    await userEvent.click(named('button', 'Remove Alan Able'))
+    await expect.element(page.getByText('Removed Alan Able from the sell list.')).toBeVisible()
+    await userEvent.click(named('button', 'Undo'))
+
+    await expect.element(named('textbox', 'Notes for Alan Able')).toHaveValue('Offers over 2m')
+    expect(doc().transfer_plan_sales).toHaveLength(1)
+    expect(page.getByText('Removed Alan Able from the sell list.').query()).toBeNull()
+  })
+
+  it('puts nothing back on Undo once the removed player is picked again', async () => {
+    load(withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] }))
+    render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Remove Alan Able'))
+    await expect.element(page.getByText('Removed Alan Able from the sell list.')).toBeVisible()
+    await choose('Add a player to sell', 'Alan Able')
+    await expect.element(named('textbox', 'Notes for Alan Able')).toBeVisible()
+    await userEvent.click(named('button', 'Undo'))
+
+    expect(page.getByText('Removed Alan Able from the sell list.').query()).toBeNull()
+    expect(doc().transfer_plan_sales).toHaveLength(1)
+  })
 })
 
 describe('the buy list', () => {
