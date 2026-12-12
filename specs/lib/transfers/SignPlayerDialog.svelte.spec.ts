@@ -101,7 +101,7 @@ describe('the picker', () => {
     await expect
       .element(page.getByRole('link', { name: 'Start one in the transfer plan' }))
       .toHaveAttribute('href', '/transfers')
-    await expect.element(page.getByText(/or use Add player/)).toBeVisible()
+    await expect.element(page.getByText(/or\s+use Add player/)).toBeVisible()
     expect(picker().query()).toBeNull()
   })
 

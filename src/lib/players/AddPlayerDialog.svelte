@@ -11,6 +11,7 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import { Select } from '@thoross/fm-squad-planner-design-system'
+  import PlayerDialog from '#lib/components/PlayerDialog.svelte'
   import { formatPositions } from '#lib/positions/notation.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import CreatePlayerForm from './CreatePlayerForm.svelte'
@@ -104,54 +105,51 @@
   }
 </script>
 
-<Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
-  <Dialog.Trigger>
-    {#snippet child({ props })}
-      <Button size="sm" {variant} {...props}>Add a player…</Button>
-    {/snippet}
-  </Dialog.Trigger>
-  <!-- Tall enough from the start for the search's list, so it never scrolls
-       inside a short dialog; the form then grows it up to the viewport. -->
-  <Dialog.Content
-    class="max-h-[90vh] min-h-[min(34rem,90vh)] content-start gap-6 overflow-y-auto p-6 sm:max-w-2xl sm:p-8"
-    onOpenAutoFocus={(event) => {
-      event.preventDefault()
-      document.getElementById(SEARCH_ID)?.focus()
-    }}
-  >
-    <Dialog.Header>
-      <Dialog.Title>Add player</Dialog.Title>
-      <Dialog.Description>
-        Type a name.
-        <!-- A link in look, as body links are; a button, since it opens the form. -->
-        <button
-          type="button"
-          class="cursor-pointer text-(--accent) underline underline-offset-4 hover:decoration-2"
-          onclick={() => create('')}
-        >
-          Create a new player
-        </button>
-      </Dialog.Description>
-    </Dialog.Header>
-    <div class="grid gap-2">
-      <Select
-        id={SEARCH_ID}
-        label="Find or add a player"
-        {options}
-        bind:value={() => null, picked}
-        {create}
-      />
-      <p class="text-sm text-muted-foreground" role="status">{status}</p>
-    </div>
-    {#if typedName !== null}
-      <CreatePlayerForm
-        entry="add"
-        prefill={{ name: typedName }}
-        {clubId}
-        bind:draft
-        onsave={save}
-        onback={leaveForm}
-      />
-    {/if}
-  </Dialog.Content>
-</Dialog.Root>
+{#snippet trigger(props: Record<string, unknown>)}
+  <Button size="sm" {variant} {...props}>Add a player…</Button>
+{/snippet}
+
+<PlayerDialog
+  bind:open
+  {trigger}
+  onclose={reset}
+  onOpenAutoFocus={(event) => {
+    event.preventDefault()
+    document.getElementById(SEARCH_ID)?.focus()
+  }}
+>
+  <Dialog.Header>
+    <Dialog.Title>Add player</Dialog.Title>
+    <Dialog.Description>
+      Type a name.
+      <!-- A link in look, as body links are; a button, since it opens the form. -->
+      <button
+        type="button"
+        class="cursor-pointer text-(--accent) underline underline-offset-4 hover:decoration-2"
+        onclick={() => create('')}
+      >
+        Create a new player
+      </button>
+    </Dialog.Description>
+  </Dialog.Header>
+  <div class="grid gap-2">
+    <Select
+      id={SEARCH_ID}
+      label="Find or add a player"
+      {options}
+      bind:value={() => null, picked}
+      {create}
+    />
+    <p class="text-sm text-muted-foreground" role="status">{status}</p>
+  </div>
+  {#if typedName !== null}
+    <CreatePlayerForm
+      entry="add"
+      prefill={{ name: typedName }}
+      {clubId}
+      bind:draft
+      onsave={save}
+      onback={leaveForm}
+    />
+  {/if}
+</PlayerDialog>

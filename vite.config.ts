@@ -84,6 +84,9 @@ export default defineConfig({
         test: {
           name: 'server',
           environment: 'node',
+          // Files share a worker, about twice as fast. It holds while no node
+          // spec uses vi.mock or leaves module state behind for the next file.
+          isolate: false,
           include: ['specs/**/*.{test,spec}.{js,ts}'],
           exclude: [
             'specs/**/*.svelte.{test,spec}.{js,ts}',

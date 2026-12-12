@@ -13,6 +13,7 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import { Select } from '@thoross/fm-squad-planner-design-system'
+  import PlayerDialog from '#lib/components/PlayerDialog.svelte'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import { isDirty, type PlayerDraft } from '#lib/players/draft.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
@@ -99,63 +100,62 @@
   }
 </script>
 
-<Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
-  <Dialog.Trigger>
-    {#snippet child({ props })}
-      <Button variant="outline" size="sm" {...props}>Sign a player…</Button>
-    {/snippet}
-  </Dialog.Trigger>
-  <Dialog.Content
-    class="max-h-[90vh] min-h-[min(34rem,90vh)] content-start gap-6 overflow-y-auto p-6 sm:max-w-2xl sm:p-8"
-    onOpenAutoFocus={(event) => {
-      const picker = document.getElementById(PICKER_ID)
-      if (picker !== null) {
-        event.preventDefault()
-        picker.focus()
-      }
-    }}
-  >
-    <Dialog.Header>
-      <Dialog.Title>Sign a player</Dialog.Title>
-      {#if targets.length > 0}
-        <Dialog.Description>Choose a target from the buy list.</Dialog.Description>
-      {/if}
-    </Dialog.Header>
-    {#if season === null}
-      <Dialog.Description>
-        The club has no active season, so there is no buy list to sign from.
-        <a href={resolve('/(app)/settings')} class="underline">Set one up in season settings</a>, or
-        use Add player.
-      </Dialog.Description>
-    {:else if !hasPlan}
-      <Dialog.Description>
-        {`There is no transfer plan for ${season.label}, so there is no buy list to sign from.`}
-        <a href={resolve('/(app)/transfers')} class="underline">Start one in the transfer plan</a>,
-        or use Add player.
-      </Dialog.Description>
-    {:else if targets.length === 0}
-      <Dialog.Description>
-        {`Nobody is left to sign on the ${season.label} buy list.`}
-        <a href={resolve('/(app)/transfers')} class="underline">Add targets in the transfer plan</a
-        >, or use Add player.
-      </Dialog.Description>
-    {:else}
-      <div class="grid gap-2">
-        <!-- Bound to nothing, as Add player's search is, so it has no × and
-             only ever hands back a target's key. -->
-        <Select id={PICKER_ID} label="Target to sign" {options} bind:value={() => null, choose} />
-        <p class="text-sm text-muted-foreground" role="status">{status}</p>
-      </div>
-      {#if signing !== null}
-        <CreatePlayerForm
-          entry="sign"
-          prefill={signPrefill(signing)}
-          {clubId}
-          bind:draft
-          onsave={save}
-          onback={leaveForm}
-        />
-      {/if}
+{#snippet trigger(props: Record<string, unknown>)}
+  <Button variant="outline" size="sm" {...props}>Sign a player…</Button>
+{/snippet}
+
+<PlayerDialog
+  bind:open
+  {trigger}
+  onclose={reset}
+  onOpenAutoFocus={(event) => {
+    const picker = document.getElementById(PICKER_ID)
+    if (picker !== null) {
+      event.preventDefault()
+      picker.focus()
+    }
+  }}
+>
+  <Dialog.Header>
+    <Dialog.Title>Sign a player</Dialog.Title>
+    {#if targets.length > 0}
+      <Dialog.Description>Choose a target from the buy list.</Dialog.Description>
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Dialog.Header>
+  {#if season === null}
+    <Dialog.Description>
+      The club has no active season, so there is no buy list to sign from.
+      <a href={resolve('/(app)/settings')} class="underline">Set one up in season settings</a>, or
+      use Add player.
+    </Dialog.Description>
+  {:else if !hasPlan}
+    <Dialog.Description>
+      {`There is no transfer plan for ${season.label}, so there is no buy list to sign from.`}
+      <a href={resolve('/(app)/transfers')} class="underline">Start one in the transfer plan</a>, or
+      use Add player.
+    </Dialog.Description>
+  {:else if targets.length === 0}
+    <Dialog.Description>
+      {`Nobody is left to sign on the ${season.label} buy list.`}
+      <a href={resolve('/(app)/transfers')} class="underline">Add targets in the transfer plan</a>,
+      or use Add player.
+    </Dialog.Description>
+  {:else}
+    <div class="grid gap-2">
+      <!-- Bound to nothing, as Add player's search is, so it has no × and
+           only ever hands back a target's key. -->
+      <Select id={PICKER_ID} label="Target to sign" {options} bind:value={() => null, choose} />
+      <p class="text-sm text-muted-foreground" role="status">{status}</p>
+    </div>
+    {#if signing !== null}
+      <CreatePlayerForm
+        entry="sign"
+        prefill={signPrefill(signing)}
+        {clubId}
+        bind:draft
+        onsave={save}
+        onback={leaveForm}
+      />
+    {/if}
+  {/if}
+</PlayerDialog>
