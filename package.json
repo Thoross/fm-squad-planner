@@ -78,8 +78,8 @@
     "tailwindcss": "^4.3.0"
   },
   "devDependencies": {
-    "@storybook/addon-svelte-csf": "5.1.6",
-    "@storybook/svelte-vite": "10.6.8",
+    "@storybook/addon-svelte-csf": "^5.1.6",
+    "@storybook/svelte-vite": "^10.6.8",
     "@sveltejs/vite-plugin-svelte": "^7.2.0",
     "@tailwindcss/cli": "^4.3.0",
     "@tailwindcss/vite": "^4.3.0",
@@ -90,7 +90,7 @@
     "prettier": "^3.8.3",
     "prettier-plugin-svelte": "^4.1.0",
     "prettier-plugin-tailwindcss": "^0.8.0",
-    "storybook": "10.6.8",
+    "storybook": "^10.6.8",
     "svelte": "^5.57.2",
     "svelte-check": "^4.6.0",
     "tailwindcss": "^4.3.0",
