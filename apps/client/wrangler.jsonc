@@ -3,7 +3,7 @@
   // assets (ADR 0011). This file declares only the staging Worker. Its custom
   // domain and production's Worker are configured on Cloudflare, not here, so
   // no route or domain is committed (server ADR 0028).
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "fmsp-client-staging",
   "compatibility_date": "2026-11-01",
   "assets": {

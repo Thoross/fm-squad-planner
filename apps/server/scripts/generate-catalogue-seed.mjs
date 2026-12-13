@@ -24,12 +24,9 @@ if (!out) {
   process.exit(1)
 }
 
-// The package exports no ./package.json, so read the installed copy directly.
+// The package exports no ./package.json, so read the workspace's copy directly.
 const { version } = JSON.parse(
-  readFileSync(
-    new URL('../node_modules/@thoross/fm-squad-planner-shared/package.json', import.meta.url),
-    'utf8',
-  ),
+  readFileSync(new URL('../../../packages/shared/package.json', import.meta.url), 'utf8'),
 )
 
 const literal = (value) =>
