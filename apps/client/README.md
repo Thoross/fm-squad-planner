@@ -19,15 +19,7 @@ Export your save as JSON to back it up or move it to another browser.
 
 1. Install [mise](https://mise.jdx.dev) and run `mise install` to install the
    Node version pinned in [mise.toml](mise.toml).
-2. Configure authentication for GitHub Packages in your user-level `~/.npmrc`.
-   The repo already configures the `@thoross` registry. Use a classic GitHub
-   personal access token with `read:packages` and access to the private packages.
-3. From this repo, run:
-
-   ```sh
-   npm ci
-   npm run dev
-   ```
+2. Run `npm ci` at the repo root, then `npm run dev` in this folder.
 
 ## Development commands
 

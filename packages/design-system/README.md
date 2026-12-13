@@ -6,16 +6,13 @@ Manager components such as star ratings, the positions grid, and nation
 selection. Storybook shows the components in both themes, and the Claude
 Design mirror exposes the same examples to designers.
 
-The client pins an exact version from GitHub Packages. See the
+The client uses it as an npm workspace, pinned to its exact version. See the
 [client's design system ADR](https://github.com/Thoross/fm-squad-planner-client/blob/main/docs/adr/0028-design-system-package.md)
 for the package boundary and upgrade workflow.
 
 ## Using it
 
-Install the version pinned by the app from GitHub Packages. The
-`@thoross` scope uses `https://npm.pkg.github.com`. Local installs need a
-classic GitHub personal access token with `read:packages` in your user-level
-`~/.npmrc` and access to the private package.
+Depend on it as a workspace, with an exact pin equal to its `version`.
 
 The package ships its Svelte and TypeScript source, and the app compiles it.
 
@@ -52,7 +49,7 @@ An app keeps the package out of Vite's `optimizeDeps` (the flags are an
 
 ```bash
 mise install            # Node 26
-npm ci                  # needs GitHub Packages access for @thoross/*
+npm ci                  # at the repo root
 npx playwright install chromium  # first-time browser test setup
 npm run storybook       # the components, in both themes
 npm run check           # svelte-check
@@ -63,11 +60,9 @@ npm run mirror          # build the Claude Design mirror into mirror/project
 npm run mirror:check    # grade the mirror against Storybook
 ```
 
-## Publishing
+## Releasing
 
-Bump `version` in `package.json` and the client's pin, merge, then push the
-tag `design-system/v<version>`. `.github/workflows/publish-design-system.yml`
-at the repo root runs the checks and the specs, then publishes. The client uses
-the workspace, so publishing only matters to anything outside this repo.
+Bump `version` in `package.json` and the client's pin in one commit. Nothing is
+published: the client picks up the workspace.
 
 Commits follow Conventional Commits; the repo root's `.vite-hooks/commit-msg` checks them.

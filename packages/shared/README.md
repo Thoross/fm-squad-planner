@@ -5,8 +5,7 @@ Football Manager role catalogue, and import format used by FM Squad Planner.
 It lets the [client](https://github.com/Thoross/fm-squad-planner-client)
 validate local saves in the browser and the
 [server](https://github.com/Thoross/fm-squad-planner-server) apply the same
-rules to API writes. The compiled TypeScript package is private and published
-to GitHub Packages.
+rules to API writes. It is a private npm workspace in this repo and is not published.
 
 ## Why this exists
 
@@ -26,27 +25,10 @@ DDL guarantees integrity** as the backstop.
 
 ## Install
 
-```sh
-npm install --save-exact "@thoross/fm-squad-planner-shared@VERSION"
-```
-
-Replace `VERSION` with the release you need. In this repo the client, server
-and design system use the workspace, pinned to its exact version so they apply
-the same rules even when they deploy at different times.
-`npm run check:consumer-pins`, which CI runs, checks for drift.
-
-The scope resolves through a committed `.npmrc` in each consumer:
-
-```
-@thoross:registry=https://npm.pkg.github.com
-```
-
-Locally, a classic PAT with `read:packages` in `~/.npmrc`. The two builds are
-not symmetric: the client builds in GitHub Actions, where this package grants
-the client repo **Read** and the workflow installs with its own `GITHUB_TOKEN`,
-so no PAT is involved (client ADR 0011); the API takes a PAT at Docker build
-time as a **BuildKit secret mount** — never an `.npmrc` copied into an image
-layer, which would ship the credential to anyone who can pull the image.
+It is not published. The client, server and design system use it as an npm
+workspace, pinned to its exact version so they apply the same rules even when
+they deploy at different times. `npm run check:consumer-pins`, which CI runs,
+checks for drift.
 
 ## Use
 
@@ -147,15 +129,12 @@ Subpaths: `.`, `./catalogue`, `./import-format`.
 
 ## Local iteration
 
-Both consumers have `mise run link` / `mise run unlink`. While linked, run the
-watcher here, because the package ships **compiled** output:
+The consumers import the package's **compiled** output, so run the watcher
+here while you work:
 
 ```sh
 npm run watch
 ```
-
-CI and deployment builds install published packages. Run `mise run unlink`
-in the consumer before checking a deploy so it uses the pinned release.
 
 ## Commands
 
@@ -170,12 +149,8 @@ in the consumer before checking a deploy so it uses the pinned release.
 
 ## Releasing
 
-Bump the minor version and every consumer's pin in one commit, merge, then
-push the tag `shared/v<version>`.
-`.github/workflows/publish-shared.yml` at the repo root runs the tests, builds,
-checks the tag against `package.json`, and publishes with Actions' own `GITHUB_TOKEN` — which carries
-`write:packages` inside the workflow, so no personal credential needs a new
-scope.
+Bump the minor version and every consumer's pin in one commit. Nothing is
+published: the consumers pick up the workspace.
 
 ## Toolchain
 
