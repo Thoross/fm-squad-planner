@@ -31,6 +31,7 @@ jobs:
       design_system: ${{ steps.changes.outputs.design_system }}
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
+      playwright_image: ${{ steps.playwright.outputs.image }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,6 +40,12 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: .github/scripts/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+      # The browser jobs run in the Playwright image for the locked version, so
+      # its Chromium is always the build Playwright looks for.
+      - id: playwright
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
+          echo "image=mcr.microsoft.com/playwright:v$version-noble" | tee -a "$GITHUB_OUTPUT"
 
   shared:
     name: 'shared: types, tests, build'
@@ -69,10 +76,9 @@ jobs:
     if: needs.changes.outputs.design_system == 'true'
     runs-on: ubuntu-latest
     # Chromium and its system libraries come with Playwright's image, so no step
-    # installs a browser. The tag must match the Playwright version in
-    # package-lock.json; on a mismatch Playwright fails to launch and says so.
+    # installs a browser. `changes` picks the image for the locked version.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: ${{ needs.changes.outputs.playwright_image }}
     defaults:
       run:
         working-directory: packages/design-system
@@ -137,7 +143,7 @@ jobs:
     runs-on: ubuntu-latest
     # Chromium comes with Playwright's image; see design-system above.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: ${{ needs.changes.outputs.playwright_image }}
     defaults:
       run:
         working-directory: apps/client

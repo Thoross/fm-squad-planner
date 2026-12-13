@@ -14,11 +14,26 @@ permissions:
   packages: write
 
 jobs:
+  # The Playwright image for the locked version, so its Chromium is the build
+  # Playwright looks for.
+  playwright:
+    name: Playwright image
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: image
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")
+          echo "image=mcr.microsoft.com/playwright:v$version-noble" | tee -a "$GITHUB_OUTPUT"
+
   publish:
     name: Publish to GitHub Packages
+    needs: playwright
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: ${{ needs.playwright.outputs.image }}
     defaults:
       run:
         working-directory: packages/design-system
