@@ -36,19 +36,13 @@ docs: record where Supabase keys live
 
 Two layers, running the **same script**, so they cannot disagree:
 
-1. **Locally** — `.githooks/commit-msg`, a dependency-free POSIX shell
-   validator. It is committed to the repo but git does not use a committed
-   hooks directory by default, so **each clone must opt in once**:
-
-   ```sh
-   git config core.hooksPath .githooks
-   # or, equivalently:
-   mise run setup
-   ```
+1. **Locally** — `.vite-hooks/commit-msg` at the repo root, a dependency-free
+   POSIX shell validator. `npm install` at the root enables it via the
+   `prepare` script.
 
 2. **On pull requests** — `.github/workflows/commit-lint.yml` runs that same
    hook over every non-merge commit in the PR. This is the backstop for a clone
-   that never ran the command above.
+   that never ran `npm install`.
 
 The workflow also checks the **pull request title**, because a squash merge
 discards the individual subjects and uses the title as the commit message. If

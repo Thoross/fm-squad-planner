@@ -74,9 +74,8 @@ mean its two implementations.
 
 Three layers, because each catches what the last one misses:
 
-1. **`.githooks/commit-msg`** rejects a bad message at commit time. Enabled per
-   clone by `git config core.hooksPath .githooks`; `npm install` does this for
-   you via the `prepare` script.
+1. **`.vite-hooks/commit-msg`** (repo root) rejects a bad message at commit
+   time. `npm install` at the root enables it via the `prepare` script.
 2. **`.github/workflows/commit-lint.yml`** runs the *same* script against every
    commit in a pull request, for anyone who cloned and never installed.
 3. **The same workflow also checks the pull request title**, because a squash

@@ -11,7 +11,8 @@
     "lint": "vp lint",
     "typecheck": "tsc --noEmit && tsc -p specs/tsconfig.json",
     "test": "vp test",
-    "test:coverage": "vp test --coverage"
+    "test:coverage": "vp test --coverage",
+    "check": "npm run typecheck"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.3",

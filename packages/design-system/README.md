@@ -70,4 +70,4 @@ Bump `version` in `package.json`, merge, then push the tag `v<version>`.
 The package's settings on GitHub must grant `fm-squad-planner-client` read
 access, and this repo needs read access to `@thoross/fm-squad-planner-shared`.
 
-Commits follow Conventional Commits; `.githooks/commit-msg` checks them.
+Commits follow Conventional Commits; the repo root's `.vite-hooks/commit-msg` checks them.

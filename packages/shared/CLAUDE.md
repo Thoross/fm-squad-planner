@@ -4,9 +4,9 @@ The shared half of FM Squad Planner: the closed vocabularies, the entity types,
 the FM role catalogue, and the Group A and Group B validators that **both**
 `fm-squad-planner-client` and `fm-squad-planner-server` apply.
 
-Published as `@thoross/fm-squad-planner-shared` to GitHub Packages. Why a
-package and not a vendored copy, and what that costs, is client ADR 0001
-(`docs/adr/0001-shared-seam.md` in `fm-squad-planner-client`).
+The client and server use it as the `@thoross/fm-squad-planner-shared`
+workspace, from its built `dist/`. Why a package and not a vendored copy is
+client ADR 0001 (`apps/client/docs/adr/0001-shared-seam.md`).
 
 ## This repo holds no decisions
 
@@ -41,13 +41,13 @@ duplicate them.
 ## Commits
 
 **Conventional Commits, enforced.** `<type>[(scope)][!]: <description>`, subject
-imperative and 72 characters or fewer, no trailing period. `.githooks/commit-msg`
-rejects anything else at commit time — `npm install` enables it via `prepare`,
-or `mise run setup` once per clone — and `.github/workflows/commit-lint.yml`
+imperative and 72 characters or fewer, no trailing period. The repo root's
+`.vite-hooks/commit-msg` rejects anything else at commit time — `npm install`
+enables it via `prepare` — and `.github/workflows/commit-lint.yml`
 re-checks every commit and the PR title. Do not pass `--no-verify`. See
 `docs/agents/commit-conventions.md`.
 
-The hook is **byte-identical** to both consumers': change all three or none.
+The hook runs the same checks as the infra repo's: change both or neither.
 
 ## Three things to know before changing code here
 
@@ -62,7 +62,7 @@ The hook is **byte-identical** to both consumers': change all three or none.
    session — belongs to the API's authorisation layer. A rule that cannot be
    applied by a local user with one save in the browser does not go in this
    package, or local mode becomes a degraded validator.
-3. **Every change is a version bump, a publish, two installs and two deploys.**
-   Stay on `0.x`, bump the minor for every change, and remember the consumers
-   pin exactly — `npm run check:consumer-pins` is what stops one of them being
-   left behind.
+3. **Every change reaches two deploys.** Run `npm run build` here so the
+   consumers see it. Stay on `0.x`, bump the minor for every change, and bump
+   both consumers' exact pins in the same commit — `npm run check:consumer-pins`
+   fails if one is left behind.

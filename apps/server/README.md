@@ -9,15 +9,12 @@ PostgreSQL row-level security to scope access to each account.
 ## Local setup
 
 Install [mise](https://mise.jdx.dev) and Docker with Compose. The repo pins
-Node in [mise.toml](mise.toml). For the private shared validation package,
-configure GitHub Packages authentication in your user-level `~/.npmrc` with
-a classic GitHub personal access token that has `read:packages` and access
-to the package.
+Node in the repo root's [mise.toml](../../mise.toml). Install from the repo
+root; the shared validation package comes from its workspace.
 
 ```sh
 mise install
 npm ci
-mise run setup
 mise run db
 ```
 

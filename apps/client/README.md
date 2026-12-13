@@ -60,20 +60,17 @@ handlers before removing them.
 
 ## Shared packages
 
-- [Shared validation](https://github.com/Thoross/fm-squad-planner-shared) contains
+- [Shared validation](../../packages/shared) contains
   entity types, validation rules, and the Football Manager role catalogue
   used by the client and API. See [ADR 0001](docs/adr/0001-shared-seam.md).
 - The design system provides shared UI primitives and styles. See
   [ADR 0028](docs/adr/0028-design-system-package.md).
 
-The client pins both packages to exact versions. GitHub Actions installs them
-with its own `GITHUB_TOKEN`. Cloudflare receives the finished build.
-
-To develop against sibling checkouts of `fm-squad-planner-shared` and
-`fm-squad-planner-design-system`, run `mise run link`. Run `npm run watch` in
-the shared validation checkout to rebuild its compiled output as you edit.
-The design system ships source. Run `mise run unlink` to restore the published
-versions before verifying a deploy.
+Both are workspaces in this repo (`packages/shared` and
+`packages/design-system`), which the client pins to their exact versions.
+`npm install` at the repo root links them. Run `npm run watch` in
+`packages/shared` to rebuild its compiled output as you edit. The design
+system ships source.
 
 ## Continuous integration and deployment
 

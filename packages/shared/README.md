@@ -186,5 +186,5 @@ scope.
 Node is pinned in `mise.toml`. With [mise](https://mise.jdx.dev):
 
 ```sh
-mise install && npm ci && mise run setup
+mise install && npm ci   # at the repo root
 ```

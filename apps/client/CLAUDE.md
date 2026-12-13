@@ -22,8 +22,8 @@ Every test goes under `specs/`, never under `src/`. A test's path mirrors the co
 
 ### Design system
 
-The tokens, the shadcn-svelte primitives and the domain components (Stars, Select, PositionsGrid, …) come from the `@thoross/fm-squad-planner-design-system` package, not `src/lib`: import a primitive from `@thoross/fm-squad-planner-design-system/ui/<name>` and everything else from the package root. Change them in that repo (sibling checkout `../fm-squad-planner-design-system`), publish, and bump the pin here. See `docs/adr/0028-design-system-package.md`.
+The tokens, the shadcn-svelte primitives and the domain components (Stars, Select, PositionsGrid, …) come from the `@thoross/fm-squad-planner-design-system` package, not `src/lib`: import a primitive from `@thoross/fm-squad-planner-design-system/ui/<name>` and everything else from the package root. Change them in `packages/design-system`; the client uses that workspace directly, with no publish. See `docs/adr/0028-design-system-package.md`.
 
 ## Commits
 
-**Conventional Commits, enforced.** `<type>[(scope)][!]: <description>`, subject imperative and 72 characters or fewer, no trailing period. `.githooks/commit-msg` rejects anything else at commit time — `npm install` enables it via `prepare` — and `.github/workflows/commit-lint.yml` re-checks every commit and the PR title. Get it right first time; do not pass `--no-verify`. Types, scopes and the rules the hook cannot check are in `docs/agents/commit-conventions.md`. The hook runs the same checks as the server and infra repos' hooks: change all three or none.
+**Conventional Commits, enforced.** `<type>[(scope)][!]: <description>`, subject imperative and 72 characters or fewer, no trailing period. `.vite-hooks/commit-msg` at the repo root rejects anything else at commit time — `npm install` enables it via `prepare` — and `.github/workflows/commit-lint.yml` re-checks every commit and the PR title. Get it right first time; do not pass `--no-verify`. Types, scopes and the rules the hook cannot check are in `docs/agents/commit-conventions.md`. The hook runs the same checks as the infra repo's hook: change both or neither.

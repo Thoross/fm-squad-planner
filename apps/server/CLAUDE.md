@@ -24,7 +24,7 @@ module it covers: the test for `src/db/client.ts` is
 with a `.ts` extension (`import { createDb } from '@/db/client.ts'`), not a
 relative path. Code under `src/` does the opposite and uses relative `.js`
 imports: `tsc` leaves `@/` unrewritten, so the built server would not start.
-ESLint enforces this. `vitest.config.ts` runs only `specs/**/*.test.ts`, and
+Oxlint enforces this, from the root `vite.config.ts`. `vitest.config.ts` runs only `specs/**/*.test.ts`, and
 `specs/layout.test.ts` fails if a test turns up under `src/`.
 
 ### Test coverage
@@ -52,6 +52,6 @@ cover it there. Don't use `v8 ignore` comments to reach the number.
 
 Commit subjects follow Conventional Commits — `<type>[(scope)][!]: <description>`,
 imperative mood, no trailing period, 72 characters or fewer. Enforced by the
-committed `.githooks/commit-msg` hook (opt in once per clone with `mise run setup`)
+repo root's `.vite-hooks/commit-msg` hook (`npm install` at the root enables it)
 and re-checked on pull requests, including the PR title, since a squash merge
 uses it as the commit message. See `docs/agents/commit-conventions.md`.
