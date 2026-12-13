@@ -1,0 +1,384 @@
+name: CI
+
+# Every package's checks in one workflow. `changes` decides which packages a
+# push or pull request touches, and only their jobs run. `gate` always runs and
+# is the one required check, so a skipped job never blocks a merge and a failed
+# one always does.
+#
+# A merge to main deploys the client's staging Worker (client ADR 0011). The
+# client is built once, in `client-build`: Playwright tests that build/, and
+# the preview and staging deploy ship the same bytes (ADR 0011 §5).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push supersedes a PR run, but never cancels a staging deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Changed packages
+    runs-on: ubuntu-latest
+    outputs:
+      shared: ${{ steps.changes.outputs.shared }}
+      design_system: ${{ steps.changes.outputs.design_system }}
+      client: ${{ steps.changes.outputs.client }}
+      server: ${{ steps.changes.outputs.server }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: .github/scripts/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  shared:
+    name: 'shared: types, tests, build'
+    needs: changes
+    if: needs.changes.outputs.shared == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/shared
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The drift test lives here: it diffs the closed vocabularies against the
+      # DDL's checked text, which is the only place that drift is catchable.
+      - run: npm test
+      - run: npm run check
+      - run: npm run lint
+      # The install's prepare already built it; build again so a failure shows
+      # here, not as a missing module in a consumer's job.
+      - run: npm run build
+      # Every consumer pins shared at exactly its version, or npm stops linking
+      # the workspace (client ADR 0001).
+      - run: npm run check:consumer-pins
+
+  design-system:
+    name: 'design-system: lint, types, specs and the mirror'
+    needs: changes
+    if: needs.changes.outputs.design_system == 'true'
+    runs-on: ubuntu-latest
+    # Chromium and its system libraries come with Playwright's image, so no step
+    # installs a browser. The tag must match the Playwright version in
+    # package-lock.json; on a mismatch Playwright fails to launch and says so.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    defaults:
+      run:
+        working-directory: packages/design-system
+    steps:
+      - uses: actions/checkout@v7
+      # The container runs as another user than the one that owns the checkout,
+      # so git refuses the repository until it's marked safe. npm run mirror
+      # reads the commit with git to stamp the index.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        working-directory: .
+      - uses: ./.github/actions/setup
+      - run: npm run lint
+      - run: npm run check
+      # Both projects in one run, so coverage holds across them. Below 100% fails.
+      - run: npm run test:coverage
+      # The Claude Design mirror builds from the same source, so a change that
+      # breaks it fails here rather than at the next `npm run mirror`.
+      - run: npm run mirror
+
+  client-build:
+    name: 'client: build'
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-build
+          path: apps/client/build/
+          if-no-files-found: error
+          retention-days: 7
+
+  client-checks:
+    name: 'client: lint, types and unit tests'
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Lint and guardrails
+        run: npm run lint
+      - name: Types
+        run: npm run check
+      # The node project only. The browser-mode project runs in client-browser.
+      - name: Unit tests
+        run: npm run test:unit -- --run --project server
+
+  client-browser:
+    name: 'client: browser tests'
+    needs: [changes, client-build]
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    # Chromium comes with Playwright's image; see design-system above.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-build
+          path: apps/client/build/
+      # With CI set, Playwright serves the downloaded build/ instead of
+      # building its own (playwright.config.ts).
+      # Coverage needs both projects in one run, so the node project runs
+      # again here; client-checks keeps it for fast feedback. Below 100% fails.
+      - name: Unit tests with coverage, and journeys
+        run: |
+          npm run test:unit -- --run --coverage
+          npx playwright test
+
+  client-preview:
+    name: 'client: upload a preview version'
+    # PRs from forks get no preview: their runs cannot read the Cloudflare
+    # secrets, so the upload could not succeed.
+    if: needs.changes.outputs.client == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [changes, client-build, client-checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-build
+          path: apps/client/build/
+      # Creates a version of the staging Worker without deploying it. The
+      # preview runs local mode only: it is not on a host that has an API, so it
+      # can never reach staging or production auth (ADR 0011 §5).
+      - name: Upload the version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -eu
+          npx wrangler versions upload \
+            --message "PR #${{ github.event.number }} ${{ github.event.pull_request.head.sha }}" \
+            | tee upload.log
+          url=$(grep -oE 'https://[^ ]+\.workers\.dev' upload.log | head -n1)
+          test -n "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment the preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          set -eu
+          body="Preview (local mode only): $URL"
+          gh pr comment "${{ github.event.number }}" --repo "${{ github.repository }}" --body "$body"
+
+  client-deploy-staging:
+    name: 'client: deploy staging'
+    if: needs.changes.outputs.client == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, client-build, client-checks, client-browser]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-build
+          path: apps/client/build/
+      - name: Deploy fmsp-client-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+  server-checks:
+    name: 'server: format, lint, build, test'
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      # Without a database the database specs skip; server-database runs them.
+      - run: npx vp test run
+
+  server-image:
+    name: 'server: Docker image builds'
+    needs: [changes, server-checks]
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      # Built from the repo root, so shared comes from its workspace and the
+      # build needs no credential. Not pushed: this only proves it builds.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          push: false
+          tags: fm-api:ci
+
+  # The database layer against the real migrations, behind PgBouncer in
+  # transaction mode (server ADR 0016 §6). The image is pinned by digest.
+  server-database:
+    name: 'server: database (Postgres 18, PgBouncer)'
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fmsp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      # The migration authority: the owner role, which is the superuser in this
+      # container (ADR 0016 §1). Direct connection, never the pooler.
+      - name: Apply migrations
+        run: npm run migrate
+        env:
+          DATABASE_URL_UNPOOLED: postgres://postgres:postgres@127.0.0.1:5432/fmsp
+
+      # Passwords for the runtime roles, generated per run and masked in logs.
+      # They are never written to the repository.
+      - name: Set runtime role passwords and start PgBouncer
+        env:
+          ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/fmsp
+        run: |
+          set -eu
+          app_pw="$(openssl rand -hex 16)"
+          sweeper_pw="$(openssl rand -hex 16)"
+          echo "::add-mask::$app_pw"
+          echo "::add-mask::$sweeper_pw"
+          echo "APP_PW=$app_pw" >> "$GITHUB_ENV"
+          echo "SWEEPER_PW=$sweeper_pw" >> "$GITHUB_ENV"
+
+          APP_PW="$app_pw" SWEEPER_PW="$sweeper_pw" node --input-type=module -e "
+            import pg from 'pg'
+            const client = new pg.Client({ connectionString: process.env.ADMIN_URL })
+            await client.connect()
+            await client.query(\`alter role app password '\${process.env.APP_PW}'\`)
+            await client.query(\`alter role sweeper password '\${process.env.SWEEPER_PW}'\`)
+            await client.end()
+          "
+
+          mkdir -p "$RUNNER_TEMP/pgbouncer"
+          printf '"app" "%s"\n"sweeper" "%s"\n' "$app_pw" "$sweeper_pw" > "$RUNNER_TEMP/pgbouncer/userlist.txt"
+          cat > "$RUNNER_TEMP/pgbouncer/pgbouncer.ini" <<'INI'
+          [databases]
+          * = host=127.0.0.1 port=5432
+
+          [pgbouncer]
+          listen_addr = 127.0.0.1
+          listen_port = 6432
+          auth_type = scram-sha-256
+          auth_file = /etc/pgbouncer/userlist.txt
+          pool_mode = transaction
+          default_pool_size = 1
+          max_client_conn = 50
+          INI
+
+          docker run -d --name pgbouncer --network host \
+            -v "$RUNNER_TEMP/pgbouncer:/etc/pgbouncer:ro" \
+            edoburu/pgbouncer@sha256:8638aa563607256d3c7440437534195f1066a92b68015d89ae9d6b935b444a6d
+          for _ in $(seq 1 30); do
+            (echo > /dev/tcp/127.0.0.1/6432) 2>/dev/null && break
+            sleep 1
+          done
+
+      # PgBouncer runs with one server connection, so the leak test's two
+      # transactions share a backend and the test checks that by pid.
+      # The whole suite runs here, not just the database specs, because this is
+      # the only job with a database: it is where the 100% coverage threshold in
+      # vitest.config.ts is enforced.
+      - name: Full suite with coverage, including the PgBouncer leak test
+        run: |
+          set -eu
+          export TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/fmsp"
+          export APP_DATABASE_URL="postgres://app:${APP_PW}@127.0.0.1:5432/fmsp"
+          export SWEEPER_DATABASE_URL="postgres://sweeper:${SWEEPER_PW}@127.0.0.1:5432/fmsp"
+          export PGBOUNCER_APP_URL="postgres://app:${APP_PW}@127.0.0.1:6432/fmsp"
+          npx vp test run --coverage
+
+  # The one required check. It runs even when jobs before it were skipped or
+  # failed, and passes only if every job that ran passed. The deploy jobs are
+  # left out: a Cloudflare outage should not block a merge.
+  gate:
+    name: CI passed
+    if: always()
+    needs:
+      - changes
+      - shared
+      - design-system
+      - client-build
+      - client-checks
+      - client-browser
+      - server-checks
+      - server-image
+      - server-database
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -eu
+          for result in $RESULTS; do
+            case $result in
+              success | skipped) ;;
+              *) echo "::error::a job ended with: $result"; exit 1 ;;
+            esac
+          done
+          echo "every job that ran passed"

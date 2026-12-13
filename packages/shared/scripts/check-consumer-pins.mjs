@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Both consumers must pin this package at exactly its own version.
+ * Every consumer must pin this package at exactly its own version.
  *
  * Client ADR 0001 makes the exact pin a decision rather than a nicety: the two
  * halves deploy independently, so a floating range would let the client apply
@@ -13,7 +13,7 @@
 import { readFile } from 'node:fs/promises'
 
 const PACKAGE = '@thoross/fm-squad-planner-shared'
-const CONSUMERS = ['apps/client', 'apps/server']
+const CONSUMERS = ['apps/client', 'apps/server', 'packages/design-system']
 
 const read = async (path) =>
   JSON.parse(await readFile(new URL(`../${path}/package.json`, import.meta.url), 'utf8'))
@@ -34,4 +34,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`\nOK: both consumers pin ${version}`)
+console.log(`\nOK: every consumer pins ${version}`)
