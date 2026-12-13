@@ -62,3 +62,16 @@ compiled output. Commit messages follow
   describes the container deployment. The
   [infrastructure repo](https://github.com/Thoross/fm-squad-planner-infra)
   manages shared, staging, and production resources.
+
+### Deploying
+
+`.github/workflows/server-deploy.yml` at the repo root follows
+[ADR 0024 §3](docs/adr/0024-deploy-path-secrets-and-spend-cap.md). A merge to
+main that touches the server builds the image, migrates staging and deploys
+`api-staging` and `sweep-staging`. To release, push a `server-v<version>` tag on
+a commit staging has run: prod gets that same digest, after its own
+migrations.
+
+Each deploy writes the process's secrets to its Secret Manager bundle, which
+Cloud Run mounts at `/secrets/bundle.json`. `src/bundle.ts` lays it over the
+environment at boot. Non-secret settings live in `deploy/<env>.env.yaml`.
