@@ -18,7 +18,7 @@ jobs:
     name: Publish to GitHub Packages
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     defaults:
       run:
         working-directory: packages/design-system

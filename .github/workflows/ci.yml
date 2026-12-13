@@ -72,7 +72,7 @@ jobs:
     # installs a browser. The tag must match the Playwright version in
     # package-lock.json; on a mismatch Playwright fails to launch and says so.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     defaults:
       run:
         working-directory: packages/design-system
@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     # Chromium comes with Playwright's image; see design-system above.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
     defaults:
       run:
         working-directory: apps/client
