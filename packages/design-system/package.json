@@ -44,8 +44,8 @@
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "lint": "prettier --check .",
-    "format": "prettier --write .",
+    "lint": "vp fmt --check && vp lint && prettier --check '**/*.svelte'",
+    "format": "vp fmt && prettier --write '**/*.svelte'",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",
     "mirror": "node design-sync/build.ts",
