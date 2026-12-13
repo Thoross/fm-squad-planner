@@ -65,9 +65,9 @@ npm run mirror:check    # grade the mirror against Storybook
 
 ## Publishing
 
-Bump `version` in `package.json`, merge, then push the tag `v<version>`.
-`.github/workflows/publish.yml` runs the checks and the specs, then publishes.
-The package's settings on GitHub must grant `fm-squad-planner-client` read
-access, and this repo needs read access to `@thoross/fm-squad-planner-shared`.
+Bump `version` in `package.json` and the client's pin, merge, then push the
+tag `design-system/v<version>`. `.github/workflows/publish-design-system.yml`
+at the repo root runs the checks and the specs, then publishes. The client uses
+the workspace, so publishing only matters to anything outside this repo.
 
 Commits follow Conventional Commits; the repo root's `.vite-hooks/commit-msg` checks them.

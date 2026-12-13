@@ -30,10 +30,10 @@ DDL guarantees integrity** as the backstop.
 npm install --save-exact "@thoross/fm-squad-planner-shared@VERSION"
 ```
 
-Replace `VERSION` with the release you need. The client and server pin the
-same exact version so they apply the same rules even when they deploy at
-different times. The [consumer pins workflow](.github/workflows/consumer-pins.yml)
-checks for drift.
+Replace `VERSION` with the release you need. In this repo the client, server
+and design system use the workspace, pinned to its exact version so they apply
+the same rules even when they deploy at different times.
+`npm run check:consumer-pins`, which CI runs, checks for drift.
 
 The scope resolves through a committed `.npmrc` in each consumer:
 
@@ -170,14 +170,10 @@ in the consumer before checking a deploy so it uses the pinned release.
 
 ## Releasing
 
-Bump the minor version, commit, then tag:
-
-```sh
-npm version minor && git push --follow-tags
-```
-
-`.github/workflows/publish.yml` runs the tests, builds, checks the tag against
-`package.json`, and publishes with Actions' own `GITHUB_TOKEN` — which carries
+Bump the minor version and every consumer's pin in one commit, merge, then
+push the tag `shared/v<version>`.
+`.github/workflows/publish-shared.yml` at the repo root runs the tests, builds,
+checks the tag against `package.json`, and publishes with Actions' own `GITHUB_TOKEN` — which carries
 `write:packages` inside the workflow, so no personal credential needs a new
 scope.
 

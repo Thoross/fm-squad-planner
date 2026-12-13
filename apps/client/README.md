@@ -81,14 +81,14 @@ workflow checks commit messages and the PR title against Conventional Commits.
 
 Pull requests from branches in this repository get a Cloudflare Worker preview.
 Merges to `main` deploy `fmsp-client-staging`. See the
-[CI workflow](.github/workflows/ci.yml) and
+[CI workflow](../../.github/workflows/ci.yml) and
 [hosting ADR](docs/adr/0011-client-hosting.md).
 
 ## Architecture
 
 - The client is a [static SvelteKit SPA](docs/adr/0008-static-spa-rendering-model.md)
   with an `index.html` fallback. The separate API lives in
-  [fm-squad-planner-server](https://github.com/Thoross/fm-squad-planner-server).
+  [apps/server](../server).
 - SvelteKit configuration lives in [vite.config.ts](vite.config.ts). The
   `#lib/*` alias is declared in [package.json](package.json). Use `$app/state`
   for app state and `$app/env` for environment flags.

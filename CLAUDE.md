@@ -47,3 +47,10 @@ the scope (`client`, `server`, `shared`, `design-system`) when a change is in
 one. `.vite-hooks/commit-msg` rejects anything else at commit time, and
 `npm install` enables it. Do not pass `--no-verify`. It runs the same checks as
 the infra repo's hook: change both or neither.
+
+## CI
+
+`.github/workflows/ci.yml` runs a package's jobs only when it, a workspace it
+imports, or a root file changes (`.github/scripts/changes.sh`). Its `gate` job
+is the required check. Add any new job to the gate's `needs`, or a failure in
+it won't block a merge.
