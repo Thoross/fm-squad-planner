@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: lazyPlugins(() => [tailwindcss(), svelte()]),
   optimizeDeps: {
     exclude: ['@thoross/fm-squad-planner-shared'],
-    include: ['bits-ui', 'tailwind-variants', 'cn'],
+    // zod comes in through the excluded shared package, so Vite would only
+    // find it mid-run and reload the browser tests, ending the run early.
+    include: ['bits-ui', 'tailwind-variants', 'cn', 'zod'],
   },
 })
