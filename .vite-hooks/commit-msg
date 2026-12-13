@@ -1,16 +1,16 @@
 #!/bin/sh
-# Conventional Commits validator. Dependency-free on purpose: it has to work on
-# a fresh clone before `npm install` has run, and a commit hook that needs its
-# dependencies installed is a hook that silently does nothing when it matters.
+# Conventional Commits validator. Dependency-free on purpose, so it never
+# depends on the state of node_modules.
 #
 # The same checks as the validator in fm-squad-planner-infra, so the two repos
 # can never disagree about what a valid commit message is. Change both or
 # neither.
 #
-# Enabled per clone with:  git config core.hooksPath .githooks
-# `npm install` at the repo root does that for you via its `prepare` script. Also enforced on
-# pull requests by .github/workflows/commit-lint.yml, the backstop for anyone
-# who cloned and never installed.
+# `npm install` at the repo root enables it: its `prepare` script runs
+# `vp config --hooks`, which points core.hooksPath at Vite+'s dispatcher in
+# .vite-hooks/_. Also enforced on pull requests by
+# .github/workflows/commit-lint.yml, the backstop for anyone who cloned and
+# never installed.
 #
 # Convention: docs/agents/commit-conventions.md
 

@@ -1,10 +1,6 @@
 [tools]
 node = "26"
 
-[tasks.setup]
-description = "Point git at the repo's committed hooks (run once per clone)"
-run = "git config core.hooksPath .githooks"
-
 # The server's local database in apps/server/compose.yaml: Postgres 18 and
 # PgBouncer, set up the way the Database workflow sets them up, holding `fmsp`
 # for the specs and `fmsp_dev` for development. Needs Docker.

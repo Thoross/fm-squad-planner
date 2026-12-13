@@ -9,7 +9,7 @@
   ],
   "type": "module",
   "scripts": {
-    "prepare": "git config core.hooksPath .githooks && npm run build -w @thoross/fm-squad-planner-shared",
+    "prepare": "vp config --hooks --no-agent && npm run build -w @thoross/fm-squad-planner-shared",
     "check": "npm run check --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
