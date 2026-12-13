@@ -15,7 +15,8 @@ try {
   for (const [role, variable] of Object.entries(roles)) {
     const url = new URL(process.env[variable] ?? '')
     // The URL must log in as the role it sets, or the bundle and the role disagree.
-    if (decodeURIComponent(url.username) !== role) throw new Error(`${variable} is not ${role}'s URL`)
+    if (decodeURIComponent(url.username) !== role)
+      throw new Error(`${variable} is not ${role}'s URL`)
     const password = decodeURIComponent(url.password)
     if (!password) throw new Error(`${variable} has no password`)
     // ALTER ROLE takes no bind parameters, so the literal is escaped instead.
