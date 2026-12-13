@@ -1,7 +1,7 @@
 {
   "name": "@thoross/fm-squad-planner-shared",
   "version": "0.5.0",
-  "private": false,
+  "private": true,
   "description": "Shared domain types, closed vocabularies, the FM role catalogue and the Group A/B validators for both halves of FM Squad Planner",
   "license": "UNLICENSED",
   "repository": {
@@ -28,10 +28,6 @@
       "import": "./dist/import-format/index.js"
     }
   },
-  "publishConfig": {
-    "access": "restricted",
-    "registry": "https://npm.pkg.github.com"
-  },
   "scripts": {
     "build": "vp build",
     "watch": "vp build --watch",
@@ -41,8 +37,7 @@
     "test:coverage": "vp test --coverage",
     "lint": "vp fmt --check && vp lint",
     "format": "vp fmt",
-    "check:consumer-pins": "node scripts/check-consumer-pins.mjs",
-    "prepublishOnly": "npm run build"
+    "check:consumer-pins": "node scripts/check-consumer-pins.mjs"
   },
   "dependencies": {
     "zod": "^4.1.12"

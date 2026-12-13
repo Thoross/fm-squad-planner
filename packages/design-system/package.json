@@ -1,7 +1,7 @@
 {
   "name": "@thoross/fm-squad-planner-design-system",
   "version": "0.6.0",
-  "private": false,
+  "private": true,
   "description": "FM Squad Planner's design system: tokens, shadcn-svelte primitives and the domain components, plus the mirror published to Claude Design.",
   "license": "UNLICENSED",
   "repository": {
@@ -37,10 +37,6 @@
     },
     "./styles.css": "./src/styles.css",
     "./package.json": "./package.json"
-  },
-  "publishConfig": {
-    "access": "restricted",
-    "registry": "https://npm.pkg.github.com"
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",

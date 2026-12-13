@@ -58,7 +58,7 @@ the glossary's.
 Validation is **not** written here. Groups A and B, meaning field shapes, the
 closed vocabularies, `ceiling >= floor`, the catalogue and the cross-entity
 invariants, live in `@thoross/fm-squad-planner-shared`. That package is a private
-package on GitHub Packages, published from the shared repo on GitHub. The
+npm workspace in this repo, `packages/shared`, and is not published. The
 API applies those rules on **every write**. The decision is client ADR
 `docs/adr/0001-shared-seam.md` in `fm-squad-planner-client`. This repo's side is
 `docs/adr/0031-shared-seam-server-side.md`.
@@ -67,19 +67,14 @@ Group C stays here, and only here: ownership of a save against the session, the
 per-account storage cap (ADR 0022), uniqueness across a user's saves, and rate
 limits.
 
-The wiring that existed as a to-do list now exists:
+The wiring:
 
-1. **Done.** A committed `.npmrc` scopes `@thoross` to
-   `https://npm.pkg.github.com`. It holds no credential.
-2. **Done.** `package.json` pins `@thoross/fm-squad-planner-shared` at exactly
-   `0.5.0`. The check that both consumers pin the same version lives in the shared
-   repo, and is still to be built there.
-3. **Done.** `mise run link` and `mise run unlink` use the sibling
-   `../fm-squad-planner-shared` checkout, as the client's tasks do.
-4. **Done.** The `Dockerfile` takes the classic PAT with `read:packages` as a
-   BuildKit secret mount. CI's `image` job fails if any layer holds a credential.
-   The PAT is only needed for local image builds. CI uses `GITHUB_TOKEN`.
-   Secret Manager is not yet provisioned as a home for it (ADR 0024).
+1. `package.json` pins `@thoross/fm-squad-planner-shared` at exactly its
+   workspace version, so npm links the workspace.
+   `npm run check:consumer-pins -w @thoross/fm-squad-planner-shared` checks the
+   pins.
+2. The `Dockerfile` builds from the repo root and compiles shared from source,
+   so an image build needs no credential.
 
 ## Cross-cutting rules
 
