@@ -1,0 +1,15 @@
+# The context is the repo root. Send only what the server's image builds from.
+*
+!package.json
+!package-lock.json
+!.npmrc
+!vite.config.ts
+!packages/shared
+!packages/design-system/package.json
+!apps/client/package.json
+!apps/server/package.json
+!apps/server/tsconfig.json
+!apps/server/src
+**/node_modules
+**/dist
+**/coverage
