@@ -107,6 +107,16 @@ export {
 export { RadioGroup, RadioGroupItem } from './components/ui/radio-group/index.ts'
 export { Separator } from './components/ui/separator/index.ts'
 export { Spinner } from './components/ui/spinner/index.ts'
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/ui/table/index.ts'
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs/index.ts'
 export { Textarea } from './components/ui/textarea/index.ts'
 export { Toggle, toggleVariants } from './components/ui/toggle/index.ts'
