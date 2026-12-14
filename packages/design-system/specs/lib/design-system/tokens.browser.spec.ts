@@ -127,6 +127,20 @@ describe('the colour tokens', () => {
     expect(tokenIn(theme, '--warning')).not.toBe(tokenIn(theme, '--error'))
   })
 
+  // A status pill's text sits on its own fill, so each kind reaches 4.5:1 there.
+  it.each(THEMES)('keep each status pill readable on its fill in %s', (theme) => {
+    const pairs: [string, string][] = [
+      ['--text', '--pill-info-bg'],
+      ['--pill-neutral-text', '--pill-neutral-bg'],
+      ['--bg', '--pill-danger'],
+      ['--pill-error-text', '--pill-error-bg'],
+      ['--pill-success-text', '--pill-success-bg'],
+    ]
+    for (const [text, fill] of pairs) {
+      expect(contrast(tokenIn(theme, text), tokenIn(theme, fill)), fill).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   // A position card is `--bg` on the grass, so each stripe sets the card off
   // at 3:1, and a picked card's `--text` edge stands out from the grass too.
   it.each(THEMES)('set a position card off the pitch at 3:1 or better in %s', (theme) => {
