@@ -199,6 +199,15 @@ describe('the statistics screen', () => {
     expect(labels().slice(0, 3)).toEqual(['16', '', '18'])
   })
 
+  it('counts every column with players, and leaves empty ones bare', async () => {
+    await render(Page)
+
+    const totals = [...document.querySelectorAll<HTMLElement>('.histogram .column')].map(
+      (column) => column.querySelector('.total')?.textContent ?? null,
+    )
+    expect(totals).toEqual(['2', null, '1'])
+  })
+
   it('updates as the squad changes', async () => {
     await render(Page)
 
@@ -350,7 +359,6 @@ describe('the statistics screen', () => {
       .element(coverage)
       .toMatchTextContent('No active formation, so no group is marked as in use.')
     expect(cells(row(coverage, 'Goalkeeper')).at(-1)).toBe('')
-    expect(coverage.element().querySelectorAll('tr.unused')).toHaveLength(0)
   })
 
   it('offers import when the club has no players', async () => {

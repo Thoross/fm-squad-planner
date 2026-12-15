@@ -101,7 +101,7 @@
       </Empty.Content>
     </Empty.Root>
   {:else}
-    <!-- Without an active formation no group is in use, so none is muted or judged. -->
+    <!-- Without an active formation no group is in use, so none is judged. -->
     {@const formationActive = stats.coverage.some((c) => c.in_active_formation)}
     <!-- The tallest age column, which fills the histogram's height. -->
     {@const agePeak = Math.max(1, ...stats.age.profile.map((p) => p.first_team + p.youth))}
@@ -189,7 +189,7 @@
               {#each stats.coverage as entry (entry.group)}
                 {@const status = coverageStatus(entry)}
                 {@const text = coverText(entry.covering, entry.natural)}
-                <tr class:unused={formationActive && !entry.in_active_formation}>
+                <tr>
                   <th scope="row">{entry.group}</th>
                   <td title={text}>
                     <span class="pips" aria-hidden="true">
@@ -226,9 +226,9 @@
               {#each stats.age.profile as { age, first_team, youth } (age)}
                 <div class="column" title={`Age ${age}: ${first_team} first team, ${youth} youth`}>
                   <div class="stack">
-                    <!-- The tallest columns carry their count, so heights have a scale. -->
-                    {#if first_team + youth === agePeak}
-                      <small class="total">{agePeak}</small>
+                    <!-- Every column with players carries its count, so heights have a scale. -->
+                    {#if first_team + youth > 0}
+                      <small class="total">{first_team + youth}</small>
                     {/if}
                     {#if youth > 0}
                       <span class="segment" data-tone="grey" style:height={share(youth, agePeak)}
@@ -288,7 +288,7 @@
                       <td>{count}</td>
                     </tr>
                   {/each}
-                  <tr class="unset">
+                  <tr>
                     <th scope="row">Unset</th>
                     <td>{stats.playing_time.unset}</td>
                   </tr>
@@ -498,12 +498,6 @@
   .zero {
     color: var(--text-muted);
   }
-  tr.unused {
-    color: var(--text-muted);
-    & .pips {
-      opacity: 0.55;
-    }
-  }
   td.problem {
     color: var(--error);
     font-weight: 600;
@@ -523,7 +517,6 @@
     gap: var(--space-1);
   }
   .stack {
-    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -532,11 +525,10 @@
     padding-top: 0.75rem;
     border-bottom: 1px solid var(--border);
   }
+  /* Sits just above its column and takes no height, so the shares still add up. */
   .total {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    height: 0.75rem;
+    margin-block: -0.75rem -2px;
     color: var(--text-muted);
     font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
@@ -561,9 +553,14 @@
     background: var(--star-grey);
   }
 
-  /* Playing time: FM's order, zeros kept so the shape is stable. */
+  /* Playing time: FM's order, zeros kept so the shape is stable. Capped, so a
+     count stays within reach of its label. */
   .playing-time {
     width: 100%;
+    max-width: 17.5rem;
+  }
+  .playing-time tr + tr {
+    border-top: 1px solid var(--border);
   }
   .playing-time th,
   .playing-time td {
@@ -575,9 +572,6 @@
   .playing-time td {
     width: 1%;
     text-align: right;
-  }
-  .playing-time tr.unset {
-    border-top: 1px solid var(--border);
   }
 
   /* Nationalities */
