@@ -232,6 +232,7 @@
   <Toggle
     variant="outline"
     size="sm"
+    check
     pressed={on}
     aria-label={label}
     onPressedChange={() => sell(member.player)}
@@ -322,7 +323,7 @@
       <div class="flex flex-col gap-2">
         <h3 class="text-[13px] leading-4.5 font-medium text-muted-foreground">Transfer plan</h3>
         <div class="flex items-center gap-3">
-          {@render sellToggle(member, '✓ On the sell list', 'Sell')}
+          {@render sellToggle(member, 'On the sell list', 'Sell')}
           <span class="text-xs text-muted-foreground">
             {selling(player)
               ? `Listed in the ${season.label} transfer plan.`
@@ -664,7 +665,7 @@
                     {/if}
                     {#if season}
                       <td class="px-3 py-1.5 text-right">
-                        {@render sellToggle(member, '✓ Sell', 'Sell', `Sell ${player.name}`)}
+                        {@render sellToggle(member, 'Sell', 'Sell', `Sell ${player.name}`)}
                       </td>
                     {/if}
                   </tr>
