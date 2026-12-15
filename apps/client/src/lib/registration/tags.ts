@@ -2,6 +2,7 @@
 // is listed, each with its full meaning for its accessible name and tooltip.
 // Pure, read off the registration counter's result.
 import type { Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
+import type { TagTone } from '@thoross/fm-squad-planner-design-system'
 import type { ExemptReason, Registration } from './registration.ts'
 import { exemptionText } from './season-fields.ts'
 
@@ -14,6 +15,22 @@ export type TagKind =
   | 'foreign'
   | 'foreign_unknown'
   | 'age_unknown'
+
+/**
+ * Each kind's colour, by what it means: can't play is error, whose they are
+ * is info, exempt is success, foreign is attention, and unknown is dashed
+ * (the Tag draws any `?` that way).
+ */
+export const TAG_TONE: Readonly<Record<TagKind, TagTone>> = {
+  injured: 'error',
+  absent: 'error',
+  on_loan: 'info',
+  loaned_out: 'info',
+  exempt: 'success',
+  foreign: 'attention',
+  foreign_unknown: 'neutral',
+  age_unknown: 'neutral',
+}
 
 export interface Tag {
   readonly kind: TagKind

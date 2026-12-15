@@ -776,6 +776,60 @@ describe('the bands, tabs and filter', () => {
   })
 })
 
+describe('the filters', () => {
+  const filtersButton = () => page.getByRole('button', { name: /^Filters/ })
+  const filterPanel = () => page.getByRole('dialog', { name: 'Filters' })
+  useFreshSquadSave()
+
+  beforeEach(() => {
+    stored('Ian Injured', { availability: 'injured' })
+    stored('Lou Loanee', { ownership: 'on_loan' })
+  })
+
+  it('narrows the list from the panel, and shows the pick as a chip', async () => {
+    await render(Page)
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+
+    expect(rowNames()).toEqual(['Ian Injured'])
+    await expect.element(filterPanel()).toMatchTextContent('Showing 1 of 4 players')
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Done' }))
+    await expect.element(filterPanel()).not.toBeInTheDocument()
+
+    await expect.element(filtersButton()).toHaveTextContent('Filters · 1')
+    await expect.element(page.getByText('Availability: Injured')).toBeVisible()
+    await expect.element(page.getByText('Showing 1 of 4 players')).toBeVisible()
+    await expect.element(page.getByRole('tab', { name: /^All/ })).toHaveTextContent('All · 1')
+
+    await userEvent.click(named('button', 'Remove Availability: Injured'))
+    expect(rowNames()).toHaveLength(4)
+    expect(page.getByText('Showing 1 of 4 players').query()).toBeNull()
+  })
+
+  it('says when nothing matches, and clears every filter from there', async () => {
+    await render(Page)
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.click(filterPanel().getByRole('button', { name: 'On loan', exact: true }))
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(page.getByText('No players match these filters')).toBeVisible()
+    await userEvent.click(named('button', 'Clear all filters'))
+    expect(rowNames()).toHaveLength(4)
+    expect(filtersButton().element().textContent.trim()).toBe('Filters')
+  })
+
+  it('says when the picked player is hidden by the filters', async () => {
+    await render(Page)
+    await userEvent.click(named('button', 'Lou Loanee'))
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(panel()).toMatchTextContent('Hidden by the filters.')
+  })
+})
+
 describe('the player panel', () => {
   it('asks for a pick until a player is picked, then shows them', async () => {
     stored('Panel Keeper', { age: null, nationality: 'GB-ENG' })
@@ -891,6 +945,22 @@ describe('on a phone', () => {
     await userEvent.click(named('button', 'Delete player'))
     await expect.element(confirm('Phone Keeper')).not.toBeInTheDocument()
     expect(named('button', 'Phone Keeper').query()).toBeNull()
+  })
+
+  it('opens the filters in a sheet', async () => {
+    stored('Ian Injured', { availability: 'injured' })
+    await render(Page)
+    await userEvent.click(page.getByRole('button', { name: /^Filters/ }))
+    const filters = page.getByRole('dialog', { name: 'Filters' })
+    await userEvent.click(filters.getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.click(filters.getByRole('button', { name: 'Done' }))
+
+    await expect.element(filters).not.toBeInTheDocument()
+    await expect.element(page.getByText('Availability: Injured')).toBeVisible()
+    await expect
+      .element(page.getByRole('listitem').filter({ hasText: 'Ian Injured' }))
+      .toBeVisible()
+    expect(page.getByRole('listitem').filter({ hasText: 'Alan Able' }).query()).toBeNull()
   })
 
   it('shows no tags and no Sell without an active season', async () => {

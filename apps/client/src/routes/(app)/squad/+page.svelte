@@ -11,6 +11,11 @@
      Current ability header sorts by it through the ratings module (ADR 0012
      §2): first team above youth, never interleaved, within each band.
 
+     *Filters* opens a panel (a sheet on a phone) of position, ability,
+     availability, registration, ownership, and depth and contract filters:
+     each group narrows the list, picks within a group widen it. Each group in
+     use shows as a chip above the list, and the tabs count what is shown.
+
      Picking a player opens their panel beside the table (below it on narrower
      screens): ratings, every depth slot they fill, *Counts as foreign*
      answered in place (ADR 0024 §4), Sell, and Edit and Delete. On a phone
@@ -23,16 +28,22 @@
   import { resolve } from '$app/paths'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
-  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
+  import { Button, buttonVariants } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
+  import * as Popover from '@thoross/fm-squad-planner-design-system/ui/popover'
   import { Toggle } from '@thoross/fm-squad-planner-design-system/ui/toggle'
   import {
+    CurrentAbilityField,
     currentAbilityText,
+    FilterChip,
     Flag,
+    PositionsGrid,
+    PotentialField,
     potentialAbilityText,
     Select,
     Stars,
@@ -49,6 +60,17 @@
   } from '#lib/players/draft.ts'
   import { depthSlotsOf, squadOf, type OccupiedSlot, type SquadMember } from '#lib/players/squad.ts'
   import { BAND_LABELS, bandOf, groupByBand, type SquadBand } from '#lib/players/squad-groups.ts'
+  import {
+    activeFilters,
+    AVAILABILITY_LABELS,
+    depthLabel,
+    matches,
+    noFilters,
+    OWNERSHIP_LABELS,
+    REGISTRATION_LABELS,
+    withoutGroup,
+    type FilterContext,
+  } from '#lib/players/squad-filters.ts'
   import { formatPositions } from '#lib/positions/notation.ts'
   import { byCurrentAbility } from '#lib/ratings/compare.ts'
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
@@ -72,15 +94,38 @@
     season !== null && saleOf(doc!, season.id, player.id) !== null
   const sellCount = $derived(squad.filter((m) => selling(m.player)).length)
 
+  let filters = $state(noFilters())
+  let filtersOpen = $state(false)
+  const filterContext: FilterContext = $derived({
+    tagKinds: (member) => (counted ? playerTags(counted, member.player).map((t) => t.kind) : []),
+    unassigned: (member) =>
+      formation !== null &&
+      !depthSlotsOf(doc!, member.player.id).some((s) => s.formationId === formation.id),
+    seasonEnd: season?.end_date ?? null,
+    seasonLabel: season?.label ?? null,
+    formationName: formation?.name ?? null,
+  })
+  const chips = $derived(activeFilters(filters, filterContext))
+  /** The squad through the filters, before the tab and the name. */
+  const filtered = $derived(squad.filter((m) => matches(filters, m, filterContext)))
+
   type Tab = 'all' | Exclude<SquadBand, 'none'> | 'sell'
   const tabs = $derived<{ key: Tab; label: string; count: number }[]>([
-    { key: 'all', label: 'All', count: squad.length },
+    { key: 'all', label: 'All', count: filtered.length },
     ...(['keeper', 'defence', 'midfield', 'attack'] as const).map((band) => ({
       key: band,
       label: BAND_LABELS[band],
-      count: squad.filter((m) => bandOf(m) === band).length,
+      count: filtered.filter((m) => bandOf(m) === band).length,
     })),
-    ...(season ? [{ key: 'sell' as const, label: 'Sell list', count: sellCount }] : []),
+    ...(season
+      ? [
+          {
+            key: 'sell' as const,
+            label: 'Sell list',
+            count: filtered.filter((m) => selling(m.player)).length,
+          },
+        ]
+      : []),
   ])
   let tab: Tab = $state('all')
   let query = $state('')
@@ -92,7 +137,7 @@
   const named = (member: SquadMember): boolean =>
     member.player.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   const groups = $derived.by(() => {
-    const shown = squad.filter((m) => inTab(m) && named(m))
+    const shown = filtered.filter((m) => inTab(m) && named(m))
     return groupByBand(
       byAbility ? shown.sort((a, b) => byCurrentAbility(a.player, b.player)) : shown,
     )
@@ -101,6 +146,21 @@
   /** The player whose panel is open. */
   let picked: string | null = $state(null)
   const pickedMember = $derived(squad.find((m) => m.player.id === picked) ?? null)
+  const shownCount = $derived(groups.reduce((sum, group) => sum + group.members.length, 0))
+  const showing = $derived(`Showing ${shownCount} of ${squad.length} players`)
+  const pickedHidden = $derived(
+    pickedMember !== null && !matches(filters, pickedMember, filterContext),
+  )
+
+  /** Add `value` to a filter group, or take it out. */
+  function flip<T>(list: T[], value: T): void {
+    const at = list.indexOf(value)
+    if (at === -1) {
+      list.push(value)
+    } else {
+      list.splice(at, 1)
+    }
+  }
   let sheetOpen = $state(false)
   let deleting = $state(false)
   /** The id of the player open in the editor. */
@@ -363,6 +423,85 @@
   ${`${wage} ${wagePeriod ? `${WAGE_PERIOD_SHORT_LABELS[wagePeriod]}` : ''}`}
 {/snippet}
 
+{#snippet pickGroup(name: string, list: string[], options: [string, string][])}
+  {@const id = `filter-${name.toLowerCase().replace(/\W+/g, '-')}`}
+  <div role="group" aria-labelledby={id} class="flex flex-col gap-2">
+    <h3 {id} class="text-[13px] leading-4.5 font-medium">{name}</h3>
+    <div class="flex flex-wrap gap-2">
+      {#each options as [value, label] (value)}
+        <Toggle
+          variant="outline"
+          size="sm"
+          check
+          pressed={list.includes(value)}
+          onPressedChange={() => flip(list, value)}
+        >
+          {label}
+        </Toggle>
+      {/each}
+    </div>
+  </div>
+{/snippet}
+
+<!-- The filter groups, in the desktop popover or the phone's sheet. -->
+{#snippet filterBody()}
+  <div class="grid gap-5 md:grid-cols-2">
+    <div class="flex flex-col gap-5">
+      <div class="flex flex-col gap-2">
+        <div class="font-heading text-[13px] leading-4.5 font-medium" aria-hidden="true">
+          Position
+        </div>
+        <PositionsGrid
+          label="Position"
+          variant="base-positions"
+          compact
+          bind:value={filters.positions}
+        />
+      </div>
+      <div role="group" aria-labelledby="filter-ability" class="flex flex-col gap-3">
+        <h3 id="filter-ability" class="text-[13px] leading-4.5 font-medium">Ability, at least</h3>
+        <CurrentAbilityField
+          bind:stars={filters.currentAbility.stars}
+          bind:scale={filters.currentAbility.scale}
+        />
+        <PotentialField
+          bind:floor={filters.potential.floor}
+          bind:ceiling={filters.potential.ceiling}
+        />
+      </div>
+    </div>
+    <div class="flex flex-col gap-5">
+      {@render pickGroup('Availability', filters.availability, Object.entries(AVAILABILITY_LABELS))}
+      {#if counted}
+        {@render pickGroup(
+          'Registration',
+          filters.registration,
+          Object.entries(REGISTRATION_LABELS),
+        )}
+      {/if}
+      {@render pickGroup('Ownership', filters.ownership, Object.entries(OWNERSHIP_LABELS))}
+      {#if formation || season}
+        {@render pickGroup('Depth & contract', filters.depth, [
+          ...(formation ? [['unassigned', depthLabel('unassigned', filterContext)]] : []),
+          ...(season ? [['expiring', depthLabel('expiring', filterContext)]] : []),
+        ] as [string, string][])}
+      {/if}
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+    <span class="text-xs text-muted-foreground">
+      Each group narrows the list; picks within a group widen it.
+    </span>
+    <span class="grow"></span>
+    <span class="text-xs text-muted-foreground tabular-nums">{showing}</span>
+    <Button variant="outline" size="sm" onclick={() => (filtersOpen = false)}>Done</Button>
+  </div>
+{/snippet}
+
+{#snippet filtersLabel()}
+  {`Filters${chips.length > 0 ? ` · ${chips.length}` : ''}`}<ChevronDownIcon aria-hidden="true" />
+{/snippet}
+
 <div class="flex min-w-0 flex-col gap-3">
   <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
     <div class="flex items-baseline gap-3">
@@ -408,15 +547,48 @@
         {/each}
       </div>
       <span class="grow"></span>
-      <div class="w-full pb-2 md:w-60">
-        <Input
-          type="search"
-          placeholder="Find a player"
-          aria-label="Find a player"
-          bind:value={query}
-        />
+      <div class="flex w-full gap-2 pb-2 md:w-auto">
+        <div class="min-w-0 grow md:w-60">
+          <Input
+            type="search"
+            placeholder="Find a player"
+            aria-label="Find a player"
+            bind:value={query}
+          />
+        </div>
+        {#if phone.current}
+          <Button variant="outline" onclick={() => (filtersOpen = true)}>
+            {@render filtersLabel()}
+          </Button>
+        {:else}
+          <Popover.Root bind:open={filtersOpen}>
+            <Popover.Trigger class={buttonVariants({ variant: 'outline' })}>
+              {@render filtersLabel()}
+            </Popover.Trigger>
+            <Popover.Content
+              align="end"
+              aria-label="Filters"
+              class="w-[min(680px,calc(100vw-2rem))] gap-4 bg-(--raised) p-4"
+            >
+              {@render filterBody()}
+            </Popover.Content>
+          </Popover.Root>
+        {/if}
       </div>
     </div>
+    {#if chips.length > 0}
+      <div class="flex flex-wrap items-center gap-2">
+        {#each chips as chip (chip.group)}
+          <FilterChip
+            label={chip.label}
+            onremove={() => (filters = withoutGroup(filters, chip.group))}
+          />
+        {/each}
+        <Button variant="ghost" size="sm" onclick={() => (filters = noFilters())}>Clear all</Button>
+        <span class="grow"></span>
+        <span class="text-[13px] text-muted-foreground tabular-nums">{showing}</span>
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -456,7 +628,25 @@
 {:else}
   <div class="mt-4 grid min-w-0 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_360px]">
     <div id="squad-panel" role="tabpanel" aria-labelledby={`squad-tab-${tab}`} class="min-w-0">
-      {#if groups.length === 0}
+      {#if groups.length === 0 && chips.length > 0}
+        <Card.Root>
+          <Card.Content>
+            <Empty.Root>
+              <Empty.Header>
+                <Empty.Title>No players match these filters</Empty.Title>
+                <Empty.Description>
+                  {`Nobody in ${tab === 'all' ? 'the squad' : (tabs.find((t) => t.key === tab)?.label ?? 'this tab')} matches ${chips.map((chip) => chip.label).join('; ')}${query.trim() === '' ? '' : ` and “${query.trim()}”`}.`}
+                </Empty.Description>
+              </Empty.Header>
+              <Empty.Content>
+                <Button variant="outline" onclick={() => (filters = noFilters())}>
+                  Clear all filters
+                </Button>
+              </Empty.Content>
+            </Empty.Root>
+          </Card.Content>
+        </Card.Root>
+      {:else if groups.length === 0}
         <p class="rounded-xl border border-border bg-card px-4 py-6 text-muted-foreground">
           {tab === 'sell' && query.trim() === ''
             ? 'Nobody is on the sell list. Press Sell on a player to add them.'
@@ -685,6 +875,9 @@
               <Card.Header>
                 <Card.Title>{@render panelTitle(pickedMember)}</Card.Title>
                 <Card.Description>{@render panelSub(pickedMember)}</Card.Description>
+                {#if pickedHidden}
+                  <p class="text-xs text-muted-foreground">Hidden by the filters.</p>
+                {/if}
               </Card.Header>
               <Card.Content>{@render details(pickedMember)}</Card.Content>
               <Card.Footer class="flex flex-wrap gap-2">
@@ -712,6 +905,18 @@
   </div>
 {/if}
 
+{#if phone.current}
+  <Dialog.Root bind:open={filtersOpen}>
+    <Dialog.Content
+      class="top-auto bottom-0 left-0 max-h-[88vh] w-full max-w-none translate-x-0 translate-y-0 content-start overflow-y-auto rounded-b-none pb-[calc(1rem+env(safe-area-inset-bottom))] sm:max-w-none"
+    >
+      <Dialog.Header>
+        <Dialog.Title>Filters</Dialog.Title>
+      </Dialog.Header>
+      {@render filterBody()}
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}
 {#if phone.current && pickedMember}
   <Dialog.Root bind:open={sheetOpen}>
     <Dialog.Content
