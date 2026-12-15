@@ -71,7 +71,7 @@ jobs:
       - run: npm run check:consumer-pins
 
   design-system:
-    name: 'design-system: lint, types, specs and the mirror'
+    name: 'design-system: lint, types and specs'
     needs: changes
     if: needs.changes.outputs.design_system == 'true'
     runs-on: ubuntu-latest
@@ -84,19 +84,11 @@ jobs:
         working-directory: packages/design-system
     steps:
       - uses: actions/checkout@v7
-      # The container runs as another user than the one that owns the checkout,
-      # so git refuses the repository until it's marked safe. npm run mirror
-      # reads the commit with git to stamp the index.
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-        working-directory: .
       - uses: ./.github/actions/setup
       - run: npm run lint
       - run: npm run check
       # Both projects in one run, so coverage holds across them. Below 100% fails.
       - run: npm run test:coverage
-      # The Claude Design mirror builds from the same source, so a change that
-      # breaks it fails here rather than at the next `npm run mirror`.
-      - run: npm run mirror
 
   client-build:
     name: 'client: build'

@@ -47,8 +47,9 @@ An app keeps the package out of Vite's `optimizeDeps` (the flags are an
 - `specs/`: Vitest specs in Chromium and Node. The coverage check excludes
   the vendor primitives.
 - `stories/`: Storybook stories, generated from `design-sync/examples.ts`.
-- `design-sync/`: the component examples Storybook is generated from, and the
-  build for the retired Claude Design mirror. See the [mirror README](design-sync/README.md).
+- `design-sync/`: the component examples Storybook is generated from, the
+  brand book (`conventions.md`) and component and token notes. See its
+  [README](design-sync/README.md).
 
 ## Commands
 
@@ -61,8 +62,6 @@ npm run check           # svelte-check
 npm run lint            # Prettier check
 npm test                # the specs
 npm run test:coverage   # the specs, failing below 100% coverage
-npm run mirror          # build the retired Claude Design mirror into mirror/project
-npm run mirror:check    # grade that mirror against Storybook
 ```
 
 ## Releasing
