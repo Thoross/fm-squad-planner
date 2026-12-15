@@ -259,6 +259,15 @@ const typeStyles = [
     'Form labels, column headers, counts (text-sm).',
   ],
   [
+    'type-label-strong',
+    'sm',
+    '18px',
+    600,
+    'sans',
+    'At the club',
+    'A label that names a figure, such as a summary tile (text-sm font-semibold).',
+  ],
+  [
     'type-small',
     'xs',
     '16px',
