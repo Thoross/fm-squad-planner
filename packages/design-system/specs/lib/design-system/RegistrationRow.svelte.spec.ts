@@ -73,6 +73,12 @@ describe('a registration limit', () => {
     expect(meter()!.style.width).toBe('100%')
   })
 
+  it('colours a passing tick in the success colour', async () => {
+    await render(RegistrationLimit, { name: 'Squad', count: 18, limit: 25, status: 'ok' })
+    const tick = [...document.querySelectorAll('span')].find((s) => s.textContent === '✓')!
+    expect(getComputedStyle(tick).color).toBe('rgb(46, 125, 50)')
+  })
+
   it('fills the meter no further than full, and not at all for a limit of 0', async () => {
     const view = await render(RegistrationLimit, {
       name: 'Loan in',

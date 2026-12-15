@@ -68,7 +68,13 @@
       <span class="text-2xs leading-[14px] font-semibold text-muted-foreground">
         {`${name}${minimum ? ' · min' : ''}`}
       </span>
-      <span class={['text-xs font-bold', status === 'broken' && 'text-destructive']}>
+      <span
+        class={[
+          'text-xs font-bold',
+          status === 'ok' && 'text-(--success)',
+          status === 'broken' && 'text-destructive',
+        ]}
+      >
         {`${MARKER[status]}`}
       </span>
     </span>
