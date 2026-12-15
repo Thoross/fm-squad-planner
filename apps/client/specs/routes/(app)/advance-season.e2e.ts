@@ -41,7 +41,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
 
   await expect(page.getByRole('banner')).toContainText(/Leyton Orient\W+2026\/27/)
   await expect(slot).toBeVisible()
-  const undo = page.getByRole('button', { name: 'Undo Advance Season: Leyton Orient, 2026/27' })
+  const undo = page.getByRole('button', { name: 'Undo Advance Season: 2026/27' })
   await expect(undo).toBeVisible()
 
   await page.getByRole('button', { name: 'Advance Season', exact: true }).click()

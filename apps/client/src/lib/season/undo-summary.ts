@@ -69,10 +69,13 @@ function subject(save: SaveBundle, snapshot: Snapshot | null) {
   return club && season ? { club: club.name, season: season.label } : null
 }
 
-/** "Club A, 2027/28", for *Undo Advance Season: …*, or `null` once moot. */
+/**
+ * "2027/28", for *Undo Advance Season: …*, or `null` once moot. The header's
+ * context line names the club, and the undo shows only on that club's screens
+ * (ADR 0004 §6, amended 2026-12-14).
+ */
 export function undoLabel(save: SaveBundle, snapshot: Snapshot | null): string | null {
-  const s = subject(save, snapshot)
-  return s && `${s.club}, ${s.season}`
+  return subject(save, snapshot)?.season ?? null
 }
 
 /** Advance Season's warning that it replaces the one undo (ADR 0004 §6). */

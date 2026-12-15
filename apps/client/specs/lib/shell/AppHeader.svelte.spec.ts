@@ -28,7 +28,7 @@ function withUndo(bundle = newSave()) {
 }
 
 const undoSeasonButton = () =>
-  page.getByRole('button', { name: 'Undo Advance Season: Test United, 2027/28' })
+  page.getByRole('button', { name: 'Undo Advance Season: 2027/28' })
 
 async function openMenu(name: string) {
   await page.getByRole('button', { name, exact: true }).click()
