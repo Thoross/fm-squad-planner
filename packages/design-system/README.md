@@ -3,8 +3,12 @@
 Shared Svelte components and styles for [FM Squad Planner](https://github.com/Thoross/fm-squad-planner-client).
 The package provides design tokens, shadcn-svelte primitives, and Football
 Manager components such as star ratings, the positions grid, and nation
-selection. Storybook shows the components in both themes, and the Claude
-Design mirror exposes the same examples to designers.
+selection. Storybook shows the components in both themes.
+
+The design home is the [FM Squad Planner Figma file](https://www.figma.com/design/cPo1Szvj3K2mjDllBpRfv3/FM-Squad-Planner):
+its Components page and its `Color · Light` and `Color · Dark` variables
+mirror this package's components and tokens. When you add or change a token or
+a component here, make the same change in Figma.
 
 The client uses it as an npm workspace, pinned to its exact version. See the
 [client's design system ADR](https://github.com/Thoross/fm-squad-planner-client/blob/main/docs/adr/0028-design-system-package.md)
@@ -43,7 +47,8 @@ An app keeps the package out of Vite's `optimizeDeps` (the flags are an
 - `specs/`: Vitest specs in Chromium and Node. The coverage check excludes
   the vendor primitives.
 - `stories/`: Storybook stories, generated from `design-sync/examples.ts`.
-- `design-sync/`: the Claude Design mirror. See the [mirror README](design-sync/README.md).
+- `design-sync/`: the component examples Storybook is generated from, and the
+  build for the retired Claude Design mirror. See the [mirror README](design-sync/README.md).
 
 ## Commands
 
@@ -56,8 +61,8 @@ npm run check           # svelte-check
 npm run lint            # Prettier check
 npm test                # the specs
 npm run test:coverage   # the specs, failing below 100% coverage
-npm run mirror          # build the Claude Design mirror into mirror/project
-npm run mirror:check    # grade the mirror against Storybook
+npm run mirror          # build the retired Claude Design mirror into mirror/project
+npm run mirror:check    # grade that mirror against Storybook
 ```
 
 ## Releasing
