@@ -106,7 +106,8 @@ export const examples: Record<string, Example> = {
   Toggle: {
     group: 'Actions',
     height: 64,
-    summary: 'A two-state button; a pressed toggle fills with selected.',
+    summary:
+      'A two-state button; a pressed toggle fills with selected, and `check` adds the check icon.',
     stories: [
       {
         name: 'States',
@@ -114,6 +115,11 @@ export const examples: Record<string, Example> = {
           row(
             { c: 'Toggle', props: { variant: 'outline' }, children: 'Show youth' },
             { c: 'Toggle', props: { variant: 'outline', pressed: true }, children: 'Show loans' },
+            {
+              c: 'Toggle',
+              props: { variant: 'outline', pressed: true, check: true },
+              children: 'On the sell list',
+            },
           ),
         ],
       },
