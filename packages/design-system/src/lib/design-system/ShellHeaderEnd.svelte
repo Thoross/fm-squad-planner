@@ -9,7 +9,7 @@
 
 <div
   data-slot="shell-header-end"
-  class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"
+  class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:gap-y-5"
 >
   {@render children?.()}
 </div>

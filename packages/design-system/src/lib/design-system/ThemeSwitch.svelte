@@ -27,7 +27,7 @@
 <Button
   variant="ghost"
   size="icon-sm"
-  class="relative overflow-hidden"
+  class="relative"
   aria-label={`Theme: ${THEMES[choice].label}`}
   title={`Switch to the ${THEMES[next].label.toLowerCase()} theme`}
   onclick={swap}
