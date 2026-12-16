@@ -110,7 +110,16 @@ jobs:
             echo "::error::No image for $GITHUB_SHA. Staging has not deployed this commit."
             exit 1
           fi
-          gcloud artifacts docker tags add "$IMAGE@$digest" "$IMAGE:${GITHUB_REF_NAME#server-}" --quiet
+          version="${GITHUB_REF_NAME#server-}"
+          # A re-run finds the tag already there. deployer cannot move a tag,
+          # so a release tag never comes to name a different image.
+          tagged=$(gcloud artifacts docker images describe "$IMAGE:$version" --format='value(image_summary.digest)' 2>/dev/null || true)
+          if [ -z "$tagged" ]; then
+            gcloud artifacts docker tags add "$IMAGE@$digest" "$IMAGE:$version" --quiet
+          elif [ "$tagged" != "$digest" ]; then
+            echo "::error::$version already names $tagged, not $digest."
+            exit 1
+          fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Image digest
