@@ -54,3 +54,7 @@ the infra repo's hook: change both or neither.
 imports, or a root file changes (`.github/scripts/changes.sh`). Its `gate` job
 is the required check. Add any new job to the gate's `needs`, or a failure in
 it won't block a merge.
+
+`.github/workflows/server-deploy.yml` deploys the API: staging on a merge to
+main, prod on a `server-v*` tag. The infra's WIF provider trusts only that
+file name and the `staging` and `prod` Environments, so keep all three.
