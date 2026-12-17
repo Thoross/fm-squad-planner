@@ -95,7 +95,8 @@
     children={journeyman ? switcher : undefined}
   />
   {#if switchRefused}
-    <p role="alert">{switchRefused}</p>
+    <!-- A row of its own, so it never wedges between the club and the nav. -->
+    <p role="alert" class="order-last basis-full text-sm">{switchRefused}</p>
   {/if}
   <ShellHeaderNav
     items={screens.map((screen) => ({ ...screen, current: pathname === screen.href }))}

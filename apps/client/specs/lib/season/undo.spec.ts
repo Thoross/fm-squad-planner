@@ -245,11 +245,11 @@ describe('the undo’s subject', () => {
     const { save, snapshot } = advanced()
     save.clubs[0].name = 'Club A'
 
-    expect(undoLabel(save, snapshot)).toBe('Club A, 2027/28')
+    expect(undoLabel(save, snapshot)).toBe('2027/28')
     expect(replaceText(save, snapshot)).toBe('This replaces the undo for Club A → 2027/28')
 
     save.seasons[1].label = '2027-28'
-    expect(undoLabel(save, snapshot)).toBe('Club A, 2027-28')
+    expect(undoLabel(save, snapshot)).toBe('2027-28')
   })
 
   it('is nothing once the club or the season is gone', () => {

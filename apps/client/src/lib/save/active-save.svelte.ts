@@ -122,7 +122,7 @@ export class ActiveSave {
   })
 
   /**
-   * "Club A, 2027/28" while the undo exists and is the active club's, for
+   * "2027/28" while the undo exists and is the active club's, for
    * *Undo Advance Season: …* (ADR 0009 §12). Read from the live rows, so a
    * rename shows; `null` once moot.
    */

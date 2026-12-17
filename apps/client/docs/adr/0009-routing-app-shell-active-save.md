@@ -251,6 +251,9 @@ Every screen route has a header with:
 3. **The active club's season actions**: Advance Season, hidden for a past
    club, and when a snapshot exists the labelled "Undo Advance Season: Club A,
    2027/28" (ADR 0004).
+
+   > **Amended 2026-12-14 (ADR 0004 §6):** the label names the season alone,
+   > "Undo Advance Season: 2027/28"; the context line names the club.
 4. **Screen navigation and a save/account menu.** The menu holds save
    settings, export and import, plus the list of saves and sign-out (account
    mode) or sign up and sign in (local mode).

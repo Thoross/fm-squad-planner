@@ -1,4 +1,4 @@
-<!-- *Undo Advance Season: Club A, 2027/28* (ADR 0004 §§2, 6; ADR 0009 §12),
+<!-- *Undo Advance Season: 2027/28* (ADR 0004 §§2, 6; ADR 0009 §12),
      shown while the active club's undo exists. The undo batch is built over
      the settled save before the confirm, which names exactly what that batch
      removes, and that same batch is sent. Opens on Cancel, so a stray Enter

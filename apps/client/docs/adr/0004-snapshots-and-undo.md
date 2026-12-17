@@ -138,6 +138,14 @@ Advance Season itself is built: above the interface, over the in-memory save.
 - **Always labelled with its subject**: "Undo Advance Season: Club A, 2027/28",
   shown on that club's screens, never a bare "Undo".
 
+  > **Amended 2026-12-14 (author, shell header critique):** the label names the
+  > season alone, "Undo Advance Season: 2027/28". It shows only on the
+  > snapshot's club's screens, where the header's context line already names
+  > the club, and the full label made the header wrap to a second or third row
+  > at laptop widths. The confirmation still names the club and what the undo
+  > removes, and Advance Season's replace warning still reads *"This replaces
+  > the undo for Club A → 2027/28"*. Never a bare "Undo" still holds.
+
 ### 7. Modes and devices
 
 - **No cross-device divergence.** A remote save's snapshot is the server's JSONB

@@ -1212,6 +1212,9 @@ export const examples: Record<string, Example> = {
                   items: [
                     { label: 'Depth chart', href: '#chart', current: true },
                     { label: 'Squad', href: '#squad' },
+                    { label: 'Statistics', href: '#statistics' },
+                    { label: 'Transfers', href: '#transfers' },
+                    { label: 'Budget', href: '#budget' },
                   ],
                 },
               },
@@ -1226,7 +1229,7 @@ export const examples: Record<string, Example> = {
                   {
                     c: 'Button',
                     props: { variant: 'outline', size: 'sm' },
-                    children: 'Undo Advance Season: Club B, 2025/26',
+                    children: 'Undo Advance Season: 2025/26',
                   },
                   { c: 'ThemeSwitch' },
                   {

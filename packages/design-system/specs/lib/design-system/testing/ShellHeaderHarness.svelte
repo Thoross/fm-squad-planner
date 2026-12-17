@@ -36,9 +36,7 @@
     <ShellHeaderEnd>
       {#if undo}
         <Button variant="outline" size="sm">Advance Season</Button>
-        <Button variant="outline" size="sm">
-          Undo Advance Season: Wolverhampton Wanderers, 2027/28
-        </Button>
+        <Button variant="outline" size="sm">Undo Advance Season: 2027/28</Button>
       {/if}
       <ShellHeaderAccount initials="BB" />
       <ShellHeaderAccount initials="JD" label="Account: Jo Doe" />

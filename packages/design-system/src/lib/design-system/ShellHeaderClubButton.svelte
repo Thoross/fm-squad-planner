@@ -11,8 +11,9 @@
   } = $props()
 </script>
 
-<!-- -ml-2.5 lines the name up with the page's content, past the button's padding. -->
-<Button variant="ghost" size="sm" class="-ml-2.5 min-w-0 text-md font-semibold" {...rest}>
+<!-- -ml-2.5 lines the name up with the page's content, past the button's
+     padding; -mr-2 keeps the season as close as it sits to a plain club name. -->
+<Button variant="ghost" size="sm" class="-mr-2 -ml-2.5 min-w-0 text-md font-semibold" {...rest}>
   <span class="truncate">{`${club}`}</span>
   <span aria-hidden="true">▾</span>
 </Button>

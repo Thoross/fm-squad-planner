@@ -23,12 +23,12 @@ describe('Advance Season and its undo', () => {
     expect(save.current?.document.players.map((p) => p.age)).toEqual([25, 25])
     await save.settled()
     expect(save.snapshot).toEqual(batch.snapshot)
-    expect(save.undoLabel).toBe('Test United, 2027/28')
+    expect(save.undoLabel).toBe('2027/28')
 
     const reopened = onLocal(name).save
     await reopened.boot()
     expect(reopened.snapshot).toEqual(batch.snapshot)
-    expect(reopened.undoLabel).toBe('Test United, 2027/28')
+    expect(reopened.undoLabel).toBe('2027/28')
   })
 
   it('undoes it, dropping the snapshot for good', async () => {

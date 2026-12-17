@@ -87,6 +87,25 @@ describe('the shell header', () => {
     await page.viewport(1280, 720)
   })
 
+  it('gives every link and button a 44px tall target on a phone', async () => {
+    await page.viewport(375, 700)
+    await render(ShellHeaderHarness, { undo: true })
+
+    const link = page.getByRole('link', { name: 'Squad' }).element()
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    for (const button of document.querySelectorAll('header [data-slot="button"]')) {
+      expect(parseFloat(getComputedStyle(button, '::after').height)).toBeGreaterThanOrEqual(44)
+    }
+    await page.viewport(1280, 720)
+  })
+
+  it('draws a bottom border in dark, to keep the band apart from the page', async () => {
+    document.documentElement.dataset.theme = 'dark'
+    await render(ShellHeaderHarness)
+
+    expect(getComputedStyle(page.getByRole('banner').element()).borderBottomWidth).toBe('1px')
+  })
+
   it('draws with nothing in it', async () => {
     await render(ShellHeaderHarness, { bare: true })
 

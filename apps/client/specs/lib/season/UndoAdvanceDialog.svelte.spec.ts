@@ -39,7 +39,7 @@ async function harness() {
   return { save, doc, snapshot, commit }
 }
 
-const UNDO = 'Undo Advance Season: Club A, 2027/28'
+const UNDO = 'Undo Advance Season: 2027/28'
 const dialog = page.getByRole('alertdialog', { name: 'Undo Advance Season?' })
 
 const openUndo = () => page.getByRole('button', { name: UNDO }).click()
