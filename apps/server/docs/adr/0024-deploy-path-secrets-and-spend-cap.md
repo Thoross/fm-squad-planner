@@ -383,3 +383,8 @@ in practice, this is the lever.
   for Google Cloud pulls in the same region: pulls to GitHub's runners are billed
   internet transfer, which is why the client does not pull from Artifact
   Registry.
+- **ADR 0035 (2026-12-17, conformance runs in the monorepo)**: replaces ADR
+  0029's and 0030's steps. §3's merge to `main` has no mirror or dispatch step,
+  and the tag is `server-v*`. Before prod migrations, the tag's step checks that
+  the `CI` run on the tagged commit passed, waiting up to 20 minutes, and honours
+  ADR 0029's `Conformance-Override:` trailer.
