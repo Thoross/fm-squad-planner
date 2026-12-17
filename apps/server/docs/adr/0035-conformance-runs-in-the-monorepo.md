@@ -1,6 +1,6 @@
 # ADR 0035 — In the monorepo, the client's conformance runs in the same CI, and prod waits on that CI run
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-17
 Deciders: author + implementation session
 Ticket: `Server Issues/v1/issues/20-ghcr-mirror-and-conformance-dispatch.md`
