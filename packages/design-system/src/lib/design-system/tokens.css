@@ -24,6 +24,9 @@
      "problem": errors get their own bright red, and nothing else uses it. */
   --accent: #8c1c13;
   --error: #c62828;
+  /* A check that passes, such as a registration limit's tick. Always with its
+     tick, so hue is never the only cue; 4.5:1 on `--bg` and `--raised`. */
+  --success: #2e7d32;
   --chrome-bg: #1b264f;
   --chrome-text: #fdfcdc;
   --selected: #edddc0;
@@ -103,6 +106,7 @@
     --text-muted: #cdd0bc;
     --accent: #a7a5c6;
     --error: #f47774;
+    --success: #7bc47f;
     --chrome-bg: #121933;
     --chrome-text: #fdfcdc;
     --selected: #141c3d;
@@ -149,6 +153,7 @@
   --text-muted: #cdd0bc;
   --accent: #a7a5c6;
   --error: #f47774;
+  --success: #7bc47f;
   --chrome-bg: #121933;
   --chrome-text: #fdfcdc;
   --selected: #141c3d;
