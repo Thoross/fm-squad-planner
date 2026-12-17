@@ -828,6 +828,32 @@ describe('the filters', () => {
 
     await expect.element(panel()).toMatchTextContent('Hidden by the filters.')
   })
+
+  it('finds the unassigned in the active formation, and takes a pick back off', async () => {
+    const doc = activeSave.current!.document
+    inAFormation(doc.players.find((p) => p.name === 'Alan Able')!)
+    doc.clubs[0]!.active_formation_id = doc.formations.at(-1)!.id
+    await render(Page)
+    await userEvent.click(filtersButton())
+    const unassigned = filterPanel().getByRole('button', { name: 'Unassigned in 4-4-2' })
+
+    await userEvent.click(unassigned)
+    expect(rowNames()).not.toContain('Alan Able')
+    expect(rowNames()).toHaveLength(3)
+    await userEvent.click(unassigned)
+    expect(rowNames()).toHaveLength(4)
+  })
+
+  it('keeps a registration pick once the season is gone, matching no one', async () => {
+    await render(Page)
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Foreign (F)' }))
+    await userEvent.keyboard('{Escape}')
+    activeSave.current!.document.clubs[0]!.active_season_id = null
+
+    await expect.element(page.getByText('No players match these filters')).toBeVisible()
+    await expect.element(page.getByText('Registration: Foreign (F)')).toBeVisible()
+  })
 })
 
 describe('the player panel', () => {

@@ -80,6 +80,18 @@ describe('matching', () => {
     expect(at(2.5, 3)).toBe(false)
   })
 
+  it('takes a floor with no ceiling as the floor for both', () => {
+    const filters = filtered({ potential: { floor: 3, ceiling: null } })
+    const at = (floor: number, ceiling: number) =>
+      matches(filters, member({ potential_floor: floor, potential_ceiling: ceiling }), context())
+
+    expect(at(3, 3)).toBe(true)
+    expect(at(2.5, 4)).toBe(false)
+    expect(activeFilters(filters, context()).map((chip) => chip.label)).toEqual([
+      'Potential: 3 or more',
+    ])
+  })
+
   it('reads registration off the tags, with either unknown counting as unknown', () => {
     const filters = filtered({ registration: ['unknown'] })
     expect(matches(filters, member(), context(['age_unknown']))).toBe(true)
