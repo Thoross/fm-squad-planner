@@ -1083,7 +1083,7 @@ export const examples: Record<string, Example> = {
     group: 'Status',
     height: 64,
     summary:
-      'A registration tag beside a player’s name; its meaning is the name and tooltip, and dashed means unknown.',
+      'A registration tag beside a player’s name; its meaning is the name and tooltip, `tone` colours it by meaning, and dashed means unknown.',
     stories: [
       {
         name: 'Values',
@@ -1097,6 +1097,34 @@ export const examples: Record<string, Example> = {
               props: { text: 'F?', meaning: 'Registered, and foreign status is unknown' },
             },
             { c: 'Tag', props: { text: 'age?', meaning: 'Counted because the age is unknown' } },
+          ),
+        ],
+      },
+      {
+        name: 'Tones',
+        nodes: [
+          row(
+            { c: 'Tag', props: { text: 'Injured', meaning: 'Injured', tone: 'error' } },
+            { c: 'Tag', props: { text: 'On loan', meaning: 'On loan', tone: 'info' } },
+            { c: 'Tag', props: { text: 'U21', meaning: 'Exempt: under 21', tone: 'success' } },
+            { c: 'Tag', props: { text: 'F', meaning: 'Counts as foreign', tone: 'attention' } },
+            { c: 'Tag', props: { text: 'F?', meaning: 'Foreign status unknown' } },
+          ),
+        ],
+      },
+    ],
+  },
+  FilterChip: {
+    group: 'Status',
+    height: 64,
+    summary: 'An active filter above a list: its label and a × that removes it.',
+    stories: [
+      {
+        name: 'Values',
+        nodes: [
+          row(
+            { c: 'FilterChip', props: { label: 'Registration: Foreign' } },
+            { c: 'FilterChip', props: { label: 'Current ability: 2.5 FT or more' } },
           ),
         ],
       },
