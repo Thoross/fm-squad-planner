@@ -1,0 +1,13 @@
+{
+  // The built Storybook, served as static assets by a Worker. CI deploys it on
+  // a merge to main that touches the design system (.github/workflows/ci.yml).
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "fmsp-storybook",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./storybook-static",
+  },
+  // Served on its workers.dev URL. No PR previews, so version URLs stay off.
+  "workers_dev": true,
+  "preview_urls": false,
+}
