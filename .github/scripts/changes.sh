@@ -1,8 +1,10 @@
 #!/bin/sh
 # Which packages a push or pull request touches, as `<package>=true|false`
 # lines for $GITHUB_OUTPUT. A package also runs when a workspace it imports
-# changes, and everything runs when a root file (the lockfile, the root
-# vite.config.ts, the workflows) changes or the base commit is unknown.
+# changes, and everything runs when a root file (the root package.json, the
+# root vite.config.ts, the workflows) changes or the base commit is unknown.
+# A lockfile change runs only the workspaces whose dependencies it reaches
+# (lock-changes.mjs).
 #
 # Usage: changes.sh <base sha>   (compares it with HEAD)
 set -eu
@@ -16,7 +18,18 @@ else
   files=$(git diff --name-only "$base" HEAD)
 fi
 
-root='^(package\.json|package-lock\.json|\.npmrc|vite\.config\.ts|\.github/)'
+# Stand-in paths for the workspaces the lockfile change reaches, so the
+# patterns below pick them up.
+if [ "$all" = false ] && printf '%s\n' "$files" | grep -qx 'package-lock\.json'; then
+  lock=$(node "$(dirname "$0")/lock-changes.mjs" "$base")
+  if [ "$lock" = all ]; then
+    all=true
+  else
+    files=$(printf '%s\n%s' "$files" "$lock")
+  fi
+fi
+
+root='^(package\.json|\.npmrc|vite\.config\.ts|\.github/)'
 shared='^packages/shared/'
 design_system='^packages/design-system/'
 
