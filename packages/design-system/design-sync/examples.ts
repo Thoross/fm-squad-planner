@@ -910,6 +910,67 @@ export const examples: Record<string, Example> = {
       { name: 'Default', nodes: [stack('Registered', { c: 'Separator' }, 'Not registered')] },
     ],
   },
+  Table: {
+    group: 'Layout',
+    height: 220,
+    summary: 'Rows of data under column headings, with an optional caption.',
+    stories: [
+      {
+        name: 'Default',
+        nodes: [
+          {
+            c: 'Table',
+            children: [
+              { c: 'TableCaption', children: 'Goalkeepers in the 2025/26 squad.' },
+              {
+                c: 'TableHeader',
+                children: [
+                  {
+                    c: 'TableRow',
+                    children: [
+                      { c: 'TableHead', children: 'Name' },
+                      { c: 'TableHead', children: 'Age' },
+                      { c: 'TableHead', children: 'Positions' },
+                    ],
+                  },
+                ],
+              },
+              {
+                c: 'TableBody',
+                children: [
+                  {
+                    c: 'TableRow',
+                    children: [
+                      { c: 'TableCell', children: 'Tom Ashworth' },
+                      { c: 'TableCell', children: '29' },
+                      { c: 'TableCell', children: 'GK' },
+                    ],
+                  },
+                  {
+                    c: 'TableRow',
+                    props: { 'data-state': 'selected' },
+                    children: [
+                      { c: 'TableCell', children: 'Sean Doyle' },
+                      { c: 'TableCell', children: '24' },
+                      { c: 'TableCell', children: 'GK' },
+                    ],
+                  },
+                  {
+                    c: 'TableRow',
+                    children: [
+                      { c: 'TableCell', children: 'Jamie Moss' },
+                      { c: 'TableCell', children: '17' },
+                      { c: 'TableCell', children: 'GK' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   Stars: {
     group: 'Ratings',
     height: 110,
