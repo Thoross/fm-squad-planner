@@ -844,15 +844,70 @@ describe('the filters', () => {
     expect(rowNames()).toHaveLength(4)
   })
 
-  it('keeps a registration pick once the season is gone, matching no one', async () => {
+  it('keeps a registration pick once the season and its Sell list are gone', async () => {
     await render(Page)
+    await userEvent.click(page.getByRole('tab', { name: /^Sell list/ }))
     await userEvent.click(filtersButton())
     await userEvent.click(filterPanel().getByRole('button', { name: 'Foreign (F)' }))
     await userEvent.keyboard('{Escape}')
     activeSave.current!.document.clubs[0]!.active_season_id = null
 
-    await expect.element(page.getByText('No players match these filters')).toBeVisible()
-    await expect.element(page.getByText('Registration: Foreign (F)')).toBeVisible()
+    await expect
+      .element(page.getByText('Nobody in this tab matches Registration: Foreign (F).'))
+      .toBeVisible()
+  })
+
+  it('names the tab and the search when nothing matches', async () => {
+    await render(Page)
+    await userEvent.click(page.getByRole('tab', { name: /^Goalkeepers/ }))
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.type(page.getByRole('searchbox', { name: 'Find a player' }), 'zz')
+
+    await expect
+      .element(page.getByText('Nobody in Goalkeepers matches Availability: Injured and “zz”.'))
+      .toBeVisible()
+  })
+
+  it('sets position and ability from the panel, and clears them from the chips', async () => {
+    await render(Page)
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('gridcell', { name: /^GK,/ }))
+    filterPanel().getByRole('slider', { name: 'Current ability', exact: true }).element().focus()
+    await userEvent.keyboard('4')
+    await userEvent.click(filterPanel().getByRole('checkbox', { name: 'Youth scale' }))
+    filterPanel().getByRole('slider', { name: 'Potential', exact: true }).element().focus()
+    await userEvent.keyboard('3')
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(filtersButton()).toHaveTextContent('Filters · 3')
+    await userEvent.click(page.getByRole('button', { name: 'Clear all', exact: true }))
+    expect(filtersButton().element().textContent.trim()).toBe('Filters')
+  })
+
+  it('offers only the groups the save can answer', async () => {
+    const doc = activeSave.current!.document
+    inAFormation(doc.players[0]!)
+    doc.clubs[0]!.active_formation_id = doc.formations.at(-1)!.id
+    doc.clubs[0]!.active_season_id = null
+    await render(Page)
+    await userEvent.click(filtersButton())
+
+    await expect
+      .element(filterPanel().getByRole('button', { name: 'Unassigned in 4-4-2' }))
+      .toBeVisible()
+    expect(filterPanel().getByRole('group', { name: 'Registration' }).query()).toBeNull()
+    expect(
+      filterPanel()
+        .getByRole('button', { name: /^Contract ends/ })
+        .query(),
+    ).toBeNull()
+
+    doc.clubs[0]!.active_formation_id = null
+    await expect
+      .element(filterPanel().getByRole('group', { name: 'Depth & contract' }))
+      .not.toBeInTheDocument()
   })
 })
 
@@ -987,6 +1042,14 @@ describe('on a phone', () => {
       .element(page.getByRole('listitem').filter({ hasText: 'Ian Injured' }))
       .toBeVisible()
     expect(page.getByRole('listitem').filter({ hasText: 'Alan Able' }).query()).toBeNull()
+  })
+
+  it('closes the filter sheet with Escape', async () => {
+    await render(Page)
+    await userEvent.click(page.getByRole('button', { name: /^Filters/ }))
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(page.getByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
   })
 
   it('shows no tags and no Sell without an active season', async () => {
