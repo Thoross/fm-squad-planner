@@ -8,11 +8,20 @@ name: CI
 # A merge to main deploys the client's staging Worker (client ADR 0011). The
 # client is built once, in `client-build`: Playwright tests that build/, and
 # the preview and staging deploy ship the same bytes (ADR 0011 §5).
+#
+# A manual run (Actions > CI > Run workflow) has no base commit, so it runs
+# every job. On main, `deploy` also redeploys staging and Storybook.
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Redeploy staging and Storybook (main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,7 +101,7 @@ jobs:
 
   design-system-deploy-storybook:
     name: 'design-system: deploy Storybook'
-    if: needs.changes.outputs.design_system == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: needs.changes.outputs.design_system == 'true' && (github.event_name == 'push' || inputs.deploy) && github.ref == 'refs/heads/main'
     needs: [changes, design-system]
     runs-on: ubuntu-latest
     # The Cloudflare secrets are on the Staging environment.
@@ -224,7 +233,7 @@ jobs:
 
   client-deploy-staging:
     name: 'client: deploy staging'
-    if: needs.changes.outputs.client == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: needs.changes.outputs.client == 'true' && (github.event_name == 'push' || inputs.deploy) && github.ref == 'refs/heads/main'
     needs: [changes, client-build, client-checks, client-browser]
     runs-on: ubuntu-latest
     # The Cloudflare secrets are on the Staging environment.
