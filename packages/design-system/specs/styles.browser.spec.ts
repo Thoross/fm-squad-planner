@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { cdp } from 'vite-plus/test/browser'
 import '../src/styles.css'
 
 afterEach(() => document.body.replaceChildren())
@@ -44,4 +45,34 @@ describe('the body', () => {
     expect(body.fontSize).toBe('14px')
     expect(body.backgroundColor).toBe('rgb(253, 252, 220)')
   })
+})
+
+describe('the dark: variant', () => {
+  const emulateOsScheme = (value: 'light' | 'dark') =>
+    cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-color-scheme', value }],
+    })
+
+  afterEach(async () => {
+    delete document.documentElement.dataset.theme
+    await emulateOsScheme('light')
+  })
+
+  it.each(['<html>', 'a region below it'])(
+    'follows a dark OS until data-theme="light" on %s opts out',
+    async (where) => {
+      const region = document.createElement('div')
+      const el = document.createElement('div')
+      el.className = 'bg-input dark:bg-input/30'
+      region.append(el)
+      document.body.append(region)
+      const light = getComputedStyle(el).backgroundColor
+      await emulateOsScheme('dark')
+      expect(getComputedStyle(el).backgroundColor).not.toBe(light)
+
+      const themed = where === '<html>' ? document.documentElement : region
+      themed.dataset.theme = 'light'
+      expect(getComputedStyle(el).backgroundColor).toBe(light)
+    },
+  )
 })
