@@ -3,7 +3,10 @@
 Shared Svelte components and styles for [FM Squad Planner](https://github.com/Thoross/fm-squad-planner-client).
 The package provides design tokens, shadcn-svelte primitives, and Football
 Manager components such as star ratings, the positions grid, and nation
-selection. Storybook shows the components in both themes.
+selection. Storybook shows the components in both themes. It's hosted at
+<https://design.fmsquad.app>, behind Cloudflare Access: only allowlisted emails
+get in, by one-time PIN. CI deploys it on a merge to main that touches this
+package.
 
 The design home is the [FM Squad Planner Figma file](https://www.figma.com/design/cPo1Szvj3K2mjDllBpRfv3/FM-Squad-Planner):
 its Components page and its `Color · Light` and `Color · Dark` variables

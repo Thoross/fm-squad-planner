@@ -108,8 +108,8 @@ jobs:
     if: needs.changes.outputs.design_system == 'true' && (github.event_name == 'push' || inputs.deploy) && github.ref == 'refs/heads/main'
     needs: [changes, design-system]
     runs-on: ubuntu-latest
-    # The Cloudflare secrets are on the Staging environment.
-    environment: Staging
+    # The Design environment holds this job's own Cloudflare token and account id.
+    environment: Design
     defaults:
       run:
         working-directory: packages/design-system

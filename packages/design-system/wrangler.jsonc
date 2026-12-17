@@ -7,7 +7,9 @@
   "assets": {
     "directory": "./storybook-static",
   },
-  // Served on its workers.dev URL. No PR previews, so version URLs stay off.
-  "workers_dev": true,
+  // Served only on design.fmsquad.app, behind Cloudflare Access. The infra repo
+  // owns that custom domain and the Access app, so no routes here, and the
+  // workers.dev and version URLs stay off: they would bypass Access.
+  "workers_dev": false,
   "preview_urls": false,
 }
