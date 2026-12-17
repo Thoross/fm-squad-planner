@@ -46,6 +46,55 @@ const stack = (...children: Node[]): Node => ({
 const TRIGGER =
   'inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted'
 
+// The Table examples' columns: Name, then Age (a number, so right-aligned in
+// tabular figures), then Positions.
+const TABLE_HEADER: Node = {
+  c: 'TableHeader',
+  children: [
+    {
+      c: 'TableRow',
+      children: [
+        { c: 'TableHead', children: 'Name' },
+        { c: 'TableHead', props: { class: 'text-right' }, children: 'Age' },
+        { c: 'TableHead', children: 'Positions' },
+      ],
+    },
+  ],
+}
+const tableRow = ([name, age, positions]: string[], props?: Record<string, unknown>): Node => ({
+  c: 'TableRow',
+  props,
+  children: [
+    { c: 'TableCell', props: { class: 'font-semibold' }, children: name },
+    { c: 'TableCell', props: { class: 'text-right tabular-nums' }, children: age },
+    { c: 'TableCell', children: positions },
+  ],
+})
+const tableBand = (label: string, rows: string[][]): Node => ({
+  c: 'TableBody',
+  children: [
+    {
+      c: 'TableRow',
+      props: { class: 'hover:bg-transparent' },
+      children: [
+        {
+          c: 'TableHead',
+          props: { scope: 'rowgroup', colspan: 3, class: 'pt-3.5 pb-1.5 text-xs text-foreground' },
+          children: [
+            { tag: 'span', class: 'font-semibold', children: label },
+            {
+              tag: 'span',
+              class: 'ml-2 font-normal text-muted-foreground tabular-nums',
+              children: String(rows.length),
+            },
+          ],
+        },
+      ],
+    },
+    ...rows.map((r) => tableRow(r)),
+  ],
+})
+
 const PLAYERS = [
   { key: 'p1', label: 'Liam Croft', detail: 'DC, DM' },
   { key: 'p2', label: 'Marcus Hale', detail: 'ST' },
@@ -918,7 +967,7 @@ export const examples: Record<string, Example> = {
   },
   Table: {
     group: 'Layout',
-    height: 220,
+    height: 300,
     summary: 'Rows of data under column headings, with an optional caption.',
     stories: [
       {
@@ -928,49 +977,35 @@ export const examples: Record<string, Example> = {
             c: 'Table',
             children: [
               { c: 'TableCaption', children: 'Goalkeepers in the 2025/26 squad.' },
-              {
-                c: 'TableHeader',
-                children: [
-                  {
-                    c: 'TableRow',
-                    children: [
-                      { c: 'TableHead', children: 'Name' },
-                      { c: 'TableHead', children: 'Age' },
-                      { c: 'TableHead', children: 'Positions' },
-                    ],
-                  },
-                ],
-              },
+              TABLE_HEADER,
               {
                 c: 'TableBody',
                 children: [
-                  {
-                    c: 'TableRow',
-                    children: [
-                      { c: 'TableCell', children: 'Tom Ashworth' },
-                      { c: 'TableCell', children: '29' },
-                      { c: 'TableCell', children: 'GK' },
-                    ],
-                  },
-                  {
-                    c: 'TableRow',
-                    props: { 'data-state': 'selected' },
-                    children: [
-                      { c: 'TableCell', children: 'Sean Doyle' },
-                      { c: 'TableCell', children: '24' },
-                      { c: 'TableCell', children: 'GK' },
-                    ],
-                  },
-                  {
-                    c: 'TableRow',
-                    children: [
-                      { c: 'TableCell', children: 'Jamie Moss' },
-                      { c: 'TableCell', children: '17' },
-                      { c: 'TableCell', children: 'GK' },
-                    ],
-                  },
+                  tableRow(['Tom Ashworth', '29', 'GK']),
+                  tableRow(['Sean Doyle', '24', 'GK'], { 'data-state': 'selected' }),
+                  tableRow(['Jamie Moss', '17', 'GK']),
                 ],
               },
+            ],
+          },
+        ],
+      },
+      {
+        // As Squad draws it: one tbody per band, headed by a rowgroup row.
+        name: 'Grouped by band',
+        nodes: [
+          {
+            c: 'Table',
+            children: [
+              TABLE_HEADER,
+              tableBand('Goalkeepers', [
+                ['Tom Ashworth', '29', 'GK'],
+                ['Jamie Moss', '17', 'GK'],
+              ]),
+              tableBand('Defenders', [
+                ['Liam Croft', '27', 'D C, DM'],
+                ['Theo Blake', '31', 'D/WB R'],
+              ]),
             ],
           },
         ],

@@ -6,7 +6,7 @@ import Example from './Example.svelte'
 const meta = {
   title: "Tag",
   component: Example,
-  parameters: { docs: { description: { component: "A registration tag beside a player’s name; its meaning is the name and tooltip, and dashed means unknown." } } },
+  parameters: { docs: { description: { component: "A registration tag beside a player’s name; its meaning is the name and tooltip, `tone` colours it by meaning, and dashed means unknown." } } },
 } satisfies Meta<typeof Example>
 
 export default meta
@@ -15,4 +15,9 @@ type Story = StoryObj<typeof meta>
 export const Values: Story = {
   name: "Values",
   args: { nodes: examples.Tag.stories[0].nodes },
+}
+
+export const Tones: Story = {
+  name: "Tones",
+  args: { nodes: examples.Tag.stories[1].nodes },
 }
