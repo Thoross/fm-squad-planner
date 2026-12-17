@@ -35,8 +35,15 @@ function showAll(): void {
 }
 
 async function show(save: SaveBundle, formationId: string, emptySquad = false) {
-  const found = depthRisk(formationSlice(save, formationId))
-  await render(DepthRiskFindings, { save, findings: found, emptySquad, onselect })
+  const slice = formationSlice(save, formationId)
+  const found = emptySquad ? [] : depthRisk(slice)
+  await render(DepthRiskFindings, {
+    save,
+    findings: found,
+    positions: slice.positions.length,
+    emptySquad,
+    onselect,
+  })
 }
 
 /** The 4-2-3-1 with every position but `kept` filled by `Filler` and `Cover`. */
@@ -152,11 +159,26 @@ describe('the depth-risk findings', () => {
     ])
   })
 
-  it('count findings, not positions, in the description', async () => {
+  it('count findings by severity, then the positions with no risk', async () => {
     const built = chartSave([['Lone', [], { age: 34 }]])
     await show(slotted(built.save, built.at('GK').id, [built.idOf('Lone')]), built.formationId)
     // GK has two warnings, and each other position one critical.
-    await expect.element(page.getByText('12 findings')).toBeVisible()
+    await expect
+      .element(page.getByText('10 critical · 2 warnings. Select a finding to open its position.'))
+      .toBeVisible()
+  })
+
+  it('count the positions with no risk', async () => {
+    await chart([['Lone', [], { age: 24 }]], ({ save, at, idOf }) =>
+      slotted(save, at('GK').id, [idOf('Lone')]),
+    )
+    await expect
+      .element(
+        page.getByText(
+          '1 warning. 10 positions have no risk. Select a finding to open its position.',
+        ),
+      )
+      .toBeVisible()
   })
 
   it('hand a clicked finding’s position to the screen', async () => {
@@ -166,10 +188,18 @@ describe('the depth-risk findings', () => {
     expect(onselect).toHaveBeenCalledWith(built.at('DL').id)
   })
 
-  it('give way to one Alert for an empty squad', async () => {
+  it('say only that findings will come, for an empty squad', async () => {
     const built = chartSave([])
     await show(built.save, built.formationId, true)
-    await expect.element(page.getByText('Nobody is in the squad yet')).toBeVisible()
-    expect(page.getByRole('region', { name: 'Depth risk' }).query()).toBeNull()
+    await expect
+      .element(
+        page
+          .getByRole('region', { name: 'Depth risk' })
+          .getByText(
+            'No players yet, so every position is empty. Findings appear here once the squad is in.',
+          ),
+      )
+      .toBeVisible()
+    expect(findings()).toEqual([])
   })
 })

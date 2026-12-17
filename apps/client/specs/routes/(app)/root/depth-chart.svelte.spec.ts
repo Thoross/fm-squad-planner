@@ -402,7 +402,11 @@ describe('the depth chart', () => {
   it('shows the open tab’s depth risk, one row per finding, as the chart changes', async () => {
     await chart()
     const risk = page.getByRole('region', { name: 'Depth risk' })
-    await expect.element(risk.getByText('11 findings')).toBeVisible()
+    await expect.element(risk.getByText(/^11 critical\. Select a finding/)).toBeVisible()
+    // Below the pitch, as in Figma (FA 19).
+    expect(
+      pitch().element().compareDocumentPosition(risk.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
     expect(risk.getByRole('button', { name: /Nobody is assigned/ }).elements()).toHaveLength(3)
     await risk.getByRole('button', { name: 'Show all 11' }).click()
 
@@ -612,9 +616,10 @@ describe('the depth chart', () => {
 
     await expect.element(pitch()).toBeVisible()
     expect(pitch().getByText('Nobody assigned').elements()).toHaveLength(11)
-    await expect.element(page.getByText('Nobody is in the squad yet')).toBeVisible()
+    await expect
+      .element(page.getByRole('region', { name: 'Depth risk' }).getByText(/^No players yet/))
+      .toBeVisible()
     await expect.element(named('link', 'Import players…')).toHaveAttribute('href', '/import')
-    expect(page.getByRole('region', { name: 'Depth risk' }).query()).toBeNull()
 
     // The first player, added from here, joins the club and the squad list.
     await named('button', 'Add a player…').click()
