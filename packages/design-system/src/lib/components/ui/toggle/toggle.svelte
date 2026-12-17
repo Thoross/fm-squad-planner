@@ -26,7 +26,11 @@
   export type ToggleVariants = VariantProps<typeof toggleVariants>
 </script>
 
+<!-- `check` draws the check icon before the label while pressed, for a toggle
+     whose pressed state confirms something (Sell, On the sell list). The icon
+     is decoration: `aria-pressed` already says the state. -->
 <script lang="ts">
+  import CheckIcon from '@lucide/svelte/icons/check'
   import { Toggle as TogglePrimitive } from 'bits-ui'
   import { cn } from '#lib/utils.ts'
 
@@ -36,10 +40,13 @@
     class: className,
     size = 'default',
     variant = 'default',
+    check = false,
+    children,
     ...restProps
   }: TogglePrimitive.RootProps & {
     variant?: ToggleVariant
     size?: ToggleSize
+    check?: boolean
   } = $props()
 </script>
 
@@ -49,4 +56,9 @@
   data-slot="toggle"
   class={cn(toggleVariants({ variant, size }), className)}
   {...restProps}
-/>
+>
+  {#if check && pressed}
+    <CheckIcon data-icon="inline-start" aria-hidden="true" />
+  {/if}
+  {@render children?.({ pressed })}
+</TogglePrimitive.Root>

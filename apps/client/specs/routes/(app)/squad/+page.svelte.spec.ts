@@ -841,8 +841,12 @@ describe('selling from the panel', () => {
     await userEvent.click(panel().getByRole('button', { name: 'Sell' }))
 
     await expect
-      .element(panel().getByRole('button', { name: '✓ On the sell list' }))
+      .element(panel().getByRole('button', { name: 'On the sell list' }))
       .toHaveAttribute('aria-pressed', 'true')
+    // The check is the toggle's icon, not a ✓ in its name.
+    expect(
+      panel().getByRole('button', { name: 'On the sell list' }).element().querySelector('svg'),
+    ).not.toBeNull()
     await expect.element(panel()).toMatchTextContent('Listed in the')
     await expect.element(named('button', 'Sell Alan Able')).toHaveAttribute('aria-pressed', 'true')
     await expect.element(page.getByText('2 players · 1 on the sell list')).toBeVisible()
