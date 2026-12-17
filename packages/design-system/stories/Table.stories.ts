@@ -16,3 +16,8 @@ export const Default: Story = {
   name: "Default",
   args: { nodes: examples.Table.stories[0].nodes },
 }
+
+export const GroupedByBand: Story = {
+  name: "Grouped by band",
+  args: { nodes: examples.Table.stories[1].nodes },
+}
