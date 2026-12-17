@@ -2,8 +2,7 @@ import type { Preview } from '@storybook/svelte-vite'
 import '@fontsource-variable/domine'
 import '@fontsource-variable/national-park'
 import '@fontsource/nova-mono'
-// Without the stylesheet the stories render unstyled, and a mirror that
-// matches them proves nothing.
+// Without the stylesheet the stories render unstyled.
 import '../src/styles.css'
 
 const preview: Preview = {

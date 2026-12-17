@@ -2,7 +2,7 @@
   "name": "@thoross/fm-squad-planner-design-system",
   "version": "0.6.0",
   "private": true,
-  "description": "FM Squad Planner's design system: tokens, shadcn-svelte primitives and the domain components, plus the mirror published to Claude Design.",
+  "description": "FM Squad Planner's design system: tokens, shadcn-svelte primitives and the domain components, with Storybook in both themes.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -44,9 +44,6 @@
     "format": "vp fmt && prettier --write '**/*.svelte'",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",
-    "mirror": "node design-sync/build.ts",
-    "mirror:check": "node design-sync/check.ts",
-    "mirror:plan": "node design-sync/publish.ts",
     "stories": "node design-sync/gen-stories.ts",
     "test": "vp test run",
     "test:coverage": "vp test run --coverage"
