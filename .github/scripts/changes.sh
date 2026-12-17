@@ -2,7 +2,9 @@
 # Which packages a push or pull request touches, as `<package>=true|false`
 # lines for $GITHUB_OUTPUT. A package also runs when a workspace it imports
 # changes, and everything runs when a root file (the root package.json, the
-# root vite.config.ts, the workflows) changes or the base commit is unknown.
+# root vite.config.ts, the setup action every job uses) changes or the base
+# commit is unknown. Workflow and script changes alone run no package: a job
+# edited in ci.yml first runs on the next change to its package.
 # A lockfile change runs only the workspaces whose dependencies it reaches
 # (lock-changes.mjs).
 #
@@ -29,7 +31,7 @@ if [ "$all" = false ] && printf '%s\n' "$files" | grep -qx 'package-lock\.json';
   fi
 fi
 
-root='^(package\.json|\.npmrc|vite\.config\.ts|\.github/)'
+root='^(package\.json|\.npmrc|vite\.config\.ts|\.github/actions/)'
 shared='^packages/shared/'
 design_system='^packages/design-system/'
 
