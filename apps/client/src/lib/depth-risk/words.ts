@@ -16,6 +16,8 @@ const UNAVAILABLE = {
   long_term_absent: 'is out long-term',
 } as const
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 const others = (count: number) => (count === 1 ? '1 other is' : `${count} others are`)
 
 /** One finding in one sentence, the players named through `name`. */
@@ -56,4 +58,28 @@ export function badgeLabel(
   return findings.length === 0
     ? `${cover} deep, no issues`
     : findings.map((f) => `${SEVERITY_WORD[f.severity]}: ${findingText(f, name)}`).join(' ')
+}
+
+/**
+ * The Depth risk card's summary, as Figma words it: `1 critical · 3 warnings ·
+ * 1 note. 5 positions have no risk. Select a finding to open its position.`
+ */
+export function riskSummary(findings: readonly Finding[], positions: number): string {
+  if (findings.length === 0) {
+    return 'No depth risks in this formation.'
+  }
+  const of = (severity: Severity) => findings.filter((f) => f.severity === severity).length
+  const tally = [
+    count(of('critical'), 'critical', 'critical'),
+    count(of('warning'), 'warning', 'warnings'),
+    count(of('note'), 'note', 'notes'),
+  ].filter((part) => !part.startsWith('0 '))
+  const safe = positions - new Set(findings.map((f) => f.formation_position_id)).size
+  return [
+    `${tally.join(' · ')}.`,
+    safe > 0 && `${count(safe, 'position has', 'positions have')} no risk.`,
+    'Select a finding to open its position.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }

@@ -14,7 +14,7 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import type { Finding as DepthFinding } from './depth-risk.ts'
-  import { findingText } from './words.ts'
+  import { findingText, riskSummary } from './words.ts'
 
   let {
     save,
@@ -50,34 +50,11 @@
   )
   const shown = $derived(all ? findings : findings.filter((f) => worst.has(f.key)))
 
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-  // `1 critical · 3 warnings · 1 note. 5 positions have no risk.`, as Figma words it.
-  const description = $derived.by(() => {
-    if (emptySquad) {
-      return 'No players yet, so every position is empty. Findings appear here once the squad is in.'
-    }
-    if (findings.length === 0) {
-      return 'No depth risks in this formation.'
-    }
-    const of = (severity: DepthFinding['severity']) =>
-      findings.filter((f) => f.severity === severity).length
-    const tally = [
-      [of('critical'), 'critical', 'critical'],
-      [of('warning'), 'warning', 'warnings'],
-      [of('note'), 'note', 'notes'],
-    ] as const
-    const safe = positions - new Set(findings.map((f) => f.formation_position_id)).size
-    return [
-      `${tally
-        .filter(([n]) => n > 0)
-        .map(([n, one, many]) => count(n, one, many))
-        .join(' · ')}.`,
-      safe > 0 && `${count(safe, 'position has', 'positions have')} no risk.`,
-      'Select a finding to open its position.',
-    ]
-      .filter(Boolean)
-      .join(' ')
-  })
+  const description = $derived(
+    emptySquad
+      ? 'No players yet, so every position is empty. Findings appear here once the squad is in.'
+      : riskSummary(findings, positions),
+  )
 </script>
 
 <Card.Root role="region" aria-labelledby="depth-risk-heading">
