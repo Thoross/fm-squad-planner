@@ -6,7 +6,7 @@ import Example from './Example.svelte'
 const meta = {
   title: "Toggle",
   component: Example,
-  parameters: { docs: { description: { component: "A two-state button; a pressed toggle fills with selected." } } },
+  parameters: { docs: { description: { component: "A two-state button; a pressed toggle fills with selected, and `check` adds the check icon." } } },
 } satisfies Meta<typeof Example>
 
 export default meta
