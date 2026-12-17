@@ -84,7 +84,10 @@ ADR 0012's rules are unchanged. The canvas's example severities were sample copy
 - The depth count is **available cover**, not filled ranks. So a critical badge
   always reads `0`.
 - The Depth risk banner has **one row per finding**, and its description counts
-  findings, not positions.
+  findings, not positions. *Amended 2026-12-17 (FA 19):* it sits below the
+  pitch, as in Figma. Its description counts findings by severity, then the
+  positions with no risk (`1 critical · 3 warnings · 1 note. 5 positions have
+  no risk.`). An empty squad shows the card with one line instead of an Alert.
 
 ### 5. Formation tabs activate manually
 

@@ -331,31 +331,40 @@
     </Tabs.List>
     {#if open}
       <Tabs.Content value={open.id} class="grid gap-4">
-        <DepthRiskFindings {save} {findings} {emptySquad} onselect={selectFromFinding} />
         <!-- The squad list sits beside the pitch from 1440px and wraps below it
              before then, so the cards are wide enough for a full name. -->
         <div
           class="grid content-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(240px,320px)]"
           {@attach drag.attach}
         >
-          <!-- Below 640px four cards don't fit side by side, so the pitch scrolls. -->
-          <div
-            class="overflow-x-auto"
-            {@attach (node) => {
-              node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
-            }}
-          >
-            <div class="min-w-[600px] sm:min-w-0">
-              <PositionPitch
-                {save}
-                formationId={open.id}
-                findings={findingsAt}
-                {selected}
-                bind:cursor
-                registration={activeSave.registration}
-                onselect={(positionId) => (picked = { formationId: open.id, positionId })}
-              />
+          <!-- Depth risk sits under the pitch, in its column, as in Figma (FA 19). -->
+          <div class="grid content-start gap-4">
+            <!-- Below 640px four cards don't fit side by side, so the pitch scrolls. -->
+            <div
+              class="overflow-x-auto"
+              {@attach (node) => {
+                node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
+              }}
+            >
+              <div class="min-w-[600px] sm:min-w-0">
+                <PositionPitch
+                  {save}
+                  formationId={open.id}
+                  findings={findingsAt}
+                  {selected}
+                  bind:cursor
+                  registration={activeSave.registration}
+                  onselect={(positionId) => (picked = { formationId: open.id, positionId })}
+                />
+              </div>
             </div>
+            <DepthRiskFindings
+              {save}
+              {findings}
+              positions={positions.length}
+              {emptySquad}
+              onselect={selectFromFinding}
+            />
           </div>
           {#if emptySquad}
             <Card.Root>
