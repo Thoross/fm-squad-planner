@@ -48,26 +48,25 @@ const TRIGGER =
 
 // The Table examples' columns: Name, then Age (a number, so right-aligned in
 // tabular figures), then Positions.
-const NUMBER = 'text-right tabular-nums'
-const tableHeader = (name: string, age: string, positions: string): Node => ({
+const TABLE_HEADER: Node = {
   c: 'TableHeader',
   children: [
     {
       c: 'TableRow',
       children: [
-        { c: 'TableHead', children: name },
-        { c: 'TableHead', props: { class: 'text-right' }, children: age },
-        { c: 'TableHead', children: positions },
+        { c: 'TableHead', children: 'Name' },
+        { c: 'TableHead', props: { class: 'text-right' }, children: 'Age' },
+        { c: 'TableHead', children: 'Positions' },
       ],
     },
   ],
-})
+}
 const tableRow = ([name, age, positions]: string[], props?: Record<string, unknown>): Node => ({
   c: 'TableRow',
   props,
   children: [
     { c: 'TableCell', props: { class: 'font-semibold' }, children: name },
-    { c: 'TableCell', props: { class: NUMBER }, children: age },
+    { c: 'TableCell', props: { class: 'text-right tabular-nums' }, children: age },
     { c: 'TableCell', children: positions },
   ],
 })
@@ -978,7 +977,7 @@ export const examples: Record<string, Example> = {
             c: 'Table',
             children: [
               { c: 'TableCaption', children: 'Goalkeepers in the 2025/26 squad.' },
-              tableHeader('Name', 'Age', 'Positions'),
+              TABLE_HEADER,
               {
                 c: 'TableBody',
                 children: [
@@ -998,7 +997,7 @@ export const examples: Record<string, Example> = {
           {
             c: 'Table',
             children: [
-              tableHeader('Name', 'Age', 'Positions'),
+              TABLE_HEADER,
               tableBand('Goalkeepers', [
                 ['Tom Ashworth', '29', 'GK'],
                 ['Jamie Moss', '17', 'GK'],
