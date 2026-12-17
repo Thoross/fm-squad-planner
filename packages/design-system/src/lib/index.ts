@@ -107,6 +107,7 @@ export {
 export { RadioGroup, RadioGroupItem } from './components/ui/radio-group/index.ts'
 export { Separator } from './components/ui/separator/index.ts'
 export { Spinner } from './components/ui/spinner/index.ts'
+export { Switch } from './components/ui/switch/index.ts'
 export {
   Table,
   TableBody,
