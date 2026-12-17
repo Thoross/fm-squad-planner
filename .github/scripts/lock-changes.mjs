@@ -1,5 +1,6 @@
 // Which workspaces a package-lock.json change reaches, for changes.sh. Prints
-// one `<workspace>/` line per workspace, or `all` when a change can't be
+// one `<workspace>/package.json` line per workspace (a dependency change counts
+// as a change to its package.json), or `all` when a change can't be
 // pinned to one (the root's own dependencies, or no lockfile at the base).
 //
 // A changed entry is followed up through its dependents until it reaches a
@@ -31,13 +32,20 @@ function changedNode(key, entry) {
 
 export function affected(before, after) {
   const keys = new Set([...Object.keys(before), ...Object.keys(after)])
-  const workspaces = new Set([...keys].filter((key) => key !== ROOT && !key.includes('node_modules/')))
+  const workspaces = new Set(
+    [...keys].filter((key) => key !== ROOT && !key.includes('node_modules/')),
+  )
 
   const dependents = new Map()
   for (const lock of [before, after]) {
     for (const [key, entry] of Object.entries(lock)) {
       const node = nodeOf(key, entry)
-      for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+      for (const field of [
+        'dependencies',
+        'devDependencies',
+        'optionalDependencies',
+        'peerDependencies',
+      ]) {
         for (const name of Object.keys(entry[field] ?? {})) {
           if (!dependents.has(name)) dependents.set(name, new Set())
           dependents.get(name).add(node)
@@ -73,7 +81,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let before
   try {
     before = JSON.parse(
-      execFileSync('git', ['show', `${base}:package-lock.json`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }),
+      execFileSync('git', ['show', `${base}:package-lock.json`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: 1 << 28,
+      }),
     ).packages
   } catch {}
   // No lockfile, or one from before npm 7 with no `packages`, at the base.
@@ -83,5 +95,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const after = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages
   const result = affected(before, after)
-  console.log(result === 'all' ? 'all' : [...result].map((workspace) => `${workspace}/`).join('\n'))
+  console.log(
+    result === 'all'
+      ? 'all'
+      : [...result].map((workspace) => `${workspace}/package.json`).join('\n'),
+  )
 }

@@ -31,19 +31,28 @@ test('a transitive bump runs the workspaces that reach it', () => {
 })
 
 test('a dependency two workspaces share runs both', () => {
-  assert.deepEqual(ran({ 'node_modules/zod': { version: '4.1.0' } }), ['apps/server', 'packages/shared'])
+  assert.deepEqual(ran({ 'node_modules/zod': { version: '4.1.0' } }), [
+    'apps/server',
+    'packages/shared',
+  ])
 })
 
 test('a nested copy runs its owner', () => {
-  assert.deepEqual(ran({ 'apps/client/node_modules/svelte': { version: '4.0.0' } }), ['apps/client'])
+  assert.deepEqual(ran({ 'apps/client/node_modules/svelte': { version: '4.0.0' } }), [
+    'apps/client',
+  ])
 })
 
 test('a copy nested under a package counts against that package only', () => {
-  assert.deepEqual(ran({ 'node_modules/svelte/node_modules/zod': { version: '3.0.0' } }), ['apps/client'])
+  assert.deepEqual(ran({ 'node_modules/svelte/node_modules/zod': { version: '3.0.0' } }), [
+    'apps/client',
+  ])
 })
 
 test("a workspace's own entry runs that workspace", () => {
-  assert.deepEqual(ran({ 'packages/shared': { dependencies: { zod: '^4.1' } } }), ['packages/shared'])
+  assert.deepEqual(ran({ 'packages/shared': { dependencies: { zod: '^4.1' } } }), [
+    'packages/shared',
+  ])
 })
 
 test("the root's dependencies run everything", () => {
