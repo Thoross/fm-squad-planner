@@ -50,6 +50,10 @@ uses a `bits-ui` combobox.
 > **Amended 2026-11-17 (client ticket 17):** checkboxes come from
 > shadcn-svelte too; season settings' five *who counts* toggles are the
 > first (its role is in §6).
+>
+> **Amended 2026-12-17 (figma alignment ticket 02):** switches come from
+> shadcn-svelte too; the player dialog's *Youth scale* is the first (its role
+> is in §6).
 
 ### 2. Where it lives and how it's imported
 
@@ -96,6 +100,9 @@ the edit is listed here so an `update` doesn't silently revert it:
   picked card in dark mode, and the author wants it darker.
 - `toggle/toggle.svelte`: a pressed toggle fills with `bg-selected`, not
   `bg-muted`, which barely differs from a card.
+- `switch/switch.svelte`: the default track is 18px tall, not 18.4px, and an
+  off track is `bg-input` in dark mode too, not `bg-input/80`, to match
+  Figma's Switch.
 
 `shadcn-svelte update` (or `add --overwrite` on a dependent component) can
 overwrite these files. Re-apply this list afterwards.
@@ -123,6 +130,8 @@ overwrite these files. Re-apply this list afterwards.
 
 - A checkbox is a `role="checkbox"` button with `aria-checked`, not a
   native input (amended 2026-11-17, client ticket 17).
+- A switch is a `role="switch"` button with `aria-checked`, not a native
+  input (amended 2026-12-17, figma alignment ticket 02).
 
 Specs query by these roles.
 

@@ -604,6 +604,28 @@ export const examples: Record<string, Example> = {
       },
     ],
   },
+  Switch: {
+    group: 'Forms',
+    height: 80,
+    summary: 'An on/off switch (role="switch"), labelled by a Label beside it.',
+    stories: [
+      {
+        name: 'States',
+        nodes: [
+          stack(
+            row(
+              { c: 'Switch', props: { id: 's1', checked: true } },
+              { c: 'Label', props: { for: 's1' }, children: 'Youth scale' },
+            ),
+            row(
+              { c: 'Switch', props: { id: 's2' } },
+              { c: 'Label', props: { for: 's2' }, children: 'Youth scale' },
+            ),
+          ),
+        ],
+      },
+    ],
+  },
   RadioGroup: {
     group: 'Forms',
     height: 110,

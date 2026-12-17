@@ -105,12 +105,13 @@
 
 /* Dark mode.
    `dark:` follows the OS preference by default, and an explicit
-   `data-theme="light"|"dark"` on <html> overrides it. No JavaScript, so there
-   is no flash of the wrong theme on first paint. The tokens in
+   `data-theme="light"|"dark"` on <html> or any ancestor overrides it. No
+   JavaScript, so there is no flash of the wrong theme on first paint. The
+   tokens in
    lib/design-system/tokens.css follow the same rule. */
 @custom-variant dark {
   @media (prefers-color-scheme: dark) {
-    &:where(:not([data-theme='light']), :not([data-theme='light']) *) {
+    &:where(:not([data-theme='light'], [data-theme='light'] *)) {
       @slot;
     }
   }
