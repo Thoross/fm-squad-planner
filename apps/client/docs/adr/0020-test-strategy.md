@@ -105,3 +105,10 @@ The CI plan, whole:
   runners as internet transfer, so the server mirrors each staging image to a
   private GHCR package with its digest unchanged, and this repo pulls it with
   `GITHUB_TOKEN` (`packages: read`). Fork PRs get no access, which is accepted.
+- **Server ADR 0035 (2026-12-17, conformance runs in the monorepo)**: the
+  client and server now share one repo. §2's "the image staging runs, by digest"
+  is now the server image CI builds from the same commit. §4 and the CI plan's
+  "Server staging deploy (`workflow_dispatch`)" row no longer apply: a server
+  change runs conformance in its own PR and on its merge to `main`, and the
+  server's `server-v*` step checks that CI run. The *Consequences* line on the
+  GHCR mirror no longer applies, and nothing pulls from a registry.

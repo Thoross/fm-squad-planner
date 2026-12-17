@@ -145,3 +145,8 @@ Two facts from GitHub's REST docs (checked 2026-11-14) shaped the answer:
   open digest item in *Consequences*. The client pulls from a GHCR mirror with
   its own `GITHUB_TOKEN`, and runs that are not dispatched resolve the mirror's
   `staging` tag. The mirror step runs before the dispatch.
+- **ADR 0035 (2026-12-17, conformance runs in the monorepo)**: §§1–3 no longer
+  apply. There is no dispatch, no GitHub App and no `client-conformance` status:
+  the client's conformance runs in the same CI as the server, and the
+  `server-v*` step checks the `CI` run on the tagged commit, using §3's table.
+  §4's override is unchanged.

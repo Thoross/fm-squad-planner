@@ -1,6 +1,6 @@
 # ADR 0030 — The client's CI pulls the API image from a GHCR mirror
 
-Status: Accepted
+Status: Accepted; superseded by ADR 0035
 Date: 2026-11-14
 Deciders: author + wayfinder session (`session_01MHzWAmHQhB2mYQJ8WcvWuU`)
 Ticket: `Server Issues/server-half/issues/48-client-ci-registry-access.md`
@@ -11,6 +11,10 @@ conformance run receives the digest as an input), client ADR 0020 §§2–4 (the
 conformance job pulls the image staging runs, by digest, on every PR and on
 each server staging deploy).
 **Amends ADR 0024 §3 and client ADR 0020's *Consequences***: see *Amendments*.
+
+> **Superseded by ADR 0035 (2026-12-17).** The client and server now share one
+> repo, so CI builds the server image at the commit and runs the client's
+> conformance against it. There is no GHCR mirror and no Read grant.
 
 ## Context
 
