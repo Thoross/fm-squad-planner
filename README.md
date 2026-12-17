@@ -16,6 +16,9 @@ workspaces. The infrastructure lives in its own repo, `fm-squad-planner-infra`.
 
 Each package's README covers its own commands and architecture.
 
+Storybook for the design system is hosted at <https://design.fmsquad.app>,
+behind Cloudflare Access (allowlisted emails only).
+
 ## Getting started
 
 1. Install [mise](https://mise.jdx.dev) and run `mise install` for the Node
