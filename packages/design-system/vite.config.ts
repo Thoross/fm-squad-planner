@@ -2,7 +2,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 
-// The base config Storybook and the mirror build extend.
+// The base config Storybook extends.
 export default defineConfig({
   plugins: lazyPlugins(() => [tailwindcss(), svelte()]),
   optimizeDeps: {

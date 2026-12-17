@@ -1,0 +1,214 @@
+name: Server deploy
+
+# The API's deploy path (server ADR 0024 §3): build once, promote the digest.
+#
+# - A merge to main that touches the server builds the image, tags it with the
+#   commit SHA, runs staging's migrations and deploys staging.
+# - A `server-v*` tag on a commit already on main deploys prod without a
+#   rebuild: it finds the digest staging got for that SHA, tags it, runs prod's
+#   migrations and deploys that digest. Prod only runs bytes staging ran first.
+#
+# Infra's WIF provider gives the deployer token only to this file, in the
+# `staging` Environment on main or the `prod` Environment on a server-v* tag
+# (infra #17). Keep the file name and the Environment names.
+#
+# Repo variables: GCP_PROJECT_ID, GCP_WIF_PROVIDER, GCP_DEPLOYER_EMAIL (infra's
+# shared/ outputs). Secrets, in each Environment:
+#   OWNER_DATABASE_URL     neondb_owner's direct URL: migrations and passwords
+#   APP_DATABASE_URL       the app role's URL, the API's DATABASE_URL
+#   SWEEPER_DATABASE_URL   the sweeper role's URL, the sweep's DATABASE_URL
+#   ORIGIN_SECRET          the Worker's origin secret (ADR 0013)
+#   ORIGIN_SECRET_PREVIOUS optional, only while rotating
+#   KINDE_CLIENT_SECRET    optional, the API's Kinde Management API secret
+#   SWEEP_KINDE_CLIENT_SECRET, NEON_API_KEY  optional, for the sweep
+
+on:
+  push:
+    branches: [main]
+    tags: ['server-v*']
+    # Ignored for tag pushes, so every server-v* tag deploys.
+    paths:
+      - apps/server/**
+      - packages/shared/**
+      - package.json
+      - package-lock.json
+      - .npmrc
+      - .github/workflows/server-deploy.yml
+  # A redeploy by hand: on main for staging, or on a server-v* tag for prod.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deploy per environment at a time, and never cancel one halfway.
+  group: server-deploy-${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+  cancel-in-progress: false
+
+env:
+  REGION: us-west1
+  IMAGE: us-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/api/api
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/server-v')
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ENVIRONMENT: ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A tag needs main's history to prove its commit is on main.
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
+
+      - name: Check the tag's commit is on main
+        if: github.ref_type == 'tag'
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Tag a commit staging has run."
+            exit 1
+          fi
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@v3
+
+      # Staging: build and push once, tagged with the SHA.
+      - if: github.ref_type != 'tag'
+        uses: docker/setup-buildx-action@v3
+      - if: github.ref_type != 'tag'
+        run: gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+      - name: Build and push
+        id: build
+        if: github.ref_type != 'tag'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          # The Actions layer cache, not artifacts (ADR 0024 §2).
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Prod: the digest staging got for this SHA, tagged with the version.
+      # The tag drops `server-`, so Artifact Registry's keep rule for v* tags
+      # holds the release.
+      - name: Promote staging's image
+        id: promote
+        if: github.ref_type == 'tag'
+        run: |
+          digest=$(gcloud artifacts docker images describe "$IMAGE:$GITHUB_SHA" --format='value(image_summary.digest)')
+          if [ -z "$digest" ]; then
+            echo "::error::No image for $GITHUB_SHA. Staging has not deployed this commit."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#server-}"
+          # A re-run finds the tag already there. deployer cannot move a tag,
+          # so a release tag never comes to name a different image.
+          tagged=$(gcloud artifacts docker images describe "$IMAGE:$version" --format='value(image_summary.digest)' 2>/dev/null || true)
+          if [ -z "$tagged" ]; then
+            gcloud artifacts docker tags add "$IMAGE@$digest" "$IMAGE:$version" --quiet
+          elif [ "$tagged" != "$digest" ]; then
+            echo "::error::$version already names $tagged, not $digest."
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Image digest
+        id: image
+        run: echo "ref=$IMAGE@${DIGEST}" | tee -a "$GITHUB_OUTPUT"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest || steps.promote.outputs.digest }}
+
+      # Migrations run before the new revision, so each must be safe for the
+      # revision already running (ADR 0024 §3).
+      - uses: ./.github/actions/setup
+      - name: Migrate
+        run: npm run migrate -w fm-squad-planner-server
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.OWNER_DATABASE_URL }}
+      - name: Set the app and sweeper passwords
+        working-directory: apps/server
+        run: node scripts/set-role-passwords.mjs
+        env:
+          OWNER_DATABASE_URL: ${{ secrets.OWNER_DATABASE_URL }}
+          APP_DATABASE_URL: ${{ secrets.APP_DATABASE_URL }}
+          SWEEPER_DATABASE_URL: ${{ secrets.SWEEPER_DATABASE_URL }}
+
+      # One bundle per process (ADR 0024 §1), read from /secrets/bundle.json.
+      # deployer can add versions but not read them, so every deploy adds one
+      # and destroys the rest once the deploy has succeeded.
+      - name: Write the secret bundles
+        id: bundles
+        run: |
+          add() {
+            jq -n "$2 | with_entries(select(.value != null and .value != \"\"))" \
+              | gcloud secrets versions add "$1-$ENVIRONMENT" --data-file=- --format='value(name)' \
+              | awk -F/ '{print $NF}'
+          }
+          echo "api=$(add api '{
+            DATABASE_URL: env.APP_DATABASE_URL,
+            ORIGIN_SECRET: env.ORIGIN_SECRET,
+            ORIGIN_SECRET_PREVIOUS: env.ORIGIN_SECRET_PREVIOUS,
+            KINDE_CLIENT_SECRET: env.KINDE_CLIENT_SECRET
+          }')" >> "$GITHUB_OUTPUT"
+          echo "sweep=$(add sweep '{
+            DATABASE_URL: env.SWEEPER_DATABASE_URL,
+            KINDE_CLIENT_SECRET: env.SWEEP_KINDE_CLIENT_SECRET,
+            NEON_API_KEY: env.NEON_API_KEY
+          }')" >> "$GITHUB_OUTPUT"
+        env:
+          APP_DATABASE_URL: ${{ secrets.APP_DATABASE_URL }}
+          ORIGIN_SECRET: ${{ secrets.ORIGIN_SECRET }}
+          ORIGIN_SECRET_PREVIOUS: ${{ secrets.ORIGIN_SECRET_PREVIOUS }}
+          KINDE_CLIENT_SECRET: ${{ secrets.KINDE_CLIENT_SECRET }}
+          SWEEPER_DATABASE_URL: ${{ secrets.SWEEPER_DATABASE_URL }}
+          SWEEP_KINDE_CLIENT_SECRET: ${{ secrets.SWEEP_KINDE_CLIENT_SECRET }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+
+      # The startup assertion is the gate (ADR 0024 §3): a revision that fails
+      # it never becomes ready, and traffic stays where it was.
+      - name: Deploy the API
+        run: |
+          gcloud run deploy "api-$ENVIRONMENT" --region "$REGION" --quiet \
+            --image "$IMAGE_REF" \
+            --env-vars-file "apps/server/deploy/$ENVIRONMENT.env.yaml"
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+      - name: Deploy the sweep job
+        run: |
+          gcloud run jobs update "sweep-$ENVIRONMENT" --region "$REGION" --quiet \
+            --image "$IMAGE_REF" --command node --args dist/sweep.js \
+            --env-vars-file "apps/server/deploy/$ENVIRONMENT.env.yaml"
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+
+      # Superseded versions still count against the six free ones, so they
+      # are destroyed, not disabled (ADR 0024 §1).
+      - name: Destroy superseded bundle versions
+        run: |
+          for process in api sweep; do
+            keep=$([ "$process" = api ] && echo "$API_VERSION" || echo "$SWEEP_VERSION")
+            for version in $(gcloud secrets versions list "$process-$ENVIRONMENT" \
+                --filter='state!=DESTROYED' --format='value(name.basename())'); do
+              [ "$version" = "$keep" ] || gcloud secrets versions destroy "$version" \
+                --secret "$process-$ENVIRONMENT" --quiet
+            done
+          done
+        env:
+          API_VERSION: ${{ steps.bundles.outputs.api }}
+          SWEEP_VERSION: ${{ steps.bundles.outputs.sweep }}
+
+      - name: Summary
+        run: |
+          echo "Deployed \`$IMAGE_REF\` to $ENVIRONMENT." >> "$GITHUB_STEP_SUMMARY"
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}

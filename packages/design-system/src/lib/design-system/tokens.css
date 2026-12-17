@@ -62,6 +62,23 @@
   --warning-text: #1b264f;
   --warning-edge: #a34a00;
 
+  /* Status pills: a short status on a row or a card, in five kinds. Info is
+     the plain one and attention outlines it in text; neutral is quiet; danger
+     is a solid red with bg text; error is a soft red with error text; success
+     is a soft green. Each kind's text reaches 4.5:1 on its fill. */
+  --pill-info-bg: #e6eaf7;
+  --pill-info-edge: #c6d0ea;
+  --pill-attention-edge: #1b264f;
+  --pill-neutral-bg: #eff0dd;
+  --pill-neutral-edge: #d3d7bf;
+  --pill-neutral-text: #4b503d;
+  --pill-danger: #aa2428;
+  --pill-error-bg: #fbe6e0;
+  --pill-error-text: #c62828;
+  --pill-success-bg: #e0edd9;
+  --pill-success-edge: #a7a5c6;
+  --pill-success-text: #1b264f;
+
   /* The pitch: the depth chart's grass, two stripes and an edge, with white
      markings at `--pitch-line`. Each stripe is 3:1 or better against `--bg`,
      the fill of a position card, so a card reads as a control on the grass. */
@@ -102,6 +119,18 @@
     --warning: #f0a35c;
     --warning-text: #1b264f;
     --warning-edge: #f0a35c;
+    --pill-info-bg: #34436d;
+    --pill-info-edge: #a7a5c6;
+    --pill-attention-edge: #c6d0ea;
+    --pill-neutral-bg: #252e49;
+    --pill-neutral-edge: #3b4557;
+    --pill-neutral-text: #cdd0bc;
+    --pill-danger: #f47774;
+    --pill-error-bg: #4b2938;
+    --pill-error-text: #ffb4ab;
+    --pill-success-bg: #233a34;
+    --pill-success-edge: #8eb8a1;
+    --pill-success-text: #d4efdc;
     --pitch: #578450;
     --pitch-alt: #548049;
     --pitch-edge: #6a9a5e;
@@ -136,6 +165,18 @@
   --warning: #f0a35c;
   --warning-text: #1b264f;
   --warning-edge: #f0a35c;
+  --pill-info-bg: #34436d;
+  --pill-info-edge: #a7a5c6;
+  --pill-attention-edge: #c6d0ea;
+  --pill-neutral-bg: #252e49;
+  --pill-neutral-edge: #3b4557;
+  --pill-neutral-text: #cdd0bc;
+  --pill-danger: #f47774;
+  --pill-error-bg: #4b2938;
+  --pill-error-text: #ffb4ab;
+  --pill-success-bg: #233a34;
+  --pill-success-edge: #8eb8a1;
+  --pill-success-text: #d4efdc;
   --pitch: #578450;
   --pitch-alt: #548049;
   --pitch-edge: #6a9a5e;
