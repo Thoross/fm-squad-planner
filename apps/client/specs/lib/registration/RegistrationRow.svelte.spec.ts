@@ -20,7 +20,7 @@ const counted: Registration = {
   unknown_age_counted: [],
 }
 
-const link = () => page.getByRole('link', { name: 'Season settings' })
+const link = () => page.getByRole('link', { name: 'Season settings…' })
 
 describe('the registration row', () => {
   it('names each limit as a group that reads its whole state', async () => {
@@ -39,12 +39,29 @@ describe('the registration row', () => {
     expect(row.getByRole('group', { name: /^HG nation/ }).query()).toBeNull()
   })
 
-  it('has the Season settings link as its only control', async () => {
+  it('has the Season settings… link as its only control', async () => {
     await render(RegistrationRow, { registration: counted })
 
     await expect.element(link()).toHaveAttribute('href', '/registration')
     expect(page.getByRole('link').elements()).toHaveLength(1)
     expect(page.getByRole('button').elements()).toHaveLength(0)
+  })
+
+  it('ends with Review registration on Squad, going to the Registration screen', async () => {
+    await render(RegistrationRow, { registration: counted, pathname: '/squad' })
+
+    await expect
+      .element(page.getByRole('link', { name: 'Review registration' }))
+      .toHaveAttribute('href', '/registration')
+    expect(link().query()).toBeNull()
+  })
+
+  it('ends with Season settings… on the depth chart and Statistics', async () => {
+    for (const pathname of ['/', '/statistics']) {
+      const view = await render(RegistrationRow, { registration: counted, pathname })
+      await expect.element(link()).toHaveAttribute('href', '/registration')
+      view.unmount()
+    }
   })
 
   it('takes one Tab stop', async () => {

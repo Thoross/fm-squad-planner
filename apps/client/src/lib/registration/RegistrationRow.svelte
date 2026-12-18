@@ -1,8 +1,9 @@
 <!-- The registration row (ADR 0024 §2, ADR 0029 §6): directly under the shell
      header, a limit per limit that has a value (Squad always), wrapping rather
      than scrolling. Each limit is a plain group that reads its whole state,
-     and the Season settings link, which opens the Registration screen on the
-     active season, is the row's only control. Nothing renders without an active
+     and the link at its end, which opens the Registration screen on the active
+     season, is the row's only control: Review registration on Squad, Season
+     settings… elsewhere, as Figma labels it. Nothing renders without an active
      season. -->
 <script lang="ts">
   import { resolve } from '$app/paths'
@@ -11,11 +12,16 @@
   import { rowBoxes } from './row.ts'
   import { openRegistration } from './registration-request.svelte.ts'
 
-  let { registration }: { registration: Registration | null } = $props()
+  let { registration, pathname = '' }: { registration: Registration | null; pathname?: string } =
+    $props()
 </script>
 
 {#if registration}
-  <RegistrationRow settingsHref={resolve('/(app)/registration')} onSettings={openRegistration}>
+  <RegistrationRow
+    settingsHref={resolve('/(app)/registration')}
+    onSettings={openRegistration}
+    label={pathname === resolve('/(app)/squad') ? 'Review registration' : undefined}
+  >
     {#each rowBoxes(registration) as box (box.key)}
       <RegistrationLimit
         name={box.name}

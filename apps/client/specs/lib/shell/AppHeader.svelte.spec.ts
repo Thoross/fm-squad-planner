@@ -33,8 +33,8 @@ async function openMenu(name: string) {
   await page.getByRole('button', { name, exact: true }).click()
 }
 
-async function chooseClub(name: string, from = 'Test United') {
-  await openMenu(from)
+async function chooseClub(name: string) {
+  await openMenu('Clubs…')
   await page.getByRole('menuitemradio', { name }).click()
 }
 
@@ -195,19 +195,20 @@ describe('the shell header', () => {
     it('hides the club switcher in a single-club save, offering take over in the save menu', async () => {
       await renderHeader()
 
-      expect(page.getByRole('button', { name: 'Test United' }).query()).toBeNull()
+      expect(page.getByRole('button', { name: 'Clubs…' }).query()).toBeNull()
       const dialog = await openTakeOver('Save menu')
       await expect.element(dialog.getByText(/makes it a journeyman save/)).toBeVisible()
     })
 
-    it('makes the club name the switcher in a journeyman save', async () => {
+    it('opens the club picker from Clubs…, after the club and season, in a journeyman save', async () => {
       await renderHeader(loaded(journeyman().bundle))
 
       await expect
-        .element(page.getByRole('button', { name: 'Test United', exact: true }))
+        .element(page.getByRole('button', { name: 'Clubs…', exact: true }))
         .toHaveAttribute('aria-haspopup', 'menu')
       const text = page.getByRole('banner').element().textContent!.replace(/\s+/g, ' ')
-      expect(text).toContain('Test United ▾ · 2026/27')
+      // The club name stays; the button closes the context line, after any banner.
+      expect(text).toMatch(/^\s*Test United · 2026\/27 (You left [^.]+ )?Clubs… Depth chart/)
     })
 
     it('lists a journeyman’s clubs, current first, then take over', async () => {
@@ -215,7 +216,7 @@ describe('the shell header', () => {
       bundle.save.active_club_id = ids['Test United']
       await renderHeader(loaded(bundle))
 
-      await openMenu('Test United')
+      await openMenu('Clubs…')
 
       const items = page.getByRole('menuitemradio')
       expect(items.elements().map((item) => item.textContent?.trim())).toEqual([
@@ -279,7 +280,7 @@ describe('the shell header', () => {
       const edit = vi.spyOn(save, 'edit')
       await renderHeader(save)
 
-      await chooseClub('Now City', 'Now City')
+      await chooseClub('Now City')
 
       expect(edit).not.toHaveBeenCalled()
     })
@@ -289,7 +290,7 @@ describe('the shell header', () => {
       bundle.save.active_club_id = null
       const edit = await mockClubSwitch(loaded(bundle), { ok: true })
 
-      await openMenu('Clubs')
+      await openMenu('Clubs…')
       expect(
         page
           .getByRole('menuitemradio')
@@ -314,7 +315,7 @@ describe('the shell header', () => {
       const { bundle } = journeyman()
       await renderHeader(loaded(bundle))
 
-      const dialog = await openTakeOver('Test United')
+      const dialog = await openTakeOver('Clubs…')
       await expect.element(dialog.getByLabelText('Club name')).toBeVisible()
 
       await dialog.getByRole('button', { name: 'Cancel' }).click()

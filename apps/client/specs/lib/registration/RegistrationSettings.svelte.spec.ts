@@ -275,7 +275,7 @@ describe('the season picker', () => {
     await userEvent.keyboard('2026{Enter}')
     await expect.element(page.getByText(/a past season/)).toBeVisible()
 
-    const row = page.getByRole('link', { name: 'Season settings' })
+    const row = page.getByRole('link', { name: 'Season settings…' })
     await expect.element(row).toHaveAttribute('href', '/registration')
     // Stay on the test page: only the row's own reaction is under test.
     const stay = (event: Event) => event.preventDefault()

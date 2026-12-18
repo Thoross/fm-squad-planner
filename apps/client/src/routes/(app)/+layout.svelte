@@ -26,7 +26,7 @@
 {#if activeSave.status === 'ready' || (activeSave.status === 'outdated' && activeSave.current !== null)}
   <AppHeader save={activeSave} pathname={page.url.pathname} />
   <!-- The registration row sits directly under the header (ADR 0024 §2). -->
-  <RegistrationRow registration={activeSave.registration} />
+  <RegistrationRow registration={activeSave.registration} pathname={page.url.pathname} />
   <NotSavedNotice save={activeSave} />
   <BackupNudge save={activeSave} />
   <main class="screen">
