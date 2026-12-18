@@ -1,10 +1,9 @@
 <!-- The registration row (ADR 0024 §2, ADR 0029 §6): directly under the shell
      header, a limit per limit that has a value (Squad always), wrapping rather
-     than scrolling. Each limit is a plain group that reads its whole state,
-     and the link at its end, which opens the Registration screen on the active
-     season, is the row's only control: Review registration on Squad, Season
-     settings… elsewhere, as Figma labels it. Nothing renders without an active
-     season. -->
+     than scrolling. Each limit is a plain group that reads its whole state.
+     On Squad a Review registration link at its end, which opens the
+     Registration screen on the active season, is the row's only control;
+     elsewhere it has none. Nothing renders without an active season. -->
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { RegistrationLimit, RegistrationRow } from '@thoross/fm-squad-planner-design-system'
@@ -18,9 +17,8 @@
 
 {#if registration}
   <RegistrationRow
-    settingsHref={resolve('/(app)/registration')}
+    settingsHref={pathname === resolve('/(app)/squad') ? resolve('/(app)/registration') : undefined}
     onSettings={openRegistration}
-    label={pathname === resolve('/(app)/squad') ? 'Review registration' : undefined}
   >
     {#each rowBoxes(registration) as box (box.key)}
       <RegistrationLimit

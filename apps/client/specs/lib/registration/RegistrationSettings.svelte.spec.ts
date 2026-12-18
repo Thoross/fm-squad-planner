@@ -270,12 +270,12 @@ describe('the season picker', () => {
 
   it('is where the registration row leads, and goes back to the active season when it is followed', async () => {
     await render(RegistrationSettings)
-    await render(RegistrationRow, { registration: activeSave.registration })
+    await render(RegistrationRow, { registration: activeSave.registration, pathname: '/squad' })
     await userEvent.click(page.getByRole('combobox', { name: 'Season' }))
     await userEvent.keyboard('2026{Enter}')
     await expect.element(page.getByText(/a past season/)).toBeVisible()
 
-    const row = page.getByRole('link', { name: 'Season settings…' })
+    const row = page.getByRole('link', { name: 'Review registration' })
     await expect.element(row).toHaveAttribute('href', '/registration')
     // Stay on the test page: only the row's own reaction is under test.
     const stay = (event: Event) => event.preventDefault()

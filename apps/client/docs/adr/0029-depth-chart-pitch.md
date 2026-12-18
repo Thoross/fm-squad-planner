@@ -102,10 +102,9 @@ accessible name, and doesn't respond to clicks. A **Season settings** link,
 styled as a ghost button with no ellipsis because it opens no dialog, is the
 row's single Tab stop.
 
-*Amended 2026-12-18 (FA 07):* the link follows Figma's labels: **Review
-registration** on Squad and **Season settings…** elsewhere, both going to
-`/registration`. Figma keeps the ellipsis, against the "opens something first"
-rule in the design system's conventions.
+*Amended 2026-12-18 (FA 07):* the link shows on Squad only, as **Review
+registration**, going to `/registration`. On every other screen the row has
+no control, and so no Tab stop.
 
 ## Rejected
 
