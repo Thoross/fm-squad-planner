@@ -35,6 +35,7 @@
   import type { PlayerDraft } from '#lib/players/draft.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
+  import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
   import { wageText } from '#lib/wage-budget/wage-text.ts'
   import {
@@ -53,23 +54,11 @@
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
-  /* jscpd:ignore-start */
-  const active = $derived(activeSave.activeSeason)
+  const picker = new SeasonPicker()
+  const active = $derived(picker.active)
+  const season = $derived(picker.season)
+  const past = $derived(picker.past)
   const document = $derived(activeSave.current!.document)
-
-  // Newest first: the active season, then the ones before it.
-  const seasons = $derived(
-    document.seasons
-      .filter((s) => s.club_id === active!.club_id)
-      .sort((a, b) => b.start_date.localeCompare(a.start_date)),
-  )
-  const seasonOptions = $derived(seasons.map((s) => ({ key: s.id, label: s.label })))
-
-  /** The picked season's id; `null` follows the active season. */
-  let picked: string | null = $state(null)
-  const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
-  const past = $derived(season!.id !== active!.id)
-  /* jscpd:ignore-end */
 
   const plan = $derived(season && planOf(document, season.id))
 
@@ -255,7 +244,12 @@
     <a href={resolve('/(app)/settings')} class="underline">Set one up in season settings</a>
   </p>
 {:else}
-  <SeasonSelect {seasonOptions} {season} {past} onpick={(key) => (picked = key)} />
+  <SeasonSelect
+    seasonOptions={picker.options}
+    {season}
+    {past}
+    onpick={(key) => (picker.picked = key)}
+  />
 
   {#if plan === null}
     <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border p-6">

@@ -1,7 +1,8 @@
 <!-- Save settings: the save type, editable both ways (ADR 0009 §6), and the
      game label, each through the one select (ADR 0005). A change is one edit
-     to the save row. Season settings, with the registration counter beside
-     them, follow (ADR 0024 §1), then the save as a file (ADR 0017). -->
+     to the save row. Season settings (league and wage budget) follow
+     (ADR 0024 §1), then the save as a file (ADR 0017). Registration has its
+     own screen. -->
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'

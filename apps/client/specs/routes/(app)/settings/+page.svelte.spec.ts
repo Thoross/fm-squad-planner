@@ -38,6 +38,11 @@ it('shows the active season’s settings beneath the save’s', async () => {
     .element(page.getByRole('heading', { level: 2, name: 'Season settings' }))
     .toBeVisible()
   await expect.element(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2026/27')
+  await expect.element(page.getByRole('textbox', { name: 'League' })).toBeVisible()
+  await expect.element(page.getByRole('spinbutton', { name: 'Wage budget' })).toBeVisible()
+  for (const gone of ['Registration limits', 'Who counts', 'Registered squad']) {
+    expect(page.getByRole('heading', { name: gone }).query()).toBeNull()
+  }
 })
 
 it('shows only the heading while no save is loaded', async () => {

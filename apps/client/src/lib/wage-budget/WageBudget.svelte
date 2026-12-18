@@ -11,26 +11,17 @@
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import SeasonSelect from '#lib/components/SeasonSelect.svelte'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
   import { wageBill } from './wage-bill.ts'
   import { headroomText, unwagedText, wageText } from './wage-text.ts'
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
-  const active = $derived(activeSave.activeSeason)
+  const picker = new SeasonPicker()
+  const active = $derived(picker.active)
+  const season = $derived(picker.season)
+  const past = $derived(picker.past)
   const document = $derived(activeSave.current!.document)
-
-  // Newest first: the active season, then the ones before it.
-  const seasons = $derived(
-    document.seasons
-      .filter((s) => s.club_id === active!.club_id)
-      .sort((a, b) => b.start_date.localeCompare(a.start_date)),
-  )
-  const seasonOptions = $derived(seasons.map((s) => ({ key: s.id, label: s.label })))
-
-  /** The picked season's id; `null` follows the active season. */
-  let picked: string | null = $state(null)
-  const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
-  const past = $derived(season!.id !== active!.id)
 
   let includeLoanedOut = $state(true)
 
@@ -47,7 +38,12 @@
 {#if season === null}
   <p class="text-muted-foreground">The club has no active season, so there is no budget to show.</p>
 {:else}
-  <SeasonSelect {season} {seasonOptions} {past} onpick={(key) => (picked = key)} />
+  <SeasonSelect
+    {season}
+    seasonOptions={picker.options}
+    {past}
+    onpick={(key) => (picker.picked = key)}
+  />
 
   <Card.Root class="max-w-xl">
     <Card.Content class="grid gap-4">

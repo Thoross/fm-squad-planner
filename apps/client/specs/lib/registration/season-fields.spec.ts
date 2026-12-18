@@ -42,7 +42,7 @@ describe('a limit’s live count', () => {
 
   it('shows the unknowns and the status beside a maximum', () => {
     expect(liveCount(foreign, count({ limit: 4, count: 3, unknown: 2, status: 'maybe' }))).toBe(
-      '3 + 2? counted · maybe',
+      '3 counted, 2 unknown · maybe',
     )
   })
 
@@ -61,7 +61,7 @@ describe('a limit’s live count', () => {
   })
 
   it('judges nothing with no limit', () => {
-    expect(liveCount(foreign, count({ count: 1, unknown: 1 }))).toBe('1 + 1? counted')
+    expect(liveCount(foreign, count({ count: 1, unknown: 1 }))).toBe('1 counted, 1 unknown')
   })
 })
 

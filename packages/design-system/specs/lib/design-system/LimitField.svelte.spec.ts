@@ -33,7 +33,7 @@ describe('a limit field', () => {
 
     await expect.element(input()).toBeVisible()
     expect(count().dataset.status).toBe(status)
-    expect(count().textContent?.trim().endsWith(marker)).toBe(true)
+    expect(count().textContent?.trim().startsWith(marker)).toBe(true)
   })
 
   it('shows the count with no marker while no limit is set', async () => {

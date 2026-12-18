@@ -1,6 +1,6 @@
 <!-- A registration limit: its label, a whole-number input (blank is no
-     limit), and the live count beside it. The count carries a marker as well
-     as a colour: `✓` passes, `?` is a maybe and is dashed, `✕` is broken and
+     limit), and the live count beside it as a status pill. The pill leads
+     with a marker as well as a colour: `✓` passes, `?` is a maybe and is dashed, `✕` is broken and
      is red. It describes the input, so a screen reader hears the count with
      the limit. Put it inside a `Field` (the app's error wrapper) and pass the
      field's error state through. -->
@@ -74,7 +74,7 @@
         broken && 'border-destructive font-semibold text-destructive',
       ]}
     >
-      {count}{#if MARKERS[status]}<span aria-hidden="true">{MARKERS[status]}</span>{/if}
+      {#if MARKERS[status]}<span aria-hidden="true">{MARKERS[status]}</span>{/if}{count}
     </span>
   {/if}
 </div>
