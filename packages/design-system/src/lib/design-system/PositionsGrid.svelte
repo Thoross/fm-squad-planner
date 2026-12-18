@@ -45,6 +45,10 @@
   const id = $props.id()
   const pitch = $derived(variant === 'base-positions' ? BASE_PITCH : PITCH)
   const chosen = $derived(new Set(value))
+  /** Columns with no position in them, which a phone drops (Figma's 3-column base pitch). */
+  const emptyColumns = $derived(
+    new Set(pitch[0].flatMap((_, c) => (pitch.every((row) => row[c] === null) ? [c] : []))),
+  )
   let grid: HTMLElement
   const cellElementOf = (code: SlotCode) =>
     grid.querySelector<HTMLElement>(`[data-code="${code}"]`)!
@@ -106,6 +110,7 @@
   <div
     bind:this={grid}
     class="pitch"
+    style:--columns={pitch[0].length - emptyColumns.size}
     role="grid"
     aria-multiselectable="true"
     aria-labelledby={compact ? undefined : `${id}-label`}
@@ -135,7 +140,12 @@
               {code}
             </div>
           {:else}
-            <div class="gap" role="gridcell" aria-hidden="true"></div>
+            <div
+              class="gap"
+              class:empty-column={emptyColumns.has(c)}
+              role="gridcell"
+              aria-hidden="true"
+            ></div>
           {/if}
         {/each}
       </div>
@@ -214,6 +224,24 @@
   }
   .compact .cell {
     font-size: 0.5rem;
+  }
+  /* Phone: 44px tall cells, up to 72 wide, shrinking so the pitch fits the
+     screen, 8px apart, and no empty columns. */
+  @media (width < 40rem) {
+    .field:not(.compact) {
+      --cell-width: minmax(0, 4.5rem);
+      --cell-height: 2.75rem;
+      --cell-gap: var(--space-2);
+      justify-items: stretch;
+      max-width: max-content;
+
+      .row {
+        grid-template-columns: repeat(var(--columns), var(--cell-width));
+      }
+      .empty-column {
+        display: none;
+      }
+    }
   }
   .hint {
     font-size: var(--text-2xs);

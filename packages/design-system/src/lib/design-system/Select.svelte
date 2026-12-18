@@ -229,7 +229,7 @@
 <div class="relative grid gap-2" data-slot="select">
   <Label for={id} class={hideLabel ? 'sr-only' : undefined}>{label}</Label>
   <div
-    class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+    class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 max-sm:h-11 dark:bg-input/30"
   >
     {#if !open && selected && lead}
       <span class="flex pl-2.5" aria-hidden="true">{@render lead(selected)}</span>

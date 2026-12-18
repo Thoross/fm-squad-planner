@@ -136,6 +136,18 @@
       visibility: visible;
     }
   }
+  /* Phone: each star drawn at 24px in a 44px target. */
+  @media (width < 40rem) {
+    /* (44 − 24 − a 1px border each side) / 2 = 9px, so each star sits in a 44px square. */
+    .slider {
+      padding: 9px;
+    }
+    .slider :global(.stars.size) {
+      --size: var(--star-24);
+      /* 24px star + 20px gap: one star per 44px. */
+      --gap: 20px;
+    }
+  }
   .hint {
     visibility: hidden;
     font-size: var(--text-2xs);

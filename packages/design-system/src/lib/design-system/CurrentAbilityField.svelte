@@ -45,4 +45,9 @@
     gap: var(--space-1);
     font-size: var(--text-sm);
   }
+  @media (width < 40rem) {
+    .scale {
+      min-height: 2.75rem;
+    }
+  }
 </style>

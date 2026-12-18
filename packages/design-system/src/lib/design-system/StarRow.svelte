@@ -6,7 +6,7 @@
 <script lang="ts" module>
   import type { StarHalf } from '#lib/ratings/display.ts'
 
-  /** `sm` 12px dense, `md` 14px squad table, `16` 16px position cards, `lg` 20px detail. No other sizes. */
+  /** `sm` 12px dense, `md` 14px squad table, `16` 16px position cards, `lg` 20px detail. No other sizes (a star slider draws `lg` at 24px on a phone). */
   export type StarSize = 'sm' | 'md' | '16' | 'lg'
 
   /** The paint for each kind of half star. Youth and headroom are the same grey. */

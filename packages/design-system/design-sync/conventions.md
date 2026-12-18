@@ -34,7 +34,7 @@ This is the brand book for the design system in `packages/design-system`: shadcn
 
 ### Stars
 
-Draw ratings with the `Stars` component only, as FM does: `star-gold`, `star-grey` and `star-hollow`, at `sm` 12px, `md` 14px, `16` 16px (the depth chart's position cards) or `lg` 20px. Grey means youth scale in the current-ability column and headroom in the potential column. Every rating's short form is its accessible name.
+Draw ratings with the `Stars` component only, as FM does: `star-gold`, `star-grey` and `star-hollow`, at `sm` 12px, `md` 14px, `16` 16px (the depth chart's position cards) or `lg` 20px. A star slider on a phone draws its stars at 24px (`star-24`), one per 44px target. Grey means youth scale in the current-ability column and headroom in the potential column. Every rating's short form is its accessible name.
 
 ### Positions
 
@@ -52,6 +52,7 @@ Positions are picked with `PositionsGrid`, FM's tactics-screen layout. The pitch
 
 - A 4px grid (`space-1` to `space-7`, Tailwind's `1` to `12`) with a 2px step for dense tables. Page gutter 16px; dialogs 24px.
 - Controls are 32px (`h-8`, the shadcn default size); inside table rows 24px (`size: "xs"`).
+- Below 640px, every tap target is at least 44px: buttons, inputs, selects (and their clear ×), the date picker and its calendar's days, the positions grid's cells (72 by 44, 8px apart, narrower when the screen is; the base-position grid drops its empty columns, so three across), each rating star (drawn at 24px in a 44px target) and the Youth scale option (First team / Youth in Figma). In Figma these are the `· Phone` components (`Button · Phone`, `Input · Phone`, `Select · Phone`, `NationSelect · Phone`, `DatePicker · Phone`, `PositionsGrid · Phone`, `CurrentAbilityField · Phone`, `PotentialField · Phone`, `LimitField · Phone`, `Field · Phone`, `Change Row · Phone`). In code each control grows itself below `sm` (`max-sm:` classes, or `@media (width < 40rem)` in a component's own styles); there is no `size="phone"` prop, so a page never asks for the phone size. The shell header is the exception: its buttons stay 28px, as Figma draws them, and a 44px `::after` is their target.
 - Radii are small: `rounded-sm` 3px, `rounded-md` and `rounded-lg` 6px (controls), `rounded-xl` 8px (cards). `rounded-full` is for the account button and status pills (`DepthBadge`) only.
 - **Borders, not shadows.** Only a raised card (`shadow-raised`), floating things, and flags cast a shadow. In light mode a flag takes `shadow-flag`, so pale flags (England, Japan, Finland) keep their edge on `bg` and `card`. Dark mode has none: flags already read on navy.
 

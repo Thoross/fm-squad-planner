@@ -115,6 +115,11 @@ the edit is listed here so an `update` doesn't silently revert it:
   than an invalid `translateX(--5%)`, and `aria-valuenow` stays within
   `aria-valuemax`. A caller showing the real percentage passes it as
   `aria-valuetext`.
+- Phone sizes (figma-alignment 05): below `sm` every tap target is 44px.
+  `button/button.svelte` has `max-sm:min-h-11` in its base and
+  `max-sm:min-w-11` on the four icon sizes; `input/input.svelte` has
+  `max-sm:h-11` on both branches; `calendar/calendar.svelte` sets
+  `max-sm:[--cell-size:--spacing(11)]`.
 
 `shadcn-svelte update` (or `add --overwrite` on a dependent component) can
 overwrite these files. Re-apply this list afterwards.

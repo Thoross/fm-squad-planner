@@ -93,8 +93,10 @@ describe('the shell header', () => {
 
     const link = page.getByRole('link', { name: 'Squad' }).element()
     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
-    for (const button of document.querySelectorAll('header [data-slot="button"]')) {
+    for (const button of document.querySelectorAll('header button')) {
       expect(parseFloat(getComputedStyle(button, '::after').height)).toBeGreaterThanOrEqual(44)
+      // Drawn at 28px, as Figma's phone header is: the target is the ::after.
+      expect(button.getBoundingClientRect().height).toBe(28)
     }
     await page.viewport(1280, 720)
   })

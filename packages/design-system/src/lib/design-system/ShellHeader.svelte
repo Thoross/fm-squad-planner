@@ -22,7 +22,7 @@
 >
   <div
     data-theme="dark"
-    class="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-(--chrome-text) max-md:gap-y-2.5 max-md:[&_[data-slot=button]]:relative max-md:[&_[data-slot=button]]:after:absolute max-md:[&_[data-slot=button]]:after:inset-x-0 max-md:[&_[data-slot=button]]:after:-inset-y-[9px]"
+    class="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-(--chrome-text) max-md:gap-y-2.5 max-md:[&_button]:relative max-md:[&_button]:min-h-0 max-md:[&_button]:after:absolute max-md:[&_button]:after:inset-x-0 max-md:[&_button]:after:-inset-y-[9px]"
   >
     {@render children?.()}
   </div>

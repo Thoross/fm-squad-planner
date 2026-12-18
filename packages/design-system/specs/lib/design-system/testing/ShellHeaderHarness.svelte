@@ -35,7 +35,8 @@
     />
     <ShellHeaderEnd>
       {#if undo}
-        <Button variant="outline" size="sm">Advance Season</Button>
+        <!-- A dialog trigger, as the client's is: its data-slot is not "button". -->
+        <Button variant="outline" size="sm" data-slot="dialog-trigger">Advance Season</Button>
         <Button variant="outline" size="sm">Undo Advance Season: 2027/28</Button>
       {/if}
       <ShellHeaderAccount initials="BB" />
