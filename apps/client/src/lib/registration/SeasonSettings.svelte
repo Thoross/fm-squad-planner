@@ -95,7 +95,7 @@
         class="mb-6 grid gap-0.5 rounded-lg border border-dashed border-input bg-muted px-3 py-2"
       >
         <p class="text-sm font-medium">{`Viewing ${season.label}, a past season`}</p>
-        <p class="text-sm text-muted-foreground">Its settings stay editable.</p>
+        <p class="text-sm text-muted-foreground">Its rules stay editable.</p>
       </div>
     {/if}
 

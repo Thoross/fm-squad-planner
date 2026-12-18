@@ -104,12 +104,7 @@
 {#if season}
   <div class="max-w-5xl">
     <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6">
-      <div class="grid max-w-xl gap-1">
-        <h1 class="font-heading text-xl font-semibold">Registration</h1>
-        <p class="text-sm text-muted-foreground">
-          Each season keeps its own limits, so past seasons keep the rules they were played under.
-        </p>
-      </div>
+      <h1 class="font-heading text-xl font-semibold">Registration</h1>
       <div class="w-40">
         <Select
           id="season"
@@ -162,7 +157,7 @@
     <SettingsSection
       id="registration-who-counts"
       title="Who counts"
-      description="Untick a group to leave it out of the registered squad. The loan caps count everyone."
+      description="Untick a group to leave it out of the registered squad."
     >
       <Field.Set>
         <Field.Legend class="sr-only">Who counts</Field.Legend>
