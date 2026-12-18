@@ -61,9 +61,11 @@
 
   const plan = $derived(season && planOf(document, season.id))
 
-  const members = $derived(squadOf(document, active!.club_id))
-  const squad = $derived(members.map((m) => m.player))
-  const players = $derived(new Map(members.map((m) => [m.player.id, m])))
+  const squad = $derived(document.players.filter((p) => p.club_id === active!.club_id))
+  // Every club's players, as before: a sale outlives its player leaving the club.
+  const membersById = $derived(
+    new Map(document.clubs.flatMap((c) => squadOf(document, c.id)).map((m) => [m.player.id, m])),
+  )
 
   const sales = $derived(
     byPriority(document.transfer_plan_sales.filter((s) => s.plan_id === plan?.id)),
@@ -556,7 +558,7 @@
             {#each bandsOf(sales) as group (group.key)}
               {@render band(group.label, group.entries.length, 5)}
               {#each group.entries as sale (sale.id)}
-                {@const { player, positions } = players.get(sale.player_id)!}
+                {@const { player, positions } = membersById.get(sale.player_id)!}
                 <tr class="border-t border-border align-top">
                   <th scope="row" class="py-2 pr-4 text-left font-normal">
                     <span class="font-medium">{player.name}</span>

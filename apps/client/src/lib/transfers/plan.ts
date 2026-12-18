@@ -194,7 +194,7 @@ export function bandsOf<T extends { readonly priority: Priority }>(
   })).filter((band) => band.entries.length > 0)
 }
 
-/** A sold player's line under their name: `DM, M C · 33 yrs · 9,500 p/w`. */
+/** A sold player's line under their name: `DM, M (C) · 33 yrs · 9,500 p/w`. */
 export function saleDetail(player: Player, positions: readonly SlotCode[]): string {
   return [
     formatPositions(positions),

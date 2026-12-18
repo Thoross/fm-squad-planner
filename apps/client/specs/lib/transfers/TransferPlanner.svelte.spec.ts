@@ -224,6 +224,18 @@ describe('the sell list', () => {
     expect(page.getByText('Removed Alan Able from the sell list.').query()).toBeNull()
     expect(doc().transfer_plan_sales).toHaveLength(1)
   })
+  it('still lists a player who has since moved to another club', async () => {
+    const save = withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] })
+    const other = { ...save.clubs[0]!, id: crypto.randomUUID(), name: 'Other FC' }
+    load({
+      ...save,
+      clubs: [...save.clubs, other],
+      players: save.players.map((p) => (p.name === 'Alan Able' ? { ...p, club_id: other.id } : p)),
+    })
+    await render(TransferPlanner)
+
+    await expect.element(named('combobox', 'Priority for Alan Able')).toHaveValue('Medium')
+  })
 })
 
 describe('the buy list', () => {
@@ -399,6 +411,18 @@ describe('the buy list', () => {
       .toEqual([
         expect.objectContaining({ position_group: 'Centre-Back', in_possession_role: null }),
       ])
+  })
+
+  it('puts a removed target back with Undo', async () => {
+    load(withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Ann Target' }] }))
+    await render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Remove Ann Target'))
+    await expect.element(page.getByText('Removed Ann Target from the buy list.')).toBeVisible()
+    await userEvent.click(named('button', 'Undo'))
+
+    await expect.element(named('textbox', 'Name for Ann Target')).toBeVisible()
+    expect(page.getByText('Removed Ann Target from the buy list.').query()).toBeNull()
   })
 })
 
@@ -669,18 +693,6 @@ describe('the layout', () => {
 
     await expect.element(page.getByRole('columnheader', { name: 'Contract ends' })).toBeVisible()
     expect(rowsOf('Sell')[0]).toContain('30/6/2028')
-  })
-
-  it('puts a removed target back with Undo', async () => {
-    load(planned())
-    await render(TransferPlanner)
-
-    await userEvent.click(named('button', 'Remove Ann Target'))
-    await expect.element(page.getByText('Removed Ann Target from the buy list.')).toBeVisible()
-    await userEvent.click(named('button', 'Undo'))
-
-    await expect.element(named('textbox', 'Name for Ann Target')).toBeVisible()
-    expect(page.getByText('Removed Ann Target from the buy list.').query()).toBeNull()
   })
 
   it('says a past season’s plan stays editable, but signing is for the active season', async () => {
