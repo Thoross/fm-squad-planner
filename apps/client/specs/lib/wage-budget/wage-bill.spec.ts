@@ -122,3 +122,52 @@ describe('against the budget', () => {
     expect(bill.headroom).toBe(-1000)
   })
 })
+
+describe('who the bill is made of', () => {
+  it('lists every included player, highest wage first, with their share of the bill', () => {
+    const players = [
+      newPlayer('Low', weekly(1000)),
+      newPlayer('High', yearly(156000)),
+      newPlayer('Mid', weekly(2000)),
+    ]
+
+    const { rows } = wageBill(players, budget(10000, 'per_week'))
+
+    expect(rows.map((r) => [r.player_id, r.wage, r.share])).toEqual([
+      [players[1]!.id, 3000, 0.5],
+      [players[2]!.id, 2000, 2000 / 6000],
+      [players[0]!.id, 1000, 1000 / 6000],
+    ])
+  })
+
+  it('puts players with no wage last, in the order given, with no wage and no share', () => {
+    const players = [
+      newPlayer('None A', { wage_amount: null, wage_period: null }),
+      newPlayer('Paid', weekly(500)),
+      newPlayer('None B', { wage_amount: null, wage_period: null }),
+    ]
+
+    const { rows } = wageBill(players, budget(1000, 'per_week'))
+
+    expect(rows.map((r) => [r.player_id, r.wage, r.share])).toEqual([
+      [players[1]!.id, 500, 1],
+      [players[0]!.id, null, null],
+      [players[2]!.id, null, null],
+    ])
+  })
+
+  it('gives no share while the bill is zero', () => {
+    const players = [newPlayer('Free', weekly(0))]
+
+    expect(wageBill(players, budget(1000, 'per_week')).rows[0]!.share).toBeNull()
+  })
+
+  it('leaves out loaned-out players the bill leaves out', () => {
+    const out = newPlayer('Out', { ...weekly(900), ownership: 'loaned_out' })
+    const players = [newPlayer('Home', weekly(100)), out]
+
+    const { rows } = wageBill(players, budget(1000, 'per_week'), { includeLoanedOut: false })
+
+    expect(rows.map((r) => r.player_id)).toEqual([players[0]!.id])
+  })
+})

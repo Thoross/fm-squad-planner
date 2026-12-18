@@ -25,6 +25,16 @@ export interface WageBill {
   readonly unwaged: readonly PlayerId[]
   /** Every loaned-out player, in the order given, whether the bill includes them or not. */
   readonly loaned_out: readonly PlayerId[]
+  /** Who the bill is made of: every included player, highest wage first, unwaged last. */
+  readonly rows: readonly BillRow[]
+}
+
+export interface BillRow {
+  readonly player_id: PlayerId
+  /** The wage in the bill's `period`, or `null` with none. Unrounded. */
+  readonly wage: number | null
+  /** The wage's fraction of `total`, or `null` with no wage or a bill of zero. */
+  readonly share: number | null
 }
 
 export interface WageBillOptions {
@@ -49,6 +59,7 @@ export function wageBill(
   const budget = season.wage_budget_period === null ? null : season.wage_budget
   const period = budget === null ? DEFAULT_PERIOD : season.wage_budget_period!
   let total = 0
+  const waged: { player_id: PlayerId; wage: number }[] = []
   const unwaged: PlayerId[] = []
   const loanedOut: PlayerId[] = []
   for (const player of players) {
@@ -63,7 +74,9 @@ export function wageBill(
     if (player.wage_amount === null || player.wage_period === null) {
       unwaged.push(player.id)
     } else {
-      total += inPeriod(player.wage_amount, player.wage_period, period)
+      const wage = inPeriod(player.wage_amount, player.wage_period, period)
+      waged.push({ player_id: player.id, wage })
+      total += wage
     }
   }
   return {
@@ -73,5 +86,11 @@ export function wageBill(
     headroom: budget === null ? null : budget - total,
     unwaged,
     loaned_out: loanedOut,
+    rows: [
+      ...waged
+        .sort((a, b) => b.wage - a.wage)
+        .map((r) => ({ ...r, share: total === 0 ? null : r.wage / total })),
+      ...unwaged.map((id) => ({ player_id: id, wage: null, share: null })),
+    ],
   }
 }
