@@ -111,6 +111,10 @@ the edit is listed here so an `update` doesn't silently revert it:
   Figma's Switch.
 - `progress/progress.svelte`: added `size` (`default` 4px, `lg` 8px) and
   `tone` (`default`, `destructive`) props, set as `data-size` and `data-tone`.
+  It also clamps `value` to `0…max`, so an over-budget meter is full rather
+  than an invalid `translateX(--5%)`, and `aria-valuenow` stays within
+  `aria-valuemax`. A caller showing the real percentage passes it as
+  `aria-valuetext`.
 
 `shadcn-svelte update` (or `add --overwrite` on a dependent component) can
 overwrite these files. Re-apply this list afterwards.

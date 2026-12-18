@@ -949,6 +949,7 @@ export const examples: Record<string, Example> = {
                   size: 'lg',
                   tone: 'destructive',
                   'aria-label': 'Wage budget used',
+                  'aria-valuetext': '105%',
                 },
               },
               {

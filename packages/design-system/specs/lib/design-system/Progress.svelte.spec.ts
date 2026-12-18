@@ -1,3 +1,5 @@
+// Progress is both Budget's share-of-the-bill bar and its wage-budget meter:
+// one component with a size and a tone, full (not overflowing) past max.
 import { describe, expect, it } from 'vite-plus/test'
 import { page } from 'vite-plus/test/browser'
 import { render } from 'vitest-browser-svelte'
@@ -38,5 +40,8 @@ describe('progress', () => {
     const fill = indicator().getBoundingClientRect()
     // Over budget, the meter is full from its start: no gap on the left.
     expect(fill.left).toBeLessThanOrEqual(track.left)
+    // Over max it reads as full: a valid transform and aria-valuenow within max.
+    expect(indicator().style.transform).not.toBe('')
+    await expect.element(bar()).toHaveAttribute('aria-valuenow', '100')
   })
 })
