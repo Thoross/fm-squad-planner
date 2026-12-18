@@ -33,6 +33,7 @@
   const screens = [
     { href: resolve('/(app)'), label: 'Depth chart' },
     { href: resolve('/(app)/squad'), label: 'Squad' },
+    { href: resolve('/(app)/registration'), label: 'Registration' },
     { href: resolve('/(app)/statistics'), label: 'Statistics' },
     { href: resolve('/(app)/transfers'), label: 'Transfers' },
     { href: resolve('/(app)/budget'), label: 'Budget' },

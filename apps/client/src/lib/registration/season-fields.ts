@@ -60,11 +60,11 @@ export const STATUS_WORDS = {
   maybe: 'maybe',
 } as const
 
-/** `3 + 2? counted · maybe`; a minimum reads `qualify`, and no limit judges nothing. */
+/** `4 counted, 3 unknown · maybe`; a minimum reads `qualify`, and no limit judges nothing. */
 export function liveCount(limit: Limit, counted: LimitCount): string {
-  const unknown = counted.unknown > 0 ? ` + ${counted.unknown}?` : ''
+  const unknown = counted.unknown > 0 ? `, ${counted.unknown} unknown` : ''
   const verb = limit.kind === 'min' ? 'qualify' : 'counted'
-  const text = `${counted.count}${unknown} ${verb}`
+  const text = `${counted.count} ${verb}${unknown}`
   return counted.status === 'unset' ? text : `${text} · ${STATUS_WORDS[counted.status]}`
 }
 

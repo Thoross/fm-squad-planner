@@ -42,7 +42,7 @@ describe('the registration row', () => {
   it('has the Season settings link as its only control', async () => {
     await render(RegistrationRow, { registration: counted })
 
-    await expect.element(link()).toHaveAttribute('href', '/settings#season-settings')
+    await expect.element(link()).toHaveAttribute('href', '/registration')
     expect(page.getByRole('link').elements()).toHaveLength(1)
     expect(page.getByRole('button').elements()).toHaveLength(0)
   })

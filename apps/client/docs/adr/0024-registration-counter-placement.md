@@ -33,6 +33,14 @@ The author chose C and asked for the counts to be visible everywhere too.
 
 ### 1. The counter lives beside the rules, in season settings
 
+> **Amended 2026-12-18 (Figma alignment, ticket FA06):** the limits, toggles
+> and both lists move out of season settings in `/settings` to their own
+> **Registration** screen at `/registration`, with its own screen-local season
+> picker and a nav item between Squad and Statistics. Season settings keep the
+> league and the wage budget. A limit with unknowns now reads
+> `3 counted, 2 unknown · maybe`, marker first, as Figma's Status Pill writes
+> it. The rest of this section holds on the new screen.
+
 The season settings screen in `/settings` is the counter's home. It is where
 the league, limits and toggles are edited, so editing a rule shows its effect
 at once.
@@ -97,7 +105,7 @@ place.
   is replaced by the one select (ADR 0005) with *Yes / No / Unknown*. Once it is
   answered, the select gives way to `F` or nothing, and later changes go through
   the player's edit form (ADR 0006).
-- **The season settings Registered list** offers the same select.
+- **The Registration screen's Registered list** offers the same select.
 - **The depth chart stays read-only.** Its `F?` tag is information only, so
   the chart keeps its one Tab stop (ADR 0007).
 - **An unknown age is fixed in the player's edit form.** It is never edited
@@ -126,8 +134,9 @@ place.
   on `activeSave` (ADR 0021 §3). No new state is introduced.
 - The squad list and the depth chart each render the tags from the same result,
   through one small component.
-- `/settings` has a season section with the league, limits, toggles and the
-  live counter. ADR 0009 named only the route.
+- `/registration` holds the limits, toggles and the live counter, and
+  `/settings` has a season section with the league and wage budget (amended
+  2026-12-18, FA06). ADR 0009 named only the route.
 - Advance Season's prompt for the new season's league and limits (design note,
   *Registration counter*) is unchanged. The row measures the new season as soon
   as it is active.
