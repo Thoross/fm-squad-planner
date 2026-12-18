@@ -104,6 +104,33 @@ describe('on the active season', () => {
   })
 })
 
+describe('a refused change', () => {
+  it('shows its message under the field, and clears it on a good one', async () => {
+    await render(SeasonSettings)
+
+    await enter('Wage budget', '-5')
+    await expect.element(page.getByText('Cannot be negative.')).toBeVisible()
+    await expect.element(limit('Wage budget')).toHaveAttribute('aria-invalid', 'true')
+    expect(seasonRow('2027/28').wage_budget).toBeNull()
+
+    await enter('Wage budget', '5000')
+    expect(page.getByText('Cannot be negative.').query()).toBeNull()
+    expect(seasonRow('2027/28').wage_budget).toBe(5000)
+  })
+
+  it('shows no message while the save reloads', async () => {
+    await render(SeasonSettings)
+    await expect.element(limit('Wage budget')).toBeVisible()
+
+    activeSave.reloading = true
+    await enter('Wage budget', '-5')
+    activeSave.reloading = false
+
+    expect(page.getByText('Cannot be negative.').query()).toBeNull()
+    expect(seasonRow('2027/28').wage_budget).toBeNull()
+  })
+})
+
 describe('the last select on the screen', () => {
   it('never clips its list', async () => {
     await render(SeasonSettings)
