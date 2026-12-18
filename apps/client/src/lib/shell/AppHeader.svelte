@@ -4,8 +4,8 @@
      save menu, which holds Import beside save settings. Advance
      Season is hidden for a past club, which says when the manager left it
      (§5); the labelled undo shows while the club's snapshot exists (ADR 0004
-     §6). In a journeyman save the club name is the club switcher, ending
-     in *Take over a new club…*; a single-club save has take over in the save menu, behind the
+     §6). In a journeyman save a *Clubs…* button after the club and season
+     opens the club switcher, ending in *Take over a new club…*; a single-club save has take over in the save menu, behind the
      dialog's confirm (§6). Built from the design system's ShellHeader; the
      account button (ShellHeaderAccount) comes with ticket 30. Squad
      statistics have their own screen beside the squad (ADR 0018). -->
@@ -71,7 +71,7 @@
   <DropdownMenu.Root bind:open={switching}>
     <DropdownMenu.Trigger>
       {#snippet child({ props })}
-        <ShellHeaderClubButton club={save.activeClub?.name ?? 'Clubs'} {...props} />
+        <ShellHeaderClubButton {...props} />
       {/snippet}
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="start">

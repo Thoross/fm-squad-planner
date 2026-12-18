@@ -1240,7 +1240,7 @@ export const examples: Record<string, Example> = {
     group: 'Status',
     height: 120,
     summary:
-      'The registration row under the header: one card per limit, and Season settings, its only control.',
+      'The registration row under the header: one card per limit, and Review registration, its only control, on Squad.',
     stories: [
       {
         name: 'Statuses',
@@ -1344,7 +1344,7 @@ export const examples: Record<string, Example> = {
               {
                 c: 'ShellHeaderContext',
                 props: { club: 'Club B', season: '2026/27' },
-                children: [{ c: 'ShellHeaderClubButton', props: { club: 'Club B' } }],
+                children: [{ c: 'ShellHeaderClubButton' }],
               },
               {
                 c: 'ShellHeaderNav',

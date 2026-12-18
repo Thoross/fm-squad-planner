@@ -5,7 +5,7 @@ import { openSaveMenuItem, reloadAfterSave, submitNewSave } from '../testing/sav
 // single-club save takes over from the save menu, behind the confirm that it
 // becomes journeyman. The new club starts mid-season, overlapping the old
 // club's season under the same label, and lands on the depth chart with its
-// preset. The header then has a club switcher; switching back to the old club
+// preset. The header then has a Clubs… switcher; switching back to the old club
 // shows it was left, without Advance Season, and it stays editable. Everything
 // survives a reload.
 
@@ -15,7 +15,7 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await page.goto('/')
   await submitNewSave(page, { handBuilt: {} })
   await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Leyton Orient', exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Clubs…', exact: true })).toBeHidden()
 
   await openSaveMenuItem(page, 'Take over a new club…')
   const dialog = page.getByRole('dialog', { name: 'Take over a new club' })
@@ -29,17 +29,16 @@ test('a single-club save takes over a club, becomes journeyman, and switches bac
   await expect(dialog).toBeHidden()
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByRole('button', { name: 'Wrexham', exact: true })).toBeVisible()
-  await expect(page.getByText('· 2025/26')).toBeVisible()
+  await expect(page.getByText('Wrexham · 2025/26')).toBeVisible()
   await expect(page.getByRole('tab', { name: '4-4-2' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeVisible()
 
   await reloadAfterSave(page)
-  await page.getByRole('button', { name: 'Wrexham', exact: true }).click()
+  await page.getByRole('button', { name: 'Clubs…', exact: true }).click()
   await expect(page.getByRole('menuitemradio')).toHaveText(['Wrexham', 'Leyton Orient'])
   await page.getByRole('menuitemradio', { name: 'Leyton Orient' }).click()
 
-  await expect(page.getByRole('button', { name: 'Leyton Orient', exact: true })).toBeVisible()
+  await expect(page.getByText('Leyton Orient · 2025/26')).toBeVisible()
   await expect(page.getByText('You left Leyton Orient on 15 Jul 2025')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Advance Season', exact: true })).toBeHidden()
 

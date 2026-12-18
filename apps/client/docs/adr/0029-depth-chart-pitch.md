@@ -102,6 +102,10 @@ accessible name, and doesn't respond to clicks. A **Season settings** link,
 styled as a ghost button with no ellipsis because it opens no dialog, is the
 row's single Tab stop.
 
+*Amended 2026-12-18 (FA 07):* the link shows on Squad only, as **Review
+registration**, going to `/registration`. On every other screen the row has
+no control, and so no Tab stop.
+
 ## Rejected
 
 - **Keeping ADR 0007's grid beside the pitch.** It makes two charts to keep in

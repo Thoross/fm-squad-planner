@@ -22,7 +22,7 @@
   <ShellHeader>
     {#if switcher}
       <ShellHeaderContext club="Club A" season="2025/26">
-        <ShellHeaderClubButton club="Club A" />
+        <ShellHeaderClubButton />
       </ShellHeaderContext>
     {:else}
       <ShellHeaderContext club="Club A" season="2025/26" {banner} />
