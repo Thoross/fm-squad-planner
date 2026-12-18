@@ -296,7 +296,7 @@ describe('saving', () => {
     await expect.element(summary('Youth · On loan · Trained at club')).toBeVisible()
     await userEvent.click(expiry())
     await userEvent.click(page.getByRole('button', { name: /(^|\s)30 November 2026$/ }))
-    await expect.element(expiry()).toHaveTextContent('30 Nov 2026')
+    await expect.element(expiry()).toHaveTextContent('30/11/2026')
     await userEvent.fill(wage(), '45000')
     await userEvent.click(age())
     await userEvent.keyboard('{Enter}')

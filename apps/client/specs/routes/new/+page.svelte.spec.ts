@@ -63,9 +63,9 @@ describe('the setup form', () => {
     await expect.element(page.getByRole('radio', { name: 'Single club' })).toBeChecked()
     await expect.element(game('FM26')).toBeChecked()
     await expect.element(field('Season')).toHaveValue('2025/26')
-    await expect.element(field('Starts')).toHaveTextContent('1 Jul 2025')
-    await expect.element(field('Ends')).toHaveTextContent('30 Jun 2026')
-    await expect.element(field('Took charge')).toHaveTextContent('1 Jul 2025')
+    await expect.element(field('Starts')).toHaveTextContent('1/7/2025')
+    await expect.element(field('Ends')).toHaveTextContent('30/6/2026')
+    await expect.element(field('Took charge')).toHaveTextContent('1/7/2025')
   })
 
   it('switches between the save types, and offers each game', async () => {
@@ -84,12 +84,12 @@ describe('the setup form', () => {
 
     await game('FM27').click()
     await expect.element(field('Season')).toHaveValue('2026/27')
-    await expect.element(field('Took charge')).toHaveTextContent('1 Jul 2026')
+    await expect.element(field('Took charge')).toHaveTextContent('1/7/2026')
 
     await field('Season').fill('26-27')
     await game('FM26').click()
     await expect.element(field('Season')).toHaveValue('26-27')
-    await expect.element(field('Starts')).toHaveTextContent('1 Jul 2026')
+    await expect.element(field('Starts')).toHaveTextContent('1/7/2026')
   })
 
   it('keeps the game when the picked one is pressed again', async () => {
@@ -107,19 +107,19 @@ describe('the setup form', () => {
     await pickDate('Ends', '15 June 2026')
     await game('FM27').click()
 
-    await expect.element(field('Ends')).toHaveTextContent('15 Jun 2026')
+    await expect.element(field('Ends')).toHaveTextContent('15/6/2026')
   })
 
   it('moves the tenure with the season start until the tenure is edited', async () => {
     await render(Page)
 
     await pickDate('Starts', '15 July 2025')
-    await expect.element(field('Took charge')).toHaveTextContent('15 Jul 2025')
+    await expect.element(field('Took charge')).toHaveTextContent('15/7/2025')
 
     await pickDate('Took charge', '20 July 2025')
     await pickDate('Starts', '10 July 2025')
     await game('FM27').click()
-    await expect.element(field('Took charge')).toHaveTextContent('20 Jul 2025')
+    await expect.element(field('Took charge')).toHaveTextContent('20/7/2025')
   })
 
   it('says under each field what the checks refuse, focuses the first, and creates nothing', async () => {
