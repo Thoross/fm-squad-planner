@@ -54,6 +54,12 @@ uses a `bits-ui` combobox.
 > **Amended 2026-12-17 (figma alignment ticket 02):** switches come from
 > shadcn-svelte too; the player dialog's *Youth scale* is the first (its role
 > is in §6).
+>
+> **Amended 2026-12-17 (figma alignment ticket 03):** progress bars come from
+> shadcn-svelte too. Budget's share-of-the-bill bar and its wage-budget meter
+> are one `ui/progress`: the meter is `size="lg"`, and over budget it takes
+> `tone="destructive"`. It is not a second component, because the two differ
+> only in height and fill colour.
 
 ### 2. Where it lives and how it's imported
 
@@ -103,6 +109,12 @@ the edit is listed here so an `update` doesn't silently revert it:
 - `switch/switch.svelte`: the default track is 18px tall, not 18.4px, and an
   off track is `bg-input` in dark mode too, not `bg-input/80`, to match
   Figma's Switch.
+- `progress/progress.svelte`: added `size` (`default` 4px, `lg` 8px) and
+  `tone` (`default`, `destructive`) props, set as `data-size` and `data-tone`.
+  It also clamps `value` to `0…max`, so an over-budget meter is full rather
+  than an invalid `translateX(--5%)`, and `aria-valuenow` stays within
+  `aria-valuemax`. A caller showing the real percentage passes it as
+  `aria-valuetext`.
 
 `shadcn-svelte update` (or `add --overwrite` on a dependent component) can
 overwrite these files. Re-apply this list afterwards.
@@ -132,6 +144,8 @@ overwrite these files. Re-apply this list afterwards.
   native input (amended 2026-11-17, client ticket 17).
 - A switch is a `role="switch"` button with `aria-checked`, not a native
   input (amended 2026-12-17, figma alignment ticket 02).
+- A progress bar is a `role="progressbar"` element with `aria-valuenow`
+  (amended 2026-12-17, figma alignment ticket 03).
 
 Specs query by these roles.
 
