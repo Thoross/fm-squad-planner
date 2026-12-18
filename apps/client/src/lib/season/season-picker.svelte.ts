@@ -10,13 +10,12 @@ export class SeasonPicker {
 
   readonly active: Season | null = $derived(activeSave.activeSeason)
 
-  /** The club's seasons, newest first: the active season, then the ones before it. */
+  /** The club's seasons, newest first: the active season, then the ones before it.
+      Read only while there is an active season: `season` doesn't look without one. */
   readonly seasons: Season[] = $derived(
-    this.active === null
-      ? []
-      : activeSave
-          .current!.document.seasons.filter((s) => s.club_id === this.active!.club_id)
-          .sort((a, b) => b.start_date.localeCompare(a.start_date)),
+    activeSave
+      .current!.document.seasons.filter((s) => s.club_id === this.active!.club_id)
+      .sort((a, b) => b.start_date.localeCompare(a.start_date)),
   )
 
   readonly options = $derived(this.seasons.map((s) => ({ key: s.id, label: s.label })))
