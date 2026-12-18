@@ -138,9 +138,9 @@
   }
   /* Phone: each star drawn at 24px in a 44px target. */
   @media (width < 40rem) {
-    /* (44 − 24 − a 1px border each side) / 2 = 9px, so the slider is 44px tall. */
+    /* (44 − 24 − a 1px border each side) / 2 = 9px, so each star sits in a 44px square. */
     .slider {
-      padding: 9px var(--space-2);
+      padding: 9px;
     }
     .slider :global(.stars.size) {
       --size: var(--star-24);

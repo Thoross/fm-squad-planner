@@ -103,6 +103,22 @@ describe('controls on a phone', () => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320)
   })
 
+  it('lay the base positions out in three columns of 72 by 44, 8px apart, as Figma does', async () => {
+    await page.viewport(PHONE, 800)
+    await render(PositionsInForm, { variant: 'base-positions' })
+
+    const row = (code: string) => document.querySelector(`.cell[data-code="${code}"]`)!
+    const [dl, dc, dr] = ['DL', 'DC', 'DR'].map((code) => row(code).getBoundingClientRect())
+    expect([dl.width, dl.height]).toEqual([72, 44])
+    expect([dc.left - dl.right, dr.left - dc.right]).toEqual([8, 8])
+    expect(row('ST').getBoundingClientRect().left).toBe(dc.left)
+
+    await page.viewport(DESKTOP, 720)
+    expect(
+      row('DC').getBoundingClientRect().left - row('DL').getBoundingClientRect().right,
+    ).toBeGreaterThan(8)
+  })
+
   it('draw each rating star at 24px in a 44px target, with 44px options beside them', async () => {
     await page.viewport(PHONE, 800)
     await render(RatingsInForm, { initial: { floor: 3 } })
@@ -112,6 +128,8 @@ describe('controls on a phone', () => {
     expect(height(slider)).toBe(44)
     expect(stars.map(width)).toEqual([24, 24, 24, 24, 24])
     expect(stars[1].getBoundingClientRect().left - stars[0].getBoundingClientRect().left).toBe(44)
+    // Five 44px squares, the border inside the outer ones: Figma's 220.
+    expect(width(slider)).toBe(5 * 44)
 
     const youth = page.getByText('Youth scale').element()
     const add = page.getByRole('button', { name: '+ Add a ceiling' }).element()
