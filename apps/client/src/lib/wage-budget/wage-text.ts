@@ -10,20 +10,45 @@ export const PERIOD_ABBREVIATIONS: Record<WagePeriod, string> = {
 
 const WHOLE = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
 
-/** An amount, rounded to a whole one, with its period: `12,500 p/w`. */
-export function wageText(amount: number, period: WagePeriod): string {
-  return `${WHOLE.format(Math.round(amount))} ${PERIOD_ABBREVIATIONS[period]}`
+/** An amount, rounded to a whole one: `12,500`. */
+export function wholeText(amount: number): string {
+  return WHOLE.format(Math.round(amount))
 }
 
-/** What the budget leaves once the bill is paid, or how far the bill passes it. */
-export function headroomText(headroom: number, period: WagePeriod): string {
-  const whole = Math.round(headroom)
-  if (whole === 0) {
-    return 'On budget, with no headroom'
+/** An amount, rounded to a whole one, with its period: `12,500 p/w`. */
+export function wageText(amount: number, period: WagePeriod): string {
+  return `${wholeText(amount)} ${PERIOD_ABBREVIATIONS[period]}`
+}
+
+/** Whether the bill passes the budget by a whole amount: a rounding crumb is on budget. */
+export function isOverBudget(headroom: number): boolean {
+  return Math.round(headroom) < 0
+}
+
+/** The whole percent of the budget the bill uses, or `null` against a budget of zero. */
+export function usedPercent(total: number, budget: number): number | null {
+  return budget <= 0 ? null : Math.round((Math.round(total) / budget) * 100)
+}
+
+/** How much of the budget the bill uses, or `null` against a budget of zero. */
+export function usedText(total: number, budget: number): string | null {
+  const percent = usedPercent(total, budget)
+  if (percent === null) {
+    return null
   }
-  return whole > 0
-    ? `${wageText(whole, period)} headroom`
-    : `${wageText(-whole, period)} over budget`
+  const used = `${percent}% of the wage budget used`
+  return isOverBudget(budget - total) ? `Over budget · ${used}` : used
+}
+
+const SHARE = new Intl.NumberFormat('en-GB', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/** A player's share of the bill, `14.6%`, or `None` for one who adds nothing. */
+export function shareText(share: number | null): string {
+  return share === null ? 'None' : SHARE.format(share)
 }
 
 /** The count beside the total that explains a bill that looks low, or `null` with none. */

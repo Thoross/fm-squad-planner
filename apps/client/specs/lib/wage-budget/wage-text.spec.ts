@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { headroomText, unwagedText, wageText } from '#lib/wage-budget/wage-text.ts'
+import {
+  isOverBudget,
+  shareText,
+  unwagedText,
+  usedText,
+  wageText,
+} from '#lib/wage-budget/wage-text.ts'
 
 describe('wageText', () => {
   it('writes a whole amount with FM’s period, grouped in thousands', () => {
@@ -12,22 +18,38 @@ describe('wageText', () => {
   })
 })
 
-describe('headroomText', () => {
-  it('names the headroom under the budget', () => {
-    expect(headroomText(2000, 'per_week')).toBe('2,000 p/w headroom')
+describe('usedText', () => {
+  it('says how much of the budget the bill uses, to the whole percent', () => {
+    expect(usedText(75550, 85000)).toBe('89% of the wage budget used')
   })
 
-  it('says a bill that meets the budget exactly is on budget', () => {
-    expect(headroomText(0, 'per_week')).toBe('On budget, with no headroom')
+  it('leads with over budget once the bill passes it', () => {
+    expect(usedText(75550, 72000)).toBe('Over budget · 105% of the wage budget used')
   })
 
-  it('names an overspend as a positive amount over the budget', () => {
-    expect(headroomText(-1000, 'per_annum')).toBe('1,000 p/a over budget')
+  it('reads a bill that meets the budget to the whole amount as fully used, not over', () => {
+    expect(usedText(85000.4, 85000)).toBe('100% of the wage budget used')
   })
 
-  it('reads a rounding crumb as on budget, not as a sliver either way', () => {
-    expect(headroomText(0.4, 'per_week')).toBe('On budget, with no headroom')
-    expect(headroomText(-0.4, 'per_week')).toBe('On budget, with no headroom')
+  it('agrees with the summary on a half-unit crumb over the budget', () => {
+    expect(isOverBudget(85000 - 85000.5)).toBe(false)
+    expect(usedText(85000.5, 85000)).toBe('100% of the wage budget used')
+    expect(isOverBudget(85000 - 85001)).toBe(true)
+  })
+
+  it('says nothing against a budget of zero', () => {
+    expect(usedText(100, 0)).toBeNull()
+  })
+})
+
+describe('shareText', () => {
+  it('writes a share of the bill to one decimal place', () => {
+    expect(shareText(11000 / 75550)).toBe('14.6%')
+    expect(shareText(0.06)).toBe('6.0%')
+  })
+
+  it('says None for a player who adds nothing', () => {
+    expect(shareText(null)).toBe('None')
   })
 })
 

@@ -7,6 +7,4 @@
   <title>Budget · FM Squad Planner</title>
 </svelte:head>
 
-<h1 class="mb-4 text-xl font-semibold">Budget</h1>
-
 <WageBudget />
