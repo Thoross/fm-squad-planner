@@ -107,6 +107,20 @@ describe('on the active season', () => {
     expect(page.getByText(/no wage and add/).query()).toBeNull()
   })
 
+  it('names every loaned-out player, and their wages, when there are several', async () => {
+    const bob = activeSave.current!.document.players.find((p) => p.name === 'Bob Baker')!
+    bob.ownership = 'loaned_out'
+    await render(WageBudget)
+
+    await expect
+      .element(
+        page.getByText(
+          '2 loaned out: Bob Baker, Dan Out. Untick if the other club pays their wages.',
+        ),
+      )
+      .toBeVisible()
+  })
+
   it('says so when no player is loaned out', async () => {
     const dan = activeSave.current!.document.players.find((p) => p.name === 'Dan Out')!
     dan.ownership = 'owned'
@@ -172,6 +186,14 @@ describe('who the bill is made of', () => {
     ])
   })
 
+  it('counts a single player in the singular', async () => {
+    const doc = activeSave.current!.document
+    doc.players = doc.players.filter((p) => p.name === 'Alan Able')
+    await render(WageBudget)
+
+    await expect.element(page.getByText('1 player · highest wage first · per annum')).toBeVisible()
+  })
+
   it('tags a player on the season’s sell list', async () => {
     const doc = activeSave.current!.document
     const season = doc.seasons.find((s) => s.label === '2027/28')!
@@ -232,6 +254,19 @@ describe('the season picker', () => {
     expect(bill().query()).toBeNull()
     expect(store.sent).toHaveLength(0)
     expect(location.href).toBe(url)
+  })
+
+  it('says a past season with no budget has none, and shows no figures', async () => {
+    const past = activeSave.current!.document.seasons.find((s) => s.label === '2026/27')!
+    past.wage_budget = null
+    past.wage_budget_period = null
+    await render(WageBudget)
+
+    await userEvent.click(picker())
+    await userEvent.keyboard('2026{Enter}')
+
+    await expect.element(page.getByText('No wage budget is set for 2026/27')).toBeVisible()
+    expect(page.getByRole('definition').query()).toBeNull()
   })
 
   it('starts on the active season again once the screen is left', async () => {
