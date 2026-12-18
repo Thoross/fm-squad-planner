@@ -914,6 +914,54 @@ export const examples: Record<string, Example> = {
     summary: 'A loading indicator, for work in progress that has no count.',
     stories: [{ name: 'Default', nodes: [row({ c: 'Spinner' }, 'Restoring your session…')] }],
   },
+  Progress: {
+    group: 'Status',
+    height: 120,
+    summary:
+      'A bar showing a share (role="progressbar"): a 4px share of the bill, or the taller wage-budget meter.',
+    stories: [
+      {
+        name: 'Share of the bill',
+        nodes: [
+          {
+            tag: 'div',
+            class: 'flex w-48 items-center gap-3 text-sm tabular-nums',
+            children: [
+              { c: 'Progress', props: { value: 18, 'aria-label': 'Share of the bill' } },
+              '18%',
+            ],
+          },
+        ],
+      },
+      {
+        name: 'Wage-budget meter',
+        nodes: [
+          {
+            tag: 'div',
+            class: 'flex w-80 flex-col gap-3 text-sm',
+            children: [
+              { c: 'Progress', props: { value: 89, size: 'lg', 'aria-label': 'Wage budget used' } },
+              '89% of the wage budget used',
+              {
+                c: 'Progress',
+                props: {
+                  value: 105,
+                  size: 'lg',
+                  tone: 'destructive',
+                  'aria-label': 'Wage budget used',
+                },
+              },
+              {
+                tag: 'span',
+                class: 'text-destructive',
+                children: 'Over budget · 105% of the wage budget used',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   Card: {
     group: 'Layout',
     height: 200,

@@ -104,6 +104,7 @@ export {
   PopoverClose,
   PopoverPortal,
 } from './components/ui/popover/index.ts'
+export { Progress } from './components/ui/progress/index.ts'
 export { RadioGroup, RadioGroupItem } from './components/ui/radio-group/index.ts'
 export { Separator } from './components/ui/separator/index.ts'
 export { Spinner } from './components/ui/spinner/index.ts'
