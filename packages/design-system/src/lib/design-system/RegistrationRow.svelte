@@ -12,7 +12,7 @@
     onSettings,
     children,
   }: {
-    /** Where season settings are. */
+    /** Where the link goes: the screen that edits the season's registration rules. */
     settingsHref: string
     /** Runs as the link is followed, such as opening the active season's settings. */
     onSettings?: (event: MouseEvent) => void
