@@ -33,6 +33,15 @@ const rowsOf = (heading: string) =>
     .getByRole('row')
     .elements()
     .slice(1)
+    .filter((row) => !row.hasAttribute('data-band'))
+    .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
+/** The table's band rows, as they read. */
+const bandsOf = (heading: string) =>
+  page
+    .getByRole('table', { name: heading })
+    .getByRole('row')
+    .elements()
+    .filter((row) => row.hasAttribute('data-band'))
     .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
 
 /** The buy list's targets by their Target cells, top to bottom. */
@@ -53,6 +62,14 @@ describe('a season with no plan', () => {
     await render(TransferPlanner)
 
     await expect.element(page.getByText('No transfer plan for 2027/28')).toBeVisible()
+    await expect.element(page.getByText('Nothing planned for 2027/28 yet.')).toBeVisible()
+    await expect
+      .element(
+        page.getByText(
+          'A plan holds a sell list of your players and a buy list of targets, each by priority. Pressing Sell on the squad screen starts one too.',
+        ),
+      )
+      .toBeVisible()
     expect(page.getByRole('table').query()).toBeNull()
     expect(store.sent).toHaveLength(0)
   })
@@ -63,7 +80,7 @@ describe('a season with no plan', () => {
     await userEvent.click(named('button', 'Start a plan for 2027/28'))
 
     await expect.element(page.getByRole('table', { name: 'Sell' })).toBeVisible()
-    await expect.element(page.getByText('Nobody on the sell list')).toBeVisible()
+    await expect.element(page.getByText('Nobody is on the sell list.')).toBeVisible()
     await expect.element(addSale()).toBeVisible()
     await expect.element(page.getByRole('table', { name: 'Buy' })).toBeVisible()
     await expect.element(named('textbox', 'New target name')).toBeVisible()
@@ -147,14 +164,14 @@ describe('the sell list', () => {
     await expect.element(named('combobox', 'Priority for Bob Baker')).toHaveValue('High')
   })
 
-  it('reads a sold player’s position group beside his name', async () => {
+  it('reads a sold player’s positions, age and wage under their name', async () => {
     const save = withPlan(plannerSave(), '2027/28', { sales: [{ player: 'Alan Able' }] })
     const alan = save.players.find((p) => p.name === 'Alan Able')!
     save.player_positions = [{ player_id: alan.id, slot_code: 'DC' }]
     load(save)
     await render(TransferPlanner)
 
-    await expect.poll(() => rowsOf('Sell')[0]).toContain('Centre-Back · 24 · 2,000 p/w')
+    await expect.poll(() => rowsOf('Sell')[0]).toContain('D (C) · 24 yrs · 2,000 p/w')
   })
 
   it('writes nothing when the same priority is picked again', async () => {
@@ -176,7 +193,7 @@ describe('the sell list', () => {
 
     await userEvent.click(named('button', 'Remove Alan Able'))
 
-    await expect.element(page.getByText('Nobody on the sell list')).toBeVisible()
+    await expect.element(page.getByText('Nobody is on the sell list.')).toBeVisible()
     expect(doc().transfer_plan_sales).toEqual([])
   })
   it('puts a removed sale back, notes and all, with Undo', async () => {
@@ -413,14 +430,13 @@ describe('signed targets', () => {
 
     await userEvent.click(named('checkbox', 'Show signed (2)'))
 
-    await expect
-      .element(page.getByRole('cell', { name: /✓ Signed 14\/8\/2027 — Cara Clay$/ }))
-      .toBeVisible()
-    const link = page.getByRole('link', { name: 'Cara Clay' })
+    const link = page.getByRole('link', { name: 'Signed 14/8/2027: Cara Clay' })
+    await expect.element(link).toHaveTextContent('Signed 14/8/2027')
     await expect
       .element(link)
       .toHaveAttribute('href', expect.stringMatching(/^\/squad#player-name-/))
-    await expect.element(page.getByText('✓ Signed 20/8/2027 — player since deleted')).toBeVisible()
+    await expect.element(page.getByText('Signed 20/8/2027 · player since deleted')).toBeVisible()
+    expect(bandsOf('Buy')).toEqual(['Medium priority · 1', 'Signed · 2'])
     // Signed rows sort after the outstanding ones.
     expect(targetNames()).toEqual(['Ann Target', 'Cara Clay', 'Gone Player'])
     expect(store.sent).toHaveLength(0)
@@ -574,5 +590,115 @@ describe('signing a target', () => {
 
     await expect.element(page.getByText('This target is already signed.')).toBeVisible()
     expect(doc().players.some((p) => p.name === 'Marc Guéhi')).toBe(false)
+  })
+})
+
+describe('the layout', () => {
+  const planned = () => {
+    const save = plannerSave()
+    const cara = save.players.find((p) => p.name === 'Cara Clay')!
+    return withPlan(save, '2027/28', {
+      sales: [
+        { player: 'Alan Able', priority: 'high' },
+        { player: 'Bob Baker', priority: 'low' },
+      ],
+      targets: [
+        { name: 'Ann Target', priority: 'high' },
+        { name: 'Cara Clay', signed_at: '2027-08-14', signed_player_id: cara.id },
+      ],
+    })
+  }
+
+  it('reads Buy, then Sell, then Plan notes', async () => {
+    load(planned())
+    await render(TransferPlanner)
+
+    await expect.element(page.getByRole('table', { name: 'Buy' })).toBeVisible()
+    const headings = page.getByRole('heading', { level: 2 }).elements()
+    expect(headings.map((h) => h.textContent!.trim())).toEqual(['Buy', 'Sell', 'Plan notes'])
+    await expect.element(named('textbox', 'Plan notes')).toBeVisible()
+  })
+
+  it('sums up the plan under the title, and says changes save as they are made', async () => {
+    load(planned())
+    await render(TransferPlanner)
+
+    await expect
+      .element(
+        page.getByText('2027/28 plan · 2 to sell · 1 target to sign · 1 signed', { exact: true }),
+      )
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Every change on this screen saves as you make it.'))
+      .toBeVisible()
+  })
+
+  it('adds how the wage bill sits against the active season’s budget', async () => {
+    const save = planned()
+    const season = save.seasons.find((s) => s.label === '2027/28')!
+    season.wage_budget = 10000
+    season.wage_budget_period = 'per_week'
+    load(save)
+    await render(TransferPlanner)
+
+    await expect
+      .element(
+        page.getByText(
+          '2027/28 plan · 2 to sell · 1 target to sign · 1 signed · 8,000 p/w under budget',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('groups both lists under priority bands, with their counts beside the headings', async () => {
+    load(planned())
+    await render(TransferPlanner)
+
+    await expect.element(page.getByRole('table', { name: 'Sell' })).toBeVisible()
+    expect(bandsOf('Sell')).toEqual(['High priority · 1', 'Low priority · 1'])
+    expect(bandsOf('Buy')).toEqual(['High priority · 1'])
+    await expect.element(page.getByText('1 to sign', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('2 players', { exact: true })).toBeVisible()
+  })
+
+  it('shows when a sold player’s contract ends', async () => {
+    const save = planned()
+    save.players.find((p) => p.name === 'Alan Able')!.contract_expiry = '2028-06-30'
+    load(save)
+    await render(TransferPlanner)
+
+    await expect.element(page.getByRole('columnheader', { name: 'Contract ends' })).toBeVisible()
+    expect(rowsOf('Sell')[0]).toContain('30/6/2028')
+  })
+
+  it('puts a removed target back with Undo', async () => {
+    load(planned())
+    await render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Remove Ann Target'))
+    await expect.element(page.getByText('Removed Ann Target from the buy list.')).toBeVisible()
+    await userEvent.click(named('button', 'Undo'))
+
+    await expect.element(named('textbox', 'Name for Ann Target')).toBeVisible()
+    expect(page.getByText('Removed Ann Target from the buy list.').query()).toBeNull()
+  })
+
+  it('says a past season’s plan stays editable, but signing is for the active season', async () => {
+    load(withPlan(planned(), '2026/27'))
+    await render(TransferPlanner)
+
+    await choose('Season', '2026')
+
+    await expect.element(page.getByText('Viewing 2026/27, a past season')).toBeVisible()
+    await expect
+      .element(
+        page.getByText(
+          'Its plan stays editable as a record of what was intended. Signing is for the active season only.',
+        ),
+      )
+      .toBeVisible()
+    await expect
+      .element(page.getByText('2026/27 plan · nobody to sell · 0 targets left · 0 signed'))
+      .toBeVisible()
   })
 })

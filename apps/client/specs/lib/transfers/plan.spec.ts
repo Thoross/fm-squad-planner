@@ -1,4 +1,4 @@
-import { ENTITY_SCHEMAS, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { ENTITY_SCHEMAS, type Player, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it } from 'vite-plus/test'
 import { applyEdits, checkEdits } from '#lib/save/write-queue.ts'
 import {
@@ -8,10 +8,14 @@ import {
   planOf,
   removeEntry,
   setTargetGroup,
+  bandsOf,
+  saleDetail,
   signedText,
   startPlan,
+  summaryText,
   toggleSell,
 } from '#lib/transfers/plan.ts'
+import { clubRows } from '#specs/fixtures/clubRows.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
 
 const seasonOf = (save: SaveBundle) => save.seasons[0]!.id
@@ -198,15 +202,80 @@ describe('a signed target', () => {
     const player = save.players[0]!
 
     expect(signedText(signed(player.id), save.players)).toEqual({
-      text: '✓ Signed 14/8/2027 — ',
+      text: 'Signed 14/8/2027',
       player,
     })
   })
 
   it('says when that player has since been deleted', () => {
     expect(signedText(signed(null), newSave().players)).toEqual({
-      text: '✓ Signed 14/8/2027 — player since deleted',
+      text: 'Signed 14/8/2027 · player since deleted',
       player: null,
     })
+  })
+})
+
+describe('the priority bands', () => {
+  const entry = (priority: 'high' | 'medium' | 'low', id: string) => ({ id, priority })
+
+  it('groups ordered entries under a band for each priority they use, with its count', () => {
+    const entries = [entry('high', 'a'), entry('high', 'b'), entry('low', 'c')]
+
+    expect(bandsOf(entries)).toEqual([
+      { key: 'high', label: 'High priority', entries: [entries[0], entries[1]] },
+      { key: 'low', label: 'Low priority', entries: [entries[2]] },
+    ])
+  })
+
+  it('is empty with no entries', () => {
+    expect(bandsOf([])).toEqual([])
+  })
+})
+
+describe('a sold player’s line', () => {
+  const { player: newPlayer } = clubRows({})
+  const player = (fields: Partial<Player>) => newPlayer('Marcus Hale', fields)
+
+  it('reads their positions, age and wage', () => {
+    const marcus = player({ age: 33, wage_amount: 9500, wage_period: 'per_week' })
+
+    expect(saleDetail(marcus, ['DM', 'MC'])).toBe('DM, M (C) · 33 yrs · 9,500 p/w')
+  })
+
+  it('says No wage, and leaves out what is not known', () => {
+    expect(saleDetail(player({ age: null, wage_amount: null, wage_period: null }), [])).toBe(
+      'No wage',
+    )
+  })
+})
+
+describe('the summary line', () => {
+  const base = { label: '2025/26', toSell: 2, toSign: 5, signed: 1, past: false, budget: null }
+
+  it('counts the plan and says how the bill sits against the budget', () => {
+    expect(summaryText({ ...base, budget: { headroom: 9450, period: 'per_week' } })).toBe(
+      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · 9,450 p/w under budget',
+    )
+  })
+
+  it('names an overspend, and a bill on budget', () => {
+    expect(summaryText({ ...base, budget: { headroom: -1200.4, period: 'per_week' } })).toBe(
+      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · 1,200 p/w over budget',
+    )
+    expect(summaryText({ ...base, budget: { headroom: 0.3, period: 'per_annum' } })).toBe(
+      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · on budget',
+    )
+  })
+
+  it('reads a past season’s outstanding targets as left, with nobody to sell', () => {
+    expect(
+      summaryText({ ...base, label: '2024/25', toSell: 0, toSign: 1, signed: 2, past: true }),
+    ).toBe('2024/25 plan · nobody to sell · 1 target left · 2 signed')
+  })
+
+  it('counts one target to sign in the singular', () => {
+    expect(summaryText({ ...base, toSign: 1 })).toBe(
+      '2025/26 plan · 2 to sell · 1 target to sign · 1 signed',
+    )
   })
 })

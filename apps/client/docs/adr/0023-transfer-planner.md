@@ -181,6 +181,31 @@ buy row.
   *Show signed* is off, the row has left the list, so focus goes to the next
   outstanding row, or to the blank row if there is none.
 
+## Amendment (2026-12-18): the Figma layout
+
+Figma alignment ticket FA 09 brings `/transfers` in line with Figma, which is
+now the reference. It amends §§1, 7 and 8:
+
+- **§1, order.** The screen reads **Buy, then Sell, then Plan notes**. Under
+  the title a summary line counts the plan (*2027/28 plan · 2 to sell ·
+  4 targets to sign · 1 signed*) and, for the active season with a budget, how
+  the wage bill sits against it (*· 8,000 p/w under budget*). Then *Every
+  change on this screen saves as you make it.*
+- **§1, bands.** Both tables group their rows under **High / Medium / Low
+  priority · n** heading rows, and the buy list's signed rows under
+  **Signed · n**. The rows are still edited in place, so this is not the
+  rejected option B: a band is a heading, not a dialog.
+- **§1, sell list.** It gains **Contract ends**. The player cell reads the
+  player's positions in FM notation, age and wage (*DM, M (C) · 33 yrs ·
+  9,500 p/w*, or *No wage*).
+- **§7, signed rows.** The line moves to the row's actions, in place of
+  Sign…, and reads **Signed 14/8/2027**. That text is the link to the player
+  on `/squad`, named *Signed 14/8/2027: <player name>*. Once the player is
+  deleted it reads *Signed 14/8/2027 · player since deleted*, with no link.
+- **§8, past season.** The banner adds *Its plan stays editable as a record of
+  what was intended. Signing is for the active season only.* With no plan, the
+  title's line reads *Nothing planned for 2027/28 yet.*
+
 ## Consequences
 
 - **A new task, *Release the optional target name in the shared package*,**
