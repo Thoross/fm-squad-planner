@@ -3,6 +3,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import Harness from './testing/DatePickerHarness.svelte'
+import '../../../src/styles.css'
 
 const trigger = () => page.getByLabelText('When', { exact: true })
 const bound = () => page.getByRole('status')
@@ -11,12 +12,13 @@ const calendar = () => page.getByRole('grid')
 const day = (date: string) => page.getByRole('button', { name: new RegExp(`(^|\\s)${date}$`) })
 
 describe('the date picker', () => {
-  it('shows the date, labelled and described', async () => {
+  it('shows the date as FM writes it, labelled and described', async () => {
     await render(Harness)
 
-    await expect.element(trigger()).toHaveTextContent('1 Jul 2025')
+    await expect.element(trigger()).toHaveTextContent('1/7/2025')
+    expect(getComputedStyle(trigger().element()).fontFamily).toMatch(/^"?National Park/)
     await expect.element(trigger()).toHaveAccessibleName('When')
-    await expect.element(trigger()).toHaveAccessibleDescription('1 Jul 2025 A hint')
+    await expect.element(trigger()).toHaveAccessibleDescription('1/7/2025 A hint')
   })
 
   it('picks a day from the calendar and closes', async () => {
@@ -26,7 +28,7 @@ describe('the date picker', () => {
     await day('15 July 2025').click()
 
     await expect.element(bound()).toHaveTextContent('2025-07-15')
-    await expect.element(trigger()).toHaveTextContent('15 Jul 2025')
+    await expect.element(trigger()).toHaveTextContent('15/7/2025')
     await expect.element(calendar()).not.toBeInTheDocument()
   })
 

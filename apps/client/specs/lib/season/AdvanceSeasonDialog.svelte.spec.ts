@@ -38,8 +38,8 @@ describe('Advance Season', () => {
     const dialog = await open()
 
     await expect.element(dialog.getByLabelText('Season', { exact: true })).toHaveValue('2027/28')
-    await expect.element(dialog.getByLabelText('Starts')).toHaveTextContent('1 Jul 2027')
-    await expect.element(dialog.getByLabelText('Ends')).toHaveTextContent('30 Jun 2028')
+    await expect.element(dialog.getByLabelText('Starts')).toHaveTextContent('1/7/2027')
+    await expect.element(dialog.getByLabelText('Ends')).toHaveTextContent('30/6/2028')
     await expect.element(dialog.getByLabelText('League')).toHaveValue('Premier League')
     await expect.element(dialog.getByLabelText('Wage budget')).toHaveValue(90000)
     await expect

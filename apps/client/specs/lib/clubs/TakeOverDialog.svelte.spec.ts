@@ -90,10 +90,10 @@ describe('Take over a new club', () => {
     await expect.element(dialog.getByLabelText('Club name')).toHaveValue('')
     await expect.element(dialog.getByLabelText('League')).toHaveValue('')
     await expect.element(dialog.getByLabelText('Season', { exact: true })).toHaveValue('2026/27')
-    await expect.element(dialog.getByLabelText('Starts')).toHaveTextContent('1 Jul 2026')
-    await expect.element(dialog.getByLabelText('Ends')).toHaveTextContent('30 Jun 2027')
-    await expect.element(dialog.getByLabelText('Took charge')).toHaveTextContent('1 Jul 2026')
-    await expect.element(dialog.getByLabelText('Left Test United')).toHaveTextContent('1 Jul 2026')
+    await expect.element(dialog.getByLabelText('Starts')).toHaveTextContent('1/7/2026')
+    await expect.element(dialog.getByLabelText('Ends')).toHaveTextContent('30/6/2027')
+    await expect.element(dialog.getByLabelText('Took charge')).toHaveTextContent('1/7/2026')
+    await expect.element(dialog.getByLabelText('Left Test United')).toHaveTextContent('1/7/2026')
     await expect
       .element(dialog.getByRole('radio', { name: 'Import from FM' }))
       .toHaveAttribute('aria-checked', 'true')
@@ -103,15 +103,15 @@ describe('Take over a new club', () => {
     await harness()
 
     await pickDate('Starts', '15 July 2026')
-    await expect.element(page.getByLabelText('Took charge')).toHaveTextContent('15 Jul 2026')
-    await expect.element(page.getByLabelText('Left Test United')).toHaveTextContent('15 Jul 2026')
+    await expect.element(page.getByLabelText('Took charge')).toHaveTextContent('15/7/2026')
+    await expect.element(page.getByLabelText('Left Test United')).toHaveTextContent('15/7/2026')
 
     await pickDate('Left Test United', '10 July 2026')
     await pickDate('Took charge', '20 July 2026')
-    await expect.element(page.getByLabelText('Left Test United')).toHaveTextContent('10 Jul 2026')
+    await expect.element(page.getByLabelText('Left Test United')).toHaveTextContent('10/7/2026')
 
     await pickDate('Starts', '5 July 2026')
-    await expect.element(page.getByLabelText('Took charge')).toHaveTextContent('20 Jul 2026')
+    await expect.element(page.getByLabelText('Took charge')).toHaveTextContent('20/7/2026')
   })
 
   it('asks for no leaving day when no club is still in post', async () => {
