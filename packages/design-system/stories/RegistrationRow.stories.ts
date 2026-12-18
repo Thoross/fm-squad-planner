@@ -6,7 +6,7 @@ import Example from './Example.svelte'
 const meta = {
   title: "RegistrationRow",
   component: Example,
-  parameters: { docs: { description: { component: "The registration row under the header: one card per limit, and Season settings, its only control." } } },
+  parameters: { docs: { description: { component: "The registration row under the header: one card per limit, and Season settings…, its only control." } } },
 } satisfies Meta<typeof Example>
 
 export default meta

@@ -1,5 +1,5 @@
 // The registration row: each limit a plain group named by its whole state, and
-// a Season settings link as the row's only control.
+// a Season settings… link (or the label it is given) as the row's only control.
 import { page, userEvent } from 'vite-plus/test/browser'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
@@ -10,16 +10,28 @@ import RegistrationRowHarness from './testing/RegistrationRowHarness.svelte'
 const meter = () => document.querySelector<HTMLElement>('[data-slot="meter"]')
 
 describe('the registration row', () => {
-  it('has one control, the Season settings link', async () => {
+  it('has one control, the Season settings… link', async () => {
     const onSettings = vi.fn((event: MouseEvent) => event.preventDefault())
     await render(RegistrationRowHarness, { onSettings })
 
     const row = page.getByRole('group', { name: 'Registration' }).element()
     expect(row.querySelectorAll('a, button, [tabindex]')).toHaveLength(1)
-    const link = page.getByRole('link', { name: 'Season settings' })
+    const link = page.getByRole('link', { name: 'Season settings…' })
     await expect.element(link).toHaveAttribute('href', '#season')
     await userEvent.click(link)
     expect(onSettings).toHaveBeenCalledOnce()
+  })
+
+  it('reads Season settings… by default, or the label it is given', async () => {
+    const view = await render(RegistrationRowHarness)
+    await expect
+      .element(page.getByRole('link', { name: 'Season settings…', exact: true }))
+      .toBeVisible()
+
+    await view.rerender({ label: 'Review registration' })
+    await expect
+      .element(page.getByRole('link', { name: 'Review registration', exact: true }))
+      .toHaveAttribute('href', '#season')
   })
 
   it('names a limit with no value by its count alone', async () => {
@@ -34,7 +46,7 @@ describe('the registration row', () => {
   it('draws with no limits', async () => {
     await render(RegistrationRowHarness, { bare: true })
 
-    await expect.element(page.getByRole('link', { name: 'Season settings' })).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Season settings…' })).toBeVisible()
   })
 })
 

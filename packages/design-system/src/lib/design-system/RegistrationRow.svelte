@@ -1,6 +1,6 @@
 <!-- The registration row under the shell header (client ADR 0029 §6): one
-     RegistrationLimit per limit, then a Season settings link styled as a
-     ghost button, the row's only control and single Tab stop. It is
+     RegistrationLimit per limit, then a link styled as a ghost button
+     (Season settings…, or the label it is given, such as Review registration), the row's only control and single Tab stop. It is
      full-bleed, and its contents line up with the page's content. It wraps
      rather than scrolls. -->
 <script lang="ts">
@@ -10,12 +10,15 @@
   let {
     settingsHref,
     onSettings,
+    label = 'Season settings…',
     children,
   }: {
     /** Where the link goes: the screen that edits the season's registration rules. */
     settingsHref: string
     /** Runs as the link is followed, such as opening the active season's settings. */
     onSettings?: (event: MouseEvent) => void
+    /** The link's words. */
+    label?: string
     children?: Snippet
   } = $props()
 </script>
@@ -28,6 +31,6 @@
 >
   {@render children?.()}
   <Button variant="ghost" size="sm" href={settingsHref} class="ml-auto" onclick={onSettings}>
-    Season settings
+    {label}
   </Button>
 </div>

@@ -8,7 +8,10 @@ import '../../../src/styles.css'
 import ShellHeaderHarness from './testing/ShellHeaderHarness.svelte'
 import { tokenIn } from './testing/colour.ts'
 
-afterEach(() => delete document.documentElement.dataset.theme)
+afterEach(async () => {
+  delete document.documentElement.dataset.theme
+  await page.viewport(1280, 720)
+})
 
 describe('the shell header', () => {
   it('names the club and season, and marks the current screen', async () => {
@@ -51,12 +54,37 @@ describe('the shell header', () => {
     expect(last.parentElement!.lastElementChild).toBe(last)
   })
 
-  it('puts the club switcher in the club name’s place', async () => {
+  it('puts a Clubs… button after the club and season, keeping the club name', async () => {
     await render(ShellHeaderHarness, { switcher: true })
 
-    const button = page.getByRole('button', { name: 'Club A', exact: true })
-    await expect.element(button).toHaveTextContent('Club A ▾')
-    expect(page.getByText('Club A', { exact: true }).elements()).toHaveLength(1)
+    await expect.element(page.getByRole('button', { name: 'Clubs…', exact: true })).toBeVisible()
+    const text = page.getByRole('banner').element().textContent!.replace(/\s+/g, ' ')
+    expect(text).toContain('Club A · 2025/26 Clubs…')
+  })
+
+  it('keeps the save actions at the right end of one row at 1440px', async () => {
+    await page.viewport(1440, 800)
+    await render(ShellHeaderHarness, { undo: true })
+
+    const nav = page.getByRole('navigation', { name: 'Screens' }).element().getBoundingClientRect()
+    const advance = page.getByRole('button', { name: 'Advance Season' }).element()
+    const end = advance.parentElement!.getBoundingClientRect()
+    expect(end.top).toBeLessThan(nav.bottom)
+    expect(Math.round(end.right)).toBe(1440 - 16)
+  })
+
+  it('gives the save actions a row of their own on a phone, at its right end', async () => {
+    await page.viewport(390, 844)
+    // No undo: the end is short enough to fit beside the club, and still drops.
+    await render(ShellHeaderHarness)
+
+    const club = page.getByText('Club A', { exact: true }).element().getBoundingClientRect()
+    const nav = page.getByRole('navigation', { name: 'Screens' }).element().getBoundingClientRect()
+    const end = document.querySelector('[data-slot="shell-header-end"]')!.getBoundingClientRect()
+    expect(end.top).toBeGreaterThan(club.bottom)
+    expect(nav.top).toBeGreaterThan(end.bottom)
+    expect(Math.round(end.left)).toBe(16)
+    expect(Math.round(end.right)).toBe(390 - 16)
   })
 
   it('marks the current screen with an underline alone', async () => {
@@ -75,7 +103,6 @@ describe('the shell header', () => {
     const club = page.getByText('Club A', { exact: true }).element()
     expect(nav.getBoundingClientRect().top).toBeGreaterThan(club.getBoundingClientRect().bottom)
     expect(getComputedStyle(nav).overflowX).toBe('auto')
-    await page.viewport(1280, 720)
   })
 
   it('never scrolls the page sideways on a phone, even with the undo label', async () => {
@@ -84,7 +111,6 @@ describe('the shell header', () => {
 
     await expect.element(page.getByText(/^Undo Advance Season/)).toBeVisible()
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
-    await page.viewport(1280, 720)
   })
 
   it('gives every link and button a 44px tall target on a phone', async () => {
@@ -98,7 +124,6 @@ describe('the shell header', () => {
       // Drawn at 28px, as Figma's phone header is: the target is the ::after.
       expect(button.getBoundingClientRect().height).toBe(28)
     }
-    await page.viewport(1280, 720)
   })
 
   it('draws a bottom border in dark, to keep the band apart from the page', async () => {
