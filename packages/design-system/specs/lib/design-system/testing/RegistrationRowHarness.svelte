@@ -5,14 +5,14 @@
   let {
     onSettings,
     bare = false,
-    label,
-  }: { onSettings?: (e: MouseEvent) => void; bare?: boolean; label?: string } = $props()
+    href = '#season',
+  }: { onSettings?: (e: MouseEvent) => void; bare?: boolean; href?: string | null } = $props()
 </script>
 
 {#if bare}
   <RegistrationRow settingsHref="#season" />
 {:else}
-  <RegistrationRow settingsHref="#season" {onSettings} {label}>
+  <RegistrationRow settingsHref={href ?? undefined} {onSettings}>
     <RegistrationLimit name="Squad" count={24} />
     <RegistrationLimit name="Foreign" count={10} limit={17} status="ok" hint="7 places free" />
   </RegistrationRow>

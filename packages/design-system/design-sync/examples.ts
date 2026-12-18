@@ -1240,7 +1240,7 @@ export const examples: Record<string, Example> = {
     group: 'Status',
     height: 120,
     summary:
-      'The registration row under the header: one card per limit, and Season settings…, its only control.',
+      'The registration row under the header: one card per limit, and Review registration, its only control, on Squad.',
     stories: [
       {
         name: 'Statuses',
