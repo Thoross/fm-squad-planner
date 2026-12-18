@@ -21,6 +21,7 @@
   import * as RadioGroup from '@thoross/fm-squad-planner-design-system/ui/radio-group'
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
   import RegistrationTags from './RegistrationTags.svelte'
   import { playerTags } from './tags.ts'
   import { LIMITS, TOGGLES, exemptionText, liveCount, toggleText } from './season-fields.ts'
@@ -28,23 +29,10 @@
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
-  /* jscpd:ignore-start */
-  const active = $derived(activeSave.activeSeason)
+  const picker = new SeasonPicker()
+  const season = $derived(picker.season)
+  const past = $derived(picker.past)
   const document = $derived(activeSave.current!.document)
-
-  // Newest first: the active season, then the ones before it.
-  const seasons = $derived(
-    document.seasons
-      .filter((s) => s.club_id === active!.club_id)
-      .sort((a, b) => b.start_date.localeCompare(a.start_date)),
-  )
-  const seasonOptions = $derived(seasons.map((s) => ({ key: s.id, label: s.label })))
-
-  /** The picked season's id; `null` follows the active season. */
-  let picked: string | null = $state(null)
-  const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
-  const past = $derived(season!.id !== active!.id)
-  /* jscpd:ignore-end */
 
   /** The counter measures the active season only (ADR 0021 §3). */
   const counted = $derived(past ? null : activeSave.registration)
@@ -67,12 +55,12 @@
   // The registration row was followed: back to the active season.
   $effect.pre(() => {
     void registrationRequests.count
-    picked = null
+    picker.picked = null
     errors = {}
   })
 
   function pick(id: string): void {
-    picked = id
+    picker.picked = id
     errors = {}
   }
 
@@ -126,7 +114,7 @@
         <Select
           id="season"
           label="Season"
-          options={seasonOptions}
+          options={picker.options}
           required
           bind:value={() => season.id, (key) => pick(key!)}
         />

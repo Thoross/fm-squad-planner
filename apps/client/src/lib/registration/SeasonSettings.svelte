@@ -13,6 +13,7 @@
   import { Select, SettingsSection } from '@thoross/fm-squad-planner-design-system'
   import FormField from '#lib/players/FormField.svelte'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
 
   const NUMBER_INPUT =
     'w-32 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
@@ -21,23 +22,9 @@
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
-  /* jscpd:ignore-start */
-  const active = $derived(activeSave.activeSeason)
-  const document = $derived(activeSave.current!.document)
-
-  // Newest first: the active season, then the ones before it.
-  const seasons = $derived(
-    document.seasons
-      .filter((s) => s.club_id === active!.club_id)
-      .sort((a, b) => b.start_date.localeCompare(a.start_date)),
-  )
-  const seasonOptions = $derived(seasons.map((s) => ({ key: s.id, label: s.label })))
-
-  /** The picked season's id; `null` follows the active season. */
-  let picked: string | null = $state(null)
-  const season = $derived(active && (seasons.find((s) => s.id === picked) ?? active))
-  const past = $derived(season!.id !== active!.id)
-  /* jscpd:ignore-end */
+  const picker = new SeasonPicker()
+  const season = $derived(picker.season)
+  const past = $derived(picker.past)
 
   /** The period a budget is entered in, kept while there is no budget to hold it. */
   let chosenPeriod: WagePeriod = $state('per_week')
@@ -56,7 +43,7 @@
   }
 
   function pick(id: string): void {
-    picked = id
+    picker.picked = id
     errors = {}
   }
 
@@ -96,7 +83,7 @@
         <Select
           id="season"
           label="Season"
-          options={seasonOptions}
+          options={picker.options}
           required
           bind:value={() => season.id, (key) => pick(key!)}
         />
