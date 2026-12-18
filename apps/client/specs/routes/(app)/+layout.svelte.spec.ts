@@ -42,7 +42,7 @@ describe('the shell layout', () => {
       .toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows the registration row directly under the header', async () => {
+  it('shows the registration row directly under the header, with Squad’s link', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'
     await render(Layout, { children, params: {}, data: {} })
@@ -50,6 +50,9 @@ describe('the shell layout', () => {
     const row = page.getByRole('group', { name: 'Registration' })
     await expect.element(row).toBeVisible()
     expect(page.getByRole('banner').element().nextElementSibling).toBe(row.element())
+    await expect
+      .element(row.getByRole('link', { name: 'Review registration' }))
+      .toHaveAttribute('href', '/registration')
   })
 
   it('shows no registration row when the active club has no active season', async () => {
