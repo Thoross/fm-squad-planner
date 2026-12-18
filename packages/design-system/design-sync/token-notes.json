@@ -53,5 +53,6 @@
   "pill-error-text": "Text on pill-error-bg (4.7:1 light, 7.4:1 dark).",
   "pill-success-bg": "Fill of a success pill.",
   "pill-success-edge": "Edge of a success pill. Decorative.",
-  "pill-success-text": "Text on pill-success-bg (12.0:1 light, 10.0:1 dark)."
+  "pill-success-text": "Text on pill-success-bg (12.0:1 light, 10.0:1 dark).",
+  "star-24": "Stars in the star sliders on a phone, each in a 44px target. Named by its size. Even sizes only."
 }

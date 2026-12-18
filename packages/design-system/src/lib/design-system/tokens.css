@@ -201,10 +201,12 @@
   --space-7: 48px;
 
   /* Star sizes. Even only, so a half star splits on a whole pixel. Nothing
-     draws stars at any other size. `--star-16` is named by its size, so any
-     screen can use it; the depth chart's position cards do. */
+     draws stars at any other size. `--star-16` and `--star-24` are named by
+     their size, so any screen can use them; the depth chart's position cards
+     use 16, the star sliders on a phone 24. */
   --star-sm: 12px;
   --star-md: 14px;
   --star-16: 16px;
   --star-lg: 20px;
+  --star-24: 24px;
 }

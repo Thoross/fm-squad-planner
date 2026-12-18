@@ -215,6 +215,15 @@
   .compact .cell {
     font-size: 0.5rem;
   }
+  /* Phone: 44px tall cells, up to 72 wide, shrinking so the pitch fits the screen. */
+  @media (width < 40rem) {
+    .field:not(.compact) {
+      --cell-width: minmax(0, 4.5rem);
+      --cell-height: 2.75rem;
+      justify-items: stretch;
+      max-width: max-content;
+    }
+  }
   .hint {
     font-size: var(--text-2xs);
     color: var(--text-muted);

@@ -135,5 +135,9 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+    @media (width < 40rem) {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
   }
 </style>
