@@ -19,7 +19,7 @@ export async function submitNewSave(page: Page, { journeyman, handBuilt }: SaveS
       await page.keyboard.press('Enter')
     }
   }
-  await page.getByRole('button', { name: 'Start planning' }).click()
+  await page.getByRole('button', { name: handBuilt ? 'Create save' : 'Continue to import' }).click()
 }
 
 export async function startOnImport(page: Page) {

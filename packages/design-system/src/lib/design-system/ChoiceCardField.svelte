@@ -1,6 +1,9 @@
+<!-- Figma's Choice Cards: a legend over one radio per choice, each a card
+     with its title and a one-line hint. The picked card fills with `selected`
+     (Field.Label draws it). Two across from `sm`, stacked below. -->
 <script lang="ts" generics="Key extends string">
-  import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
-  import * as RadioGroup from '@thoross/fm-squad-planner-design-system/ui/radio-group'
+  import * as Field from '#lib/components/ui/field/index.ts'
+  import * as RadioGroup from '#lib/components/ui/radio-group/index.ts'
 
   let {
     legend,

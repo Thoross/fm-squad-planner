@@ -555,6 +555,40 @@ export const examples: Record<string, Example> = {
       },
     ],
   },
+  ChoiceCardField: {
+    group: 'Forms',
+    height: 180,
+    summary:
+      'Choice Cards: a legend over one radio per choice, each a card with its title and a hint; the picked card fills.',
+    stories: [
+      {
+        name: 'Two choices',
+        nodes: [
+          {
+            c: 'ChoiceCardField',
+            props: {
+              legend: 'Save type',
+              name: 'example-save-type',
+              id: 'example-save-type',
+              value: 'single_club',
+              choices: [
+                {
+                  key: 'single_club',
+                  label: 'Single club',
+                  hint: 'One club, season after season.',
+                },
+                {
+                  key: 'journeyman',
+                  label: 'Journeyman',
+                  hint: 'Several clubs, one after another.',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  },
   Input: {
     group: 'Forms',
     height: 72,
