@@ -1185,6 +1185,50 @@ export const examples: Record<string, Example> = {
       },
     ],
   },
+  Icon: {
+    group: 'Status',
+    height: 64,
+    summary:
+      'An icon from the design’s set, by its Figma name; decorative unless labelled, coloured by the text around it.',
+    stories: [
+      {
+        name: 'Names',
+        nodes: [
+          row(
+            ...[
+              'check',
+              'x',
+              'circle-question-mark',
+              'chevron-down',
+              'calendar',
+              'sun',
+              'moon',
+              'monitor',
+            ].map((name): Node => ({ c: 'Icon', props: { name } })),
+          ),
+        ],
+      },
+      {
+        name: 'Sizes',
+        nodes: [
+          row(
+            { c: 'Icon', props: { name: 'check', size: 'sm' } },
+            { c: 'Icon', props: { name: 'check' } },
+          ),
+        ],
+      },
+      {
+        name: 'Status markers',
+        nodes: [
+          row(
+            { c: 'Icon', props: { name: 'check', size: 'sm', class: 'text-(--success)' } },
+            { c: 'Icon', props: { name: 'circle-question-mark', size: 'sm' } },
+            { c: 'Icon', props: { name: 'x', size: 'sm', class: 'text-destructive' } },
+          ),
+        ],
+      },
+    ],
+  },
   Tag: {
     group: 'Status',
     height: 64,

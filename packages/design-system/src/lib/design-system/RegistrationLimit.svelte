@@ -1,5 +1,5 @@
 <!-- One registration limit in the RegistrationRow (client ADR 0029 §6): its
-     name, a marker (`✓` passes, `?` maybe, `✕` broken), the count over the
+     name, a marker (a `check` passes, a `circle-question-mark` is a maybe, an `x` is broken), the count over the
      limit, a hint in words and a meter. A maybe is dashed and a broken limit
      is red, and the group's accessible name reads the whole state, so colour
      is never the only cue. A plain group: it doesn't respond to clicks. -->
@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+  import Icon, { type IconName } from './Icon.svelte'
+
   let {
     name,
     count,
@@ -32,7 +34,12 @@
     hint?: string
   } = $props()
 
-  const MARKER: Record<RegistrationStatus, string> = { unset: '', ok: '✓', maybe: '?', broken: '✕' }
+  const MARKER: Record<RegistrationStatus, IconName | null> = {
+    unset: null,
+    ok: 'check',
+    maybe: 'circle-question-mark',
+    broken: 'x',
+  }
   const WORD: Record<RegistrationStatus, string> = {
     unset: '',
     ok: 'Passes.',
@@ -68,15 +75,13 @@
       <span class="text-2xs leading-[14px] font-semibold text-muted-foreground">
         {`${name}${minimum ? ' · min' : ''}`}
       </span>
-      <span
-        class={[
-          'text-xs font-bold',
-          status === 'ok' && 'text-(--success)',
-          status === 'broken' && 'text-destructive',
-        ]}
-      >
-        {`${MARKER[status]}`}
-      </span>
+      {#if MARKER[status]}
+        <Icon
+          name={MARKER[status]}
+          size="sm"
+          class={[status === 'ok' && 'text-(--success)', status === 'broken' && 'text-destructive']}
+        />
+      {/if}
     </span>
     <span
       class={[
