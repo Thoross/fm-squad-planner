@@ -26,10 +26,12 @@ export { FIELD_LABELS, badgeOf, valueText, type Badge } from './proposal-display
 export interface ClubSlice {
   readonly clubId: string
   readonly players: readonly PlayerWithPositions[]
+  /** The save's display currency, for the amounts the review shows. */
+  readonly currency: string
 }
 
 export function clubSlice(save: SaveBundle, clubId: string): ClubSlice {
-  return { clubId, players: squadOf(save, clubId) }
+  return { clubId, players: squadOf(save, clubId), currency: save.save.display_currency }
 }
 
 /**

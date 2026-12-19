@@ -12,6 +12,7 @@ import {
   WAGE_PERIOD_LABELS,
 } from '#lib/players/draft.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
+import { exactMoneyText } from '#lib/save/currency.ts'
 import type { RatedCurrentAbility } from '#lib/ratings/compare.ts'
 import type { DiffField, Potential, ProposedRow } from './propose.ts'
 
@@ -46,8 +47,11 @@ const VOCABULARY_LABELS: Partial<Record<DiffField, Record<string, string>>> = {
   wage_period: WAGE_PERIOD_LABELS,
 }
 
-/** A field's value as the diff writes it: the ratings' and positions' text forms, `—` for none. */
-export function valueText(field: DiffField, value: unknown): string {
+/**
+ * A field's value as the diff writes it: the ratings' and positions' text
+ * forms, amounts in the save's currency, `—` for none.
+ */
+export function valueText(field: DiffField, value: unknown, currency: string): string {
   if (value === null || value === undefined) {
     return '—'
   }
@@ -66,6 +70,10 @@ export function valueText(field: DiffField, value: unknown): string {
       return playingTimeLabelOf(value as string) ?? String(value)
     case 'counts_as_foreign':
       return value === true ? 'Yes' : 'No'
+    case 'wage_amount':
+    case 'transfer_value_low':
+    case 'transfer_value_high':
+      return exactMoneyText(value as number, currency)
   }
   return VOCABULARY_LABELS[field]?.[value as string] ?? String(value)
 }

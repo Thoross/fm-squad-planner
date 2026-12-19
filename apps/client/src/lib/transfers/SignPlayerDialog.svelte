@@ -153,6 +153,7 @@
         entry="sign"
         prefill={signPrefill(signing)}
         {clubId}
+        currency={activeSave.current!.document.save.display_currency}
         bind:draft
         onsave={save}
         onback={leaveForm}

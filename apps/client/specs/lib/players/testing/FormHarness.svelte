@@ -27,6 +27,7 @@
     kept = null,
     player,
     prefill,
+    currency = 'GBP',
   }: {
     events: FormEvents
     entry?: Entry
@@ -36,6 +37,7 @@
     player?: PlayerWithPositions
     /** The whole prefill, in place of `name`: a target's, for the sign entry. */
     prefill?: Prefill
+    currency?: string
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -49,6 +51,7 @@
     {entry}
     prefill={prefill ?? (player ? { player } : { name })}
     clubId="7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10"
+    {currency}
     bind:draft
     onsave={({ player, positions }, another) => (
       events.saved.push({ player, positions: [...positions], another }),

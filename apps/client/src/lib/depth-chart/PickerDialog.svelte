@@ -37,6 +37,7 @@
     create?: {
       readonly slotCode: SlotCode
       readonly clubId: string
+      readonly currency: string
       readonly onsave: (added: PlayerWithPositions) => EditResult
     }
   } = $props()
@@ -141,6 +142,7 @@
         entry="add"
         {prefill}
         clubId={create.clubId}
+        currency={create.currency}
         bind:draft
         onsave={saved}
         onback={leaveForm}

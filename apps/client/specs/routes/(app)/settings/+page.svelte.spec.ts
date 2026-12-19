@@ -116,3 +116,37 @@ describe('the game label', () => {
     await userEvent.keyboard('26{Enter}')
   })
 })
+
+describe('the currency', () => {
+  const currency = () => page.getByRole('combobox', { name: 'Currency' })
+
+  it('shows the save’s currency, and says amounts are never converted', async () => {
+    await render(Page)
+
+    await expect.element(currency()).toHaveValue('GBP (£)')
+    await expect
+      .element(
+        page.getByText(
+          'Shown on every wage, fee and budget in this save. Amounts are never converted.',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('is picked through the one select and saved', async () => {
+    await render(Page)
+
+    await userEvent.click(currency())
+    await userEvent.keyboard('EUR{Enter}')
+    await expect.element(currency()).toHaveValue('EUR (€)')
+    expect(saved()?.display_currency).toBe('EUR')
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0].batch.writes).toEqual([
+      expect.objectContaining({ row: expect.objectContaining({ display_currency: 'EUR' }) }),
+    ])
+    acknowledgeWrites(store)
+
+    await userEvent.keyboard('GBP{Enter}')
+    expect(saved()?.display_currency).toBe('GBP')
+  })
+})

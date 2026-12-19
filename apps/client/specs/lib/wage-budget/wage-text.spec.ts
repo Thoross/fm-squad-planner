@@ -8,13 +8,13 @@ import {
 } from '#lib/wage-budget/wage-text.ts'
 
 describe('wageText', () => {
-  it('writes a whole amount with FM’s period, grouped in thousands', () => {
-    expect(wageText(12500, 'per_week')).toBe('12,500 p/w')
-    expect(wageText(1300000, 'per_annum')).toBe('1,300,000 p/a')
+  it('writes a whole amount with the currency and FM’s period, grouped in thousands', () => {
+    expect(wageText(12500, 'per_week', 'GBP')).toBe('£12,500 p/w')
+    expect(wageText(1300000, 'per_annum', 'EUR')).toBe('€1,300,000 p/a')
   })
 
   it('rounds a normalised amount to the nearest whole one', () => {
-    expect(wageText(1000 / 52, 'per_week')).toBe('19 p/w')
+    expect(wageText(1000 / 52, 'per_week', 'GBP')).toBe('£19 p/w')
   })
 })
 

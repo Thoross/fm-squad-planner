@@ -134,7 +134,7 @@ describe('the sell list', () => {
     await expect.element(named('combobox', 'Priority for Alan Able')).toHaveValue('Medium')
     expect(rowsOf('Sell')[0]).toContain('Alan Able')
     // His wage, read-only beside his name.
-    expect(rowsOf('Sell')[0]).toContain('2,000 p/w')
+    expect(rowsOf('Sell')[0]).toContain('£2,000 p/w')
     await expect.element(addSale()).toHaveValue('')
     await userEvent.click(addSale())
     expect(page.getByRole('option', { name: 'Alan Able' }).query()).toBeNull()
@@ -171,7 +171,7 @@ describe('the sell list', () => {
     load(save)
     await render(TransferPlanner)
 
-    await expect.poll(() => rowsOf('Sell')[0]).toContain('D (C) · 24 yrs · 2,000 p/w')
+    await expect.poll(() => rowsOf('Sell')[0]).toContain('D (C) · 24 yrs · £2,000 p/w')
   })
 
   it('writes nothing when the same priority is picked again', async () => {
@@ -769,7 +769,7 @@ describe('the layout', () => {
     await expect
       .element(
         page.getByText(
-          '2027/28 plan · 2 to sell · 1 target to sign · 1 signed · 8,000 p/w under budget',
+          '2027/28 plan · 2 to sell · 1 target to sign · 1 signed · £8,000 p/w under budget',
         ),
       )
       .toBeVisible()
@@ -801,7 +801,7 @@ describe('the layout', () => {
     await expect
       .element(
         page.getByText(
-          '2027/28 plan · nobody to sell · 1 target to sign · 1 signed · 7,000 p/w under budget',
+          '2027/28 plan · nobody to sell · 1 target to sign · 1 signed · £7,000 p/w under budget',
         ),
       )
       .toBeVisible()

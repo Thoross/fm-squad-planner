@@ -217,14 +217,18 @@ export function expectedWageOf(
   return { expected_wage_amount: Number(bare.replaceAll(',', '')), expected_wage_period: period }
 }
 
-/** A sold player's line under their name: `DM, M (C) · 33 yrs · 9,500 p/w`. */
-export function saleDetail(player: Player, positions: readonly SlotCode[]): string {
+/** A sold player's line under their name: `DM, M (C) · 33 yrs · £9,500 p/w`. */
+export function saleDetail(
+  player: Player,
+  positions: readonly SlotCode[],
+  currency: string,
+): string {
   return [
     formatPositions(positions),
     player.age === null ? '' : `${player.age} yrs`,
     player.wage_amount === null || player.wage_period === null
       ? 'No wage'
-      : wageText(player.wage_amount, player.wage_period),
+      : wageText(player.wage_amount, player.wage_period, currency),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -239,27 +243,37 @@ export interface PlanSummary {
   readonly past: boolean
   /** The wage bill against the active season's budget, or `null` with none to show. */
   readonly budget: { readonly headroom: number; readonly period: WagePeriod } | null
+  /** The save's display currency. */
+  readonly currency: string
 }
 
 /** The line under the screen's title. */
-export function summaryText({ label, toSell, toSign, signed, past, budget }: PlanSummary): string {
+export function summaryText({
+  label,
+  toSell,
+  toSign,
+  signed,
+  past,
+  budget,
+  currency,
+}: PlanSummary): string {
   const targets = `${toSign} ${toSign === 1 ? 'target' : 'targets'} ${past ? 'left' : 'to sign'}`
   return [
     `${label} plan`,
     toSell === 0 ? 'nobody to sell' : `${toSell} to sell`,
     targets,
     `${signed} signed`,
-    budget && budgetText(budget.headroom, budget.period),
+    budget && budgetText(budget.headroom, budget.period, currency),
   ]
     .filter(Boolean)
     .join(' · ')
 }
 
-function budgetText(headroom: number, period: WagePeriod): string {
+function budgetText(headroom: number, period: WagePeriod, currency: string): string {
   if (Math.round(headroom) === 0) {
     return 'on budget'
   }
   return isOverBudget(headroom)
-    ? `${wageText(-headroom, period)} over budget`
-    : `${wageText(headroom, period)} under budget`
+    ? `${wageText(-headroom, period, currency)} over budget`
+    : `${wageText(headroom, period, currency)} under budget`
 }

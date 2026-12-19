@@ -31,7 +31,7 @@ export function member(
 }
 
 export function slice(...players: PlayerWithPositions[]): ClubSlice {
-  return { clubId: CLUB, players }
+  return { clubId: CLUB, players, currency: 'GBP' }
 }
 
 /** A raw row as a file holds it: the same 3★ DC unless told otherwise. */

@@ -41,7 +41,7 @@ export function rowSummary(row: ProposedRow, slice: ClubSlice): string {
       }
       const changes = row.diff.map(
         (c) =>
-          `${FIELD_LABELS[c.field]} ${valueText(c.field, c.from)} → ${valueText(c.field, c.to)}`,
+          `${FIELD_LABELS[c.field]} ${valueText(c.field, c.from, slice.currency)} → ${valueText(c.field, c.to, slice.currency)}`,
       )
       return `updates ${name(row.player_id)}: ${changes.join(', ')}`
     }

@@ -428,12 +428,12 @@
             <h4 class="text-sm font-semibold">Changes</h4>
             <ul class="diff">
               {#each row.diff as change (change.field)}
-                {@const from = valueText(change.field, change.from)}
+                {@const from = valueText(change.field, change.from, slice.currency)}
                 <li>
                   <span class="text-muted-foreground">{FIELD_LABELS[change.field]}</span>
                   <s>{from}</s>
                   <span aria-hidden="true">→</span>
-                  <b>{valueText(change.field, change.to)}</b>
+                  <b>{valueText(change.field, change.to, slice.currency)}</b>
                   {#if !change.comparable}
                     <span class="warn">different scale — not comparable</span>
                   {:else if change.lower}

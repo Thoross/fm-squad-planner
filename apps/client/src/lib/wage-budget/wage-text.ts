@@ -1,6 +1,7 @@
 // The budget screen's copy for a wage bill. Pure, so the wording is tested
 // apart from the screen.
 import type { WagePeriod } from '@thoross/fm-squad-planner-shared'
+import { moneyText } from '#lib/save/currency.ts'
 
 /** FM's own abbreviations, so a figure is never ambiguous. */
 export const PERIOD_ABBREVIATIONS: Record<WagePeriod, string> = {
@@ -8,16 +9,9 @@ export const PERIOD_ABBREVIATIONS: Record<WagePeriod, string> = {
   per_annum: 'p/a',
 }
 
-const WHOLE = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
-
-/** An amount, rounded to a whole one: `12,500`. */
-export function wholeText(amount: number): string {
-  return WHOLE.format(Math.round(amount))
-}
-
-/** An amount, rounded to a whole one, with its period: `12,500 p/w`. */
-export function wageText(amount: number, period: WagePeriod): string {
-  return `${wholeText(amount)} ${PERIOD_ABBREVIATIONS[period]}`
+/** An amount, rounded to a whole one, with its currency and period: `£12,500 p/w`. */
+export function wageText(amount: number, period: WagePeriod, currency: string): string {
+  return `${moneyText(amount, currency)} ${PERIOD_ABBREVIATIONS[period]}`
 }
 
 /** Whether the bill passes the budget by a whole amount: a rounding crumb is on budget. */

@@ -437,6 +437,7 @@
           signed: signed.length,
           past,
           budget,
+          currency: document.save.display_currency,
         })}
       </p>
       <p class="text-sm text-muted-foreground">Every change on this screen saves as you make it.</p>
@@ -610,7 +611,7 @@
                   <th scope="row" class="py-2 pr-4 text-left font-normal">
                     <span class="font-medium">{player.name}</span>
                     <span class="block text-xs text-muted-foreground">
-                      {saleDetail(player, positions)}
+                      {saleDetail(player, positions, document.save.display_currency)}
                     </span>
                   </th>
                   <td class="py-2 pr-2 tabular-nums" data-cap="Contract ends">
@@ -704,6 +705,7 @@
           entry="sign"
           prefill={signPrefill(signing)}
           clubId={active!.club_id}
+          currency={document.save.display_currency}
           bind:draft={signDraft}
           onsave={saveSigning}
           onback={closeSign}
