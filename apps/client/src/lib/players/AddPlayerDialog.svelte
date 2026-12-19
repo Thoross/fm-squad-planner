@@ -148,6 +148,7 @@
       entry="add"
       prefill={{ name: typedName }}
       {clubId}
+      currency={activeSave.current!.document.save.display_currency}
       bind:draft
       onsave={save}
       onback={leaveForm}

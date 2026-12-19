@@ -39,6 +39,18 @@ const rowsText = () =>
   )
 
 describe('on the active season', () => {
+  it('writes every amount in the save’s currency', async () => {
+    const save = structuredClone(fixture)
+    save.save.display_currency = 'EUR'
+    loadFixture(activeSave, save)
+    await render(WageBudget)
+
+    await expect.element(figure('Wage bill')).toHaveTextContent('€234,000 p/a')
+    await expect.element(figure('Wage budget')).toHaveTextContent('€260,000 p/a')
+    const [name, , wage] = rowsText()[1]!
+    expect([name, wage]).toEqual(['Alan Able', '€104,000 p/a'])
+  })
+
   it('says what the screen measures, with the season picker beside it', async () => {
     await render(WageBudget)
 
@@ -51,9 +63,9 @@ describe('on the active season', () => {
   it('sums up the bill, normalised into the budget’s period, against the budget', async () => {
     await render(WageBudget)
 
-    await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
-    await expect.element(figure('Wage budget')).toHaveTextContent('260,000 p/a')
-    await expect.element(figure('Left in budget')).toHaveTextContent('26,000 p/a')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£234,000 p/a')
+    await expect.element(figure('Wage budget')).toHaveTextContent('£260,000 p/a')
+    await expect.element(figure('Left in budget')).toHaveTextContent('£26,000 p/a')
     await expect.element(page.getByText('90% of the wage budget used')).toBeVisible()
     await expect.element(meter()).toHaveAttribute('aria-valuenow', '90')
     await expect.element(meter()).toHaveAttribute('data-tone', 'default')
@@ -64,7 +76,7 @@ describe('on the active season', () => {
     season.wage_budget = 200000
     await render(WageBudget)
 
-    await expect.element(figure('Over budget')).toHaveTextContent('34,000 p/a ✕')
+    await expect.element(figure('Over budget')).toHaveTextContent('£34,000 p/a ✕')
     expect(figure('Left in budget').query()).toBeNull()
     const used = page.getByText('Over budget · 117% of the wage budget used')
     await expect.element(used).toBeVisible()
@@ -90,8 +102,8 @@ describe('on the active season', () => {
 
     await userEvent.click(loanedOut())
 
-    await expect.element(figure('Wage bill')).toHaveTextContent('156,000 p/a')
-    await expect.element(figure('Left in budget')).toHaveTextContent('104,000 p/a')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£156,000 p/a')
+    await expect.element(figure('Left in budget')).toHaveTextContent('£104,000 p/a')
     expect(rowsText().map((r) => r[0])).not.toContain('Dan Out Loaned out')
     // Toggling is a view, not an edit.
     expect(store.sent).toHaveLength(0)
@@ -103,7 +115,7 @@ describe('on the active season', () => {
     cara.wage_period = 'per_week'
     await render(WageBudget)
 
-    await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£234,000 p/a')
     expect(page.getByText(/no wage and add/).query()).toBeNull()
   })
 
@@ -131,12 +143,12 @@ describe('on the active season', () => {
 
   it('recomputes as a player’s wage changes', async () => {
     await render(WageBudget)
-    await expect.element(figure('Wage bill')).toHaveTextContent('234,000 p/a')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£234,000 p/a')
 
     const alan = activeSave.current!.document.players.find((p) => p.name === 'Alan Able')!
     activeSave.edit([{ op: 'update', entity: 'player', row: { ...alan, wage_amount: 3000 } }])
 
-    await expect.element(figure('Wage bill')).toHaveTextContent('286,000 p/a')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£286,000 p/a')
   })
 
   it('shows the bill with nothing to measure it against while the season has no budget', async () => {
@@ -145,7 +157,7 @@ describe('on the active season', () => {
     season.wage_budget_period = null
     await render(WageBudget)
 
-    await expect.element(figure('Wage bill')).toHaveTextContent('4,500 p/w')
+    await expect.element(figure('Wage bill')).toHaveTextContent('£4,500 p/w')
     await expect.element(page.getByText('No wage budget is set for 2027/28')).toBeVisible()
     await expect
       .element(page.getByText('Enter the figure FM shows in club finances.'))
@@ -179,9 +191,9 @@ describe('who the bill is made of', () => {
     const rows = rowsText()
     expect(rows[0]).toEqual(['Player', 'Positions', 'Wage', 'Share of the bill'])
     expect(rows.slice(1).map((r) => [r[0], r[2], r[3]])).toEqual([
-      ['Alan Able', '104,000 p/a', '44.4%'],
-      ['Dan Out Loaned out', '78,000 p/a', '33.3%'],
-      ['Bob Baker', '52,000 p/a', '22.2%'],
+      ['Alan Able', '£104,000 p/a', '44.4%'],
+      ['Dan Out Loaned out', '£78,000 p/a', '33.3%'],
+      ['Bob Baker', '£52,000 p/a', '22.2%'],
       ['Cara Amateur', 'No wage', 'None'],
     ])
   })
@@ -229,7 +241,7 @@ it('lists the bill as player cards on a phone', async () => {
   await render(WageBudget)
 
   const cards = page.getByRole('listitem')
-  await expect.element(cards.first()).toHaveTextContent('Alan Able 104,000 p/a 44.4%')
+  await expect.element(cards.first()).toHaveTextContent('Alan Able £104,000 p/a 44.4%')
   await expect.element(cards.last()).toHaveTextContent('Cara Amateur No wage None')
   expect(bill().query()).toBeNull()
 })
@@ -248,7 +260,7 @@ describe('the season picker', () => {
         page.getByText('The wage bill is today’s squad, so a past season shows its budget alone.'),
       )
       .toBeVisible()
-    await expect.element(figure('Wage budget for 2026/27')).toHaveTextContent('4,000 p/w')
+    await expect.element(figure('Wage budget for 2026/27')).toHaveTextContent('£4,000 p/w')
     expect(figure('Wage bill').query()).toBeNull()
     expect(loanedOut().query()).toBeNull()
     expect(bill().query()).toBeNull()

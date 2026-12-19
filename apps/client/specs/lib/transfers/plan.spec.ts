@@ -240,28 +240,36 @@ describe('a sold player’s line', () => {
   it('reads their positions, age and wage', () => {
     const marcus = player({ age: 33, wage_amount: 9500, wage_period: 'per_week' })
 
-    expect(saleDetail(marcus, ['DM', 'MC'])).toBe('DM, M (C) · 33 yrs · 9,500 p/w')
+    expect(saleDetail(marcus, ['DM', 'MC'], 'GBP')).toBe('DM, M (C) · 33 yrs · £9,500 p/w')
   })
 
   it('says No wage, and leaves out what is not known', () => {
-    expect(saleDetail(player({ age: null, wage_amount: null, wage_period: null }), [])).toBe(
+    expect(saleDetail(player({ age: null, wage_amount: null, wage_period: null }), [], 'GBP')).toBe(
       'No wage',
     )
   })
 })
 
 describe('the summary line', () => {
-  const base = { label: '2025/26', toSell: 2, toSign: 5, signed: 1, past: false, budget: null }
+  const base = {
+    label: '2025/26',
+    toSell: 2,
+    toSign: 5,
+    signed: 1,
+    past: false,
+    budget: null,
+    currency: 'GBP',
+  }
 
   it('counts the plan and says how the bill sits against the budget', () => {
     expect(summaryText({ ...base, budget: { headroom: 9450, period: 'per_week' } })).toBe(
-      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · 9,450 p/w under budget',
+      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · £9,450 p/w under budget',
     )
   })
 
   it('names an overspend, and a bill on budget', () => {
     expect(summaryText({ ...base, budget: { headroom: -1200.4, period: 'per_week' } })).toBe(
-      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · 1,200 p/w over budget',
+      '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · £1,200 p/w over budget',
     )
     expect(summaryText({ ...base, budget: { headroom: 0.3, period: 'per_annum' } })).toBe(
       '2025/26 plan · 2 to sell · 5 targets to sign · 1 signed · on budget',

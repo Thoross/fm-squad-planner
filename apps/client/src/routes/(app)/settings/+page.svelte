@@ -1,8 +1,8 @@
-<!-- Save settings: the save type, editable both ways (ADR 0009 §6), and the
-     game label, each through the one select (ADR 0005). A change is one edit
-     to the save row. Season settings (league and wage budget) follow
-     (ADR 0024 §1), then the save as a file (ADR 0017). Registration has its
-     own screen. -->
+<!-- Save settings: the save type, editable both ways (ADR 0009 §6), the game
+     label and the display currency, each through the one select (ADR 0005). A
+     change is one edit to the save row. Season settings (league and wage
+     budget) follow (ADR 0024 §1), then the save as a file (ADR 0017).
+     Registration has its own screen. -->
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
@@ -11,13 +11,16 @@
   import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
   import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
   import { SAVE_TYPE_CHOICES, SAVE_TYPE_HINTS } from '#lib/save/new-save.ts'
+  import { currencyOptions } from '#lib/save/currency.ts'
 
   const games = GAME_LABELS.map((game) => ({ key: game, label: game }))
 
   const save = $derived(activeSave.current?.document.save)
 
-  // Both selects are required, so they only ever hand back one of their keys.
-  function update(change: { save_type: SaveType } | { game_label: GameLabel }): void {
+  // The selects are required, so they only ever hand back one of their keys.
+  function update(
+    change: { save_type: SaveType } | { game_label: GameLabel } | { display_currency: string },
+  ): void {
     activeSave.edit([{ op: 'update', entity: 'save', row: { ...save!, ...change } }])
   }
 </script>
@@ -55,6 +58,18 @@
             required
             bind:value={() => save.game_label, (key) => update({ game_label: key as GameLabel })}
           />
+        </Field.Field>
+        <Field.Field class="sm:max-w-40">
+          <Select
+            id="display_currency"
+            label="Currency"
+            options={currencyOptions(save.display_currency)}
+            required
+            bind:value={() => save.display_currency, (key) => update({ display_currency: key })}
+          />
+          <Field.Description>
+            Shown on every wage, fee and budget in this save. Amounts are never converted.
+          </Field.Description>
         </Field.Field>
       </Field.Group>
     </SettingsSection>

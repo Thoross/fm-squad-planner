@@ -57,6 +57,7 @@
       entry="edit"
       {prefill}
       clubId={member.player.club_id}
+      currency={activeSave.current!.document.save.display_currency}
       bind:draft
       onsave={save}
       onback={close}

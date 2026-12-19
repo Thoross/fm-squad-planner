@@ -19,6 +19,7 @@
   import { squadOf } from '#lib/players/squad.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
+  import { moneyText } from '#lib/save/currency.ts'
   import { saleOf } from '#lib/transfers/plan.ts'
   import { wageBill, type BillRow } from './wage-bill.ts'
   import {
@@ -29,7 +30,6 @@
     usedPercent,
     usedText,
     wageText,
-    wholeText,
   } from './wage-text.ts'
 
   // Everything below the season is read only while one is shown, so the save,
@@ -38,6 +38,7 @@
   const season = $derived(picker.season)
   const past = $derived(picker.past)
   const document = $derived(activeSave.current!.document)
+  const currency = $derived(document.save.display_currency)
 
   let includeLoanedOut = $state(true)
 
@@ -69,7 +70,7 @@
       aria-labelledby={`${id}-term`}
       class={['flex items-baseline gap-1.5', destructive && 'text-destructive']}
     >
-      <span class="text-xl font-semibold tabular-nums">{wholeText(amount)}</span>
+      <span class="text-xl font-semibold tabular-nums">{moneyText(amount, currency)}</span>
       <span class="text-sm text-muted-foreground">{PERIOD_ABBREVIATIONS[period]}</span>
       {#if destructive}<span aria-hidden="true">✕</span>{/if}
     </dd>
@@ -90,7 +91,7 @@
   {#if row.wage === null}
     <span class="text-muted-foreground">No wage</span>
   {:else}
-    {wageText(row.wage, bill!.period)}
+    {wageText(row.wage, bill!.period, currency)}
   {/if}
 {/snippet}
 

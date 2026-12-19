@@ -346,7 +346,7 @@ describe('the club slice', () => {
 })
 
 describe('how values read', () => {
-  const change = (field: FieldChange['field'], value: unknown) => valueText(field, value)
+  const change = (field: FieldChange['field'], value: unknown) => valueText(field, value, 'GBP')
 
   it('uses the ratings’ and positions’ text forms', () => {
     expect(
@@ -354,6 +354,13 @@ describe('how values read', () => {
     ).toBe('3.5 Y')
     expect(change('potential', { floor: 2, ceiling: 4.5 })).toBe('2–4.5')
     expect(change('positions', ['DC', 'DCR'])).toBe('D (C)')
+  })
+
+  it('writes wages and transfer values in the save’s currency', () => {
+    expect(change('wage_amount', 18500)).toBe('£18,500')
+    expect(change('transfer_value_low', 2500000)).toBe('£2,500,000')
+    expect(valueText('transfer_value_high', 3000000, 'EUR')).toBe('€3,000,000')
+    expect(change('wage_amount', 9500.4)).toBe('£9,500.40')
   })
 
   it('writes vocabularies as the editor labels them', () => {

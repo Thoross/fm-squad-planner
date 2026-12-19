@@ -31,6 +31,7 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { formatPositions } from '#lib/positions/notation.ts'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
+  import { currencyName } from '#lib/save/currency.ts'
   import FormField from './FormField.svelte'
   import {
     AVAILABILITY_CHOICE,
@@ -58,6 +59,7 @@
     entry,
     prefill,
     clubId,
+    currency,
     draft = $bindable(null),
     onsave,
     onback,
@@ -68,6 +70,8 @@
     /** The typed name, or for `edit` the player being edited. */
     prefill: Prefill
     clubId: string
+    /** The save's display currency, which the wage hint names. */
+    currency: string
     /**
      * Held by the caller, so Esc can keep it. A kept draft is reopened with
      * the prefilled name, when there is one.
@@ -515,6 +519,11 @@
               errorState,
               { placeholder: 'e.g. 18500' },
             )}
+            <Field.Description>
+              In {currencyName(currency)}
+              {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}. Change the currency and wage
+              period in Settings.
+            </Field.Description>
           {/snippet}
         </FormField>
 

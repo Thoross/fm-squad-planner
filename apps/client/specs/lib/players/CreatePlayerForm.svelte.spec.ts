@@ -572,6 +572,40 @@ describe('current ability above potential', () => {
   })
 })
 
+describe('the wage hint', () => {
+  it('names the save’s currency and the wage’s period, and where to change them', async () => {
+    await setUp()
+    await expect
+      .element(
+        page.getByText(
+          'In British pounds per week. Change the currency and wage period in Settings.',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('follows another currency and a stored player’s period', async () => {
+    const player = ENTITY_SCHEMAS.player.parse({
+      id: crypto.randomUUID(),
+      club_id: '7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10',
+      name: 'Bob Baker',
+      current_ability_stars: 3,
+      current_ability_scale: 'first_team',
+      potential_floor: 3,
+      potential_ceiling: 4,
+      created_at: '2026-11-14T12:00:00.000Z',
+      wage_amount: 52000,
+      wage_period: 'per_annum',
+    })
+    await setUp({ entry: 'edit', player: { player, positions: ['DC'] }, currency: 'EUR' })
+    await expect
+      .element(
+        page.getByText('In euros per annum. Change the currency and wage period in Settings.'),
+      )
+      .toBeVisible()
+  })
+})
+
 describe('the edit entry', () => {
   const stored = ENTITY_SCHEMAS.player.parse({
     id: '3d0f4f8e-8a0e-4d8e-9a43-2b8f6f1d9a01',
