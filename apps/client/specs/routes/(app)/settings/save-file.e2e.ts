@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { CURRENT_SCHEMA_VERSION } from '../../../../src/lib/storage/local/migrations.ts'
 import { openSaveMenuItem, submitNewSave } from '../../testing/save-journey.ts'
 
 // JSON save export and import (ADR 0017): a save exported from settings comes
@@ -24,7 +25,10 @@ test('an exported save imports back as a new save', async ({ page }) => {
   expect(exported.download.suggestedFilename()).toMatch(
     /^Pep Ferguson — FM26 — \d{4}-\d\d-\d\d\.fmsp\.json$/,
   )
-  expect(exported.file).toMatchObject({ format: 'fmsp-save', schema_version: 1 })
+  expect(exported.file).toMatchObject({
+    format: 'fmsp-save',
+    schema_version: CURRENT_SCHEMA_VERSION,
+  })
 
   await page.getByLabel('Import a save').setInputFiles(exported.path)
   const confirm = page.getByRole('alertdialog')
