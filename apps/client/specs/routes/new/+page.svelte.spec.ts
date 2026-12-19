@@ -68,6 +68,35 @@ describe('the setup form', () => {
     await expect.element(field('Took charge')).toHaveTextContent('1/7/2025')
   })
 
+  it('lays out four sections in one card, over the footer line', async () => {
+    await render(Page)
+
+    for (const title of ['You', 'Your club', 'First season', 'Squad']) {
+      await expect.element(page.getByRole('region', { name: title })).toBeVisible()
+    }
+    await expect
+      .element(page.getByText('No account needed. Your save stays in this browser.'))
+      .toBeVisible()
+  })
+
+  it('names the primary action after how the squad will start', async () => {
+    await render(Page)
+
+    await expect.element(page.getByRole('button', { name: 'Continue to import' })).toBeVisible()
+    await page.getByRole('radio', { name: 'Build it by hand' }).click()
+    await expect.element(page.getByRole('button', { name: 'Create save' })).toBeVisible()
+    await page.getByRole('radio', { name: 'Import from FM' }).click()
+    await expect.element(page.getByRole('button', { name: 'Continue to import' })).toBeVisible()
+  })
+
+  it('hints that the tenure follows the season start', async () => {
+    await render(Page)
+
+    await expect
+      .element(field('Took charge'))
+      .toHaveAccessibleDescription(/Took charge follows Starts until you change it\./)
+  })
+
   it('switches between the save types, and offers each game', async () => {
     await render(Page)
 
@@ -126,7 +155,7 @@ describe('the setup form', () => {
     const create = vi.spyOn(activeSave, 'createSave')
     await render(Page)
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect
       .element(field('Manager name'))
@@ -134,6 +163,10 @@ describe('the setup form', () => {
     await expect.element(field('Manager name')).toHaveFocus()
     await expect.element(field('Club name')).toHaveAttribute('aria-invalid', 'true')
     await expect.element(page.getByText('A save needs a club name.')).toBeVisible()
+    // Each error carries the ✕ marker, so colour isn't its only cue.
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: 'A save needs a club name.' }))
+      .toHaveTextContent('✕ A save needs a club name.')
     expect(create).not.toHaveBeenCalled()
 
     await field('Manager name').fill('Pep Ferguson')
@@ -150,7 +183,7 @@ describe('the setup form', () => {
     }
     await page.getByRole('button', { name: /(^|\s)15 June 2025$/ }).click()
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect.element(page.getByText('A season ends after it starts.')).toBeVisible()
   })
@@ -161,7 +194,7 @@ describe('the setup form', () => {
     await fillRequired()
     await page.getByRole('radio', { name: 'Journeyman' }).click()
 
-    await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
+    await userEvent.click(page.getByRole('button', { name: 'Continue to import' }))
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/import'))
     const [bundle] = create.mock.calls[0]
@@ -186,7 +219,7 @@ describe('the setup form', () => {
     await expect.element(page.getByRole('combobox', { name: 'Formation' })).toHaveValue('4-4-2')
     await chooseFormation('4-2-3-1')
 
-    await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
+    await userEvent.click(page.getByRole('button', { name: 'Create save' }))
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'))
     const [bundle] = create.mock.calls[0]
@@ -199,7 +232,7 @@ describe('the setup form', () => {
     const create = await startManualSetup()
     await chooseFormation('Custom')
 
-    await userEvent.click(page.getByRole('button', { name: 'Start planning' }))
+    await userEvent.click(page.getByRole('button', { name: 'Create save' }))
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/'))
     expect(create.mock.calls[0][0].formations).toEqual([])
@@ -225,7 +258,7 @@ describe('the setup form', () => {
     await render(Page)
     await fillRequired()
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect.element(page.getByRole('alert')).toBeVisible()
     expect(page.getByRole('alert').element().textContent).toContain('The store said no.')
@@ -237,7 +270,7 @@ describe('the setup form', () => {
     await render(Page)
     await fillRequired()
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect.element(page.getByRole('button', { name: 'Creating…' })).toBeDisabled()
   })
@@ -247,7 +280,7 @@ describe('the setup form', () => {
     await render(Page)
     await fillRequired()
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect.element(page.getByText("Your save couldn't be created. Try again.")).toBeVisible()
   })
@@ -261,7 +294,7 @@ describe('the setup form', () => {
       .element(page.getByText('This browser already has a save: Test United · 2026/27'))
       .toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Export it first' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Start planning' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Continue to import' })).toBeVisible()
   })
 
   it('starts a new save in place of the held one, once the replace is confirmed', async () => {
@@ -272,7 +305,7 @@ describe('the setup form', () => {
     await render(Page)
 
     await fillRequired()
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
     await expect.element(page.getByRole('heading', { name: 'Replace your save?' })).toBeVisible()
     await page.getByRole('button', { name: 'Replace save' }).click()
 
@@ -290,7 +323,7 @@ describe('the setup form', () => {
     await render(Page)
 
     await fillRequired()
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
     await page.getByRole('button', { name: 'Cancel' }).click()
 
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
@@ -331,7 +364,7 @@ describe('the setup form', () => {
     await fillRequired()
     await field('Season').fill('')
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
 
     await expect.element(field('Season')).toHaveAccessibleDescription('A season needs a name.')
     await expect.element(field('Season')).toHaveFocus()
@@ -359,7 +392,7 @@ describe('the setup form', () => {
     await render(Page)
     await fillRequired()
 
-    await page.getByRole('button', { name: 'Start planning' }).click()
+    await page.getByRole('button', { name: 'Continue to import' }).click()
     await page.getByRole('button', { name: 'Replace save' }).click()
 
     await expect

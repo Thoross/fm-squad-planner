@@ -4,8 +4,7 @@
      keeps the ids apart where two forms could share a page. -->
 <script lang="ts">
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
-  import { Select } from '@thoross/fm-squad-planner-design-system'
-  import RadioChoiceField from '#lib/components/RadioChoiceField.svelte'
+  import { ChoiceCardField, Select } from '@thoross/fm-squad-planner-design-system'
   import { FORMATION_OPTIONS, SQUAD_START_CHOICES, type SquadStart } from './new-save.ts'
 
   let {
@@ -16,7 +15,7 @@
 </script>
 
 <Field.Group>
-  <RadioChoiceField
+  <ChoiceCardField
     legend="How will you start the squad?"
     name={`${prefix}squad_start`}
     id={`${prefix}squad-start`}

@@ -7,7 +7,8 @@
      the Screens canvas's *New save* page: one card of settings sections under
      the navy band, one primary action. Restoring a JSON save (ADR 0017) is the
      other way in, so it sits beside the heading. A save already in this
-     browser is named above, and Start planning confirms its replace (§10). -->
+     browser is named above, and the primary action confirms its replace (§10).
+     That action is named for where it goes: Continue to import, or Create save. -->
 <script lang="ts">
   import {
     GAME_LABELS,
@@ -24,9 +25,13 @@
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
-  import { DatePicker, SettingsSection, ThemeSwitch } from '@thoross/fm-squad-planner-design-system'
+  import {
+    ChoiceCardField,
+    DatePicker,
+    SettingsSection,
+    ThemeSwitch,
+  } from '@thoross/fm-squad-planner-design-system'
   import ProblemsAlert from '#lib/components/ProblemsAlert.svelte'
-  import RadioChoiceField from '#lib/components/RadioChoiceField.svelte'
   import { downloadFile } from '#lib/save/download.ts'
   import ImportSave from '#lib/save/ImportSave.svelte'
   import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
@@ -70,8 +75,8 @@
   let problems: readonly string[] = $state([])
   let restoreProblems: readonly string[] = $state([])
   let saving = $state(false)
-  // Local mode keeps one save (ADR 0009 §10): with one held, Start planning
-  // asks before replacing it.
+  // Local mode keeps one save (ADR 0009 §10): with one held, the primary
+  // action asks before replacing it.
   let confirming = $state(false)
 
   const holding = $derived(activeSave.status === 'ready' && activeSave.current !== null)
@@ -197,6 +202,15 @@
   const describedBy = (name: Checked) => (fieldErrors[name] ? `${name}-error` : undefined)
 </script>
 
+{#snippet fieldError(name: Checked)}
+  {#if fieldErrors[name]}
+    <Field.Error id={`${name}-error`}>
+      <span aria-hidden="true">✕</span>
+      <span>{fieldErrors[name]}</span>
+    </Field.Error>
+  {/if}
+{/snippet}
+
 <svelte:head>
   <title>Set up your save · FM Squad Planner</title>
 </svelte:head>
@@ -279,9 +293,7 @@
                   bind:value={fields.manager_name}
                   oninput={() => clear('manager_name')}
                 />
-                {#if fieldErrors.manager_name}
-                  <Field.Error id="manager_name-error">{fieldErrors.manager_name}</Field.Error>
-                {/if}
+                {@render fieldError('manager_name')}
               </Field.Field>
               <Field.Set class="w-auto">
                 <Field.Legend variant="label">Game</Field.Legend>
@@ -301,7 +313,7 @@
                 </ToggleGroup.Root>
               </Field.Set>
             </div>
-            <RadioChoiceField
+            <ChoiceCardField
               legend="Save type"
               name="save_type"
               id="save-type"
@@ -323,9 +335,7 @@
                 bind:value={fields.club_name}
                 oninput={() => clear('club_name')}
               />
-              {#if fieldErrors.club_name}
-                <Field.Error id="club_name-error">{fieldErrors.club_name}</Field.Error>
-              {/if}
+              {@render fieldError('club_name')}
             </Field.Field>
           </SettingsSection>
 
@@ -350,9 +360,7 @@
                       clear('season_label')
                     }}
                   />
-                  {#if fieldErrors.season_label}
-                    <Field.Error id="season_label-error">{fieldErrors.season_label}</Field.Error>
-                  {/if}
+                  {@render fieldError('season_label')}
                 </Field.Field>
                 <Field.Field>
                   <Field.Label for="season_start">Starts</Field.Label>
@@ -369,9 +377,7 @@
                     aria-describedby={describedBy('season_end')}
                     bind:value={() => fields.season_end, editSeasonEnd}
                   />
-                  {#if fieldErrors.season_end}
-                    <Field.Error id="season_end-error">{fieldErrors.season_end}</Field.Error>
-                  {/if}
+                  {@render fieldError('season_end')}
                 </Field.Field>
                 <Field.Field>
                   <Field.Label for="tenure_start">Took charge</Field.Label>
@@ -412,7 +418,7 @@
                 <Spinner data-icon="inline-start" aria-hidden="true" />
                 Creating…
               {:else}
-                Start planning
+                {fields.squad_start === 'import' ? 'Continue to import' : 'Create save'}
               {/if}
             </Button>
           </div>
