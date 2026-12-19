@@ -14,7 +14,9 @@
      *Filters* opens a panel (a sheet on a phone) of position, ability,
      availability, registration, ownership, and depth and contract filters:
      each group narrows the list, picks within a group widen it. Each group in
-     use shows as a chip above the list, and the tabs count what is shown.
+     use shows as a chip above the list, and the tabs count what is shown. The
+     filters are page state: they reset on leaving the screen and never enter
+     the URL (FA 12).
 
      Picking a player opens their panel beside the table (below it on narrower
      screens): ratings, every depth slot they fill, *Counts as foreign*
@@ -65,6 +67,7 @@
     AVAILABILITY_LABELS,
     depthLabel,
     matches,
+    nobodyMatches,
     noFilters,
     OWNERSHIP_LABELS,
     REGISTRATION_LABELS,
@@ -443,13 +446,16 @@
 {/snippet}
 
 <!-- The filter groups, in the desktop popover or the phone's sheet. -->
+{#snippet clearFilters()}
+  <Button variant="ghost" size="sm" onclick={() => (filters = noFilters())}>Clear all</Button>
+{/snippet}
+
 {#snippet filterBody()}
   <div class="grid gap-5 md:grid-cols-2">
     <div class="flex flex-col gap-5">
-      <div class="flex flex-col gap-2">
-        <div class="font-heading text-[13px] leading-4.5 font-medium" aria-hidden="true">
-          Position
-        </div>
+      <div role="group" aria-labelledby="filter-positions" class="flex flex-col gap-2">
+        <h3 id="filter-positions" class="text-[13px] leading-4.5 font-medium">Positions</h3>
+        <span class="text-xs text-muted-foreground">Any of the picked positions.</span>
         <PositionsGrid
           label="Position"
           variant="base-positions"
@@ -487,14 +493,20 @@
       {/if}
     </div>
   </div>
-  <div class="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-    <span class="text-xs text-muted-foreground">
-      Each group narrows the list; picks within a group widen it.
-    </span>
-    <span class="grow"></span>
-    <span class="text-xs text-muted-foreground tabular-nums">{showing}</span>
-    <Button variant="outline" size="sm" onclick={() => (filtersOpen = false)}>Done</Button>
-  </div>
+  {#if phone.current}
+    <Button class="w-full" onclick={() => (filtersOpen = false)}>
+      {`Show ${shownCount} ${shownCount === 1 ? 'player' : 'players'}`}
+    </Button>
+  {:else}
+    <div class="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+      <span class="text-xs text-muted-foreground">
+        Each group narrows the list; picks within a group widen it.
+      </span>
+      <span class="grow"></span>
+      <span class="text-xs text-muted-foreground tabular-nums">{showing}</span>
+      <Button variant="outline" size="sm" onclick={() => (filtersOpen = false)}>Done</Button>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet filtersLabel()}
@@ -575,6 +587,10 @@
               aria-label="Filters"
               class="w-[min(680px,calc(100vw-2rem))] gap-4 bg-(--raised) p-4"
             >
+              <div class="flex items-center justify-between">
+                <h2 class="font-heading text-lg font-semibold">Filters</h2>
+                {@render clearFilters()}
+              </div>
               {@render filterBody()}
             </Popover.Content>
           </Popover.Root>
@@ -640,7 +656,13 @@
               <Empty.Header>
                 <Empty.Title>No players match these filters</Empty.Title>
                 <Empty.Description>
-                  {`Nobody in ${tab === 'all' ? 'the squad' : (tabs.find((t) => t.key === tab)?.label ?? 'this tab')} matches ${chips.map((chip) => chip.label).join('; ')}${query.trim() === '' ? '' : ` and “${query.trim()}”`}.`}
+                  {nobodyMatches(
+                    tab === 'all'
+                      ? 'the squad'
+                      : (tabs.find((t) => t.key === tab)?.label ?? 'this tab'),
+                    chips,
+                    query,
+                  )}
                 </Empty.Description>
               </Empty.Header>
               <Empty.Content>
@@ -878,15 +900,12 @@
 
     {#if !phone.current}
       <aside aria-label="Selected player" class="min-[1200px]:sticky min-[1200px]:top-4">
-        {#if pickedMember}
+        {#if pickedMember && !pickedHidden}
           {#key pickedMember.player.id}
             <Card.Root>
               <Card.Header>
                 <Card.Title>{@render panelTitle(pickedMember)}</Card.Title>
                 <Card.Description>{@render panelSub(pickedMember)}</Card.Description>
-                {#if pickedHidden}
-                  <p class="text-xs text-muted-foreground">Hidden by the filters.</p>
-                {/if}
               </Card.Header>
               <Card.Content>{@render details(pickedMember)}</Card.Content>
               <Card.Footer class="flex flex-wrap gap-2">
@@ -904,7 +923,9 @@
           <Card.Root>
             <Card.Content>
               <p class="text-[13px] text-muted-foreground">
-                Pick a player to see their depth chart, registration and transfer plan.
+                {pickedMember
+                  ? `Pick a player to see them here. ${pickedMember.player.name} is hidden by the filters.`
+                  : 'Pick a player to see their depth chart, registration and transfer plan.'}
               </p>
             </Card.Content>
           </Card.Root>
@@ -919,8 +940,9 @@
     <Dialog.Content
       class="top-auto bottom-0 left-0 max-h-[88vh] w-full max-w-none translate-x-0 translate-y-0 content-start overflow-y-auto rounded-b-none pb-[calc(1rem+env(safe-area-inset-bottom))] sm:max-w-none"
     >
-      <Dialog.Header>
+      <Dialog.Header class="flex-row items-center justify-between pr-8">
         <Dialog.Title>Filters</Dialog.Title>
+        {@render clearFilters()}
       </Dialog.Header>
       {@render filterBody()}
     </Dialog.Content>
