@@ -272,6 +272,37 @@ Name behind Shift+Tab.
 >   end dates, but the save holds no current game date to stamp instead; a
 >   signing date picked in the form is left for a later ticket.
 
+> **Amended 2026-12-19 (Figma alignment FA 13).** The form takes the
+> two-column layout of the Figma player dialogs. These changes replace the
+> parts of §2, §3, §6, the Tab run and the amendments above that they
+> contradict.
+>
+> - **No accordion.** Every field shows at once. The left column holds
+>   *Player* (name, age, nationality), *Ratings*, *Positions* (the grid, then
+>   best position, best role and playing time beside it) and *Status &
+>   notes*. A panel on the right holds *Registration* (counts as foreign,
+>   homegrown status, contract type, ownership) and *Contract* (expiry, wage,
+>   transfer value). The contract section's summary line is gone; a strip at
+>   the top sums the player up as typed instead: name, flag, age, positions
+>   and both ratings.
+> - **Youth scale is a switch**, not a checkbox. It is still one Tab stop
+>   after Current ability, Space toggles it, and Enter on it saves. Current
+>   ability's half-star hint moves under the switch, as Figma draws it, and
+>   still shows only while the slider has focus.
+> - **Validation.** A refused save lists every field's messages at the top,
+>   each one a button that focuses its field, as well as showing them under
+>   the fields; focus still moves to the first invalid field. A refusal that
+>   owns no field shows by Save alone.
+> - **The footer** holds Cancel, which does what Esc does, then the saves:
+>   *Save and add another* (renamed) and *Save player*, or *Save changes* in
+>   the edit entry, whose *Delete player…* now starts the footer. Enter still
+>   saves as *Save player*; *Save and add another* is a plain button that asks
+>   for another, so implicit submission never presses it. The footer stays at
+>   the bottom of the dialog while the form scrolls.
+> - **The Tab run** on a fresh add form goes down the left column, then the
+>   right panel, then Cancel and the saves: 24 stops from Age to *Save
+>   player*. The headers are no longer stops.
+
 ## Consequences
 
 - **The sign entry is not a fork.** It has no field of its own (amended for

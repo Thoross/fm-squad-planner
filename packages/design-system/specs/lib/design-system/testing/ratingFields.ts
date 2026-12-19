@@ -9,7 +9,7 @@ export type Initial = ComponentProps<typeof RatingsInForm>['initial']
 
 export const slider = (name: string) => page.getByRole('slider', { name, exact: true })
 export const button = (name: string) => page.getByRole('button', { name, exact: true })
-export const youth = () => page.getByRole('checkbox', { name: 'Youth scale' })
+export const youth = () => page.getByRole('switch', { name: 'Youth scale' })
 export const values = () => JSON.parse(page.getByTestId('values').element().textContent ?? '')
 
 /** Render both fields and Tab from the button before them to the first. */

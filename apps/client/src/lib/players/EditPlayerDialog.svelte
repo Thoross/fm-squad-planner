@@ -1,8 +1,9 @@
 <!-- A player opened from the squad screen: the create form's edit entry (ADR
-     0006 §1) in a dialog, and delete as a separate, deliberate action beside
-     it. Saving is one update to the active save and closes the dialog; Esc
-     closes it with nothing saved. *Delete player…* asks first, through
-     `DeletePlayerConfirm`. -->
+     0006 §1) in a dialog, with delete at the start of its footer, apart from
+     the saves. Saving is one update to the active save and closes the dialog;
+     Esc and Cancel close it with nothing saved. *Delete player…* is a plain
+     button, so Enter in the form never reaches it, and it asks first,
+     through `DeletePlayerConfirm`. -->
 <script lang="ts">
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
@@ -26,7 +27,6 @@
   let draft: PlayerDraft | null = $state(null)
   // svelte-ignore state_referenced_locally
   const prefill = { player: { player: member.player, positions: member.positions } }
-  const name = $derived(member.player.name)
 
   function close() {
     open = false
@@ -44,12 +44,14 @@
 
 <Dialog.Root bind:open onOpenChange={(next) => next || onclose()}>
   <Dialog.Content
-    class="max-h-[90vh] content-start gap-6 overflow-y-auto p-6 sm:max-w-2xl sm:p-8"
+    class="max-h-[90vh] content-start gap-6 overflow-y-auto p-6 sm:max-w-5xl sm:p-8"
     onOpenAutoFocus={(event) => event.preventDefault()}
   >
     <Dialog.Header>
-      <Dialog.Title>{`Edit ${name}`}</Dialog.Title>
-      <Dialog.Description>Change anything FM reports for them.</Dialog.Description>
+      <Dialog.Title>Edit player</Dialog.Title>
+      <Dialog.Description>
+        Change anything FM reports for them. The squad, depth chart and limits update when you save.
+      </Dialog.Description>
     </Dialog.Header>
     <CreatePlayerForm
       entry="edit"
@@ -58,11 +60,13 @@
       bind:draft
       onsave={save}
       onback={close}
-    />
-    <!-- Outside the form, so no Enter there can reach it. -->
-    <div class="border-t border-border pt-4">
-      <Button variant="destructive" onclick={() => (confirming = true)}>Delete player…</Button>
-    </div>
+    >
+      {#snippet footerStart()}
+        <Button type="button" variant="outline" onclick={() => (confirming = true)}>
+          Delete player…
+        </Button>
+      {/snippet}
+    </CreatePlayerForm>
   </Dialog.Content>
 </Dialog.Root>
 

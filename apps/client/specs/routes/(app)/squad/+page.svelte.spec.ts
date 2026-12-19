@@ -101,8 +101,7 @@ describe('adding a player', () => {
     await userEvent.keyboard('24')
     await userEvent.tab()
     await userEvent.keyboard('england{Enter}')
-    // A picked nation adds its × to the run, then comes the Ratings header.
-    await userEvent.tab()
+    // A picked nation adds its × to the run, then comes Current ability.
     await userEvent.tab()
     await userEvent.tab()
     await userEvent.keyboard('3')
@@ -128,7 +127,7 @@ describe('adding a player', () => {
     })
   })
 
-  it('saves and opens a blank form from Save and add another player', async () => {
+  it('saves and opens a blank form from Save and add another', async () => {
     await render(Page)
     await create('Jordan Pickford')
     named('slider', 'Current ability').element().focus()
@@ -137,7 +136,7 @@ describe('adding a player', () => {
     await userEvent.keyboard('4')
     named('gridcell', 'GK, Goalkeeper').element().focus()
     await userEvent.keyboard(' ')
-    await userEvent.click(named('button', 'Save and add another player'))
+    await userEvent.click(named('button', 'Save and add another'))
 
     await expect.element(status()).toHaveTextContent('Jordan Pickford added.')
     const name = page.getByRole('textbox', { name: 'Name' })
@@ -255,7 +254,9 @@ function inAFormation(slotted: Player, codes: readonly string[] = ['GK']): void 
   ]
 }
 
-const editor = (name: string) => page.getByRole('dialog', { name: `Edit ${name}` })
+/** The editor, found by the player its summary strip names. */
+const editor = (name: string) =>
+  page.getByRole('dialog', { name: 'Edit player' }).filter({ hasText: name })
 const confirm = (name: string) => page.getByRole('alertdialog', { name: `Delete ${name}?` })
 
 describe('editing a player', () => {
@@ -325,8 +326,8 @@ describe('editing a player', () => {
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('{End}{Enter}')
     await expect
-      .element(page.getByText("Current ability can't be higher than potential — 5★ against 4★."))
-      .toBeVisible()
+      .element(page.getByTestId('to-fix'))
+      .toMatchTextContent("Current ability can't be higher than potential — 5★ against 4★.")
     await expect.element(editor('Too Good')).toBeVisible()
   })
 })
@@ -342,8 +343,10 @@ describe('deleting a player', () => {
     await expect
       .element(confirm('Not Slotted'))
       .toHaveAccessibleDescription('Not Slotted is in no depth slots. This can’t be undone.')
-    await expect.element(named('button', 'Cancel')).toHaveFocus()
-    await userEvent.click(named('button', 'Cancel'))
+    await expect
+      .element(confirm('Not Slotted').getByRole('button', { name: 'Cancel' }))
+      .toHaveFocus()
+    await userEvent.click(confirm('Not Slotted').getByRole('button', { name: 'Cancel' }))
     await expect.element(confirm('Not Slotted')).not.toBeInTheDocument()
     await expect.element(editor('Not Slotted')).toBeVisible()
     await expect.element(page.getByRole('rowheader', { name: 'Not Slotted' })).toBeVisible()
@@ -926,7 +929,7 @@ describe('the filters', () => {
     await userEvent.click(filterPanel().getByRole('gridcell', { name: /^GK,/ }))
     filterPanel().getByRole('slider', { name: 'Current ability', exact: true }).element().focus()
     await userEvent.keyboard('4')
-    await userEvent.click(filterPanel().getByRole('checkbox', { name: 'Youth scale' }))
+    await userEvent.click(filterPanel().getByRole('switch', { name: 'Youth scale' }))
     filterPanel().getByRole('slider', { name: 'Potential', exact: true }).element().focus()
     await userEvent.keyboard('3')
     await userEvent.keyboard('{Escape}')

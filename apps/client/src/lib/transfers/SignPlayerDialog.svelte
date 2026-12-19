@@ -107,6 +107,7 @@
 <PlayerDialog
   bind:open
   {trigger}
+  wide={signing !== null}
   onclose={reset}
   onOpenAutoFocus={(event) => {
     const picker = document.getElementById(PICKER_ID)

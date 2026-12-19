@@ -172,7 +172,9 @@ describe('the form', () => {
     await userEvent.keyboard('Ben White')
     await submitWithRatings()
 
-    await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
+    await expect
+      .element(page.getByTestId('to-fix'))
+      .toMatchTextContent('A player needs at least one position')
     await expect.element(page.getByRole('dialog')).toBeVisible()
     expect(store.sent).toHaveLength(0)
   })

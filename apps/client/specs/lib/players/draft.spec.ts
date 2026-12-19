@@ -6,12 +6,11 @@ import {
   CHOICES,
   CONTRACT_TYPE_OPTIONS,
   choose,
-  sectionOf,
   bestPositionOptions,
   buildPlayer,
-  contractSummary,
   fieldOf,
   firstInvalid,
+  invalidFields,
   isDirty,
   keyIn,
   newDraft,
@@ -72,18 +71,6 @@ describe('a new draft', () => {
       'Ball-Playing Centre-Back',
     )
     expect(newDraft({}).bestRole).toBe('')
-  })
-
-  it('summarises the block as its defaults read', () => {
-    expect(contractSummary(newDraft({}))).toBe('Full-time · Owned · Not homegrown')
-    expect(
-      contractSummary({
-        ...newDraft({}),
-        contractType: 'youth',
-        ownership: 'on_loan',
-        homegrown: 'trained_at_club',
-      }),
-    ).toBe('Youth · On loan · Trained at club')
   })
 })
 
@@ -339,18 +326,6 @@ describe('current ability above potential', () => {
   })
 })
 
-describe('the sections', () => {
-  it('hold each field, and nothing holds the form', () => {
-    expect(sectionOf('best_position')).toBe('positions')
-    expect(sectionOf('transfer_value')).toBe('contract')
-    expect(sectionOf('notes')).toBe('status')
-    expect(sectionOf('age')).toBe('details')
-    expect(sectionOf('potential')).toBe('ratings')
-    expect(sectionOf('counts_as_foreign')).toBe('contract')
-    expect(sectionOf('form')).toBeNull()
-  })
-})
-
 describe('building the player', () => {
   it('stores what was entered in the package’s forms', () => {
     const built = buildPlayer(
@@ -455,8 +430,18 @@ describe('the field a rejection belongs to', () => {
         (path) => ({ path: [path] }) as unknown as Parameters<typeof firstInvalid>[0][number],
       )
     expect(firstInvalid(at('ownership', 'positions', 'age'))).toBe('age')
-    expect(firstInvalid(at('ownership', 'contract_expiry'))).toBe('contract_expiry')
+    expect(firstInvalid(at('contract_expiry', 'notes'))).toBe('notes')
     expect(firstInvalid(at('version'))).toBe('form')
     expect(firstInvalid([])).toBeNull()
+  })
+
+  it('lists every invalid field once, in Tab order, with the form last', () => {
+    const at = (...paths: string[]) =>
+      paths.map(
+        (path) => ({ path: [path] }) as unknown as Parameters<typeof invalidFields>[0][number],
+      )
+    expect(
+      invalidFields(at('version', 'potential_floor', 'name', 'potential_ceiling', 'ownership')),
+    ).toEqual(['name', 'potential', 'ownership', 'form'])
   })
 })

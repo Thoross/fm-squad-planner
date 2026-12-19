@@ -22,21 +22,19 @@ export async function addCentreBack(page: Page, name: string) {
 
 /** Starting at Age, tab through the centre-back's details and save with Enter. */
 export async function saveCentreBackByTabbing(page: Page) {
-  await expect(page.getByRole('spinbutton', { name: 'Age' })).toBeFocused()
+  await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toBeFocused()
   const keyboard = page.keyboard
   await keyboard.type('24')
   await keyboard.press('Tab')
   await keyboard.type('england')
   await keyboard.press('Enter')
   await keyboard.press('Tab') // The nation's ×
-  await keyboard.press('Tab') // The Ratings header
   await keyboard.press('Tab')
   await keyboard.type('3')
   await keyboard.press('Tab') // Youth scale
   await keyboard.press('Tab')
   await keyboard.type('4')
   await keyboard.press('Tab') // + Add a ceiling
-  await keyboard.press('Tab') // The Positions header
   await keyboard.press('Tab')
   await keyboard.type('dc')
   await keyboard.press('Shift+Space')
