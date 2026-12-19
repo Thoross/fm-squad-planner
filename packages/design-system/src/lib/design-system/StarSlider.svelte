@@ -21,6 +21,7 @@
     value = $bindable(null),
     display,
     min = STAR_MIN,
+    hint = true,
     'aria-invalid': invalid,
     'aria-describedby': describedby,
   }: ErrorState & {
@@ -34,6 +35,8 @@
      */
     display: (value: number) => Pick<RatingDisplay, 'halves' | 'text'>
     min?: number
+    /** The half-star hint under the focused slider; off where the field shows its own. */
+    hint?: boolean
   } = $props()
 
   const id = $props.id()
@@ -106,7 +109,9 @@
   >
     <StarRow halves={shown?.halves ?? EMPTY} size="lg" bind:stars />
   </span>
-  <span class="hint" aria-hidden="true">← → half a star · 3 then 5 = 3.5</span>
+  {#if hint}
+    <span class="hint" aria-hidden="true">← → half a star · 3 then 5 = 3.5</span>
+  {/if}
 </div>
 
 <style>

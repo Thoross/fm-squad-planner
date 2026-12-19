@@ -286,7 +286,9 @@ Name behind Shift+Tab.
 >   the top sums the player up as typed instead: name, flag, age, positions
 >   and both ratings.
 > - **Youth scale is a switch**, not a checkbox. It is still one Tab stop
->   after Current ability, Space toggles it, and Enter on it saves.
+>   after Current ability, Space toggles it, and Enter on it saves. Current
+>   ability's half-star hint moves under the switch, as Figma draws it, and
+>   still shows only while the slider has focus.
 > - **Validation.** A refused save lists every field's messages at the top,
 >   each one a button that focuses its field, as well as showing them under
 >   the fields; focus still moves to the first invalid field. A refusal that

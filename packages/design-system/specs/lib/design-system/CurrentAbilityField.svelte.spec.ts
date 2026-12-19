@@ -1,4 +1,4 @@
-import { userEvent } from 'vite-plus/test/browser'
+import { page, userEvent } from 'vite-plus/test/browser'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
@@ -56,5 +56,25 @@ describe('current ability', () => {
     await userEvent.tab()
     await userEvent.keyboard('a')
     expect(onsubmit).not.toHaveBeenCalled()
+  })
+
+  it('teaches the half-star keys under the switch, only while the slider has focus', async () => {
+    await inForm({ stars: 3 })
+    // Potential's slider, also in the form, keeps its own hint.
+    const follows = (a: Element, b: Element) =>
+      a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING
+    const ours = page
+      .getByText('← → half a star · 3 then 5 = 3.5')
+      .elements()
+      .filter((hint) => !follows(slider('Potential').element(), hint))
+    expect(ours).toHaveLength(1)
+    const [hint] = ours
+    expect(follows(youth().element(), hint!)).toBe(true)
+    await expect.element(slider('Current ability')).toHaveFocus()
+    await expect.element(hint!).toBeVisible()
+
+    await userEvent.tab()
+    await expect.element(youth()).toHaveFocus()
+    await expect.element(hint!).not.toBeVisible()
   })
 })
