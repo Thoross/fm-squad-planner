@@ -7,6 +7,4 @@
   <title>Transfers · FM Squad Planner</title>
 </svelte:head>
 
-<h1 class="mb-4 text-xl font-semibold">Transfers</h1>
-
 <TransferPlanner />

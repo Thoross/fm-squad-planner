@@ -14,11 +14,7 @@
     type TransferPlanSale,
     type TransferPlanTarget,
   } from '@thoross/fm-squad-planner-shared'
-  import {
-    POSITION_GROUPS,
-    inPossessionRolesOf,
-    positionGroupOf,
-  } from '@thoross/fm-squad-planner-shared/catalogue'
+  import { POSITION_GROUPS, inPossessionRolesOf } from '@thoross/fm-squad-planner-shared/catalogue'
   import XIcon from '@lucide/svelte/icons/x'
   import { tick } from 'svelte'
   import { resolve } from '$app/paths'
@@ -29,25 +25,28 @@
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import { Textarea } from '@thoross/fm-squad-planner-design-system/ui/textarea'
   import { Select } from '@thoross/fm-squad-planner-design-system'
-  import SeasonSelect from '#lib/components/SeasonSelect.svelte'
   import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import type { PlayerDraft } from '#lib/players/draft.ts'
-  import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { squadOf, type PlayerWithPositions } from '#lib/players/squad.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
-  import { wageText } from '#lib/wage-budget/wage-text.ts'
+  import { wageBill } from '#lib/wage-budget/wage-bill.ts'
   import {
     PRIORITY_OPTIONS,
     addSale,
     addTarget,
+    bandsOf,
     byPriority,
+    dayText,
     planOf,
     removeEntry,
+    saleDetail,
     setTargetGroup,
     signedText,
     startPlan,
+    summaryText,
     textOrNull,
   } from './plan.ts'
   import { sign, signPrefill } from './sign.ts'
@@ -63,7 +62,10 @@
   const plan = $derived(season && planOf(document, season.id))
 
   const squad = $derived(document.players.filter((p) => p.club_id === active!.club_id))
-  const players = $derived(new Map(document.players.map((p) => [p.id, p])))
+  // Every club's players, as before: a sale outlives its player leaving the club.
+  const membersById = $derived(
+    new Map(document.clubs.flatMap((c) => squadOf(document, c.id)).map((m) => [m.player.id, m])),
+  )
 
   const sales = $derived(
     byPriority(document.transfer_plan_sales.filter((s) => s.plan_id === plan?.id)),
@@ -78,7 +80,22 @@
   const targets = $derived(document.transfer_plan_targets.filter((t) => t.plan_id === plan?.id))
   const outstanding = $derived(byPriority(targets.filter((t) => t.signed_at === null)))
   const signed = $derived(byPriority(targets.filter((t) => t.signed_at !== null)))
-  const shownTargets = $derived(showSigned ? [...outstanding, ...signed] : outstanding)
+  /** The buy list's bands: a band per priority, then the signed rows while shown. */
+  const targetBands = $derived([
+    ...bandsOf(outstanding),
+    ...(showSigned && signed.length > 0
+      ? [{ key: 'signed', label: 'Signed', entries: signed }]
+      : []),
+  ])
+
+  /** The active season's bill against its budget; a past season's has no bill (ADR 0021 §3). */
+  const budget = $derived.by(() => {
+    if (past || season === null || squad.length === 0) {
+      return null
+    }
+    const bill = wageBill(squad, season)
+    return bill.headroom === null ? null : { headroom: bill.headroom, period: bill.period }
+  })
 
   const groupOptions = POSITION_GROUPS.map((group) => ({ key: group, label: group }))
   const roleOptions = (group: string) =>
@@ -169,14 +186,6 @@
     return result
   }
 
-  /** A player's position groups, in the order of their positions. */
-  function groupsOf(playerId: string): string {
-    const slots = document.player_positions
-      .filter((row) => row.player_id === playerId)
-      .map((row) => row.slot_code)
-    return [...new Set(slots.map((slot) => positionGroupOf(slot)).filter(Boolean))].join(', ')
-  }
-
   /**
    * A row moves as soon as its priority changes; focus stays on that row's
    * Priority select (ADR 0023 §5).
@@ -238,22 +247,195 @@
   }
 </script>
 
+{#snippet targetRow(target: TransferPlanTarget)}
+  {@const display = targetDisplay(target)}
+  <tr
+    class={['border-t border-border align-top', target.signed_at !== null && 'bg-muted/60']}
+    data-signed={target.signed_at !== null || undefined}
+  >
+    <td class="py-2 pr-2">
+      <!-- A target with no name reads as its position, which its empty
+           name cell shows until a name is typed (ADR 0023 §3). -->
+      <Input
+        id={`target-name-${target.id}`}
+        aria-label={`Name for ${display}`}
+        placeholder={target.name === null ? display : 'Name'}
+        value={target.name ?? ''}
+        aria-invalid={refused[target.id] !== undefined || undefined}
+        aria-describedby={refused[target.id] ? `refused-${target.id}` : undefined}
+        oninput={(event) => updateTarget(target, { name: textOrNull(event.currentTarget.value) })}
+        onblur={(event) => {
+          if (refused[target.id]) {
+            event.currentTarget.value = target.name ?? ''
+            refused[target.id] = undefined
+          }
+        }}
+      />
+      {#if refused[target.id]}
+        <p id={`refused-${target.id}`} class="mt-1 text-xs text-destructive">
+          {refused[target.id]}
+        </p>
+      {/if}
+    </td>
+    <td class="py-2 pr-2" data-cap="Position group">
+      <Select
+        id={`group-${target.id}`}
+        label={`Position group for ${display}`}
+        hideLabel
+        options={groupOptions}
+        bind:value={
+          () => target.position_group, (key) => updateTarget(target, setTargetGroup(target, key))
+        }
+      />
+    </td>
+    <td class="py-2 pr-2" data-cap="Role">
+      {#if target.position_group === null}
+        <span class="block py-1.5 text-muted-foreground">Pick a group first</span>
+      {:else}
+        {@const group = target.position_group}
+        <Select
+          id={`role-${target.id}`}
+          label={`Role for ${display}`}
+          hideLabel
+          options={roleOptions(group)}
+          bind:value={
+            () =>
+              target.in_possession_role === null ? null : roleKey(group, target.in_possession_role),
+            (key) =>
+              updateTarget(target, {
+                in_possession_role: key === null ? null : roleNameOf(key),
+              })
+          }
+        />
+      {/if}
+    </td>
+    <td class="py-2 pr-2" data-cap="Priority">
+      <Select
+        id={`priority-${target.id}`}
+        label={`Priority for ${display}`}
+        hideLabel
+        required
+        options={PRIORITY_OPTIONS}
+        bind:value={
+          () => target.priority,
+          (key) => setPriority(target, 'transfer_plan_target', key as Priority)
+        }
+      />
+    </td>
+    <td class="py-2 pr-2" data-cap="Notes">
+      <Input
+        aria-label={`Notes for ${display}`}
+        value={target.notes ?? ''}
+        oninput={(event) => updateTarget(target, { notes: textOrNull(event.currentTarget.value) })}
+      />
+    </td>
+    <td class="flex gap-1 py-2">
+      <!-- Only today's squad takes a signing, so a past season's
+           plan doesn't offer it. -->
+      {#if target.signed_at !== null}
+        {@const line = signedText(target, document.players)}
+        {#if line.player}
+          <!-- The fragment names the player's row; `resolve` takes a path alone. -->
+          <!-- eslint-disable svelte/no-navigation-without-resolve -->
+          <a
+            href={`${resolve('/(app)/squad')}#player-name-${line.player.id}`}
+            aria-label={`${line.text}: ${line.player.name}`}
+            class="py-1 text-xs whitespace-nowrap underline"
+          >
+            {line.text}
+          </a>
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {:else}
+          <span class="py-1 text-xs">{line.text}</span>
+        {/if}
+      {:else if !past}
+        <Button
+          id={`sign-${target.id}`}
+          variant="outline"
+          size="sm"
+          aria-label={`Sign ${display}`}
+          onclick={() => (signing = target)}
+        >
+          Sign…
+        </Button>
+      {/if}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Remove ${display}`}
+        onclick={() => remove('transfer_plan_target', target, display)}
+      >
+        <XIcon />
+      </Button>
+    </td>
+  </tr>
+{/snippet}
+
+{#snippet band(label: string, count: number, columns: number)}
+  <tr data-band class="border-t border-border">
+    <th scope="colgroup" colspan={columns} class="pt-3 pb-1 text-left text-xs font-semibold">
+      {`${label} `}<span class="font-normal text-muted-foreground">{`· ${count}`}</span>
+    </th>
+  </tr>
+{/snippet}
+
+<div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-6">
+  <div class="grid gap-1">
+    <h1 class="font-heading text-xl font-semibold">Transfers</h1>
+    {#if season && plan}
+      <p class="text-sm text-muted-foreground">
+        {summaryText({
+          label: season.label,
+          toSell: sales.length,
+          toSign: outstanding.length,
+          signed: signed.length,
+          past,
+          budget,
+        })}
+      </p>
+      <p class="text-sm text-muted-foreground">Every change on this screen saves as you make it.</p>
+    {:else if season}
+      <p class="text-sm text-muted-foreground">{`Nothing planned for ${season.label} yet.`}</p>
+    {/if}
+  </div>
+  {#if season}
+    <div class="w-40">
+      <Select
+        id="season"
+        label="Season"
+        options={picker.options}
+        required
+        bind:value={() => season.id, (key) => (picker.picked = key)}
+      />
+    </div>
+  {/if}
+</div>
+
 {#if season === null}
   <p class="text-muted-foreground">
     <span>The club has no active season, so there is no transfer plan to show.</span>
     <a href={resolve('/(app)/settings')} class="underline">Set one up in season settings</a>
   </p>
 {:else}
-  <SeasonSelect
-    seasonOptions={picker.options}
-    {season}
-    {past}
-    onpick={(key) => (picker.picked = key)}
-  />
+  {#if past}
+    <div class="mb-6 grid gap-0.5 rounded-lg border border-dashed border-input bg-muted px-3 py-2">
+      <p class="text-sm font-medium">{`Viewing ${season.label}, a past season`}</p>
+      {#if plan}
+        <p class="text-sm text-muted-foreground">
+          Its plan stays editable as a record of what was intended. Signing is for the active season
+          only.
+        </p>
+      {/if}
+    </div>
+  {/if}
 
   {#if plan === null}
-    <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border p-6">
+    <section class="grid max-w-xl justify-items-start gap-3 rounded-lg border border-border p-6">
       <h2 class="text-lg font-semibold">{`No transfer plan for ${season.label}`}</h2>
+      <p class="text-sm text-muted-foreground">
+        A plan holds a sell list of your players and a buy list of targets, each by priority.
+        Pressing Sell on the squad screen starts one too.
+      </p>
       {#if past}
         <p class="text-sm text-muted-foreground">
           The season is over, but a plan can still be started to record what happened.
@@ -265,101 +447,12 @@
     </section>
   {:else}
     <div class="grid gap-8">
-      <div class="grid max-w-2xl gap-2">
-        <Label for="plan-notes">Plan notes</Label>
-        <Textarea
-          id="plan-notes"
-          value={plan.notes ?? ''}
-          oninput={(event) => setPlanNotes(event.currentTarget.value)}
-        />
-      </div>
-
-      <section aria-labelledby="sell-heading" class="grid gap-2">
-        <h2 id="sell-heading" class="text-lg font-semibold">Sell</h2>
-        <table class="plan sell w-full text-sm" aria-labelledby="sell-heading">
-          <thead class="text-left text-muted-foreground">
-            <tr>
-              <th scope="col" class="py-2 font-medium">Player</th>
-              <th scope="col" class="w-32 py-2 font-medium">Priority</th>
-              <th scope="col" class="py-2 font-medium">Notes</th>
-              <th scope="col" class="w-10 py-2"><span class="sr-only">Remove</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each sales as sale (sale.id)}
-              {@const player = players.get(sale.player_id)!}
-              <tr class="border-t border-border align-top">
-                <th scope="row" class="py-2 pr-4 text-left font-normal">
-                  <span class="font-medium">{player.name}</span>
-                  <span class="block text-xs text-muted-foreground">
-                    {[
-                      groupsOf(player.id),
-                      `${player.age}`,
-                      player.wage_amount !== null && player.wage_period !== null
-                        ? wageText(player.wage_amount, player.wage_period)
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </th>
-                <td class="py-2 pr-2" data-cap="Priority">
-                  <Select
-                    id={`priority-${sale.id}`}
-                    label={`Priority for ${player.name}`}
-                    hideLabel
-                    required
-                    options={PRIORITY_OPTIONS}
-                    bind:value={
-                      () => sale.priority,
-                      (key) => setPriority(sale, 'transfer_plan_sale', key as Priority)
-                    }
-                  />
-                </td>
-                <td class="py-2 pr-2" data-cap="Notes">
-                  <Input
-                    aria-label={`Notes for ${player.name}`}
-                    value={sale.notes ?? ''}
-                    oninput={(event) => setSaleNotes(sale, event.currentTarget.value)}
-                  />
-                </td>
-                <td class="py-2">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Remove ${player.name}`}
-                    onclick={() => remove('transfer_plan_sale', sale, player.name)}
-                  >
-                    <XIcon />
-                  </Button>
-                </td>
-              </tr>
-            {:else}
-              <tr class="border-t border-border">
-                <td colspan="4" class="py-3 text-muted-foreground">Nobody on the sell list</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        {#if removed?.list === 'sell'}
-          <p role="status" class="flex items-center gap-2 text-sm">
-            <span>{`Removed ${removed.name} from the sell list.`}</span>
-            <Button variant="link" size="sm" class="px-0" onclick={undo}>Undo</Button>
-          </p>
-        {/if}
-        <div class="w-64">
-          <Select
-            id="add-sale"
-            label="Add a player to sell"
-            options={sellOptions}
-            bind:value={() => null, (key) => key !== null && edit(addSale(plan.id, key))}
-          />
-        </div>
-      </section>
-
       <section aria-labelledby="buy-heading" class="grid gap-2">
         <div class="flex flex-wrap items-center justify-between gap-4">
-          <h2 id="buy-heading" class="text-lg font-semibold">Buy</h2>
+          <div class="flex items-baseline gap-3">
+            <h2 id="buy-heading" class="font-heading text-lg font-semibold">Buy</h2>
+            <span class="text-sm text-muted-foreground">{`${outstanding.length} to sign`}</span>
+          </div>
           <div class="flex items-center gap-2">
             <Checkbox id="show-signed" bind:checked={showSigned} />
             <Label for="show-signed">{`Show signed (${signed.length})`}</Label>
@@ -377,137 +470,11 @@
             </tr>
           </thead>
           <tbody>
-            {#each shownTargets as target (target.id)}
-              {@const display = targetDisplay(target)}
-              <tr
-                class={[
-                  'border-t border-border align-top',
-                  target.signed_at !== null && 'bg-muted/60',
-                ]}
-                data-signed={target.signed_at !== null || undefined}
-              >
-                <td class="py-2 pr-2">
-                  <!-- A target with no name reads as its position, which its empty
-                       name cell shows until a name is typed (ADR 0023 §3). -->
-                  <Input
-                    id={`target-name-${target.id}`}
-                    aria-label={`Name for ${display}`}
-                    placeholder={target.name === null ? display : 'Name'}
-                    value={target.name ?? ''}
-                    aria-invalid={refused[target.id] !== undefined || undefined}
-                    aria-describedby={refused[target.id] ? `refused-${target.id}` : undefined}
-                    oninput={(event) =>
-                      updateTarget(target, { name: textOrNull(event.currentTarget.value) })}
-                    onblur={(event) => {
-                      if (refused[target.id]) {
-                        event.currentTarget.value = target.name ?? ''
-                        refused[target.id] = undefined
-                      }
-                    }}
-                  />
-                  {#if refused[target.id]}
-                    <p id={`refused-${target.id}`} class="mt-1 text-xs text-destructive">
-                      {refused[target.id]}
-                    </p>
-                  {/if}
-                  {#if target.signed_at !== null}
-                    {@const line = signedText(target, document.players)}
-                    <p class="mt-1 text-xs">
-                      {`${line.text}`}
-                      {#if line.player}
-                        <!-- The fragment names the player's row; `resolve` takes a path alone. -->
-                        <!-- eslint-disable svelte/no-navigation-without-resolve -->
-                        <a
-                          href={`${resolve('/(app)/squad')}#player-name-${line.player.id}`}
-                          class="underline"
-                        >
-                          {line.player.name}
-                        </a>
-                        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                      {/if}
-                    </p>
-                  {/if}
-                </td>
-                <td class="py-2 pr-2" data-cap="Position group">
-                  <Select
-                    id={`group-${target.id}`}
-                    label={`Position group for ${display}`}
-                    hideLabel
-                    options={groupOptions}
-                    bind:value={
-                      () => target.position_group,
-                      (key) => updateTarget(target, setTargetGroup(target, key))
-                    }
-                  />
-                </td>
-                <td class="py-2 pr-2" data-cap="Role">
-                  {#if target.position_group === null}
-                    <span class="block py-1.5 text-muted-foreground">Pick a group first</span>
-                  {:else}
-                    {@const group = target.position_group}
-                    <Select
-                      id={`role-${target.id}`}
-                      label={`Role for ${display}`}
-                      hideLabel
-                      options={roleOptions(group)}
-                      bind:value={
-                        () =>
-                          target.in_possession_role === null
-                            ? null
-                            : roleKey(group, target.in_possession_role),
-                        (key) =>
-                          updateTarget(target, {
-                            in_possession_role: key === null ? null : roleNameOf(key),
-                          })
-                      }
-                    />
-                  {/if}
-                </td>
-                <td class="py-2 pr-2" data-cap="Priority">
-                  <Select
-                    id={`priority-${target.id}`}
-                    label={`Priority for ${display}`}
-                    hideLabel
-                    required
-                    options={PRIORITY_OPTIONS}
-                    bind:value={
-                      () => target.priority,
-                      (key) => setPriority(target, 'transfer_plan_target', key as Priority)
-                    }
-                  />
-                </td>
-                <td class="py-2 pr-2" data-cap="Notes">
-                  <Input
-                    aria-label={`Notes for ${display}`}
-                    value={target.notes ?? ''}
-                    oninput={(event) =>
-                      updateTarget(target, { notes: textOrNull(event.currentTarget.value) })}
-                  />
-                </td>
-                <td class="flex gap-1 py-2">
-                  <!-- Only today's squad takes a signing, so a past season's
-                       plan doesn't offer it. -->
-                  {#if !past && target.signed_at === null}
-                    <Button
-                      id={`sign-${target.id}`}
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Sign ${display}`}
-                      onclick={() => (signing = target)}
-                    >
-                      Sign…
-                    </Button>
-                  {/if}
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Remove ${display}`}
-                    onclick={() => remove('transfer_plan_target', target, display)}
-                  >
-                    <XIcon />
-                  </Button>
-                </td>
-              </tr>
+            {#each targetBands as group (group.key)}
+              {@render band(group.label, group.entries.length, 6)}
+              {#each group.entries as target (target.id)}
+                {@render targetRow(target)}
+              {/each}
             {:else}
               {#if targets.length > 0}
                 <tr class="border-t border-border">
@@ -556,7 +523,9 @@
                   />
                 {/if}
               </td>
-              <td colspan="3"></td>
+              <td colspan="3" class="py-2 text-xs text-muted-foreground">
+                Enter in the name adds it at Medium. A name, a position group, or both.
+              </td>
             </tr>
           </tbody>
         </table>
@@ -566,6 +535,108 @@
             <Button variant="link" size="sm" class="px-0" onclick={undo}>Undo</Button>
           </p>
         {/if}
+      </section>
+
+      <section aria-labelledby="sell-heading" class="grid gap-2">
+        <div class="flex items-baseline gap-3">
+          <h2 id="sell-heading" class="font-heading text-lg font-semibold">Sell</h2>
+          <span class="text-sm text-muted-foreground">
+            {`${sales.length} ${sales.length === 1 ? 'player' : 'players'}`}
+          </span>
+        </div>
+        <table class="plan sell w-full text-sm" aria-labelledby="sell-heading">
+          <thead class="text-left text-muted-foreground">
+            <tr>
+              <th scope="col" class="py-2 font-medium">Player</th>
+              <th scope="col" class="w-36 py-2 font-medium">Contract ends</th>
+              <th scope="col" class="w-32 py-2 font-medium">Priority</th>
+              <th scope="col" class="py-2 font-medium">Notes</th>
+              <th scope="col" class="w-10 py-2"><span class="sr-only">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each bandsOf(sales) as group (group.key)}
+              {@render band(group.label, group.entries.length, 5)}
+              {#each group.entries as sale (sale.id)}
+                {@const { player, positions } = membersById.get(sale.player_id)!}
+                <tr class="border-t border-border align-top">
+                  <th scope="row" class="py-2 pr-4 text-left font-normal">
+                    <span class="font-medium">{player.name}</span>
+                    <span class="block text-xs text-muted-foreground">
+                      {saleDetail(player, positions)}
+                    </span>
+                  </th>
+                  <td class="py-2 pr-2 tabular-nums" data-cap="Contract ends">
+                    {player.contract_expiry === null ? 'Not set' : dayText(player.contract_expiry)}
+                  </td>
+                  <td class="py-2 pr-2" data-cap="Priority">
+                    <Select
+                      id={`priority-${sale.id}`}
+                      label={`Priority for ${player.name}`}
+                      hideLabel
+                      required
+                      options={PRIORITY_OPTIONS}
+                      bind:value={
+                        () => sale.priority,
+                        (key) => setPriority(sale, 'transfer_plan_sale', key as Priority)
+                      }
+                    />
+                  </td>
+                  <td class="py-2 pr-2" data-cap="Notes">
+                    <Input
+                      aria-label={`Notes for ${player.name}`}
+                      value={sale.notes ?? ''}
+                      oninput={(event) => setSaleNotes(sale, event.currentTarget.value)}
+                    />
+                  </td>
+                  <td class="py-2">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove ${player.name}`}
+                      onclick={() => remove('transfer_plan_sale', sale, player.name)}
+                    >
+                      <XIcon />
+                    </Button>
+                  </td>
+                </tr>
+              {/each}
+            {:else}
+              <tr class="border-t border-border">
+                <td colspan="5" class="py-3 text-muted-foreground">Nobody is on the sell list.</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if removed?.list === 'sell'}
+          <p role="status" class="flex items-center gap-2 text-sm">
+            <span>{`Removed ${removed.name} from the sell list.`}</span>
+            <Button variant="link" size="sm" class="px-0" onclick={undo}>Undo</Button>
+          </p>
+        {/if}
+        <div class="flex flex-wrap items-end gap-x-4 gap-y-1">
+          <div class="w-64">
+            <Select
+              id="add-sale"
+              label="Add a player to sell"
+              options={sellOptions}
+              bind:value={() => null, (key) => key !== null && edit(addSale(plan.id, key))}
+            />
+          </div>
+          <p class="pb-2 text-xs text-muted-foreground">
+            Picking a player adds them at Medium. Sell on the squad screen adds them too.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="plan-notes-heading" class="grid max-w-2xl gap-2">
+        <h2 id="plan-notes-heading" class="font-heading text-lg font-semibold">Plan notes</h2>
+        <Textarea
+          id="plan-notes"
+          aria-labelledby="plan-notes-heading"
+          value={plan.notes ?? ''}
+          oninput={(event) => setPlanNotes(event.currentTarget.value)}
+        />
       </section>
     </div>
   {/if}
@@ -617,8 +688,19 @@
       gap: var(--space-2);
       padding-block: var(--space-3);
     }
+    .sell tbody tr {
+      grid-template-areas: 'name name' 'ends ends' 'notes notes' 'prio acts';
+    }
     .buy tbody tr {
       grid-template-areas: 'name name' 'group group' 'role role' 'notes notes' 'prio acts';
+    }
+    .sell tbody tr > :nth-child(2) {
+      grid-area: ends;
+    }
+    /* A band row is a heading, not a card. */
+    .plan tbody tr[data-band] {
+      display: block;
+      padding-block: var(--space-2) 0;
     }
     .plan tbody tr > * {
       display: block;
@@ -631,15 +713,15 @@
     .plan tbody tr > :nth-child(1) {
       grid-area: name;
     }
-    .sell tbody tr > :nth-child(2),
+    .sell tbody tr > :nth-child(3),
     .buy tbody tr > :nth-child(4) {
       grid-area: prio;
     }
-    .sell tbody tr > :nth-child(3),
+    .sell tbody tr > :nth-child(4),
     .buy tbody tr > :nth-child(5) {
       grid-area: notes;
     }
-    .sell tbody tr > :nth-child(4),
+    .sell tbody tr > :nth-child(5),
     .buy tbody tr > :nth-child(6) {
       grid-area: acts;
       display: flex;

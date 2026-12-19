@@ -10,9 +10,12 @@ import {
   type TransferPlan,
   type TransferPlanSale,
   type TransferPlanTarget,
+  type WagePeriod,
 } from '@thoross/fm-squad-planner-shared'
-import { isInPossessionRole } from '@thoross/fm-squad-planner-shared/catalogue'
+import { isInPossessionRole, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+import { formatPositions } from '#lib/positions/notation.ts'
 import type { Edit } from '#lib/save/write-queue.ts'
+import { isOverBudget, wageText } from '#lib/wage-budget/wage-text.ts'
 
 const PRIORITY_LABELS: Record<Priority, string> = { high: 'High', medium: 'Medium', low: 'Low' }
 
@@ -162,14 +165,78 @@ export function dayText(date: string): string {
 }
 
 /**
- * A signed row's line (ADR 0023 §7): the date, then the player it produced,
- * whom the screen links, or *player since deleted* once they are gone.
+ * A signed row's line (ADR 0023 §7, as amended): the date, which the screen
+ * links to the player it produced, or *player since deleted* once they are gone.
  */
 export function signedText(
   target: TransferPlanTarget,
   players: readonly Player[],
 ): { readonly text: string; readonly player: Player | null } {
-  const lead = `✓ Signed ${dayText(target.signed_at!)} — `
+  const text = `Signed ${dayText(target.signed_at!)}`
   const player = players.find((p) => p.id === target.signed_player_id) ?? null
-  return player === null ? { text: `${lead}player since deleted`, player } : { text: lead, player }
+  return { text: player === null ? `${text} · player since deleted` : text, player }
+}
+
+export interface Band<T> {
+  readonly key: Priority
+  readonly label: string
+  readonly entries: readonly T[]
+}
+
+/** Entries already in `byPriority`'s order, under a band for each priority they use. */
+export function bandsOf<T extends { readonly priority: Priority }>(
+  entries: readonly T[],
+): Band<T>[] {
+  return PRIORITIES.map((key) => ({
+    key,
+    label: `${PRIORITY_LABELS[key]} priority`,
+    entries: entries.filter((e) => e.priority === key),
+  })).filter((band) => band.entries.length > 0)
+}
+
+/** A sold player's line under their name: `DM, M (C) · 33 yrs · 9,500 p/w`. */
+export function saleDetail(player: Player, positions: readonly SlotCode[]): string {
+  return [
+    formatPositions(positions),
+    player.age === null ? '' : `${player.age} yrs`,
+    player.wage_amount === null || player.wage_period === null
+      ? 'No wage'
+      : wageText(player.wage_amount, player.wage_period),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export interface PlanSummary {
+  readonly label: string
+  readonly toSell: number
+  readonly toSign: number
+  readonly signed: number
+  /** A past season's outstanding targets can't be signed now, so they are left. */
+  readonly past: boolean
+  /** The wage bill against the active season's budget, or `null` with none to show. */
+  readonly budget: { readonly headroom: number; readonly period: WagePeriod } | null
+}
+
+/** The line under the screen's title. */
+export function summaryText({ label, toSell, toSign, signed, past, budget }: PlanSummary): string {
+  const targets = `${toSign} ${toSign === 1 ? 'target' : 'targets'} ${past ? 'left' : 'to sign'}`
+  return [
+    `${label} plan`,
+    toSell === 0 ? 'nobody to sell' : `${toSell} to sell`,
+    targets,
+    `${signed} signed`,
+    budget && budgetText(budget.headroom, budget.period),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function budgetText(headroom: number, period: WagePeriod): string {
+  if (Math.round(headroom) === 0) {
+    return 'on budget'
+  }
+  return isOverBudget(headroom)
+    ? `${wageText(-headroom, period)} over budget`
+    : `${wageText(headroom, period)} under budget`
 }

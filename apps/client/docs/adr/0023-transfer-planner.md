@@ -51,6 +51,18 @@ Every editable cell is a live control that writes through the save's queue
 (ADR 0009 §2) as it changes. There is no edit mode, dialog or Save button, so
 the keyboard path is the Tab order, which runs row by row.
 
+> **Amended 2026-12-18 (figma alignment ticket 09):** the screen reads
+> **Buy, then Sell, then Plan notes**. Under the title a summary line counts
+> the plan (*2027/28 plan · 2 to sell · 4 targets to sign · 1 signed*) and,
+> for the active season with a budget, how the wage bill sits against it
+> (*· 8,000 p/w under budget*), then *Every change on this screen saves as
+> you make it.* Both tables group their rows under **High / Medium / Low
+> priority · n** heading rows, and the buy list's signed rows under
+> **Signed · n**. Rows are still edited in place, so this is not the rejected
+> option B: a band is a heading, not a dialog. The sell list gains
+> **Contract ends**, and its player cell reads positions in FM notation, age
+> and wage (*DM, M (C) · 33 yrs · 9,500 p/w*, or *No wage*).
+
 Rejected:
 
 - **B, priority bands with a dialog.** Each row was one Tab stop, but every edit
@@ -149,6 +161,12 @@ its own row. It mixed two kinds of row in one list.
 - If every target is signed and the toggle is off, the table body reads
   *Every target is signed*, and the blank row is still offered.
 
+> **Amended 2026-12-18 (figma alignment ticket 09):** the signed line moves
+> to the row's actions, in place of Sign…, and reads **Signed 14/8/2027**.
+> That text is the link to the player on `/squad`, named *Signed 14/8/2027:
+> <player name>*. Once the player is deleted it reads *Signed 14/8/2027 ·
+> player since deleted*, with no link.
+
 ### 8. Seasons and empty states
 
 - **A past season** is browsed with ADR 0009's picker. It shows *Viewing
@@ -165,6 +183,12 @@ its own row. It mixed two kinds of row in one list.
 - **No active season** points to season settings. The setup at `/new` and
   *take over a new club* both create a season, so this state is probably
   unreachable. It is kept as a guard.
+
+> **Amended 2026-12-18 (figma alignment ticket 09):** the past-season banner
+> adds *Its plan stays editable as a record of what was intended. Signing is
+> for the active season only.* With no plan, the title's line reads *Nothing
+> planned for 2027/28 yet.*, and the box uses the Figma copy above its start
+> button. An empty sell list reads *Nobody is on the sell list.*
 
 ## Amendment to ADR 0006
 
