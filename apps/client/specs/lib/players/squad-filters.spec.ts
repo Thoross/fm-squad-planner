@@ -132,6 +132,17 @@ describe('the active filters', () => {
     ])
   })
 
+  it('say “this season” for an expiring contract when the season has no label', () => {
+    const [chip] = activeFilters(filtered({ depth: ['expiring'] }), {
+      ...context(),
+      seasonLabel: null,
+    })
+    expect(chip).toMatchObject({
+      label: 'Depth & contract: Contract ends this season',
+      phrase: 'on a contract ending this season',
+    })
+  })
+
   it('name a registration pick without its tag hint', () => {
     const filters = filtered({ registration: ['exempt', 'unknown'] })
     expect(activeFilters(filters, context())[0]!.label).toBe('Registration: Exempt, Unknown')
