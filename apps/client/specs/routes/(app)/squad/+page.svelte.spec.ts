@@ -597,28 +597,62 @@ function useFreshSquadSave(prepare?: (bundle: SaveBundle) => void) {
   })
 }
 
-describe('the wage column', () => {
+describe('the table and its title line', () => {
   const doc = () => activeSave.current!.document
   const playerNamed = (name: string) => doc().players.find((p) => p.name === name)!
   useFreshSquadSave()
 
-  it('shows each wage with the season’s period, and $0 for a player with none', async () => {
-    Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
-    doc().seasons[0]!.wage_budget_period = 'per_week'
+  it('has Figma’s columns, with no wage', async () => {
+    inAFormation(playerNamed('Alan Able'))
+    doc().clubs[0]!.active_formation_id = doc().formations.at(-1)!.id
     await render(Page)
 
-    await expect
-      .element(page.getByRole('row', { name: /Alan Able/ }))
-      .toMatchTextContent(`$${(12000).toLocaleString()} p/w`)
-    await expect.element(page.getByRole('row', { name: /Bob Baker/ })).toMatchTextContent('$0 p/w')
+    await expect.element(page.getByRole('columnheader', { name: 'Sell' })).toBeVisible()
+    expect(
+      page
+        .getByRole('columnheader')
+        .elements()
+        .map((th) => th.textContent.trim()),
+    ).toEqual([
+      'Name',
+      'Age',
+      'Positions',
+      'Current ability',
+      'Potential',
+      'Depth chart · 4-4-2',
+      'Sell',
+    ])
+    // Each band's heading spans the whole row.
+    const band = document.querySelector<HTMLTableCellElement>('th[scope="rowgroup"]')!
+    expect(band.colSpan).toBe(7)
+    doc().clubs[0]!.active_formation_id = null
   })
 
-  it('shows a bare wage when the season sets no period', async () => {
-    Object.assign(playerNamed('Alan Able'), { wage_amount: 12000 })
+  it('counts the players, the registered and the sell list', async () => {
+    Object.assign(playerNamed('Bob Baker'), { age: 19 })
+    doc().seasons[0]!.counts_u21 = false
+    await render(Page)
+    await expect.element(page.getByText('2 players · 1 registered')).toBeVisible()
+
+    await userEvent.click(named('button', 'Sell Alan Able'))
+    await expect
+      .element(page.getByText('2 players · 1 registered · 1 on the sell list'))
+      .toBeVisible()
+  })
+
+  it('says when a potential is fixed, with no headroom', async () => {
+    Object.assign(playerNamed('Alan Able'), {
+      current_ability_scale: 'youth',
+      potential_floor: 3.5,
+      potential_ceiling: 3.5,
+    })
     await render(Page)
 
-    const alan = page.getByRole('row', { name: /Alan Able/ })
-    await expect.element(alan).toMatchTextContent(`$${(12000).toLocaleString()} Sell`)
+    await userEvent.click(named('button', 'Alan Able'))
+    await expect.element(panel()).toMatchTextContent('3.5: no headroom')
+    await userEvent.click(named('button', 'Bob Baker'))
+    await expect.element(panel()).toMatchTextContent('3–4')
+    await expect.element(panel()).not.toMatchTextContent('headroom')
   })
 })
 
@@ -986,7 +1020,9 @@ describe('selling from the panel', () => {
     ).not.toBeNull()
     await expect.element(panel()).toMatchTextContent('Listed in the')
     await expect.element(named('button', 'Sell Alan Able')).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('2 players · 1 on the sell list')).toBeVisible()
+    await expect
+      .element(page.getByText('2 players · 2 registered · 1 on the sell list'))
+      .toBeVisible()
     await userEvent.click(page.getByRole('tab', { name: /^Sell list/ }))
     expect(rowNames()).toEqual(['Alan Able'])
   })

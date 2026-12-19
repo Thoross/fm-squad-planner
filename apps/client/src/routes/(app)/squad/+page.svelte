@@ -40,6 +40,7 @@
   import {
     CurrentAbilityField,
     currentAbilityText,
+    displayedStars,
     FilterChip,
     Flag,
     PositionsGrid,
@@ -55,7 +56,6 @@
   import {
     COUNTS_AS_FOREIGN_OPTIONS,
     COUNTS_AS_FOREIGN_STORED,
-    WAGE_PERIOD_SHORT_LABELS,
     type CountsAsForeign,
   } from '#lib/players/draft.ts'
   import { depthSlotsOf, squadOf, type OccupiedSlot, type SquadMember } from '#lib/players/squad.ts'
@@ -213,6 +213,10 @@
   /** A slot's group style: the same shape and colour the pitch draws it in. */
   const slotStyle = (slot: OccupiedSlot) => GROUP_STYLE[positionGroupOf(slot.slotCode)!]
 
+  /** A fixed potential, as drawn: no grey stars between floor and ceiling (glossary: Headroom). */
+  const noHeadroom = (player: Player): boolean =>
+    displayedStars(player.potential_floor) === displayedStars(player.potential_ceiling)
+
   const ageText = (player: Player): string =>
     player.age === null ? 'Age unknown' : `Age ${player.age}`
 
@@ -334,8 +338,10 @@
           }}
           size="lg"
         />
-        <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
-          {potentialAbilityText(player.potential_floor, player.potential_ceiling)}
+        <span class="text-xs text-muted-foreground tabular-nums">
+          <span aria-hidden="true">
+            {potentialAbilityText(player.potential_floor, player.potential_ceiling)}
+          </span>{noHeadroom(player) ? ': no headroom' : ''}
         </span>
       </div>
     </div>
@@ -414,13 +420,6 @@
       .filter(Boolean)
       .join(' · ')}
   </span>
-{/snippet}
-
-{#snippet playerWage(player: Player)}
-  {@const wage = player.wage_amount?.toLocaleString() ?? '0'}
-  {@const wagePeriod = season?.wage_budget_period}
-
-  ${`${wage} ${wagePeriod ? `${WAGE_PERIOD_SHORT_LABELS[wagePeriod]}` : ''}`}
 {/snippet}
 
 {#snippet pickGroup(name: string, list: string[], options: [string, string][])}
@@ -507,7 +506,13 @@
     <div class="flex items-baseline gap-3">
       <h1 class="text-xl font-semibold">Squad</h1>
       <span class="text-[13px] text-muted-foreground tabular-nums">
-        {`${squad.length} ${squad.length === 1 ? 'player' : 'players'}${sellCount > 0 ? ` · ${sellCount} on the sell list` : ''}`}
+        {[
+          `${squad.length} ${squad.length === 1 ? 'player' : 'players'}`,
+          counted && !phone.current && `${counted.squad.count} registered`,
+          sellCount > 0 && `${sellCount} on the sell list`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </span>
     </div>
     <span class="grow"></span>
@@ -668,11 +673,11 @@
               {@const { player } = member}
               <li
                 class={[
-                  'relative flex flex-col gap-1.5 border-t border-border px-3 py-2.5 first:border-t-0',
+                  'relative flex flex-col gap-1 border-t border-border px-3 py-2.5 first:border-t-0',
                   player.id === picked && 'bg-selected',
                 ]}
               >
-                <div class="flex min-w-0 items-center gap-1.5">
+                <div class="flex h-8 min-w-0 items-center gap-1.5">
                   <!-- The whole card opens the sheet; the menu sits above it. -->
                   <button
                     type="button"
@@ -689,7 +694,7 @@
                   <div class="relative z-1">
                     <DropdownMenu.Root>
                       <DropdownMenu.Trigger
-                        class="inline-flex h-8 w-10 items-center justify-center rounded-lg border border-border bg-background text-sm font-bold tracking-widest hover:bg-muted"
+                        class={[buttonVariants({ variant: 'ghost', size: 'icon' }), '-my-1.5']}
                         aria-label={`Actions for ${player.name}`}
                       >
                         <span aria-hidden="true">…</span>
@@ -710,7 +715,7 @@
                 <div class="text-[13px] text-muted-foreground tabular-nums">
                   {`${ageText(player)} · ${formatPositions(member.positions)}`}
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1">
                   <span class="text-[10px] font-semibold text-muted-foreground" aria-hidden="true">
                     CA
                   </span>
@@ -722,6 +727,9 @@
                     }}
                     size="sm"
                   />
+                  <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+                    {currentAbilityText(player.current_ability_stars, player.current_ability_scale)}
+                  </span>
                   <span
                     class="ml-3 text-[10px] font-semibold text-muted-foreground"
                     aria-hidden="true"
@@ -736,6 +744,9 @@
                     }}
                     size="sm"
                   />
+                  <span class="text-xs text-muted-foreground tabular-nums" aria-hidden="true">
+                    {potentialAbilityText(player.potential_floor, player.potential_ceiling)}
+                  </span>
                 </div>
                 {@render activeSlots(member)}
               </li>
@@ -764,7 +775,6 @@
                   </button>
                 </th>
                 <th scope="col" class="px-2 py-2 font-medium">Potential</th>
-                <th scope="col" class="px-3 py-2 font-medium">Wage</th>
                 {#if formation}
                   <th scope="col" class="px-3 py-2 font-medium">
                     {`Depth chart · ${formation.name}`}
@@ -849,7 +859,6 @@
                         size="sm"
                       />
                     </td>
-                    <td class="px-3 py-1.5">{@render playerWage(player)}</td>
                     {#if formation}
                       <td class="px-3 py-1.5">{@render activeSlots(member)}</td>
                     {/if}

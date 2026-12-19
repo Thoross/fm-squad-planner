@@ -4,6 +4,7 @@
 export { PITCH } from './positions/pitch.ts'
 export {
   currentAbilityText,
+  displayedStars,
   notAveragedText,
   oneDecimal,
   potentialAbilityText,
