@@ -122,6 +122,13 @@
       .flatMap((field) => errorsFor(field).map((message) => ({ field, message }))),
   )
 
+  /** The strip's age and positions, as typed. */
+  const ageAndPositions = $derived(
+    `Age ${entered.age === null ? '?' : entered.age} · ${
+      entered.positions.length > 0 ? formatPositions(entered.positions) : 'No positions yet'
+    }`,
+  )
+
   /** The strip's ratings: the stars as typed, or hollow with `?` while unset. */
   const UNSET = { halves: Array<'empty'>(10).fill('empty'), text: '?' }
   const currentShown = $derived(
@@ -235,7 +242,7 @@
   get: () => number | null,
   set: (value: number | null) => void,
   errorState: ErrorState,
-  rest: Record<string, string> = {},
+  rest: Record<string, string>,
 )}
   <Input
     id={inputId}
@@ -304,9 +311,7 @@
       <span class="font-medium">{entered.name.trim() || 'Unnamed player'}</span>
       {#if entered.nationality}<Flag code={entered.nationality} />{/if}
       <span class="text-muted-foreground">
-        Age {entered.age ?? '?'} · {entered.positions.length > 0
-          ? formatPositions(entered.positions)
-          : 'No positions yet'}
+        {ageAndPositions}
       </span>
     </span>
     <span class="ml-auto inline-flex flex-wrap gap-x-4">

@@ -623,6 +623,18 @@ describe('the edit entry', () => {
     await expect.element(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Penalty saver')
   })
 
+  it('sums up a fixed potential and a nation in the strip', async () => {
+    await setUp({
+      entry: 'edit',
+      player: {
+        player: { ...stored, nationality: 'GB-ENG', potential_floor: 4, potential_ceiling: 4 },
+        positions: ['GK'],
+      },
+    })
+    await expect.poll(stripText).toBe('In the squad Jordan Pickford Age 32 · GK CA 4 FT PA 4')
+    await expect.element(strip().getByRole('img', { name: 'England' })).toBeVisible()
+  })
+
   it('saves under the same id with one Save, and no add-another', async () => {
     const events = await editing()
     expect(named('button', 'Save and add another').query()).toBeNull()
