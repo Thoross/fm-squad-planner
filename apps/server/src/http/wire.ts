@@ -4,7 +4,7 @@ import { errorEnvelope } from './envelope.js'
 
 // ADR 0009 §3. The API accepts min_supported ≤ n ≤ its own. Each release sets
 // MIN_SUPPORTED_WIRE deliberately, in code.
-export const MIN_SUPPORTED_WIRE = 3
+export const MIN_SUPPORTED_WIRE = 4
 
 export function wireCheck(): MiddlewareHandler {
   return async (c, next) => {

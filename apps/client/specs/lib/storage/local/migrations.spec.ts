@@ -15,15 +15,17 @@ import {
   CURRENT_SCHEMA_VERSION,
   MIGRATIONS,
   migrate,
+  runSteps,
   type MigrationChain,
 } from '#lib/storage/local/migrations.ts'
 import schemaV1 from './fixtures/schema-v1.json'
+import schemaV2 from './fixtures/schema-v2.json'
 
 /**
  * One frozen document per stored version. A fixture is never edited: a later
  * change that breaks an earlier step fails here. Add one with every bump.
  */
-const FROZEN: Record<number, unknown> = { 1: schemaV1 }
+const FROZEN: Record<number, unknown> = { 1: schemaV1, 2: schemaV2 }
 
 describe('the frozen fixtures', () => {
   it('has a fixture for every schema version up to the current one', () => {
@@ -47,12 +49,28 @@ describe('the frozen fixtures', () => {
   )
 })
 
+describe('the step from schema_version 1 to 2', () => {
+  it('gives every target no expected wage, and keeps the rest (client ADR 0030 §1)', () => {
+    const { stored } = migrate(structuredClone(schemaV1))
+    const before = schemaV1.document.transfer_plan_targets
+    expect(stored.document.transfer_plan_targets).toEqual(
+      before.map((t) => ({ ...t, expected_wage_amount: null, expected_wage_period: null })),
+    )
+  })
+  it('gives a document with no targets an empty list, since an import runs it before validating', () => {
+    const doc: { document: { transfer_plan_targets?: unknown } } = structuredClone(schemaV1)
+    delete doc.document.transfer_plan_targets
+    const migrated = runSteps(doc, 1) as typeof schemaV2
+    expect(migrated.document.transfer_plan_targets).toEqual([])
+  })
+})
+
 describe('migrate', () => {
   it('returns a current document unchanged and unmigrated', () => {
-    const outcome = migrate(schemaV1)
+    const outcome = migrate(schemaV2)
 
     expect(outcome.migrated).toBe(false)
-    expect(outcome.stored).toEqual(schemaV1)
+    expect(outcome.stored).toEqual(schemaV2)
   })
 
   it('runs every step from the stored version to the current one, in order', () => {
@@ -268,7 +286,11 @@ const arbitraryStoredV1 = fc
   )
 
 /** The arbitrary for each supported stored version. Add one with every bump. */
-const ARBITRARY: Record<number, fc.Arbitrary<unknown>> = { 1: arbitraryStoredV1 }
+const ARBITRARY: Record<number, fc.Arbitrary<unknown>> = {
+  1: arbitraryStoredV1,
+  // shortcut: the generator makes no transfer plans, so a v1 document is a v2 one; give it targets when a step reads them.
+  2: arbitraryStoredV1.map((doc) => ({ ...doc, schema_version: 2 })),
+}
 
 describe('property: every valid document migrates', () => {
   it('has a generator for every schema version up to the current one', () => {

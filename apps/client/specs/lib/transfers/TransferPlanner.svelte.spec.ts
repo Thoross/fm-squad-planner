@@ -426,6 +426,107 @@ describe('the buy list', () => {
   })
 })
 
+describe('a target’s expected wage (client ADR 0030 §2)', () => {
+  const wageOf = () => {
+    const target = doc().transfer_plan_targets[0]!
+    return [target.expected_wage_amount, target.expected_wage_period]
+  }
+  const cell = () => named('textbox', 'Expected wage for Cy Back')
+
+  it('sits between Priority and Notes', async () => {
+    load(withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Cy Back' }] }))
+    await render(TransferPlanner)
+
+    const headers = page
+      .getByRole('table', { name: 'Buy' })
+      .getByRole('columnheader')
+      .elements()
+      .map((th) => th.textContent.trim())
+    expect(headers.slice(3, 6)).toEqual(['Priority', 'Expected wage', 'Notes'])
+  })
+
+  it('stores what is typed per week when the season has no budget, shows it, and clears it', async () => {
+    load(withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Cy Back' }] }))
+    await render(TransferPlanner)
+
+    await userEvent.type(cell(), '£3,500')
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(wageOf).toEqual([3500, 'per_week'])
+    await expect.element(cell()).toHaveValue('3,500')
+
+    await userEvent.clear(cell())
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(wageOf).toEqual([null, null])
+  })
+
+  it('stores it in the active season’s budget period', async () => {
+    const save = withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Cy Back' }] })
+    const season = save.seasons.find((s) => s.label === '2027/28')!
+    season.wage_budget = 500000
+    season.wage_budget_period = 'per_annum'
+    load(save)
+    await render(TransferPlanner)
+
+    await userEvent.type(cell(), '180000')
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(wageOf).toEqual([180000, 'per_annum'])
+    await expect.element(page.getByText('p/a', { exact: true })).toBeVisible()
+  })
+
+  it('keeps a target’s own period when its wage is changed', async () => {
+    const save = withPlan(plannerSave(), '2027/28', {
+      targets: [{ name: 'Cy Back', expected_wage_amount: 3500, expected_wage_period: 'per_week' }],
+    })
+    const season = save.seasons.find((s) => s.label === '2027/28')!
+    season.wage_budget = 500000
+    season.wage_budget_period = 'per_annum'
+    load(save)
+    await render(TransferPlanner)
+
+    await userEvent.clear(cell())
+    await userEvent.type(cell(), '3,600.50')
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(wageOf).toEqual([3600.5, 'per_week'])
+    await expect.element(cell()).toHaveValue('3,600.5')
+  })
+
+  it('refuses what is not a number, saying how to write it, and saves nothing', async () => {
+    load(
+      withPlan(plannerSave(), '2027/28', {
+        targets: [
+          { name: 'Cy Back', expected_wage_amount: 2000, expected_wage_period: 'per_week' },
+        ],
+      }),
+    )
+    await render(TransferPlanner)
+    await expect.element(cell()).toHaveValue('2,000')
+
+    await userEvent.clear(cell())
+    await userEvent.type(cell(), 'lots')
+    await userEvent.keyboard('{Tab}')
+
+    await expect.element(page.getByText('Enter the wage as a number, such as 3,500')).toBeVisible()
+    await expect.element(cell()).toHaveAttribute('aria-invalid', 'true')
+    expect(wageOf()).toEqual([2000, 'per_week'])
+  })
+
+  it('is kept when the target is removed and put back with Undo', async () => {
+    load(
+      withPlan(plannerSave(), '2027/28', {
+        targets: [
+          { name: 'Cy Back', expected_wage_amount: 2000, expected_wage_period: 'per_week' },
+        ],
+      }),
+    )
+    await render(TransferPlanner)
+
+    await userEvent.click(named('button', 'Remove Cy Back'))
+    await userEvent.click(named('button', 'Undo'))
+    await expect.poll(() => doc().transfer_plan_targets.length).toBe(1)
+    expect(wageOf()).toEqual([2000, 'per_week'])
+  })
+})
+
 describe('signed targets', () => {
   const signedSave = () => {
     const save = plannerSave()
@@ -669,6 +770,38 @@ describe('the layout', () => {
       .element(
         page.getByText(
           '2027/28 plan · 2 to sell · 1 target to sign · 1 signed · 8,000 p/w under budget',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('leaves expected wages out of the bill, and counts a signed target once, as its player (client ADR 0030 §3)', async () => {
+    const save = plannerSave()
+    const cara = save.players.find((p) => p.name === 'Cara Clay')!
+    cara.wage_amount = 1000
+    cara.wage_period = 'per_week'
+    const season = save.seasons.find((s) => s.label === '2027/28')!
+    season.wage_budget = 10000
+    season.wage_budget_period = 'per_week'
+    const wage = (amount: number) => ({
+      expected_wage_amount: amount,
+      expected_wage_period: 'per_week' as const,
+    })
+    load(
+      withPlan(save, '2027/28', {
+        targets: [
+          { name: 'Ann Target', ...wage(5000) },
+          { name: 'Cara Clay', signed_at: '2027-08-14', signed_player_id: cara.id, ...wage(3000) },
+        ],
+      }),
+    )
+    await render(TransferPlanner)
+
+    // The bill is Alan's 2,000 and Cara's 1,000 as a player; neither expected wage is in it.
+    await expect
+      .element(
+        page.getByText(
+          '2027/28 plan · nobody to sell · 1 target to sign · 1 signed · 7,000 p/w under budget',
         ),
       )
       .toBeVisible()

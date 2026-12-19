@@ -33,6 +33,7 @@
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
   import { wageBill } from '#lib/wage-budget/wage-bill.ts'
+  import { PERIOD_ABBREVIATIONS } from '#lib/wage-budget/wage-text.ts'
   import {
     PRIORITY_OPTIONS,
     addSale,
@@ -40,6 +41,7 @@
     bandsOf,
     byPriority,
     dayText,
+    expectedWageOf,
     planOf,
     removeEntry,
     saleDetail,
@@ -218,6 +220,27 @@
       !result.ok && result.reason === 'invalid' ? result.rejections[0]?.message : undefined
   }
 
+  /** Targets whose Expected wage cell holds text that is not an amount. */
+  let wageRefused: Record<string, boolean> = $state({})
+
+  /**
+   * A first wage goes in the active season's budget period, else per week
+   * (client ADR 0030 §2). An edit keeps the target's own period, the one its
+   * cell shows, so a changed figure never changes unit unseen.
+   */
+  const wagePeriod = $derived(active?.wage_budget_period ?? 'per_week')
+
+  // An editable amount shows its pence, so what is stored is what is seen.
+  const AMOUNT = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 })
+
+  function setExpectedWage(target: TransferPlanTarget, text: string): void {
+    const fields = expectedWageOf(text, target.expected_wage_period ?? wagePeriod)
+    wageRefused[target.id] = fields === null
+    if (fields !== null) {
+      updateTarget(target, fields)
+    }
+  }
+
   // The buy table's blank row.
   let draft = $state({
     name: '',
@@ -321,6 +344,29 @@
           (key) => setPriority(target, 'transfer_plan_target', key as Priority)
         }
       />
+    </td>
+    <td class="py-2 pr-2" data-cap="Expected wage">
+      <div class="flex items-center gap-1.5">
+        <Input
+          aria-label={`Expected wage for ${display}`}
+          inputmode="decimal"
+          class="tabular-nums"
+          value={target.expected_wage_amount === null
+            ? ''
+            : AMOUNT.format(target.expected_wage_amount)}
+          aria-invalid={wageRefused[target.id] || undefined}
+          aria-describedby={wageRefused[target.id] ? `wage-refused-${target.id}` : undefined}
+          onchange={(event) => setExpectedWage(target, event.currentTarget.value)}
+        />
+        <span class="text-xs text-muted-foreground">
+          {PERIOD_ABBREVIATIONS[target.expected_wage_period ?? wagePeriod]}
+        </span>
+      </div>
+      {#if wageRefused[target.id]}
+        <p id={`wage-refused-${target.id}`} class="mt-1 text-xs text-destructive">
+          Enter the wage as a number, such as 3,500
+        </p>
+      {/if}
     </td>
     <td class="py-2 pr-2" data-cap="Notes">
       <Input
@@ -465,20 +511,21 @@
               <th scope="col" class="w-44 py-2 font-medium">Position group</th>
               <th scope="col" class="w-52 py-2 font-medium">Role</th>
               <th scope="col" class="w-32 py-2 font-medium">Priority</th>
+              <th scope="col" class="w-36 py-2 font-medium">Expected wage</th>
               <th scope="col" class="py-2 font-medium">Notes</th>
               <th scope="col" class="w-28 py-2"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {#each targetBands as group (group.key)}
-              {@render band(group.label, group.entries.length, 6)}
+              {@render band(group.label, group.entries.length, 7)}
               {#each group.entries as target (target.id)}
                 {@render targetRow(target)}
               {/each}
             {:else}
               {#if targets.length > 0}
                 <tr class="border-t border-border">
-                  <td colspan="6" class="py-3 text-muted-foreground">Every target is signed</td>
+                  <td colspan="7" class="py-3 text-muted-foreground">Every target is signed</td>
                 </tr>
               {/if}
             {/each}
@@ -523,7 +570,7 @@
                   />
                 {/if}
               </td>
-              <td colspan="3" class="py-2 text-xs text-muted-foreground">
+              <td colspan="4" class="py-2 text-xs text-muted-foreground">
                 Enter in the name adds it at Medium. A name, a position group, or both.
               </td>
             </tr>
@@ -692,7 +739,7 @@
       grid-template-areas: 'name name' 'ends ends' 'notes notes' 'prio acts';
     }
     .buy tbody tr {
-      grid-template-areas: 'name name' 'group group' 'role role' 'notes notes' 'prio acts';
+      grid-template-areas: 'name name' 'group group' 'role role' 'wage wage' 'notes notes' 'prio acts';
     }
     .sell tbody tr > :nth-child(2) {
       grid-area: ends;
@@ -717,12 +764,15 @@
     .buy tbody tr > :nth-child(4) {
       grid-area: prio;
     }
-    .sell tbody tr > :nth-child(4),
     .buy tbody tr > :nth-child(5) {
+      grid-area: wage;
+    }
+    .sell tbody tr > :nth-child(4),
+    .buy tbody tr > :nth-child(6) {
       grid-area: notes;
     }
     .sell tbody tr > :nth-child(5),
-    .buy tbody tr > :nth-child(6) {
+    .buy tbody tr > :nth-child(7) {
       grid-area: acts;
       display: flex;
       align-items: end;

@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-11-14
+Amended by: ADR 0030 (a target's expected wage: §1's columns, §6's prefill)
 Deciders: author + wayfinder session (`session_01MHzWAjkyKrL6SYxVBfBLGu`)
 Ticket: `Client Issues/client-half/issues/36-transfer-planner-interaction.md`
 Prototype: branch `prototype/transfer-planner`, route `/prototype/transfers`

@@ -19,8 +19,14 @@ function freshName(): string {
 
 describeSaveStore('local', () => openLocalStore({ name: freshName() }))
 
-/** A chain one step past the shipped one, as the first shape change will be. */
-function chainTo2(step: (doc: Record<string, unknown>) => Record<string, unknown>): MigrationChain {
+/** The shipped schema version, and the two a test chain adds past it. */
+const NEXT = MIGRATIONS.current + 1
+const AFTER_NEXT = NEXT + 1
+
+/** A chain one step past the shipped one, as the next shape change will be. */
+function chainToNext(
+  step: (doc: Record<string, unknown>) => Record<string, unknown>,
+): MigrationChain {
   return {
     current: MIGRATIONS.current + 1,
     steps: {
@@ -31,11 +37,11 @@ function chainTo2(step: (doc: Record<string, unknown>) => Record<string, unknown
 }
 
 const updateSave = (change: Record<string, unknown>) =>
-  chainTo2((doc) => {
+  chainToNext((doc) => {
     const stored = doc as { document: { save: Record<string, unknown> } }
     return {
       ...doc,
-      schema_version: 2,
+      schema_version: NEXT,
       document: { ...stored.document, save: { ...stored.document.save, ...change } },
     }
   })
@@ -74,29 +80,29 @@ describe('the local store: schema migration', () => {
 
     expect(loaded.document.save.manager_name).toBe('Migrated')
     expect(loaded.revision).toBe(original.revision)
-    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: 2 })
+    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: NEXT })
     expect(await peek(name, 'backups', saveId)).toEqual(before)
     newer.close()
   })
 
   it('keeps only the most recent pre-migration copy', async () => {
     const { name, saveId } = await savedByCurrentBuild()
-    const to2 = await openLocalStore({ name, migrations: renameManager })
-    await to2.loadSave(saveId)
-    to2.close()
-    const atVersion2 = await peek(name, 'saves', saveId)
+    const toNext = await openLocalStore({ name, migrations: renameManager })
+    await toNext.loadSave(saveId)
+    toNext.close()
+    const atNext = await peek(name, 'saves', saveId)
 
-    const to3: MigrationChain = {
-      current: 3,
+    const toAfterNext: MigrationChain = {
+      current: AFTER_NEXT,
       steps: {
         ...renameManager.steps,
-        2: (doc) => ({ ...(doc as object), schema_version: 3 }),
+        [NEXT]: (doc) => ({ ...(doc as object), schema_version: AFTER_NEXT }),
       },
     }
-    const later = await openLocalStore({ name, migrations: to3 })
+    const later = await openLocalStore({ name, migrations: toAfterNext })
     await later.loadSave(saveId)
 
-    expect(await peek(name, 'backups', saveId)).toEqual(atVersion2)
+    expect(await peek(name, 'backups', saveId)).toEqual(atNext)
     later.close()
   })
 
@@ -135,7 +141,7 @@ describe('the local store: schema migration', () => {
         ),
       ),
     ).toBe('outdated')
-    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: 2 })
+    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: NEXT })
     older.close()
   })
 })
@@ -313,21 +319,24 @@ describe('the local store: quota exceeded', () => {
 
   it('does not write back the backup it dropped when the retried write migrates', async () => {
     const { name, saveId } = await savedByCurrentBuild()
-    const to2 = await openLocalStore({ name, migrations: renameManager })
-    await to2.loadSave(saveId)
-    to2.close()
-    const to3: MigrationChain = {
-      current: 3,
-      steps: { ...renameManager.steps, 2: (doc) => ({ ...(doc as object), schema_version: 3 }) },
+    const toNext = await openLocalStore({ name, migrations: renameManager })
+    await toNext.loadSave(saveId)
+    toNext.close()
+    const toAfterNext: MigrationChain = {
+      current: AFTER_NEXT,
+      steps: {
+        ...renameManager.steps,
+        [NEXT]: (doc) => ({ ...(doc as object), schema_version: AFTER_NEXT }),
+      },
     }
     const fault = quotaFault()
-    const later = await openLocalStore({ name, migrations: to3, indexedDB: fault.factory })
+    const later = await openLocalStore({ name, migrations: toAfterNext, indexedDB: fault.factory })
     fault.failWrites('saves', 1)
 
     const loaded = await later.loadSave(saveId)
 
     expect(loaded.document.save.manager_name).toBe('Migrated')
-    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: 3 })
+    expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: AFTER_NEXT })
     expect(await peek(name, 'backups', saveId)).toBeUndefined()
     later.close()
   })

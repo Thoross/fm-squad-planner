@@ -124,6 +124,8 @@ export function addTarget(planId: string, draft: TargetDraft): Edit[] | null {
         in_possession_role: setTargetGroup(draft, draft.position_group).in_possession_role,
         priority: 'medium',
         notes: null,
+        expected_wage_amount: null,
+        expected_wage_period: null,
         signed_at: null,
         signed_player_id: null,
       },
@@ -192,6 +194,27 @@ export function bandsOf<T extends { readonly priority: Priority }>(
     label: `${PRIORITY_LABELS[key]} priority`,
     entries: entries.filter((e) => e.priority === key),
   })).filter((band) => band.entries.length > 0)
+}
+
+/**
+ * A target's expected wage as typed into its cell (client ADR 0030 §2): a whole
+ * or decimal amount, with or without a currency symbol and thousands
+ * separators, stored in `period`. Blank is no expectation; anything else that
+ * is not such an amount is `null`, refused.
+ */
+export function expectedWageOf(
+  text: string,
+  period: WagePeriod,
+): Pick<TransferPlanTarget, 'expected_wage_amount' | 'expected_wage_period'> | null {
+  const bare = text.trim().replace(/^\p{Sc}\s*/u, '')
+  if (bare === '') {
+    return text.trim() === '' ? { expected_wage_amount: null, expected_wage_period: null } : null
+  }
+  // Whole thousands groups or none, and pence at most: 3,500 · 3500 · 12,500.50.
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/u.test(bare)) {
+    return null
+  }
+  return { expected_wage_amount: Number(bare.replaceAll(',', '')), expected_wage_period: period }
 }
 
 /** A sold player's line under their name: `DM, M (C) · 33 yrs · 9,500 p/w`. */

@@ -48,6 +48,8 @@ function plan(save: SaveBundle, seasonId: string, sales: string[], targets: (str
       in_possession_role: null,
       priority: 'medium',
       notes: null,
+      expected_wage_amount: null,
+      expected_wage_period: null,
       signed_at: null,
       signed_player_id: null,
       version: 1,

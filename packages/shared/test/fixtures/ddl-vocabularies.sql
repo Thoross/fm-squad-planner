@@ -28,3 +28,6 @@
   check (wage_period in ('per_week','per_annum'))
   check (hierarchy in ('team_leader','highly_influential','influential','other'))
   check (priority in ('high','medium','low'))
+
+-- client ADR 0030 — a target's expected wage (server migration 0012)
+  check (expected_wage_period in ('per_week','per_annum'))
