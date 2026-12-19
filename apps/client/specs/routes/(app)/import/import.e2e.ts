@@ -99,7 +99,7 @@ test('the copied prompt’s answer, pasted, imports', async ({ page, context }) 
     null,
     2,
   )
-  await page.getByLabel('Paste the AI’s answer').fill('```json\n' + answer + '\n```')
+  await page.getByLabel('The AI’s answer').fill('```json\n' + answer + '\n```')
   await page.getByRole('button', { name: 'Review pasted JSON' }).click()
   await expect(page.getByRole('option')).toHaveText([/Marc Guéhi .*\badd$/])
   await page.getByRole('button', { name: 'Import', exact: true }).click()
