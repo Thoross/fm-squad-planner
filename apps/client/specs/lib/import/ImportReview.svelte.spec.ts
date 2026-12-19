@@ -407,7 +407,7 @@ describe('fixing a row in the detail pane', () => {
 
     await expect.element(page.getByRole('combobox', { name: 'Nationality' })).toBeVisible()
     await expect.element(page.getByRole('slider', { name: 'Current ability' })).toBeVisible()
-    await expect.element(page.getByRole('checkbox', { name: 'Youth scale' })).toBeVisible()
+    await expect.element(page.getByRole('switch', { name: 'Youth scale' })).toBeVisible()
     await expect.element(page.getByRole('combobox', { name: 'Starting XI slot' })).toBeVisible()
     await expect.element(page.getByRole('gridcell', { name: /^DCR,/ })).toBeVisible()
     expect(page.getByRole('textbox', { name: 'Name' }).elements()).toHaveLength(0)

@@ -108,7 +108,11 @@
 
 <Dialog.Root bind:open onOpenChange={(next) => next || reset()}>
   <Dialog.Content
-    class="max-h-[90vh] min-h-[min(30rem,90vh)] content-start gap-4 overflow-y-auto sm:max-w-xl"
+    class={[
+      'max-h-[90vh] min-h-[min(30rem,90vh)] content-start gap-4 overflow-y-auto',
+      // The create form's two columns, and the padding its footer is held in.
+      create && prefill ? 'p-6 sm:max-w-5xl sm:p-8' : 'sm:max-w-xl',
+    ]}
     onOpenAutoFocus={(event) => {
       event.preventDefault()
       void openSearch()

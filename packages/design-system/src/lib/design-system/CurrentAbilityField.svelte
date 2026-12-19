@@ -1,8 +1,10 @@
-<!-- Current ability: a star slider, then the *Youth scale* checkbox it pairs
-     with (ADR 0006 §3). Unchecked means first team, the common case. Enter on
-     the checkbox is forwarded as a submit, like the slider's. -->
+<!-- Current ability: a star slider, then the *Youth scale* switch it pairs
+     with (ADR 0006 §3). Off means first team, the
+     common case. Enter on the switch is forwarded as a submit, like the
+     slider's, and never toggles it. -->
 <script lang="ts">
   import type { CurrentAbilityScale } from '@thoross/fm-squad-planner-shared'
+  import { Switch } from '#lib/components/ui/switch/index.ts'
   import { ratingDisplay } from '#lib/ratings/display.ts'
   import type { ErrorState } from './error-state.ts'
   import StarSlider from './StarSlider.svelte'
@@ -13,6 +15,15 @@
     scale = $bindable('first_team'),
     ...errorState
   }: ErrorState & { stars?: number | null; scale?: CurrentAbilityScale } = $props()
+
+  const id = $props.id()
+
+  /** Before the switch's own handler, which would toggle on Enter. */
+  function onkeydowncapture(event: KeyboardEvent) {
+    if (submitOnEnter(event)) {
+      event.stopPropagation()
+    }
+  }
 </script>
 
 <div class="current-ability">
@@ -22,15 +33,14 @@
     bind:value={stars}
     display={(value) => ratingDisplay({ kind: 'current_ability', stars: value, scale })}
   />
-  <label class="scale">
-    <input
-      type="checkbox"
-      checked={scale === 'youth'}
-      onchange={(event) => (scale = event.currentTarget.checked ? 'youth' : 'first_team')}
-      onkeydown={submitOnEnter}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="scale" {onkeydowncapture}>
+    <Switch
+      id="{id}-youth"
+      bind:checked={() => scale === 'youth', (on) => (scale = on ? 'youth' : 'first_team')}
     />
-    Youth scale
-  </label>
+    <label for="{id}-youth">Youth scale</label>
+  </div>
 </div>
 
 <style>
@@ -42,11 +52,14 @@
   .scale {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: var(--space-2);
     font-size: var(--text-sm);
   }
+
   @media (width < 40rem) {
-    .scale {
+    .scale label {
+      display: inline-flex;
+      align-items: center;
       min-height: 2.75rem;
     }
   }

@@ -1,16 +1,17 @@
-<!-- The one create form (ADR 0006, amended by ADR 0016 §7 and ADR 0021 §5),
-     which is also the player editor: the `edit` entry opens on a stored
-     player, every section open, and saves it back under its own id.
-     An accordion of sections, every one but the contract block open, so the
-     common path is one continuous Tab run from Age to Save, with Name behind
-     Shift+Tab. Enter saves from anywhere but a select or a section header;
-     Esc goes back to the caller, which keeps a dirty draft. Labels sit above
-     their controls, and every input is the form's width. A refused save puts
-     each message under its field, tied to the control as its description. -->
+<!-- The one create form (ADR 0006, amended by ADR 0016 §7, ADR 0021 §5 and
+     FA 13), which is also the player editor: the `edit` entry opens on a
+     stored player and saves it back under its own id. Two columns, as Figma
+     draws the player dialogs: the player, ratings, positions and status on
+     the left, registration and contract in a panel on the right, with a strip
+     above them summing up the player as typed. Enter saves from anywhere but a
+     select; Esc and Cancel go back to the caller, which keeps a dirty draft.
+     A refused save lists what to fix at the top, puts each message under its
+     field too, and focuses the first. -->
 <script lang="ts">
   import type { Rejection } from '@thoross/fm-squad-planner-shared'
   import { onMount, tick } from 'svelte'
-  import * as Accordion from '@thoross/fm-squad-planner-design-system/ui/accordion'
+  import type { ComponentProps, Snippet } from 'svelte'
+  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
@@ -18,28 +19,31 @@
   import {
     CurrentAbilityField,
     DatePicker,
+    Flag,
     NationSelect,
     PositionsGrid,
     PotentialField,
     Select,
+    StarRow,
+    ratingDisplay,
     submitOnEnter,
     type ErrorState,
   } from '@thoross/fm-squad-planner-design-system'
+  import { formatPositions } from '#lib/positions/notation.ts'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
   import FormField from './FormField.svelte'
   import {
     AVAILABILITY_CHOICE,
     CHOICES,
     HIERARCHY_CHOICE,
+    WAGE_PERIOD_LABELS,
     bestPositionOptions,
     buildPlayer,
     choose,
-    contractSummary,
     fieldOf,
     firstInvalid,
+    invalidFields,
     newDraft,
-    openOnEntry,
-    sectionOf,
     setBestPosition,
     setPositions,
     type Choice,
@@ -57,11 +61,9 @@
     draft = $bindable(null),
     onsave,
     onback,
+    footerStart,
   }: {
-    /**
-     * Only `sign` opens the block on entry (ADR 0006 §1); `edit` opens every
-     * section, and saves under the prefilled player's id.
-     */
+    /** `edit` saves under the prefilled player's id, with one Save changes. */
     entry: Entry
     /** The typed name, or for `edit` the player being edited. */
     prefill: Prefill
@@ -76,8 +78,10 @@
      * *Save and add another player*, which wants a blank form next.
      */
     onsave: (added: PlayerWithPositions, another: boolean) => EditResult
-    /** Esc, outside an open select. */
+    /** Esc, outside an open select, and Cancel. */
     onback: () => void
+    /** At the footer's start, apart from the saves: the editor's Delete player…. */
+    footerStart?: Snippet
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -87,9 +91,6 @@
   const entered = $derived(draft!)
 
   const id = $props.id()
-  /** The open accordion sections. */
-  // svelte-ignore state_referenced_locally
-  let open: string[] = $state(openOnEntry(entry))
   /** Who is saved: the edited player, or a new one with a fresh id. */
   // svelte-ignore state_referenced_locally
   const base = {
@@ -101,6 +102,8 @@
   /** Why a save that broke no rule was not made. */
   let refusal = $state('')
   let formElement: HTMLFormElement
+  /** Set by Save and add another, which is not a submit button so Enter never presses it. */
+  let addAnother = false
   let nameInput: HTMLInputElement | null = $state(null)
 
   /** shadcn's input as a number field, without the browser's stepper arrows. */
@@ -108,6 +111,37 @@
     '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
   const RELOADING = 'The save is reloading. Save again in a moment.'
+
+  /** A vocabulary select, by the field it sets. */
+  const choiceOf = (field: FieldKey) => CHOICES.find((choice) => choice.field === field)!
+
+  /** What to fix, for the list at the top: each field's messages, in Tab order. */
+  const toFix = $derived(
+    invalidFields(rejections)
+      .filter((field) => field !== 'form')
+      .flatMap((field) => errorsFor(field).map((message) => ({ field, message }))),
+  )
+
+  /** The strip's ratings: the stars as typed, or hollow with `?` while unset. */
+  const UNSET = { halves: Array<'empty'>(10).fill('empty'), text: '?' }
+  const currentShown = $derived(
+    entered.currentAbility === null
+      ? UNSET
+      : ratingDisplay({
+          kind: 'current_ability',
+          stars: entered.currentAbility,
+          scale: entered.scale,
+        }),
+  )
+  const potentialShown = $derived(
+    entered.potentialFloor === null
+      ? UNSET
+      : ratingDisplay({
+          kind: 'potential_ability',
+          floor: entered.potentialFloor,
+          ceiling: entered.potentialCeiling ?? entered.potentialFloor,
+        }),
+  )
 
   /** The messages under a field, each once. */
   function errorsFor(field: FieldKey): string[] {
@@ -127,21 +161,24 @@
     )?.focus(),
   )
 
+  /** The field's invalid control, or its first one. */
   function focusField(field: FieldKey) {
-    formElement
-      .querySelector(`[data-field="${field}"]`)!
-      .querySelector<HTMLElement>(
+    const wrapper = formElement.querySelector(`[data-field="${field}"]`)!
+    ;(
+      wrapper.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      wrapper.querySelector<HTMLElement>(
         'input, textarea, [role="slider"], [role="gridcell"][tabindex="0"], button',
       )!
-      .focus()
+    ).focus()
   }
 
   async function save(event: SubmitEvent) {
     event.preventDefault()
     const built = buildPlayer(entered, base)
-    // Enter, from anywhere, submits as Save player; only the second button
+    // Enter, from anywhere, submits as Save player; only Save and add another
     // asks for another.
-    const another = (event.submitter as HTMLButtonElement | null)?.value === 'another'
+    const another = addAnother
+    addAnother = false
     const result = built.ok ? onsave(built, another) : built
     rejections = []
     refusal = ''
@@ -153,13 +190,8 @@
     } else {
       refusal = RELOADING
     }
-    const first = firstInvalid(rejections) ?? 'form'
-    const section = sectionOf(first)
-    if (section !== null && !open.includes(section)) {
-      open = [...open, section]
-    }
     await tick()
-    focusField(first)
+    focusField(firstInvalid(rejections) ?? 'form')
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -196,16 +228,15 @@
   </FormField>
 {/snippet}
 
-<!-- A label and a whole-number input, read and written through `get`/`set`
-     since a snippet can't take a bindable value. -->
+<!-- A whole-number input, read and written through `get`/`set` since a
+     snippet can't take a bindable value. -->
 {#snippet numberInput(
   inputId: string,
-  label: string,
   get: () => number | null,
   set: (value: number | null) => void,
   errorState: ErrorState,
+  rest: Record<string, string> = {},
 )}
-  <Field.Label for={inputId}>{label}</Field.Label>
   <Input
     id={inputId}
     type="number"
@@ -213,30 +244,82 @@
     step="1"
     class={NUMBER_INPUT}
     bind:value={get, set}
+    {...rest}
     {...errorState}
   />
 {/snippet}
 
-{#snippet header(title: string)}
-  <!-- The section's title in the heading face and the accent colour. -->
-  <span class="font-heading text-md text-(--accent)">{title}</span>
+<!-- A group's heading in the heading face, with its muted aside. -->
+{#snippet heading(title: string, aside?: string)}
+  <div class="flex flex-wrap items-baseline gap-x-2">
+    <h3 class="font-heading text-md">{title}</h3>
+    {#if aside}<span class="text-xs text-muted-foreground">{aside}</span>{/if}
+  </div>
+{/snippet}
+
+{#snippet rating(
+  label: string,
+  shown: { halves: ComponentProps<typeof StarRow>['halves']; text: string },
+)}
+  <span class="inline-flex items-center gap-1.5">
+    <span class="text-xs font-medium text-muted-foreground">{label}</span>
+    <StarRow halves={shown.halves} size="sm" />
+    <span class="tabular-nums">{shown.text}</span>
+  </span>
 {/snippet}
 
 <!-- Esc reaches the form from any control but an open select, which stops it. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<form bind:this={formElement} novalidate onsubmit={save} {onkeydown}>
-  <!-- Sections that fold, several open at once. An open section lets its
-       content overflow, so a select's list is not clipped at the section's
-       edge (the content clips only to animate). -->
-  <Accordion.Root
-    type="multiple"
-    bind:value={open}
-    class="[&_[data-slot=accordion-content][data-state=open]]:overflow-visible"
+<form bind:this={formElement} novalidate onsubmit={save} {onkeydown} class="grid gap-6">
+  {#if toFix.length > 0}
+    <Alert.Root variant="destructive" aria-labelledby="{id}-to-fix" data-testid="to-fix">
+      <Alert.Title id="{id}-to-fix">
+        {toFix.length === 1 ? '1 thing' : `${toFix.length} things`} to fix before saving
+      </Alert.Title>
+      <Alert.Description>
+        <ul class="grid gap-0.5">
+          {#each toFix as { field, message } (`${field}:${message}`)}
+            <li>
+              <button
+                type="button"
+                class="cursor-pointer text-left underline underline-offset-4 hover:decoration-2"
+                onclick={() => focusField(field)}
+              >
+                {message}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </Alert.Description>
+    </Alert.Root>
+  {/if}
+
+  <!-- The player as typed so far, as the squad will list them. -->
+  <div
+    class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+    data-testid="player-summary"
   >
-    <Accordion.Item value="details">
-      <Accordion.Trigger>{@render header('Details')}</Accordion.Trigger>
-      <Accordion.Content>
-        <Field.Group class="gap-4 px-0.5 pt-1">
+    <span class="text-xs text-muted-foreground">In the squad</span>
+    <span class="inline-flex items-center gap-2">
+      <span class="font-medium">{entered.name.trim() || 'Unnamed player'}</span>
+      {#if entered.nationality}<Flag code={entered.nationality} />{/if}
+      <span class="text-muted-foreground">
+        Age {entered.age ?? '?'} · {entered.positions.length > 0
+          ? formatPositions(entered.positions)
+          : 'No positions yet'}
+      </span>
+    </span>
+    <span class="ml-auto inline-flex flex-wrap gap-x-4">
+      {@render rating('CA', currentShown)}
+      {@render rating('PA', potentialShown)}
+    </span>
+  </div>
+
+  <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22.5rem]">
+    <div class="grid gap-6">
+      <section class="grid gap-3">
+        {@render heading('Player')}
+        <div class="grid gap-4 sm:grid-cols-[3fr_2.5fr_3.5fr]">
           <FormField field="name" errors={errorsFor('name')}>
             {#snippet children(errorState)}
               <Field.Label for="{id}-name">Name</Field.Label>
@@ -244,6 +327,7 @@
                 id="{id}-name"
                 bind:ref={nameInput}
                 bind:value={entered.name}
+                placeholder="As FM spells it"
                 autocomplete="off"
                 {...errorState}
               />
@@ -252,12 +336,13 @@
 
           <FormField field="age" errors={errorsFor('age')}>
             {#snippet children(errorState)}
+              <Field.Label for="{id}-age">Age</Field.Label>
               {@render numberInput(
                 `${id}-age`,
-                'Age',
                 () => entered.age,
                 (value) => (entered.age = value),
                 errorState,
+                { placeholder: 'e.g. 19' },
               )}
             {/snippet}
           </FormField>
@@ -272,16 +357,14 @@
               />
             {/snippet}
           </FormField>
-        </Field.Group>
-      </Accordion.Content>
-    </Accordion.Item>
+        </div>
+      </section>
 
-    <Accordion.Item value="ratings">
-      <Accordion.Trigger>{@render header('Ratings')}</Accordion.Trigger>
-      <Accordion.Content>
-        <!-- Current ability, then the potential floor and ceiling, on one line;
-             neither field is squeezed, so the row only wraps when too narrow. -->
-        <div class="flex flex-wrap items-start gap-x-8 gap-y-4 px-0.5 pt-1">
+      <section class="grid gap-3">
+        {@render heading('Ratings', 'From the Coach report, as stars')}
+        <!-- Current ability, then potential, on one line; neither is squeezed,
+             so the row only wraps when too narrow. -->
+        <div class="flex flex-wrap items-start gap-x-8 gap-y-4">
           <FormField
             field="current_ability"
             errors={errorsFor('current_ability')}
@@ -306,157 +389,187 @@
             {/snippet}
           </FormField>
         </div>
-      </Accordion.Content>
-    </Accordion.Item>
+      </section>
 
-    <Accordion.Item value="positions">
-      <Accordion.Trigger>{@render header('Positions')}</Accordion.Trigger>
-      <Accordion.Content>
-        <FormField field="positions" errors={errorsFor('positions')} class="px-0.5 pt-1">
-          {#snippet children(errorState)}
-            <PositionsGrid
-              label="Positions"
-              variant="base-positions"
-              bind:value={() => entered.positions, (positions) => setPositions(entered, positions)}
-              {...errorState}
-            />
-          {/snippet}
-        </FormField>
-        <!-- The bases the grid covers, so it is cleared when the set stops
-             covering it (ADR 0015 §5). -->
-        <FormField field="best_position" errors={errorsFor('best_position')} class="px-0.5 pt-4">
-          {#snippet children(errorState)}
-            <Select
-              id="{id}-best-position"
-              label="Best position"
-              options={bestPositionOptions(entered.positions)}
-              bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
-              {...errorState}
-            />
-          {/snippet}
-        </FormField>
-      </Accordion.Content>
-    </Accordion.Item>
-
-    <Accordion.Item value="contract">
-      <Accordion.Trigger>{@render header('Contract & registration')}</Accordion.Trigger>
-      <Accordion.Content>
-        <Field.Group class="gap-4 px-0.5 pt-1">
-          <!-- The block's current choices, at the top of it. -->
-          <p class="text-sm font-medium text-muted-foreground">{contractSummary(entered)}</p>
-
-          <FormField field="contract_expiry" errors={errorsFor('contract_expiry')}>
+      <section class="grid gap-3">
+        {@render heading('Positions', 'Pick every position FM rates him natural or accomplished')}
+        <div class="grid items-start gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <FormField field="positions" errors={errorsFor('positions')} class="w-auto">
             {#snippet children(errorState)}
-              <Field.Label for="{id}-expiry">Contract expiry</Field.Label>
-              <div onkeydowncapture={expiryKeydown}>
-                <DatePicker id="{id}-expiry" bind:value={entered.contractExpiry} {...errorState} />
-              </div>
-            {/snippet}
-          </FormField>
-
-          <FormField field="wage" errors={errorsFor('wage')}>
-            {#snippet children(errorState)}
-              {@render numberInput(
-                `${id}-wage`,
-                'Wage',
-                () => entered.wage,
-                (value) => (entered.wage = value),
-                errorState,
-              )}
-            {/snippet}
-          </FormField>
-
-          <!-- A range, as FM shows it; one end alone is taken as both. -->
-          <FormField field="transfer_value" errors={errorsFor('transfer_value')}>
-            {#snippet children(errorState)}
-              <div class="grid grid-cols-2 gap-4">
-                <div class="grid gap-2">
-                  {@render numberInput(
-                    `${id}-value-low`,
-                    'Transfer value from',
-                    () => entered.transferValueLow,
-                    (value) => (entered.transferValueLow = value),
-                    errorState,
-                  )}
-                </div>
-                <div class="grid gap-2">
-                  {@render numberInput(
-                    `${id}-value-high`,
-                    'Transfer value to',
-                    () => entered.transferValueHigh,
-                    (value) => (entered.transferValueHigh = value),
-                    errorState,
-                  )}
-                </div>
-              </div>
-            {/snippet}
-          </FormField>
-
-          {#each CHOICES as choice (choice.field)}
-            {@render choiceSelect(choice)}
-          {/each}
-        </Field.Group>
-      </Accordion.Content>
-    </Accordion.Item>
-
-    <Accordion.Item value="status">
-      <Accordion.Trigger>{@render header('Status & notes')}</Accordion.Trigger>
-      <Accordion.Content>
-        <Field.Group class="gap-4 px-0.5 pt-1">
-          <FormField field="best_role" errors={errorsFor('best_role')}>
-            {#snippet children(errorState)}
-              <Field.Label for="{id}-best-role">Best role</Field.Label>
-              <Input
-                id="{id}-best-role"
-                bind:value={entered.bestRole}
-                autocomplete="off"
+              <PositionsGrid
+                label="Positions"
+                variant="base-positions"
+                bind:value={
+                  () => entered.positions, (positions) => setPositions(entered, positions)
+                }
                 {...errorState}
               />
             {/snippet}
           </FormField>
+          <div class="grid gap-4">
+            <!-- The bases the grid covers, so it is cleared when the set stops
+                 covering it (ADR 0015 §5). -->
+            <FormField field="best_position" errors={errorsFor('best_position')}>
+              {#snippet children(errorState)}
+                <Select
+                  id="{id}-best-position"
+                  label="Best position"
+                  options={bestPositionOptions(entered.positions)}
+                  bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
+                  {...errorState}
+                />
+              {/snippet}
+            </FormField>
 
+            <FormField field="best_role" errors={errorsFor('best_role')}>
+              {#snippet children(errorState)}
+                <Field.Label for="{id}-best-role">Best role</Field.Label>
+                <Input
+                  id="{id}-best-role"
+                  bind:value={entered.bestRole}
+                  autocomplete="off"
+                  {...errorState}
+                />
+              {/snippet}
+            </FormField>
+
+            {@render choiceSelect(choiceOf('playing_time'))}
+          </div>
+        </div>
+      </section>
+
+      <section class="grid gap-3">
+        {@render heading('Status & notes', 'Optional')}
+        <div class="grid gap-4 sm:grid-cols-2">
           {@render choiceSelect(HIERARCHY_CHOICE)}
           {@render choiceSelect(AVAILABILITY_CHOICE)}
+        </div>
 
-          <FormField field="availability_note" errors={errorsFor('availability_note')}>
-            {#snippet children(errorState)}
-              <Field.Label for="{id}-availability-note">Availability note</Field.Label>
-              <Input
-                id="{id}-availability-note"
-                bind:value={entered.availabilityNote}
-                autocomplete="off"
-                {...errorState}
-              />
-            {/snippet}
-          </FormField>
+        <FormField field="availability_note" errors={errorsFor('availability_note')}>
+          {#snippet children(errorState)}
+            <Field.Label for="{id}-availability-note">Availability note</Field.Label>
+            <Input
+              id="{id}-availability-note"
+              bind:value={entered.availabilityNote}
+              placeholder="e.g. Back from injury 14/1/2027"
+              autocomplete="off"
+              {...errorState}
+            />
+          {/snippet}
+        </FormField>
 
-          <!-- Enter in the notes is a new line, never a save. -->
-          <FormField field="notes" errors={errorsFor('notes')}>
-            {#snippet children(errorState)}
-              <Field.Label for="{id}-notes">Notes</Field.Label>
-              <Textarea id="{id}-notes" bind:value={entered.notes} {...errorState} />
-            {/snippet}
-          </FormField>
-        </Field.Group>
-      </Accordion.Content>
-    </Accordion.Item>
-  </Accordion.Root>
+        <!-- Enter in the notes is a new line, never a save. -->
+        <FormField field="notes" errors={errorsFor('notes')}>
+          {#snippet children(errorState)}
+            <Field.Label for="{id}-notes">Notes</Field.Label>
+            <Textarea
+              id="{id}-notes"
+              bind:value={entered.notes}
+              placeholder="Notes on this player"
+              {...errorState}
+            />
+          {/snippet}
+        </FormField>
+      </section>
+    </div>
 
-  <FormField field="form" errors={errorsFor('form')} class="mt-4">
+    <div class="grid gap-5 rounded-lg border border-border bg-muted/40 p-4">
+      <section class="grid gap-3">
+        {@render heading('Registration', 'Counts toward the squad registration limits')}
+        {@render choiceSelect(choiceOf('counts_as_foreign'))}
+        {@render choiceSelect(choiceOf('homegrown_status'))}
+        <div class="grid grid-cols-2 gap-4">
+          {@render choiceSelect(choiceOf('contract_type'))}
+          {@render choiceSelect(choiceOf('ownership'))}
+        </div>
+      </section>
+
+      <hr class="border-border" />
+
+      <section class="grid gap-3">
+        {@render heading('Contract', 'Optional')}
+        <FormField field="contract_expiry" errors={errorsFor('contract_expiry')}>
+          {#snippet children(errorState)}
+            <Field.Label for="{id}-expiry">Contract expiry</Field.Label>
+            <div onkeydowncapture={expiryKeydown}>
+              <DatePicker id="{id}-expiry" bind:value={entered.contractExpiry} {...errorState} />
+            </div>
+          {/snippet}
+        </FormField>
+
+        <!-- The period is the one FM reported, kept for a stored player. -->
+        <FormField field="wage" errors={errorsFor('wage')}>
+          {#snippet children(errorState)}
+            <Field.Label for="{id}-wage">
+              Wage {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}
+            </Field.Label>
+            {@render numberInput(
+              `${id}-wage`,
+              () => entered.wage,
+              (value) => (entered.wage = value),
+              errorState,
+              { placeholder: 'e.g. 18,500' },
+            )}
+          {/snippet}
+        </FormField>
+
+        <!-- A range, as FM shows it; one end alone is taken as both. -->
+        <FormField field="transfer_value" errors={errorsFor('transfer_value')}>
+          {#snippet children(errorState)}
+            <Field.Label id="{id}-value-label">Transfer value</Field.Label>
+            <div class="flex items-center gap-2">
+              {@render numberInput(
+                `${id}-value-low`,
+                () => entered.transferValueLow,
+                (value) => (entered.transferValueLow = value),
+                errorState,
+                { placeholder: 'From', 'aria-label': 'Transfer value from' },
+              )}
+              <span aria-hidden="true">–</span>
+              {@render numberInput(
+                `${id}-value-high`,
+                () => entered.transferValueHigh,
+                (value) => (entered.transferValueHigh = value),
+                errorState,
+                { placeholder: 'To', 'aria-label': 'Transfer value to' },
+              )}
+            </div>
+            <Field.Description>
+              One figure is fine: FM often shows a single value.
+            </Field.Description>
+          {/snippet}
+        </FormField>
+      </section>
+    </div>
+  </div>
+
+  <!-- Held at the bottom of the dialog while the form scrolls under it. -->
+  <FormField
+    field="form"
+    errors={errorsFor('form')}
+    class="sticky -bottom-6 z-10 -mx-6 -mb-6 w-auto border-t border-border bg-popover px-6 py-4 sm:-bottom-8 sm:-mx-8 sm:-mb-8 sm:px-8"
+  >
     {#snippet children(errorState)}
-      <div class="flex gap-2">
-        {#if entry === 'edit'}
-          <Button type="submit" class="flex-1" {...errorState}>Save changes</Button>
-        {:else}
-          <Button type="submit" class="flex-1" {...errorState}>Save player</Button>
+      <div class="flex flex-wrap items-center gap-2">
+        {@render footerStart?.()}
+        <Button type="button" variant="ghost" class="ml-auto" onclick={onback}>Cancel</Button>
+        {#if entry === 'add'}
           <!-- Signing turns one target into one player: there is no blank
                form for a second save to open. -->
-          {#if entry === 'add'}
-            <Button type="submit" variant="outline" class="flex-1" value="another">
-              Save and add another player
-            </Button>
-          {/if}
+          <Button
+            type="button"
+            variant="outline"
+            onclick={() => {
+              addAnother = true
+              formElement.requestSubmit()
+            }}
+          >
+            Save and add another
+          </Button>
         {/if}
+        <Button type="submit" {...errorState}>
+          {entry === 'edit' ? 'Save changes' : 'Save player'}
+        </Button>
       </div>
     {/snippet}
   </FormField>

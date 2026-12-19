@@ -8,5 +8,6 @@ export {
   notAveragedText,
   oneDecimal,
   potentialAbilityText,
+  ratingDisplay,
   starFigure,
 } from './ratings/display.ts'

@@ -35,14 +35,7 @@ import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
 import type { FieldKey } from './draft-fields.ts'
 import type { PlayerWithPositions } from './squad.ts'
 
-export {
-  fieldOf,
-  firstInvalid,
-  openOnEntry,
-  sectionOf,
-  type FieldKey,
-  type Section,
-} from './draft-fields.ts'
+export { fieldOf, firstInvalid, invalidFields, type FieldKey } from './draft-fields.ts'
 
 /**
  * Where the form is opened from (ADR 0006 §1): adding a player, signing a
@@ -229,15 +222,6 @@ export const COUNTS_AS_FOREIGN_OPTIONS = optionsOf(COUNTS_AS_FOREIGN_KEYS, COUNT
 
 export const CONTRACT_TYPE_OPTIONS = optionsOf(CONTRACT_TYPES, CONTRACT_TYPE_LABELS)
 
-/** The contract section's opening line: its current choices (ADR 0006 §2, amended). */
-export function contractSummary(draft: PlayerDraft): string {
-  return [
-    CONTRACT_TYPE_LABELS[draft.contractType],
-    OWNERSHIP_LABELS[draft.ownership],
-    HOMEGROWN_LABELS[draft.homegrown],
-  ].join(' · ')
-}
-
 /**
  * The playing-time categories FM offers a player with this best position: a
  * goalkeeper's list for `GK`, the outfield list otherwise, and for a player
@@ -334,7 +318,7 @@ export interface Choice {
 
 const fixed = (options: readonly SelectOption[]) => (): readonly SelectOption[] => options
 
-/** The contract section's selects, in Tab order. */
+/** The vocabulary selects of the positions and registration groups. */
 export const CHOICES: readonly Choice[] = [
   {
     field: 'contract_type',
@@ -373,7 +357,7 @@ export const CHOICES: readonly Choice[] = [
   },
 ]
 
-/** The status section's selects. */
+/** The status group's selects. */
 export const HIERARCHY_CHOICE: Choice = {
   field: 'hierarchy',
   key: 'hierarchy',

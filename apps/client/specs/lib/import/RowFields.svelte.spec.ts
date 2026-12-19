@@ -22,7 +22,7 @@ describe('the row’s fields', () => {
     await userEvent.keyboard('France{Enter}')
     await page.getByRole('slider', { name: 'Current ability' }).click()
     await userEvent.keyboard('{ArrowRight}')
-    await page.getByRole('checkbox', { name: 'Youth scale' }).click()
+    await page.getByRole('switch', { name: 'Youth scale' }).click()
     await page.getByRole('slider', { name: 'Potential floor' }).click()
     await userEvent.keyboard('{ArrowLeft}')
     await page.getByRole('slider', { name: 'Potential ceiling' }).click()

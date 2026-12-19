@@ -1,50 +1,34 @@
 import type { Rejection } from '@thoross/fm-squad-planner-shared'
-import type { Entry } from './draft.ts'
 
-/** The form's accordion sections, in order (ADR 0006 §2, amended). */
-const SECTIONS = ['details', 'ratings', 'positions', 'contract', 'status'] as const
-export type Section = (typeof SECTIONS)[number]
-
-const OPEN_SECTION_COUNT: Record<Entry, number> = { add: 3, sign: 4, edit: SECTIONS.length }
-
-/** The sections open on entry: all of them to edit, and all but the last two to add. */
-export function openOnEntry(entry: Entry): Section[] {
-  return SECTIONS.slice(0, OPEN_SECTION_COUNT[entry])
-}
-
-/** The form's fields in Tab order, each with the section it sits in. */
-const FIELD_SECTIONS = [
-  ['name', 'details'],
-  ['age', 'details'],
-  ['nationality', 'details'],
-  ['current_ability', 'ratings'],
-  ['potential', 'ratings'],
-  ['positions', 'positions'],
-  ['best_position', 'positions'],
-  ['contract_expiry', 'contract'],
-  ['wage', 'contract'],
-  ['transfer_value', 'contract'],
-  ['contract_type', 'contract'],
-  ['playing_time', 'contract'],
-  ['ownership', 'contract'],
-  ['homegrown_status', 'contract'],
-  ['counts_as_foreign', 'contract'],
-  ['best_role', 'status'],
-  ['hierarchy', 'status'],
-  ['availability', 'status'],
-  ['availability_note', 'status'],
-  ['notes', 'status'],
-] as const satisfies readonly (readonly [string, Section])[]
+/**
+ * The form's fields in Tab order: the left column (player, ratings, positions,
+ * status and notes), then the right panel (registration, contract).
+ */
+const FIELDS = [
+  'name',
+  'age',
+  'nationality',
+  'current_ability',
+  'potential',
+  'positions',
+  'best_position',
+  'best_role',
+  'playing_time',
+  'hierarchy',
+  'availability',
+  'availability_note',
+  'notes',
+  'counts_as_foreign',
+  'homegrown_status',
+  'contract_type',
+  'ownership',
+  'contract_expiry',
+  'wage',
+  'transfer_value',
+] as const
 
 /** A field of the form; `form` is where a refusal that owns no field shows. */
-export type FieldKey = (typeof FIELD_SECTIONS)[number][0] | 'form'
-
-const FIELDS: readonly FieldKey[] = FIELD_SECTIONS.map(([field]) => field)
-
-/** The section a field sits in, so a refused save can open it first. */
-export function sectionOf(field: FieldKey): Section | null {
-  return FIELD_SECTIONS.find(([key]) => key === field)?.[1] ?? null
-}
+export type FieldKey = (typeof FIELDS)[number] | 'form'
 
 /** Which form field a stored column's refusal belongs to, where they differ. */
 const FIELD_OF_COLUMN = new Map<string, FieldKey>([
@@ -64,8 +48,13 @@ export function fieldOf(path: readonly (string | number)[]): FieldKey {
   return FIELD_OF_COLUMN.get(String(path[0])) ?? 'form'
 }
 
+/** The fields that rejections belong to, each once, in Tab order; `form` last. */
+export function invalidFields(rejections: readonly Rejection[]): FieldKey[] {
+  const owners = new Set(rejections.map((r) => fieldOf(r.path)))
+  return [...FIELDS, 'form' as const].filter((field) => owners.has(field))
+}
+
 /** Where focus goes after a refused save: the first invalid field in Tab order. */
 export function firstInvalid(rejections: readonly Rejection[]): FieldKey | null {
-  const owners = new Set(rejections.map((r) => fieldOf(r.path)))
-  return FIELDS.find((field) => owners.has(field)) ?? (owners.size > 0 ? 'form' : null)
+  return invalidFields(rejections)[0] ?? null
 }

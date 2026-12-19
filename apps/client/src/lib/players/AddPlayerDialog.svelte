@@ -112,6 +112,7 @@
 <PlayerDialog
   bind:open
   {trigger}
+  wide={typedName !== null}
   onclose={reset}
   onOpenAutoFocus={(event) => {
     event.preventDefault()

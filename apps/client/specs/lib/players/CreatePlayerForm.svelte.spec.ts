@@ -1,5 +1,5 @@
-// The one create form (ADR 0006) in real Chromium: the Tab run, Enter and Esc,
-// the folded block, and refused saves.
+// The one create form (ADR 0006) in real Chromium: the two columns and the
+// summary strip, the Tab run, Enter, Esc and Cancel, and refused saves.
 import { page, userEvent } from 'vite-plus/test/browser'
 import { describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
@@ -20,11 +20,14 @@ async function setUp(props: Partial<Omit<Parameters<typeof render>[1], 'events'>
 }
 
 const age = () => page.getByRole('spinbutton', { name: 'Age' })
-const block = () => named('button', 'Contract & registration')
 const save = () => named('button', 'Save player')
 const expiry = () => named('button', 'Contract expiry')
-const wage = () => page.getByRole('spinbutton', { name: 'Wage' })
-const summary = (text: string) => page.getByText(text, { exact: true })
+const wage = () => page.getByRole('spinbutton', { name: 'Wage per week' })
+const youth = () => page.getByRole('switch', { name: 'Youth scale' })
+const strip = () => page.getByTestId('player-summary')
+const toFix = () => page.getByTestId('to-fix')
+/** The summary strip's words, spaces collapsed. */
+const stripText = () => strip().element().textContent!.replace(/\s+/g, ' ').trim()
 const draft = () => JSON.parse(page.getByTestId('draft').element().textContent!)
 
 /** What has focus, named as a test would find it. */
@@ -72,17 +75,34 @@ describe('entry', () => {
     await expect.element(age()).toHaveValue(24)
   })
 
-  it('folds the contract section in the add entry', async () => {
+  it('shows every group at once, registration and contract in the right panel', async () => {
     await setUp()
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'false')
-    await expect.element(expiry()).not.toBeInTheDocument()
+    for (const heading of [
+      'Player',
+      'Ratings',
+      'Positions',
+      'Status & notes',
+      'Registration',
+      'Contract',
+    ]) {
+      await expect.element(page.getByRole('heading', { name: heading })).toBeVisible()
+    }
+    await expect.element(expiry()).toHaveTextContent('Pick a date')
+    await expect
+      .element(page.getByText('One figure is fine: FM often shows a single value.'))
+      .toBeVisible()
   })
 
-  it('opens the contract section in the sign entry, its choices summed up above its fields', async () => {
-    await setUp({ entry: 'sign' })
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
-    await expect.element(summary('Full-time · Owned · Not homegrown')).toBeVisible()
-    await expect.element(expiry()).toHaveTextContent('Pick a date')
+  it('sums the player up above the form, as typed', async () => {
+    await setUp({ name: '' })
+    await expect
+      .poll(stripText)
+      .toBe('In the squad Unnamed player Age ? · No positions yet CA ? PA ?')
+    await userEvent.keyboard('Marc')
+    await userEvent.tab()
+    await userEvent.keyboard('24')
+    await fillRequired()
+    await expect.poll(stripText).toBe('In the squad Marc Age 24 · D (C) CA 3 FT PA 4')
   })
 })
 
@@ -97,7 +117,6 @@ describe('the sign entry', () => {
     await expect.element(age()).toHaveFocus()
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
     await expect.element(cell('DC, Centre-Back')).toHaveAttribute('aria-selected', 'true')
-    await userEvent.click(named('button', 'Status & notes'))
     await expect
       .element(page.getByRole('textbox', { name: 'Best role' }))
       .toHaveValue('Ball-Playing Centre-Back')
@@ -113,17 +132,17 @@ describe('the sign entry', () => {
     await fillRatings()
     await userEvent.keyboard('{Enter}')
     expect(events.saved).toHaveLength(0)
-    await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
+    await expect.element(toFix()).toMatchTextContent('A player needs at least one position')
   })
 
   it('has one save, since there is no blank form to add another to', async () => {
     await setUp({ entry: 'sign' })
     await expect.element(save()).toBeVisible()
-    await expect.element(named('button', 'Save and add another player')).not.toBeInTheDocument()
+    await expect.element(named('button', 'Save and add another')).not.toBeInTheDocument()
   })
 })
 
-describe('the sections', () => {
+describe('the selects', () => {
   it("never clip a select's list, which lies over the section below", async () => {
     await setUp()
     await expectListUnclipped('Nationality', 200)
@@ -131,54 +150,45 @@ describe('the sections', () => {
 })
 
 describe('the Tab run', () => {
-  it('is 12 stops from Age to Save, with the last two sections folded', async () => {
+  it('runs down the left column, then the right panel, then the footer', async () => {
     await setUp()
     await expect.element(age()).toHaveFocus()
     const stops = [focused()]
-    while (document.activeElement !== save().element() && stops.length < 20) {
+    while (document.activeElement !== save().element() && stops.length < 30) {
       await userEvent.tab()
       stops.push(focused())
     }
     expect(stops).toEqual([
       'Age',
       'Nationality',
-      'Ratings',
       'Current ability',
       'Youth scale',
       'Potential',
-      'Positions',
       'GK, Goalkeeper',
       'Best position',
-      // Its text carries the summary, which is its description, not its name.
-      expect.stringMatching(/^Contract & registration/),
-      'Status & notes',
-      'Save player',
-    ])
-  })
-
-  it("takes the block's fields once Enter opens it", async () => {
-    await setUp()
-    block().element().focus()
-    await userEvent.keyboard('{Enter}')
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.tab()
-    await expect.element(expiry()).toHaveFocus()
-    for (const name of [
-      'Wage',
+      'Best role',
+      'Playing time',
+      'Hierarchy',
+      'Availability',
+      'Availability note',
+      'Notes',
+      'Counts as foreign',
+      'Homegrown status',
+      'Contract type',
+      'Ownership',
+      'Contract expiry',
+      'Wage per week',
       'Transfer value from',
       'Transfer value to',
-      'Contract type',
-      'Playing time',
-      'Ownership',
-    ]) {
-      await userEvent.tab()
-      expect(focused()).toBe(name)
-    }
+      'Cancel',
+      'Save and add another',
+      'Save player',
+    ])
   })
 })
 
 describe('Enter', () => {
-  it('saves from a text field, a slider, the Youth scale checkbox and the positions grid', async () => {
+  it('saves from a text field, a slider, the Youth scale switch and the positions grid', async () => {
     const events = await setUp()
     await fillRequired()
     // Focused, not clicked: a click on the stars sets the rating, and one on
@@ -186,13 +196,14 @@ describe('Enter', () => {
     for (const control of [
       age(),
       named('slider', 'Potential'),
-      page.getByRole('checkbox', { name: 'Youth scale' }),
+      youth(),
       named('gridcell', 'DC, Centre-Back'),
     ]) {
       control.element().focus()
       await userEvent.keyboard('{Enter}')
     }
     expect(events.saved).toHaveLength(4)
+    await expect.element(youth()).not.toBeChecked()
   })
 
   it('saves from the contract expiry, where Space opens the calendar instead', async () => {
@@ -207,14 +218,6 @@ describe('Enter', () => {
     await userEvent.keyboard(' ')
     await expect.poll(grids).toBe(2)
     expect(events.saved).toHaveLength(1)
-  })
-
-  it('folds or unfolds a section from its header, without saving', async () => {
-    const events = await setUp()
-    named('button', 'Ratings').element().focus()
-    await userEvent.keyboard('{Enter}')
-    await expect.element(named('button', 'Ratings')).toHaveAttribute('aria-expanded', 'false')
-    expect(events.saved).toEqual([])
   })
 
   it('does nothing on a closed select', async () => {
@@ -244,6 +247,14 @@ describe('Esc', () => {
     expect(events.backs).toBe(1)
     expect(events.escapesPast).toBe(0)
     expect(draft().age).toBe(2)
+  })
+
+  it('is what Cancel does too, without saving', async () => {
+    const events = await setUp()
+    await fillRequired()
+    await userEvent.click(named('button', 'Cancel'))
+    expect(events.backs).toBe(1)
+    expect(events.saved).toEqual([])
   })
 
   it('first closes an open select', async () => {
@@ -280,10 +291,10 @@ describe('saving', () => {
     ])
   })
 
-  it("saves the block's choices, and its summary follows them", async () => {
+  it('saves the registration and contract choices', async () => {
     const events = await setUp({ entry: 'sign' })
     await fillRequired()
-    await userEvent.click(page.getByRole('checkbox', { name: 'Youth scale' }))
+    await userEvent.click(youth())
     for (const [label, typed] of [
       ['Contract type', 'youth'],
       ['Ownership', 'on loan'],
@@ -293,7 +304,6 @@ describe('saving', () => {
       await userEvent.click(named('combobox', label))
       await userEvent.keyboard(`${typed}{Enter}`)
     }
-    await expect.element(summary('Youth · On loan · Trained at club')).toBeVisible()
     await userEvent.click(expiry())
     await userEvent.click(page.getByRole('button', { name: /(^|\s)30 November 2026$/ }))
     await expect.element(expiry()).toHaveTextContent('30/11/2026')
@@ -311,22 +321,36 @@ describe('saving', () => {
     })
   })
 
-  it('asks for another player only from Save and add another player', async () => {
+  it('asks for another player only from Save and add another', async () => {
     const events = await setUp()
     await fillRequired()
-    await userEvent.click(named('button', 'Save and add another player'))
+    await userEvent.click(named('button', 'Save and add another'))
     await userEvent.click(save())
-    expect(events.saved.map((saved) => saved.another)).toEqual([true, false])
+    age().element().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved.map((saved) => saved.another)).toEqual([true, false, false])
   })
 
-  it('shows refusals under their fields and focuses the first', async () => {
+  it('lists the refusals at the top, shows each under its field, and focuses the first', async () => {
     const events = await setUp()
     await userEvent.keyboard('200{Enter}')
     expect(events.saved).toEqual([])
+    await expect.element(toFix()).toMatchTextContent(/^4 things to fix before saving/)
+    expect(
+      toFix()
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent!.trim()),
+    ).toEqual([
+      'Too big: expected number to be <=50',
+      'Needs a star rating.',
+      'Needs a star rating.',
+      'A player needs at least one position',
+    ])
     await expect.element(age()).toHaveFocus()
     await expect.element(age()).toHaveAccessibleDescription('Too big: expected number to be <=50')
     await expect.element(age()).toHaveAttribute('aria-invalid', 'true')
-    expect(page.getByText('Needs a star rating.').elements()).toHaveLength(2)
+    expect(page.getByText('Needs a star rating.').elements()).toHaveLength(4)
     const current = named('slider', 'Current ability')
     await expect.element(current).toHaveAttribute('aria-invalid', 'true')
     await expect.element(current).toHaveAccessibleDescription('Needs a star rating.')
@@ -339,7 +363,15 @@ describe('saving', () => {
     await expect
       .element(page.getByRole('grid', { name: 'Positions' }))
       .toHaveAttribute('data-invalid', 'true')
-    await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
+  })
+
+  it('focuses a field from its line in the list', async () => {
+    await setUp()
+    await userEvent.keyboard('200{Enter}')
+    await userEvent.click(
+      toFix().getByRole('button', { name: 'A player needs at least one position' }),
+    )
+    await expect.element(named('gridcell', 'GK, Goalkeeper')).toHaveFocus()
   })
 
   it('refuses an empty position set, focusing the grid', async () => {
@@ -347,24 +379,18 @@ describe('saving', () => {
     await fillRequired()
     named('gridcell', 'DC, Centre-Back').element().focus()
     await userEvent.keyboard('{Shift>} {/Shift}{Enter}')
-    await expect.element(page.getByText('A player needs at least one position')).toBeVisible()
+    await expect.element(toFix()).toMatchTextContent(/^1 thing to fix before saving/)
     await userEvent.click(age())
     await userEvent.keyboard('{Enter}')
     await expect.element(named('gridcell', 'GK, Goalkeeper')).toHaveFocus()
   })
 
-  it('opens the contract section before focusing a refused field inside it', async () => {
+  it('focuses a refused field in the right panel', async () => {
     await setUp()
     await fillRequired()
-    block().element().focus()
-    await userEvent.keyboard('{Enter}')
     await userEvent.fill(wage(), '-5')
-    block().element().focus()
-    await userEvent.keyboard('{Enter}')
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(age())
     await userEvent.keyboard('{Enter}')
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
     await expect.element(wage()).toHaveAccessibleDescription('Cannot be negative.')
     await expect.element(wage()).toHaveFocus()
   })
@@ -390,6 +416,8 @@ describe('saving', () => {
     await userEvent.keyboard('{Enter}')
     await expect.element(page.getByText('This player is already in the save.')).toBeVisible()
     await expect.element(save()).toHaveFocus()
+    // It belongs to no field, so it shows by Save alone.
+    await expect.element(toFix()).not.toBeInTheDocument()
 
     events.result = { ok: false, reason: 'reloading' }
     await userEvent.keyboard('{Enter}')
@@ -441,9 +469,6 @@ describe('errors the save returns', () => {
     await expect.element(nation).toHaveFocus()
     await expect.element(nation).toHaveAttribute('aria-invalid', 'true')
     await expect.element(nation).toHaveAccessibleDescription('Not a nation the game defines.')
-    // The first error is outside the block, so the block stays folded.
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(block())
     await expect
       .element(named('combobox', 'Counts as foreign'))
       .toHaveAccessibleDescription('Not a choice.')
@@ -538,7 +563,7 @@ describe('current ability above potential', () => {
     await fillRequired()
     named('slider', 'Current ability').element().focus()
     await userEvent.keyboard('{End}')
-    await userEvent.click(page.getByRole('checkbox', { name: 'Youth scale' }))
+    await userEvent.click(youth())
     await userEvent.keyboard('{Enter}')
     expect(events.saved[0]?.player).toMatchObject({
       current_ability_stars: 5,
@@ -570,7 +595,7 @@ describe('the edit entry', () => {
   const editing = () => setUp({ entry: 'edit', player: { player: stored, positions: ['GK'] } })
   const name = () => page.getByRole('textbox', { name: 'Name' })
 
-  it('opens on Name with every field the player has, every section open', async () => {
+  it('opens on Name with every field the player has', async () => {
     await editing()
     await expect.element(name()).toHaveFocus()
     await expect.element(name()).toHaveValue('Jordan Pickford')
@@ -582,10 +607,7 @@ describe('the edit entry', () => {
       .element(named('gridcell', 'GK, Goalkeeper'))
       .toHaveAttribute('aria-selected', 'true')
     await expect.element(named('combobox', 'Best position')).toHaveValue('GK')
-    for (const section of ['Details', 'Ratings', 'Positions', 'Status & notes']) {
-      await expect.element(named('button', section)).toHaveAttribute('aria-expanded', 'true')
-    }
-    await expect.element(block()).toHaveAttribute('aria-expanded', 'true')
+    await expect.poll(stripText).toBe('In the squad Jordan Pickford Age 32 · GK CA 4 FT PA 4–4.5')
     await expect
       .element(page.getByRole('spinbutton', { name: 'Transfer value from' }))
       .toHaveValue(20000000)
@@ -603,7 +625,7 @@ describe('the edit entry', () => {
 
   it('saves under the same id with one Save, and no add-another', async () => {
     const events = await editing()
-    expect(named('button', 'Save and add another player').query()).toBeNull()
+    expect(named('button', 'Save and add another').query()).toBeNull()
     await userEvent.click(named('combobox', 'Availability'))
     await userEvent.keyboard('available{Enter}')
     await userEvent.click(named('combobox', 'Hierarchy'))

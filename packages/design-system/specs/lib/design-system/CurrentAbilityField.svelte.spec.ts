@@ -6,13 +6,13 @@ import CurrentAbilityField from '#lib/design-system/CurrentAbilityField.svelte'
 import { fills, inForm, slider, values, youth } from './testing/ratingFields.ts'
 
 describe('current ability', () => {
-  it('is a slider followed by a Youth scale checkbox, unchecked by default', async () => {
+  it('is a slider followed by a Youth scale switch, off by default', async () => {
     await render(CurrentAbilityField, {})
     await expect.element(slider('Current ability')).toHaveAttribute('aria-valuetext', 'not set')
     await expect.element(youth()).not.toBeChecked()
   })
 
-  it('reads its value on the first-team scale until Youth scale is checked', async () => {
+  it('reads its value on the first-team scale until Youth scale is on', async () => {
     await inForm({ stars: 3 })
     await expect.element(slider('Current ability')).toHaveAttribute('aria-valuetext', '3 FT')
     expect(fills('Current ability')).toEqual([...Array(6).fill('gold'), ...Array(4).fill('empty')])
@@ -36,12 +36,12 @@ describe('current ability', () => {
     expect(values()).toMatchObject({ stars: 4, scale: 'first_team' })
   })
 
-  it('starts checked for a youth-scaled rating', async () => {
+  it('starts on for a youth-scaled rating', async () => {
     await inForm({ stars: 2, scale: 'youth' })
     await expect.element(youth()).toBeChecked()
   })
 
-  it('forwards Enter on the checkbox as a submit, without toggling it', async () => {
+  it('forwards Enter on the switch as a submit, without toggling it', async () => {
     const onsubmit = vi.fn()
     await inForm({ stars: 3 }, onsubmit)
     await userEvent.tab()
@@ -50,7 +50,7 @@ describe('current ability', () => {
     await expect.element(youth()).not.toBeChecked()
   })
 
-  it('leaves other keys on the checkbox alone', async () => {
+  it('leaves other keys on the switch alone', async () => {
     const onsubmit = vi.fn()
     await inForm({ stars: 3 }, onsubmit)
     await userEvent.tab()

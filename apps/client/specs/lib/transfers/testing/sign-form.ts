@@ -16,9 +16,7 @@ export async function expectCentreBackPrefill(name: string) {
   await expect
     .element(named('gridcell', 'DC, Centre-Back'))
     .toHaveAttribute('aria-selected', 'true')
-  await expect
-    .element(named('button', 'Contract & registration'))
-    .toHaveAttribute('aria-expanded', 'true')
+  await expect.element(named('button', 'Contract expiry')).toBeVisible()
 }
 
 export async function expectSignedTarget(
