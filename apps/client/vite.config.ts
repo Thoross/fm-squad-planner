@@ -30,6 +30,7 @@ export default defineConfig({
       '@lucide/svelte/icons/chevron-right',
       '@lucide/svelte/icons/chevron-up',
       '@lucide/svelte/icons/circle',
+      '@lucide/svelte/icons/circle-question-mark',
       '@lucide/svelte/icons/loader-2',
       '@lucide/svelte/icons/minus',
       '@lucide/svelte/icons/monitor',

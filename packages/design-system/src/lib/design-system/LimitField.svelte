@@ -1,6 +1,6 @@
 <!-- A registration limit: its label, a whole-number input (blank is no
      limit), and the live count beside it as a status pill. The pill leads
-     with a marker as well as a colour: `✓` passes, `?` is a maybe and is dashed, `✕` is broken and
+     with a marker icon as well as a colour: a `check` passes, a `circle-question-mark` is a maybe and is dashed, an `x` is broken and
      is red. It describes the input, so a screen reader hears the count with
      the limit. Put it inside a `Field` (the app's error wrapper) and pass the
      field's error state through. -->
@@ -13,6 +13,7 @@
   import { Input } from '#lib/components/ui/input/index.ts'
   import { Label } from '#lib/components/ui/label/index.ts'
   import { describedBy, type ErrorState } from './error-state.ts'
+  import Icon, { type IconName } from './Icon.svelte'
 
   let {
     id,
@@ -32,13 +33,13 @@
     status?: LimitStatus
   } = $props()
 
-  const MARKERS: Record<LimitStatus, string> = {
-    unset: '',
-    ok: '✓',
-    at: '✓',
-    over: '✕',
-    under: '✕',
-    maybe: '?',
+  const MARKERS: Record<LimitStatus, IconName | null> = {
+    unset: null,
+    ok: 'check',
+    at: 'check',
+    over: 'x',
+    under: 'x',
+    maybe: 'circle-question-mark',
   }
 
   const countId = $derived(`${id}-count`)
@@ -74,7 +75,7 @@
         broken && 'border-destructive font-semibold text-destructive',
       ]}
     >
-      {#if MARKERS[status]}<span aria-hidden="true">{MARKERS[status]}</span>{/if}{count}
+      {#if MARKERS[status]}<Icon name={MARKERS[status]} size="sm" />{/if}{count}
     </span>
   {/if}
 </div>

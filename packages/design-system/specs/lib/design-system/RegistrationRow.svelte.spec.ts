@@ -47,7 +47,7 @@ describe('the registration row', () => {
 })
 
 describe('a registration limit', () => {
-  it('reads a broken minimum in words, in red, with an ✕', async () => {
+  it('reads a broken minimum in words, in red, with an x', async () => {
     await render(RegistrationLimit, {
       name: 'HG club',
       count: 3,
@@ -59,7 +59,8 @@ describe('a registration limit', () => {
 
     const card = page.getByRole('group', { name: 'HG club: 3 of 4 minimum. 1 short. Broken.' })
     expect(card.element().textContent).toContain('HG club · min')
-    expect(card.element().textContent).toContain('✕')
+    const cross = card.element().querySelector('svg[data-icon="x"]')!
+    expect(getComputedStyle(cross).color).toBe(getComputedStyle(meter()!).backgroundColor)
     expect(meter()!.style.width).toBe('75%')
   })
 
@@ -77,13 +78,14 @@ describe('a registration limit', () => {
       name: 'Foreign: 16 and 1 unknown of 17. 1 unknown. Maybe.',
     })
     expect(card.element().textContent).toContain('16+1?/17')
+    expect(card.element().querySelector('svg')!.dataset.icon).toBe('circle-question-mark')
     expect(getComputedStyle(card.element()).borderStyle).toBe('dashed')
     expect(meter()!.style.width).toBe('100%')
   })
 
   it('colours a passing tick in the success colour', async () => {
     await render(RegistrationLimit, { name: 'Squad', count: 18, limit: 25, status: 'ok' })
-    const tick = [...document.querySelectorAll('span')].find((s) => s.textContent === '✓')!
+    const tick = document.querySelector('svg[data-icon="check"]')!
     expect(getComputedStyle(tick).color).toBe('rgb(46, 125, 50)')
   })
 

@@ -23,17 +23,19 @@ describe('a limit field', () => {
   })
 
   it.each([
-    ['ok', '✓'],
-    ['at', '✓'],
-    ['maybe', '?'],
-    ['over', '✕'],
-    ['under', '✕'],
+    ['ok', 'check'],
+    ['at', 'check'],
+    ['maybe', 'circle-question-mark'],
+    ['over', 'x'],
+    ['under', 'x'],
   ] as const)('marks %s with %s', async (status, marker) => {
     await render(LimitField, { id: 'squad', label: 'Squad maximum', count: '3 counted', status })
 
     await expect.element(input()).toBeVisible()
     expect(count().dataset.status).toBe(status)
-    expect(count().textContent?.trim().startsWith(marker)).toBe(true)
+    const icon = count().querySelector('svg')!
+    expect(icon.dataset.icon).toBe(marker)
+    expect(icon.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('shows the count with no marker while no limit is set', async () => {
@@ -46,7 +48,7 @@ describe('a limit field', () => {
 
     await expect.element(input()).toHaveAccessibleDescription('22 counted')
     expect(count().dataset.status).toBe('unset')
-    expect(count().querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(count().querySelector('svg')).toBeNull()
   })
 
   it('shows no marker and no count description without a count', async () => {
