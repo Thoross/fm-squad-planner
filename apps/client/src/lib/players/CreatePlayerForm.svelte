@@ -75,7 +75,7 @@
     draft?: PlayerDraft | null
     /**
      * Store the player, as one edit to the active save. `another` is true for
-     * *Save and add another player*, which wants a blank form next.
+     * *Save and add another*, which wants a blank form next.
      */
     onsave: (added: PlayerWithPositions, another: boolean) => EditResult
     /** Esc, outside an open select, and Cancel. */
@@ -397,7 +397,7 @@
       </section>
 
       <section class="grid gap-3">
-        {@render heading('Positions', 'Pick every position FM rates him natural or accomplished')}
+        {@render heading('Positions', 'Pick every position FM rates them natural or accomplished')}
         <div class="grid items-start gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
           <FormField field="positions" errors={errorsFor('positions')} class="w-auto">
             {#snippet children(errorState)}
@@ -513,7 +513,7 @@
               () => entered.wage,
               (value) => (entered.wage = value),
               errorState,
-              { placeholder: 'e.g. 18,500' },
+              { placeholder: 'e.g. 18500' },
             )}
           {/snippet}
         </FormField>
