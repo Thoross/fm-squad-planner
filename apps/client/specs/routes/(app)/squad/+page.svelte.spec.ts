@@ -853,6 +853,11 @@ describe('the filters', () => {
     await expect
       .element(page.getByText('Nobody in the squad is injured and on loan.', { exact: false }))
       .toBeVisible()
+    // Figma keeps the table's header row above the empty state.
+    await expect
+      .element(page.getByRole('table'))
+      .toMatchTextContent('No players match these filters')
+    await expect.element(page.getByRole('columnheader', { name: 'Name' })).toBeVisible()
     await userEvent.click(named('button', 'Clear all filters'))
     expect(rowNames()).toHaveLength(4)
     expect(filtersButton().element().textContent.trim()).toBe('Filters')

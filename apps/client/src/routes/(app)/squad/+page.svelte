@@ -93,6 +93,8 @@
   /** The squad screen always shows the active season, so Sell acts on its plan (ADR 0023 §2). */
   const season = $derived(activeSave.activeSeason)
   const formation = $derived(activeSave.activeFormation)
+  /** The table's column count: the depth chart and Sell columns come and go. */
+  const columns = $derived(5 + (formation ? 1 : 0) + (season ? 1 : 0))
   const selling = (player: Player): boolean =>
     season !== null && saleOf(doc!, season.id, player.id) !== null
   const sellCount = $derived(squad.filter((m) => selling(m.player)).length)
@@ -446,6 +448,24 @@
 {/snippet}
 
 <!-- The filter groups, in the desktop popover or the phone's sheet. -->
+{#snippet noMatches()}
+  <Empty.Root class="border border-border">
+    <Empty.Header>
+      <Empty.Title>No players match these filters</Empty.Title>
+      <Empty.Description>
+        {nobodyMatches(
+          tab === 'all' ? 'the squad' : (tabs.find((t) => t.key === tab)?.label ?? 'this tab'),
+          chips,
+          query,
+        )}
+      </Empty.Description>
+    </Empty.Header>
+    <Empty.Content>
+      <Button variant="outline" onclick={() => (filters = noFilters())}>Clear all filters</Button>
+    </Empty.Content>
+  </Empty.Root>
+{/snippet}
+
 {#snippet clearFilters()}
   <Button variant="ghost" size="sm" onclick={() => (filters = noFilters())}>Clear all</Button>
 {/snippet}
@@ -649,31 +669,11 @@
 {:else}
   <div class="mt-4 grid min-w-0 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_360px]">
     <div id="squad-panel" role="tabpanel" aria-labelledby={`squad-tab-${tab}`} class="min-w-0">
-      {#if groups.length === 0 && chips.length > 0}
+      {#if groups.length === 0 && chips.length > 0 && phone.current}
         <Card.Root>
-          <Card.Content>
-            <Empty.Root>
-              <Empty.Header>
-                <Empty.Title>No players match these filters</Empty.Title>
-                <Empty.Description>
-                  {nobodyMatches(
-                    tab === 'all'
-                      ? 'the squad'
-                      : (tabs.find((t) => t.key === tab)?.label ?? 'this tab'),
-                    chips,
-                    query,
-                  )}
-                </Empty.Description>
-              </Empty.Header>
-              <Empty.Content>
-                <Button variant="outline" onclick={() => (filters = noFilters())}>
-                  Clear all filters
-                </Button>
-              </Empty.Content>
-            </Empty.Root>
-          </Card.Content>
+          <Card.Content>{@render noMatches()}</Card.Content>
         </Card.Root>
-      {:else if groups.length === 0}
+      {:else if groups.length === 0 && chips.length === 0}
         <p class="rounded-xl border border-border bg-card px-4 py-6 text-muted-foreground">
           {tab === 'sell' && query.trim() === ''
             ? 'Nobody is on the sell list. Press Sell on a player to add them.'
@@ -812,7 +812,7 @@
                 <tr>
                   <th
                     scope="rowgroup"
-                    colspan={5 + (formation ? 1 : 0) + (season ? 1 : 0)}
+                    colspan={columns}
                     class={['px-3 pt-3.5 pb-1.5 text-left', g > 0 && 'border-t border-border']}
                   >
                     <span class="inline-flex items-center gap-2 text-xs">
@@ -893,6 +893,14 @@
                 {/each}
               </tbody>
             {/each}
+            <!-- Nobody matches the filters: the header row stays, as in Figma. -->
+            {#if groups.length === 0}
+              <tbody>
+                <tr>
+                  <td colspan={columns} class="p-3">{@render noMatches()}</td>
+                </tr>
+              </tbody>
+            {/if}
           </table>
         </div>
       {/if}
