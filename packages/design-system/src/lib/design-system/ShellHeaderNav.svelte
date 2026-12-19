@@ -2,7 +2,10 @@
      `aria-current="page"`. The focus ring is the full `ring`: at 50% it falls
      under 3:1 on the band. Narrower than 768px the nav takes a row of its own
      and scrolls sideways inside it, never the page; there its links are 44px
-     tall, since the scroll box would clip a hit area drawn past them. -->
+     tall, since the scroll box would clip a hit area drawn past them. Its
+     right edge fades out to show more links are off-screen; the list's end
+     padding clears the fade so the last link reads fully once scrolled to the
+     end. -->
 <script lang="ts">
   let {
     items,
@@ -14,9 +17,9 @@
 <nav
   aria-label="Screens"
   data-slot="shell-header-nav"
-  class="order-last -mx-2 basis-full overflow-x-auto md:order-none md:mx-0 md:basis-auto"
+  class="order-last -mx-2 basis-full overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] md:order-none md:mx-0 md:basis-auto md:[mask-image:none]"
 >
-  <ul class="flex gap-1">
+  <ul class="flex gap-1 pr-8 md:pr-0">
     {#each items as item (item.href)}
       <li class="shrink-0">
         <a
