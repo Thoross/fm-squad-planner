@@ -9,6 +9,7 @@ import {
   removeEntry,
   setTargetGroup,
   bandsOf,
+  expectedWageOf,
   saleDetail,
   signedText,
   startPlan,
@@ -278,4 +279,33 @@ describe('the summary line', () => {
       '2025/26 plan · 2 to sell · 1 target to sign · 1 signed',
     )
   })
+})
+
+describe('an expected wage as typed (client ADR 0030 §2)', () => {
+  it.each([
+    ['3500', 3500],
+    ['3,500', 3500],
+    ['£3,500', 3500],
+    [' € 12,500.50 ', 12500.5],
+    ['0', 0],
+  ])('reads %j as %d, in the period given', (text, amount) => {
+    expect(expectedWageOf(text, 'per_annum')).toEqual({
+      expected_wage_amount: amount,
+      expected_wage_period: 'per_annum',
+    })
+  })
+
+  it('reads a cleared cell as no expectation', () => {
+    expect(expectedWageOf('  ', 'per_week')).toEqual({
+      expected_wage_amount: null,
+      expected_wage_period: null,
+    })
+  })
+
+  it.each(['3.5k', '-200', 'abc', '£', '35,00', '3 5 0 0', '1.234', '3,5000'])(
+    'refuses %j',
+    (text) => {
+      expect(expectedWageOf(text, 'per_week')).toBeNull()
+    },
+  )
 })

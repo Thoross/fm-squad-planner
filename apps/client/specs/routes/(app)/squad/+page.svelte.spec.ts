@@ -678,6 +678,8 @@ describe('signing a player', () => {
         in_possession_role: null,
         priority: 'medium',
         notes: null,
+        expected_wage_amount: null,
+        expected_wage_period: null,
         signed_at: null,
         signed_player_id: null,
         version: 1,

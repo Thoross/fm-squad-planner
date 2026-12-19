@@ -112,4 +112,5 @@ export type VocabularyName = keyof typeof VOCABULARIES
  */
 export const VOCABULARY_COLUMN_ALIASES = {
   wage_budget_period: 'wage_period',
+  expected_wage_period: 'wage_period',
 } as const satisfies Record<string, VocabularyName>

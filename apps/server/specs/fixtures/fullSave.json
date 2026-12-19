@@ -372,6 +372,8 @@
       "in_possession_role": null,
       "priority": "high",
       "notes": null,
+      "expected_wage_amount": 3500,
+      "expected_wage_period": "per_week",
       "signed_at": null,
       "signed_player_id": null,
       "version": 1,

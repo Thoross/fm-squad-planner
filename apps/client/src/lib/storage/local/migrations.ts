@@ -9,7 +9,7 @@ import type { StoredSave } from './stored'
  * The stored shape this code reads and writes. Bumped only when that shape
  * changes, independent of the shared package's semver. It starts at 1.
  */
-export const CURRENT_SCHEMA_VERSION = 1
+export const CURRENT_SCHEMA_VERSION = 2
 
 /** `steps[n]` takes a document at `schema_version` n to n + 1. */
 export interface MigrationChain {
@@ -17,8 +17,33 @@ export interface MigrationChain {
   readonly steps: Readonly<Record<number, (doc: unknown) => unknown>>
 }
 
-/** The chain this build ships. Empty until the first change to the stored shape. */
-export const MIGRATIONS: MigrationChain = { current: CURRENT_SCHEMA_VERSION, steps: {} }
+/** The schema_version 1 shape, as far as its step to 2 reads it. */
+type StoredV1 = { schema_version: number; document: { transfer_plan_targets?: object[] } }
+
+/** The chain this build ships. */
+export const MIGRATIONS: MigrationChain = {
+  current: CURRENT_SCHEMA_VERSION,
+  steps: {
+    // A target gains an expected wage, none recorded (client ADR 0030 §1). A
+    // current document is read without parsing, so the defaults alone would
+    // leave the keys missing rather than null.
+    1: (doc) => {
+      const { document, ...rest } = doc as StoredV1
+      return {
+        ...rest,
+        schema_version: 2,
+        document: {
+          ...document,
+          transfer_plan_targets: (document.transfer_plan_targets ?? []).map((target) => ({
+            ...target,
+            expected_wage_amount: null,
+            expected_wage_period: null,
+          })),
+        },
+      }
+    },
+  },
+}
 
 export type MigrationOutcome =
   | { readonly migrated: false; readonly stored: StoredSave }

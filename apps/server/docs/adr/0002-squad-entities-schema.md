@@ -255,6 +255,12 @@ extend it, and the pointer follows its established pattern.
   needed, because every existing row has a name. The shared package mirrors
   both checks from `0.5.0`, which moves the wire to 3. Ticket 07's DDL is
   amended to match.
+- **Client ADR 0030 (a target's expected wage), 2026-12-18**:
+  `transfer_plan_targets` gains `expected_wage_amount numeric(14,2)` and
+  `expected_wage_period` (the `wage_period` vocabulary), both nullable, set
+  together or not at all, as `players.wage_amount` and `wage_period` are.
+  Migration 0012 adds them with no backfill. The shared package mirrors the
+  pairing from `0.6.0`, which moves the wire to 4.
 - **Server v1 ticket 05 (the schema build), 2026-11-15**:
   `transfer_plan_targets` also gets `foreign key (position_group) references
   position_groups (name)`. The composite `(position_group, in_possession_role)`

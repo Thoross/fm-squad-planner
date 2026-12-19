@@ -445,6 +445,23 @@ describe.skipIf(!url)('the save schema', () => {
       expect(await insert('  ', 'Striker')).toMatchObject({ code: '23514' })
       expect(isForeignKeyViolation(await insert(null, 'Not A Group'))).toBe(true)
     })
+
+    it('take an expected wage as an amount and its period, both or neither (client ADR 0030)', async () => {
+      const g = await seedSaveGraph(client, await newUser())
+      const set = (amount: number | null, period: string | null) =>
+        queryFailure(
+          `update transfer_plan_targets
+           set expected_wage_amount = $2, expected_wage_period = $3 where id = $1`,
+          [g.targetId, amount, period],
+        )
+      expect(await set(3500, 'per_week')).toBeUndefined()
+      expect(await set(0, 'per_annum')).toBeUndefined()
+      expect(await set(null, null)).toBeUndefined()
+      expect(await set(3500, null)).toMatchObject({ code: '23514' })
+      expect(await set(null, 'per_week')).toMatchObject({ code: '23514' })
+      expect(await set(-1, 'per_week')).toMatchObject({ code: '23514' })
+      expect(await set(3500, 'per_month')).toMatchObject({ code: '23514' })
+    })
   })
 
   describe('the catalogue seeds match the shared package', () => {

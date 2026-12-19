@@ -27,8 +27,11 @@ import { z } from 'zod'
  *   client at 2 parses `name` as required text, so one nameless target makes
  *   it refuse the whole save on load. An API at 3 sets `min_supported` to 3,
  *   so no client that would refuse a row it can be served is still let in.
+ * - `4` — a target's expected wage (shared `0.6.0`, client ADR 0030). An API at
+ *   4 sets `min_supported` to 4: a client at 3 strips the two fields, and its
+ *   next update to the target, or Undo's re-create of it, would clear them.
  */
-export const WIRE_VERSION = 3
+export const WIRE_VERSION = 4
 
 /** The request header carrying `WIRE_VERSION`. */
 export const WIRE_HEADER = 'FMSP-Wire'

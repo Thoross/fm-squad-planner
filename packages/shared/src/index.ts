@@ -28,4 +28,4 @@ export * from './validation/index.js'
 export * from './storage.js'
 
 /** The package's own version, so a consumer can report what rules it is running. */
-export const SHARED_PACKAGE_VERSION = '0.5.0'
+export const SHARED_PACKAGE_VERSION = '0.6.0'

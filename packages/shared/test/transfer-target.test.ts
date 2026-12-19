@@ -73,6 +73,52 @@ describe('a target needs a name or a position, or both', () => {
   })
 })
 
+describe('a target may carry an expected wage, an amount and its period (client ADR 0030 §1)', () => {
+  const named = { ...target, name: 'A Striker' }
+
+  it('defaults to no expectation, null and null', () => {
+    const result = validateRecord('transfer_plan_target', named)
+    expect(
+      result.ok && [result.value.expected_wage_amount, result.value.expected_wage_period],
+    ).toEqual([null, null])
+  })
+
+  it.each([
+    ['an amount and a period', 3500, 'per_week'],
+    ['0, a real wage and not null', 0, 'per_annum'],
+  ])('accepts %s', (_, amount, period) => {
+    const result = validateRecord('transfer_plan_target', {
+      ...named,
+      expected_wage_amount: amount,
+      expected_wage_period: period,
+    })
+    expect(result.ok && result.value.expected_wage_amount).toBe(amount)
+  })
+
+  it.each([
+    ['an amount without a period', { expected_wage_amount: 3500 }],
+    ['a period without an amount', { expected_wage_period: 'per_week' }],
+  ])('rejects %s, on the amount path', (_, fields) => {
+    const result = validateRecord('transfer_plan_target', { ...named, ...fields })
+    expect(!result.ok && result.rejections).toEqual([
+      expect.objectContaining({
+        rule: 'shape',
+        path: ['expected_wage_amount'],
+        message: 'An expected wage needs both an amount and a period.',
+      }),
+    ])
+  })
+
+  it('rejects a negative amount', () => {
+    const result = validateRecord('transfer_plan_target', {
+      ...named,
+      expected_wage_amount: -1,
+      expected_wage_period: 'per_week',
+    })
+    expect(result.ok).toBe(false)
+  })
+})
+
 describe('targetDisplay', () => {
   it('is the name, when there is one — the role is not appended to it', () => {
     expect(

@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { dateSchema, uuidSchema } from '../scalars.js'
+import { dateSchema, moneySchema, uuidSchema } from '../scalars.js'
 import { stamps } from './utils.js'
-import { prioritySchema } from '../vocabularies.js'
+import { prioritySchema, wagePeriodSchema } from '../vocabularies.js'
 
 /** One per season. Holds a sell list of existing players and a buy list of targets. */
 export const transferPlanSchema = z.object({
@@ -52,6 +52,12 @@ export const transferPlanTargetSchema = z
     in_possession_role: z.string().nullable().default(null),
     priority: prioritySchema.default('medium'),
     notes: z.string().nullable().default(null),
+    /**
+     * What the target is expected to cost, kept for reference: it never counts
+     * toward the wage bill (client ADR 0030). `null` is no expectation, not `0`.
+     */
+    expected_wage_amount: moneySchema.nullable().default(null),
+    expected_wage_period: wagePeriodSchema.nullable().default(null),
     signed_at: dateSchema.nullable().default(null),
     signed_player_id: uuidSchema.nullable().default(null),
     ...stamps,
@@ -65,6 +71,14 @@ export const transferPlanTargetSchema = z
     error: 'A target linked to a player must record when it was signed.',
     path: ['signed_at'],
   })
+  .refine(
+    // Mirrors `check ((expected_wage_amount is null) = (expected_wage_period is null))`.
+    (target) => (target.expected_wage_amount === null) === (target.expected_wage_period === null),
+    {
+      error: 'An expected wage needs both an amount and a period.',
+      path: ['expected_wage_amount'],
+    },
+  )
 export type TransferPlanTarget = z.infer<typeof transferPlanTargetSchema>
 
 /** What a target is named by: the fields `targetDisplay` reads. */

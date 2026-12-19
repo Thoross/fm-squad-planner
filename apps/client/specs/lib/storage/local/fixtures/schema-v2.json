@@ -1,0 +1,405 @@
+{
+  "schema_version": 2,
+  "revision": 7,
+  "document": {
+    "save": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "manager_name": "Frozen Fixture",
+      "save_type": "single_club",
+      "game_label": "FM26",
+      "active_club_id": "00000000-0000-4000-8000-000000000002",
+      "display_currency": "GBP",
+      "version": 1,
+      "created_at": "2026-11-14T12:00:00.000Z",
+      "updated_at": "2026-11-14T12:00:00.000Z"
+    },
+    "clubs": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "save_id": "00000000-0000-4000-8000-000000000001",
+        "name": "Fixture Athletic",
+        "league_name": "League Two",
+        "tenure_start": "2026-07-01",
+        "tenure_end": null,
+        "active_season_id": "00000000-0000-4000-8000-000000000003",
+        "active_formation_id": "00000000-0000-4000-8000-000000000004",
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "seasons": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "club_id": "00000000-0000-4000-8000-000000000002",
+        "label": "2026/27",
+        "start_date": "2026-07-01",
+        "end_date": "2027-06-30",
+        "league_name": null,
+        "wage_budget": 25000,
+        "wage_budget_period": "per_week",
+        "squad_max": 25,
+        "foreign_player_max": null,
+        "homegrown_nation_min": null,
+        "homegrown_club_min": null,
+        "loaned_in_max": null,
+        "loaned_out_max": null,
+        "counts_u21": true,
+        "counts_u18": true,
+        "counts_loaned_out": true,
+        "counts_youth_contract": true,
+        "counts_amateur_contract": true,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "players": [
+      {
+        "id": "00000000-0000-4000-8000-000000000016",
+        "club_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Gary Keeper",
+        "age": 29,
+        "nationality": "GB-ENG",
+        "best_position": "GK",
+        "best_role": null,
+        "current_ability_stars": 3,
+        "current_ability_scale": "first_team",
+        "potential_floor": 3,
+        "potential_ceiling": 3.5,
+        "contract_expiry": null,
+        "contract_type": "full_time",
+        "playing_time": null,
+        "ownership": "owned",
+        "homegrown_status": "none",
+        "counts_as_foreign": null,
+        "availability": "available",
+        "availability_note": null,
+        "transfer_value_low": null,
+        "transfer_value_high": null,
+        "wage_amount": null,
+        "wage_period": null,
+        "hierarchy": "other",
+        "notes": null,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000017",
+        "club_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Dani Centre",
+        "age": 26,
+        "nationality": "ES",
+        "best_position": "DCR",
+        "best_role": null,
+        "current_ability_stars": 3.5,
+        "current_ability_scale": "first_team",
+        "potential_floor": 3.5,
+        "potential_ceiling": 4,
+        "contract_expiry": null,
+        "contract_type": "full_time",
+        "playing_time": null,
+        "ownership": "owned",
+        "homegrown_status": "none",
+        "counts_as_foreign": null,
+        "availability": "available",
+        "availability_note": null,
+        "transfer_value_low": null,
+        "transfer_value_high": null,
+        "wage_amount": null,
+        "wage_period": null,
+        "hierarchy": "other",
+        "notes": null,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000018",
+        "club_id": "00000000-0000-4000-8000-000000000002",
+        "name": "Yuto Prospect",
+        "age": 17,
+        "nationality": "JP",
+        "best_position": "MCR",
+        "best_role": null,
+        "current_ability_stars": 2.5,
+        "current_ability_scale": "youth",
+        "potential_floor": 2,
+        "potential_ceiling": 4.5,
+        "contract_expiry": null,
+        "contract_type": "full_time",
+        "playing_time": null,
+        "ownership": "owned",
+        "homegrown_status": "none",
+        "counts_as_foreign": null,
+        "availability": "available",
+        "availability_note": null,
+        "transfer_value_low": null,
+        "transfer_value_high": null,
+        "wage_amount": null,
+        "wage_period": null,
+        "hierarchy": "other",
+        "notes": null,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "player_positions": [
+      {
+        "player_id": "00000000-0000-4000-8000-000000000016",
+        "slot_code": "GK"
+      },
+      {
+        "player_id": "00000000-0000-4000-8000-000000000017",
+        "slot_code": "DCR"
+      },
+      {
+        "player_id": "00000000-0000-4000-8000-000000000017",
+        "slot_code": "DCL"
+      },
+      {
+        "player_id": "00000000-0000-4000-8000-000000000018",
+        "slot_code": "MCR"
+      },
+      {
+        "player_id": "00000000-0000-4000-8000-000000000018",
+        "slot_code": "MCL"
+      }
+    ],
+    "formations": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "club_id": "00000000-0000-4000-8000-000000000002",
+        "name": "4-4-2",
+        "sort_order": 0,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "formation_positions": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "GK",
+        "position_group": "Goalkeeper",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 0,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "DR",
+        "position_group": "Full-Back",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 1,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "DCR",
+        "position_group": "Centre-Back",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 2,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "DCL",
+        "position_group": "Centre-Back",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 3,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "DL",
+        "position_group": "Full-Back",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 4,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "MR",
+        "position_group": "Wide Midfield",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 5,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "MCR",
+        "position_group": "Central Midfield",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 6,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "MCL",
+        "position_group": "Central Midfield",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 7,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "ML",
+        "position_group": "Wide Midfield",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 8,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "STR",
+        "position_group": "Striker",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 9,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "formation_id": "00000000-0000-4000-8000-000000000004",
+        "slot_code": "STL",
+        "position_group": "Striker",
+        "depth": 2,
+        "in_possession_role": null,
+        "out_of_possession_role": null,
+        "sort_order": 10,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "depth_slots": [
+      {
+        "id": "00000000-0000-4000-8000-000000000019",
+        "formation_position_id": "00000000-0000-4000-8000-000000000005",
+        "player_id": "00000000-0000-4000-8000-000000000016",
+        "rank": 1,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "formation_position_id": "00000000-0000-4000-8000-000000000007",
+        "player_id": "00000000-0000-4000-8000-000000000017",
+        "rank": 1,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "transfer_plans": [
+      {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "season_id": "00000000-0000-4000-8000-000000000003",
+        "notes": "Need a striker",
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "transfer_plan_sales": [
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "plan_id": "00000000-0000-4000-8000-000000000021",
+        "player_id": "00000000-0000-4000-8000-000000000016",
+        "priority": "low",
+        "notes": null,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ],
+    "transfer_plan_targets": [
+      {
+        "id": "00000000-0000-4000-8000-000000000023",
+        "plan_id": "00000000-0000-4000-8000-000000000021",
+        "name": null,
+        "position_group": "Striker",
+        "in_possession_role": null,
+        "priority": "high",
+        "notes": null,
+        "expected_wage_amount": 3500,
+        "expected_wage_period": "per_week",
+        "signed_at": null,
+        "signed_player_id": null,
+        "version": 1,
+        "created_at": "2026-11-14T12:00:00.000Z",
+        "updated_at": "2026-11-14T12:00:00.000Z"
+      }
+    ]
+  },
+  "applied_batches": [
+    {
+      "batch_id": "00000000-0000-4000-8000-000000000024",
+      "result": {
+        "outcome": "applied",
+        "batch_id": "00000000-0000-4000-8000-000000000024",
+        "revision": 7,
+        "versions": [
+          {
+            "entity": "player",
+            "id": "00000000-0000-4000-8000-000000000018",
+            "version": 1
+          }
+        ]
+      }
+    }
+  ]
+}
