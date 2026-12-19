@@ -13,7 +13,6 @@
 --   client ADR 0013  countries holds nations.json's codes, so no length check
 --   client ADR 0021  players.counts_as_foreign
 --   client ADR 0023  transfer_plan_targets.name is nullable
---   client ADR 0030  transfer_plan_targets.expected_wage_* (migration 0012)
 --
 -- The catalogue's rows are seeded by 0004, generated from the shared package.
 --
