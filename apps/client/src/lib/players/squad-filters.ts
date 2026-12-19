@@ -68,7 +68,7 @@ export const OWNERSHIP_LABELS: Readonly<Record<Ownership, string>> = {
 export function depthLabel(pick: DepthPick, context: FilterContext): string {
   return pick === 'unassigned'
     ? `Unassigned in ${context.formationName}`
-    : `Contract ends ${context.seasonLabel}`
+    : `Contract ends ${context.seasonLabel ?? 'this season'}`
 }
 
 const REGISTRATION_KINDS: Readonly<Record<RegistrationPick, readonly TagKind[]>> = {
@@ -114,53 +114,109 @@ export function matches(
 export interface ActiveFilter {
   readonly group: FilterGroup
   readonly label: string
+  /** What a player matching the group is, to follow "Nobody … is". */
+  readonly phrase: string
 }
+
+const AVAILABILITY_PHRASES: Readonly<Record<Availability, string>> = {
+  available: 'available',
+  injured: 'injured',
+  long_term_absent: 'long-term absent',
+}
+
+const REGISTRATION_PHRASES: Readonly<Record<RegistrationPick, string>> = {
+  foreign: 'foreign',
+  exempt: 'exempt',
+  unknown: 'of unknown registration',
+}
+
+const OWNERSHIP_PHRASES: Readonly<Record<Ownership, string>> = {
+  owned: 'owned',
+  on_loan: 'on loan',
+  loaned_out: 'loaned out',
+}
+
+const depthPhrase = (pick: DepthPick, context: FilterContext): string =>
+  pick === 'unassigned'
+    ? `unassigned in ${context.formationName}`
+    : `on a contract ending ${context.seasonLabel ?? 'this season'}`
 
 /** One chip per group in use, in the panel's order. */
 export function activeFilters(filters: SquadFilters, context: FilterContext): ActiveFilter[] {
   const { stars, scale } = filters.currentAbility
   const { floor, ceiling } = filters.potential
-  const picked = (group: FilterGroup, name: string, labels: string[]): ActiveFilter[] =>
-    labels.length > 0 ? [{ group, label: `${name}: ${labels.join(', ')}` }] : []
+  const picked = (
+    group: FilterGroup,
+    name: string,
+    labels: string[],
+    phrases: string[] = labels,
+  ): ActiveFilter[] =>
+    labels.length > 0
+      ? [{ group, label: `${name}: ${labels.join(', ')}`, phrase: phrases.join(' or ') }]
+      : []
   return [
     ...picked(
       'positions',
       'Position',
       filters.positions.length > 0 ? [formatPositions(filters.positions)] : [],
+      filters.positions.length > 0 ? [`playing ${formatPositions(filters.positions)}`] : [],
     ),
     ...picked(
       'currentAbility',
       'Current ability',
       stars === null ? [] : [`${currentAbilityText(stars, scale)} or more`],
+      stars === null ? [] : [`rated ${currentAbilityText(stars, scale)} or more`],
     ),
     ...picked(
       'potential',
       'Potential',
       floor === null ? [] : [`${potentialAbilityText(floor, ceiling ?? floor)} or more`],
+      floor === null
+        ? []
+        : [`with potential ${potentialAbilityText(floor, ceiling ?? floor)} or more`],
     ),
     ...picked(
       'availability',
       'Availability',
       filters.availability.map((p) => AVAILABILITY_LABELS[p]),
+      filters.availability.map((p) => AVAILABILITY_PHRASES[p]),
     ),
     ...picked(
       'registration',
       'Registration',
-      filters.registration.map((p) => REGISTRATION_LABELS[p]),
+      // The chip names the pick without the panel's tag hint: "Foreign", not "Foreign (F)".
+      filters.registration.map((p) => REGISTRATION_LABELS[p].replace(/ \(.*\)$/, '')),
+      filters.registration.map((p) => REGISTRATION_PHRASES[p]),
     ),
     ...picked(
       'ownership',
       'Ownership',
       filters.ownership.map((p) => OWNERSHIP_LABELS[p]),
+      filters.ownership.map((p) => OWNERSHIP_PHRASES[p]),
     ),
     ...picked(
       'depth',
       'Depth & contract',
       filters.depth.map((p) => depthLabel(p, context)),
+      filters.depth.map((p) => depthPhrase(p, context)),
     ),
   ]
 }
 
 export function withoutGroup(filters: SquadFilters, group: FilterGroup): SquadFilters {
   return { ...filters, [group]: noFilters()[group] }
+}
+
+/** Why the list is empty: "Nobody in the squad is foreign and injured. …" */
+export function nobodyMatches(
+  where: string,
+  active: readonly ActiveFilter[],
+  query: string,
+): string {
+  const what = [
+    ...active.map((a) => a.phrase),
+    ...(query.trim() ? [`named “${query.trim()}”`] : []),
+  ]
+  const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0]
+  return `Nobody in ${where} is ${list}. Remove a filter, or clear them all.`
 }

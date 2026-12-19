@@ -4,6 +4,7 @@ import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import {
   activeFilters,
   matches,
+  nobodyMatches,
   noFilters,
   withoutGroup,
   type FilterContext,
@@ -126,15 +127,60 @@ describe('the active filters', () => {
       'Position: D (C), DM',
       'Current ability: 2.5 FT or more',
       'Potential: 3–4 or more',
-      'Registration: Foreign (F)',
+      'Registration: Foreign',
       'Depth & contract: Unassigned in 4-4-2, Contract ends 2025/26',
     ])
+  })
+
+  it('say “this season” for an expiring contract when the season has no label', () => {
+    const [chip] = activeFilters(filtered({ depth: ['expiring'] }), {
+      ...context(),
+      seasonLabel: null,
+    })
+    expect(chip).toMatchObject({
+      label: 'Depth & contract: Contract ends this season',
+      phrase: 'on a contract ending this season',
+    })
+  })
+
+  it('name a registration pick without its tag hint', () => {
+    const filters = filtered({ registration: ['exempt', 'unknown'] })
+    expect(activeFilters(filters, context())[0]!.label).toBe('Registration: Exempt, Unknown')
   })
 
   it('drop a group when it is cleared', () => {
     const filters = filtered({ registration: ['foreign'], ownership: ['owned'] })
     expect(activeFilters(withoutGroup(filters, 'registration'), context())).toEqual([
-      { group: 'ownership', label: 'Ownership: Owned' },
+      { group: 'ownership', label: 'Ownership: Owned', phrase: 'owned' },
     ])
+  })
+})
+
+describe('the no-matches sentence', () => {
+  it('says what nobody is, in plain words', () => {
+    const filters = filtered({
+      registration: ['foreign'],
+      currentAbility: { stars: 2.5, scale: 'first_team' },
+      availability: ['injured'],
+    })
+    expect(nobodyMatches('the squad', activeFilters(filters, context()), '')).toBe(
+      'Nobody in the squad is rated 2.5 FT or more, injured and foreign. Remove a filter, or clear them all.',
+    )
+  })
+
+  it('joins the picks within a group with or, and adds the name searched for', () => {
+    const filters = filtered({
+      positions: ['DC', 'DM'],
+      potential: { floor: 3, ceiling: 4 },
+      registration: ['exempt', 'unknown'],
+      ownership: ['on_loan', 'loaned_out'],
+      depth: ['unassigned', 'expiring'],
+    })
+    expect(nobodyMatches('Defenders', activeFilters(filters, context()), 'zz')).toBe(
+      'Nobody in Defenders is playing D (C), DM, with potential 3–4 or more, ' +
+        'exempt or of unknown registration, on loan or loaned out, ' +
+        'unassigned in 4-4-2 or on a contract ending 2025/26 and named “zz”. ' +
+        'Remove a filter, or clear them all.',
+    )
   })
 })

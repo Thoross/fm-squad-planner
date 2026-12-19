@@ -850,6 +850,14 @@ describe('the filters', () => {
     await userEvent.keyboard('{Escape}')
 
     await expect.element(page.getByText('No players match these filters')).toBeVisible()
+    await expect
+      .element(page.getByText('Nobody in the squad is injured and on loan.', { exact: false }))
+      .toBeVisible()
+    // Figma keeps the table's header row above the empty state.
+    await expect
+      .element(page.getByRole('table'))
+      .toMatchTextContent('No players match these filters')
+    await expect.element(page.getByRole('columnheader', { name: 'Name' })).toBeVisible()
     await userEvent.click(named('button', 'Clear all filters'))
     expect(rowNames()).toHaveLength(4)
     expect(filtersButton().element().textContent.trim()).toBe('Filters')
@@ -862,7 +870,13 @@ describe('the filters', () => {
     await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
     await userEvent.keyboard('{Escape}')
 
-    await expect.element(panel()).toMatchTextContent('Hidden by the filters.')
+    await expect
+      .element(panel())
+      .toHaveTextContent('Pick a player to see them here. Lou Loanee is hidden by the filters.')
+    expect(panel().getByRole('button', { name: 'Edit player…' }).query()).toBeNull()
+
+    await userEvent.click(named('button', 'Remove Availability: Injured'))
+    await expect.element(panel().getByRole('button', { name: 'Edit player…' })).toBeVisible()
   })
 
   it('finds the unassigned in the active formation, and takes a pick back off', async () => {
@@ -889,7 +903,7 @@ describe('the filters', () => {
     activeSave.current!.document.clubs[0]!.active_season_id = null
 
     await expect
-      .element(page.getByText('Nobody in this tab matches Registration: Foreign (F).'))
+      .element(page.getByText('Nobody in this tab is foreign. Remove a filter, or clear them all.'))
       .toBeVisible()
   })
 
@@ -902,7 +916,7 @@ describe('the filters', () => {
     await userEvent.type(page.getByRole('searchbox', { name: 'Find a player' }), 'zz')
 
     await expect
-      .element(page.getByText('Nobody in Goalkeepers matches Availability: Injured and “zz”.'))
+      .element(page.getByText('Nobody in Goalkeepers is injured and named “zz”.', { exact: false }))
       .toBeVisible()
   })
 
@@ -920,6 +934,34 @@ describe('the filters', () => {
     await expect.element(filtersButton()).toHaveTextContent('Filters · 3')
     await userEvent.click(page.getByRole('button', { name: 'Clear all', exact: true }))
     expect(filtersButton().element().textContent.trim()).toBe('Filters')
+  })
+
+  it('clears every filter from the panel’s header, and keeps it open', async () => {
+    await render(Page)
+    await userEvent.click(filtersButton())
+    await expect
+      .element(filterPanel().getByRole('group', { name: 'Positions' }))
+      .toMatchTextContent('Any of the picked positions.')
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Owned' }))
+    await expect.element(filtersButton()).toHaveTextContent('Filters · 2')
+
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Clear all' }))
+    expect(rowNames()).toHaveLength(4)
+    await expect.element(filterPanel()).toBeVisible()
+  })
+
+  // Decided for FA 12: the filters reset on leaving the screen and never enter the URL.
+  it('starts with no filters each time the screen opens', async () => {
+    const first = await render(Page)
+    await userEvent.click(filtersButton())
+    await userEvent.click(filterPanel().getByRole('button', { name: 'Injured', exact: true }))
+    await userEvent.keyboard('{Escape}')
+    await first.unmount()
+
+    await render(Page)
+    expect(filtersButton().element().textContent.trim()).toBe('Filters')
+    expect(rowNames()).toHaveLength(4)
   })
 
   it('offers only the groups the save can answer', async () => {
@@ -1072,7 +1114,8 @@ describe('on a phone', () => {
     await userEvent.click(page.getByRole('button', { name: /^Filters/ }))
     const filters = page.getByRole('dialog', { name: 'Filters' })
     await userEvent.click(filters.getByRole('button', { name: 'Injured', exact: true }))
-    await userEvent.click(filters.getByRole('button', { name: 'Done' }))
+    expect(filters.getByRole('button', { name: 'Done' }).query()).toBeNull()
+    await userEvent.click(filters.getByRole('button', { name: 'Show 1 player' }))
 
     await expect.element(filters).not.toBeInTheDocument()
     await expect.element(page.getByText('Availability: Injured')).toBeVisible()
