@@ -39,6 +39,7 @@ async function renderPicker(withCreate = false, result: EditResult = { ok: true 
           slotCode: 'AMC',
           clubId: crypto.randomUUID(),
           currency: 'GBP',
+          wagePeriod: 'per_week' as const,
           onsave: vi.fn<(added: PlayerWithPositions) => EditResult>(() => result),
         }
       : undefined,

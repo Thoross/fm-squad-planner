@@ -15,6 +15,7 @@ import {
   type SaveStore,
   type Snapshot,
   type StorageErrorKind,
+  type WagePeriod,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
 import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
@@ -115,6 +116,9 @@ export class ActiveSave {
     const club = this.activeClub
     return this.current?.document.seasons.find((s) => s.id === club?.active_season_id) ?? null
   })
+
+  /** A new wage's period: the active season's budget period, else per week (ADR 0006, FE 02). */
+  readonly wagePeriod: WagePeriod = $derived(this.activeSeason?.wage_budget_period ?? 'per_week')
 
   readonly activeFormation = $derived.by(() => {
     const club = this.activeClub

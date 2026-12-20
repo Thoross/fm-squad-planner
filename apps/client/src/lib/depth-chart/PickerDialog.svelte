@@ -7,6 +7,7 @@
      row that opened it. -->
 <script lang="ts">
   import { tick } from 'svelte'
+  import type { WagePeriod } from '@thoross/fm-squad-planner-shared'
   import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import { Select, type SelectOption } from '@thoross/fm-squad-planner-design-system'
@@ -38,6 +39,8 @@
       readonly slotCode: SlotCode
       readonly clubId: string
       readonly currency: string
+      /** A new player's wage period: the active season's. */
+      readonly wagePeriod: WagePeriod
       readonly onsave: (added: PlayerWithPositions) => EditResult
     }
   } = $props()
@@ -50,7 +53,9 @@
   let status = $state('')
 
   const prefill = $derived(
-    typedName === null ? null : { name: typedName, positions: [create!.slotCode] },
+    typedName === null
+      ? null
+      : { name: typedName, positions: [create!.slotCode], wagePeriod: create!.wagePeriod },
   )
 
   function reset() {
