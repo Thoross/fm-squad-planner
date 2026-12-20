@@ -23,7 +23,7 @@ async function setUp(props: Partial<Omit<Parameters<typeof render>[1], 'events'>
 const age = () => page.getByRole('spinbutton', { name: 'Age' })
 const save = () => named('button', 'Save player')
 const expiry = () => named('button', 'Contract expiry')
-const wage = () => page.getByRole('spinbutton', { name: 'Wage per week' })
+const wage = () => page.getByRole('spinbutton', { name: 'Wage (p/w)' })
 const youth = () => page.getByRole('switch', { name: 'Youth scale' })
 const strip = () => page.getByTestId('player-summary')
 const toFix = () => page.getByTestId('to-fix')
@@ -178,7 +178,7 @@ describe('the Tab run', () => {
       'Contract type',
       'Ownership',
       'Contract expiry',
-      'Wage per week',
+      'Wage (p/w)',
       'Transfer value from',
       'Transfer value to',
       'Cancel',
@@ -578,12 +578,29 @@ describe('the money fields', () => {
 
   it('show the save’s currency in the box, and the wage its period', async () => {
     await setUp()
-    expect(addonsOf('Wage per week')).toEqual(['£', 'p/w'])
+    expect(addonsOf('Wage (p/w)')).toEqual(['£', 'p/w'])
     expect(addonsOf('Transfer value from')).toEqual(['£'])
     expect(addonsOf('Transfer value to')).toEqual(['£'])
     await expect
-      .element(page.getByText('Change the currency and wage period in Settings.', { exact: true }))
+      .element(
+        page.getByText(
+          'In British pounds per week. Change the currency and wage period in Settings.',
+          { exact: true },
+        ),
+      )
       .toBeVisible()
+  })
+
+  it('put a new player’s wage in the period it is opened with, the season’s', async () => {
+    const events = await setUp({ prefill: { name: 'Marc Guéhi', wagePeriod: 'per_annum' } })
+    expect(addonsOf('Wage (p/a)')).toEqual(['£', 'p/a'])
+    await expect
+      .element(page.getByText('In British pounds per annum.', { exact: false }))
+      .toBeVisible()
+    await fillRequired()
+    await page.getByRole('spinbutton', { name: 'Wage (p/a)' }).fill('52000')
+    await userEvent.click(save())
+    expect(events.saved[0]?.player).toMatchObject({ wage_amount: 52000, wage_period: 'per_annum' })
   })
 
   it('follow another currency and a stored player’s period', async () => {
@@ -600,7 +617,8 @@ describe('the money fields', () => {
       wage_period: 'per_annum',
     })
     await setUp({ entry: 'edit', player: { player, positions: ['DC'] }, currency: 'EUR' })
-    expect(addonsOf('Wage per annum')).toEqual(['€', 'p/a'])
+    expect(addonsOf('Wage (p/a)')).toEqual(['€', 'p/a'])
+    await expect.element(page.getByText('In euros per annum.', { exact: false })).toBeVisible()
     expect(addonsOf('Transfer value from')).toEqual(['€'])
   })
 })

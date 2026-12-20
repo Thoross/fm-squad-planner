@@ -31,6 +31,7 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { formatPositions } from '#lib/positions/notation.ts'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
+  import { currencyName } from '#lib/save/currency.ts'
   import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { PERIOD_ABBREVIATIONS } from '#lib/wage-budget/wage-text.ts'
   import FormField from './FormField.svelte'
@@ -39,6 +40,7 @@
     CHOICES,
     HIERARCHY_CHOICE,
     WAGE_PERIOD_LABELS,
+    WAGE_PERIOD_SHORT_LABELS,
     bestPositionOptions,
     buildPlayer,
     choose,
@@ -530,11 +532,12 @@
           {/snippet}
         </FormField>
 
-        <!-- The period is the one FM reported, kept for a stored player. -->
+        <!-- The period is the season's for a new player, and the one FM reported,
+             kept, for a stored one. -->
         <FormField field="wage" errors={errorsFor('wage')}>
           {#snippet children(errorState)}
             <Field.Label for="{id}-wage">
-              Wage {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}
+              Wage ({WAGE_PERIOD_SHORT_LABELS[entered.wagePeriod]})
             </Field.Label>
             {@render moneyInput(
               `${id}-wage`,
@@ -544,7 +547,9 @@
               { placeholder: 'e.g. 18500' },
               PERIOD_ABBREVIATIONS[entered.wagePeriod],
             )}
-            <Field.Description>Change the currency and wage period in Settings.</Field.Description>
+            <Field.Description>
+              {`In ${currencyName(currency)} ${WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}. Change the currency and wage period in Settings.`}
+            </Field.Description>
           {/snippet}
         </FormField>
 

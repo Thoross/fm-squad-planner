@@ -26,7 +26,10 @@
   let confirming = $state(false)
   let draft: PlayerDraft | null = $state(null)
   // svelte-ignore state_referenced_locally
-  const prefill = { player: { player: member.player, positions: member.positions } }
+  const prefill = {
+    player: { player: member.player, positions: member.positions },
+    wagePeriod: activeSave.wagePeriod,
+  }
 
   function close() {
     open = false

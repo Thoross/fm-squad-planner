@@ -303,6 +303,19 @@ Name behind Shift+Tab.
 >   right panel, then Cancel and the saves: 24 stops from Age to *Save
 >   player*. The headers are no longer stops.
 
+> **Amended 2026-12-19 (FE 02).** A new wage is no longer always per week.
+> These changes replace the 2026-11-17 amendment's *labelled Wage, still
+> stored per week*.
+>
+> - **The period** of a new player's wage, or a stored player's with none, is
+>   the active season's wage budget period, else per week, as a target's
+>   expected wage already is (ADR 0030 §2). A stored wage keeps the period FM
+>   reported.
+> - **The label** names the period, *Wage (p/w)* or *Wage (p/a)*, and the
+>   hint under the field names the currency and the period, as Figma has it:
+>   *In British pounds per week. Change the currency and wage period in
+>   Settings.*
+
 ## Consequences
 
 - **The sign entry is not a fork.** It has no field of its own (amended for

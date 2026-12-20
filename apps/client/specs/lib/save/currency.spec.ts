@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { currencySymbol, currencyOptions, exactMoneyText, moneyText } from '#lib/save/currency.ts'
+import {
+  currencyName,
+  currencySymbol,
+  currencyOptions,
+  exactMoneyText,
+  moneyText,
+} from '#lib/save/currency.ts'
 
 describe('moneyText', () => {
   it('writes a whole amount with the currency’s symbol, grouped in thousands', () => {
@@ -39,5 +45,12 @@ describe('currencyOptions', () => {
     expect(options).toContainEqual({ key: 'ISK', label: 'ISK (kr)' })
     expect(options.filter((o) => o.key === 'ISK')).toHaveLength(1)
     expect(currencyOptions('GBP').filter((o) => o.key === 'GBP')).toHaveLength(1)
+  })
+})
+
+describe('currencyName', () => {
+  it('names the currency in words, for the wage field’s hint', () => {
+    expect(currencyName('GBP')).toBe('British pounds')
+    expect(currencyName('EUR')).toBe('euros')
   })
 })

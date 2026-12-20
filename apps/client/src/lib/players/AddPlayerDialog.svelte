@@ -69,7 +69,7 @@
 
   /** Esc in the form: back to the search, keeping a dirty draft. */
   function leaveForm() {
-    if (!isDirty(draft!, { name: typedName! })) {
+    if (!isDirty(draft!, { name: typedName!, wagePeriod: activeSave.wagePeriod })) {
       draft = null
     }
     status = draft === null ? '' : 'Your draft is kept. Choose Create to carry on.'
@@ -146,7 +146,7 @@
   {#if typedName !== null}
     <CreatePlayerForm
       entry="add"
-      prefill={{ name: typedName }}
+      prefill={{ name: typedName, wagePeriod: activeSave.wagePeriod }}
       {clubId}
       currency={activeSave.current!.document.save.display_currency}
       bind:draft

@@ -68,8 +68,8 @@ export interface PlayerDraft {
   /** A wage from a number input, `null` while blank. */
   wage: number | null
   /**
-   * The period the wage is in: per week for a new player (ADR 0006 §2), and
-   * whatever FM reported for a stored one, which the form keeps.
+   * The period the wage is in: whatever FM reported for a stored wage, which
+   * the form keeps, and otherwise the prefill's, the active season's.
    */
   wagePeriod: WagePeriod
   /** A transfer value range; one end alone is taken as both. */
@@ -98,12 +98,14 @@ export interface Prefill {
   readonly name?: string
   readonly positions?: readonly SlotCode[]
   readonly bestRole?: string
+  /** The wage period for a wage not yet entered: the active season's (ADR 0006, FE 02 amendment). */
+  readonly wagePeriod?: WagePeriod
   readonly player?: PlayerWithPositions
 }
 
 export function newDraft(prefill: Prefill): PlayerDraft {
   if (prefill.player) {
-    return draftOf(prefill.player)
+    return draftOf(prefill.player, prefill.wagePeriod)
   }
   return {
     name: prefill.name ?? '',
@@ -117,7 +119,7 @@ export function newDraft(prefill: Prefill): PlayerDraft {
     bestPosition: null,
     contractExpiry: null,
     wage: null,
-    wagePeriod: 'per_week',
+    wagePeriod: prefill.wagePeriod ?? 'per_week',
     transferValueLow: null,
     transferValueHigh: null,
     contractType: 'full_time',
@@ -146,7 +148,7 @@ function countsAsForeignKey(stored: boolean | null): CountsAsForeign {
  * the same in FM's notation, and saving stores them. A side-slot best
  * position from before ADR 0015 §5 folds the same way.
  */
-function draftOf({ player, positions }: PlayerWithPositions): PlayerDraft {
+function draftOf({ player, positions }: PlayerWithPositions, wagePeriod?: WagePeriod): PlayerDraft {
   const best = player.best_position === null ? undefined : baseOf(player.best_position)
   return {
     name: player.name,
@@ -161,7 +163,7 @@ function draftOf({ player, positions }: PlayerWithPositions): PlayerDraft {
     bestPosition: best ?? null,
     contractExpiry: player.contract_expiry,
     wage: player.wage_amount,
-    wagePeriod: player.wage_period ?? 'per_week',
+    wagePeriod: player.wage_period ?? wagePeriod ?? 'per_week',
     transferValueLow: player.transfer_value_low,
     transferValueHigh: player.transfer_value_high,
     contractType: player.contract_type,

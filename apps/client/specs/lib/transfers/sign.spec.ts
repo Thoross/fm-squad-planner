@@ -66,29 +66,38 @@ describe('the prefill', () => {
           position_group: 'Centre-Back',
           in_possession_role: 'Ball-Playing Centre-Back',
         }),
+        'per_annum',
       ),
-    ).toEqual({ name: 'Marc Guéhi', positions: ['DC'], bestRole: 'Ball-Playing Centre-Back' })
+    ).toEqual({
+      name: 'Marc Guéhi',
+      positions: ['DC'],
+      bestRole: 'Ball-Playing Centre-Back',
+      wagePeriod: 'per_annum',
+    })
   })
 
   it('takes the position where the group narrows to one', () => {
-    expect(signPrefill(target({ position_group: 'Striker' })).positions).toEqual(['ST'])
-    expect(signPrefill(target({ position_group: 'Goalkeeper' })).positions).toEqual(['GK'])
+    expect(signPrefill(target({ position_group: 'Striker' }), 'per_week').positions).toEqual(['ST'])
+    expect(signPrefill(target({ position_group: 'Goalkeeper' }), 'per_week').positions).toEqual([
+      'GK',
+    ])
   })
 
   it('leaves the position empty where the group has two sides', () => {
-    expect(signPrefill(target({ position_group: 'Full-Back' })).positions).toEqual([])
+    expect(signPrefill(target({ position_group: 'Full-Back' }), 'per_week').positions).toEqual([])
   })
 
   it('leaves everything empty for a target with neither', () => {
-    expect(signPrefill(target({ name: 'Just a name' }))).toEqual({
+    expect(signPrefill(target({ name: 'Just a name' }), 'per_week')).toEqual({
       name: 'Just a name',
       positions: [],
       bestRole: '',
+      wagePeriod: 'per_week',
     })
   })
 
   it('opens a position-only target with no name', () => {
-    expect(signPrefill(target({ position_group: 'Winger' })).name).toBe('')
+    expect(signPrefill(target({ position_group: 'Winger' }), 'per_week').name).toBe('')
   })
 })
 

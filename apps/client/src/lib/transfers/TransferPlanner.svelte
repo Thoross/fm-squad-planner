@@ -700,7 +700,7 @@
       {#key signing.id}
         <CreatePlayerForm
           entry="sign"
-          prefill={signPrefill(signing)}
+          prefill={signPrefill(signing, wagePeriod)}
           clubId={active!.club_id}
           currency={document.save.display_currency}
           bind:draft={signDraft}

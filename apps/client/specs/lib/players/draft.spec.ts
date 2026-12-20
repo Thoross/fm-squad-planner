@@ -72,6 +72,11 @@ describe('a new draft', () => {
     )
     expect(newDraft({}).bestRole).toBe('')
   })
+
+  it('puts the wage in the period it is opened with, the season’s, else per week', () => {
+    expect(newDraft({ wagePeriod: 'per_annum' }).wagePeriod).toBe('per_annum')
+    expect(newDraft({}).wagePeriod).toBe('per_week')
+  })
 })
 
 describe('dirty', () => {
@@ -80,6 +85,8 @@ describe('dirty', () => {
     expect(isDirty(newDraft(prefill), prefill)).toBe(false)
     expect(isDirty({ ...newDraft(prefill), age: 24 }, prefill)).toBe(true)
     expect(isDirty({ ...newDraft(prefill), positions: ['GK'] }, prefill)).toBe(true)
+    const yearly = { name: 'Marc Guéhi', wagePeriod: 'per_annum' } as const
+    expect(isDirty(newDraft(yearly), yearly)).toBe(false)
   })
 })
 
@@ -245,6 +252,13 @@ describe('a draft of a stored player', () => {
     const side = { ...stored, best_position: 'DC', playing_time: null }
     const positions = ['DCR', 'DML', 'DCL', 'DMR', 'WBR'] as const
     expect(newDraft({ player: { player: side, positions } }).positions).toEqual(['DC', 'WBR', 'DM'])
+  })
+
+  it('keeps a stored wage’s period, and gives one with no wage the season’s', () => {
+    const player = { player: stored, positions: ['GK' as const] }
+    expect(newDraft({ player, wagePeriod: 'per_week' }).wagePeriod).toBe('per_annum')
+    const unpaid = { ...player, player: { ...stored, wage_amount: null, wage_period: null } }
+    expect(newDraft({ player: unpaid, wagePeriod: 'per_annum' }).wagePeriod).toBe('per_annum')
   })
 
   it('is clean until something changes', () => {
