@@ -107,6 +107,7 @@ export function newDraft(prefill: Prefill): PlayerDraft {
   if (prefill.player) {
     return draftOf(prefill.player, prefill.wagePeriod)
   }
+  const bases = basesOf(prefill.positions ?? [])
   return {
     name: prefill.name ?? '',
     age: null,
@@ -115,8 +116,8 @@ export function newDraft(prefill: Prefill): PlayerDraft {
     scale: 'first_team',
     potentialFloor: null,
     potentialCeiling: null,
-    positions: basesOf(prefill.positions ?? []),
-    bestPosition: null,
+    positions: bases,
+    bestPosition: soleBase(bases),
     contractExpiry: null,
     wage: null,
     wagePeriod: prefill.wagePeriod ?? 'per_week',
@@ -150,6 +151,7 @@ function countsAsForeignKey(stored: boolean | null): CountsAsForeign {
  */
 function draftOf({ player, positions }: PlayerWithPositions, wagePeriod?: WagePeriod): PlayerDraft {
   const best = player.best_position === null ? undefined : baseOf(player.best_position)
+  const bases = basesOf(positions)
   return {
     name: player.name,
     age: player.age,
@@ -159,8 +161,8 @@ function draftOf({ player, positions }: PlayerWithPositions, wagePeriod?: WagePe
     potentialFloor: player.potential_floor,
     potentialCeiling:
       player.potential_ceiling === player.potential_floor ? null : player.potential_ceiling,
-    positions: basesOf(positions),
-    bestPosition: best ?? null,
+    positions: bases,
+    bestPosition: best ?? soleBase(bases),
     contractExpiry: player.contract_expiry,
     wage: player.wage_amount,
     wagePeriod: player.wage_period ?? wagePeriod ?? 'per_week',
@@ -250,6 +252,11 @@ function basesOf(positions: readonly SlotCode[]): BasePosition[] {
   return BASE_POSITIONS.filter((base) => covered.has(base))
 }
 
+/** The base when there is only one to pick, as the form then hides the select. */
+function soleBase(bases: readonly BasePosition[]): BasePosition | null {
+  return bases.length === 1 ? bases[0]! : null
+}
+
 /**
  * Set the best position from the key its select handed back, kept to the
  * bases the set covers. A playing time the new position can't have is
@@ -260,12 +267,13 @@ export function setBestPosition(draft: PlayerDraft, key: string | null): void {
   draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
 }
 
-/** Set the position set, clearing a best position it no longer covers. */
+/**
+ * Set the position set, clearing a best position it no longer covers, and
+ * taking the base when it covers only one.
+ */
 export function setPositions(draft: PlayerDraft, positions: SlotCode[]): void {
   draft.positions = positions
-  if (draft.bestPosition !== null) {
-    setBestPosition(draft, draft.bestPosition)
-  }
+  setBestPosition(draft, soleBase(basesOf(positions)) ?? draft.bestPosition)
 }
 
 const AVAILABILITY_LABELS: Record<Availability, string> = {
