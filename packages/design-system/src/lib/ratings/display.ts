@@ -105,14 +105,24 @@ export function averageLabel(value: number, count: number): string {
   return `Average ${oneDecimal(value)} of 5 stars over ${playerCount(count, 'first-team')}`
 }
 
-/** `2 youth players, not averaged`: the count that stands beside the averages. */
+/** `2 youth players not included.`: the count that stands beside the averages. */
 export function notAveragedText(youthCount: number): string {
-  return `${playerCount(youthCount, 'youth')}, not averaged`
+  return `${playerCount(youthCount, 'youth')} not included.`
+}
+
+/** `Averaged across 17 first-team players.`: who the averages cover. */
+export function averagedText(count: number): string {
+  return `Averaged across ${playerCount(count, 'first-team')}.`
+}
+
+/** `3.2–3.7`: an averaged potential's two ends, each to one decimal. */
+export function averageRangeText(floor: number, ceiling: number): string {
+  return `${oneDecimal(floor)}–${oneDecimal(ceiling)}`
 }
 
 /** `avg 3.2–3.7 · 17 players`: an averaged potential's text form. */
 export function averagePotentialText(floor: number, ceiling: number, count: number): string {
-  return `avg ${oneDecimal(floor)}–${oneDecimal(ceiling)} · ${playerCount(count)}`
+  return `avg ${averageRangeText(floor, ceiling)} · ${playerCount(count)}`
 }
 
 /** `Average potential 3.2 to 3.7 of 5 stars over 17 first-team players`. */

@@ -18,7 +18,14 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
-  import { Nation, oneDecimal, Stars } from '@thoross/fm-squad-planner-design-system'
+  import {
+    averagedText,
+    averageRangeText,
+    Nation,
+    notAveragedText,
+    oneDecimal,
+    Stars,
+  } from '@thoross/fm-squad-planner-design-system'
 
   const stats = $derived(activeSave.squadStats)
   // Null with no active season: no limit to count toward.
@@ -45,28 +52,22 @@
    * One pip per player in the group: natural players filled, players who
    * only cover it as rings; first team gold, then youth grey.
    */
-  function pips({ covering, natural }: Coverage): Pip[] {
-    const scale = (tone: Pip['tone'], cover: number, nat: number): Pip[] => [
+  function pips({ natural, cover_only }: Coverage): Pip[] {
+    const scale = (tone: Pip['tone'], nat: number, cover: number): Pip[] => [
       ...Array.from({ length: nat }, () => ({ tone, natural: true })),
-      ...Array.from({ length: Math.max(0, cover - nat) }, () => ({ tone, natural: false })),
+      ...Array.from({ length: cover }, () => ({ tone, natural: false })),
     ]
     return [
-      ...scale('gold', covering.first_team, natural.first_team),
-      ...scale('grey', covering.youth, natural.youth),
+      ...scale('gold', natural.first_team, cover_only.first_team),
+      ...scale('grey', natural.youth, cover_only.youth),
     ]
   }
 
-  const players = (n: number, kind = ''): string => `${n} ${kind}${n === 1 ? 'player' : 'players'}`
+  const players = (n: number): string => `${n} ${n === 1 ? 'player' : 'players'}`
 
   /** `3`, or `3 (1 Y)` when some of them are youth. */
-  const count = ({ first_team, youth }: Split): string =>
+  const splitText = ({ first_team, youth }: Split): string =>
     youth > 0 ? `${first_team + youth} (${youth} Y)` : `${first_team}`
-
-  /** The players who cover a group without it being their natural one. */
-  const coverOnly = ({ covering, natural }: Coverage): Split => ({
-    first_team: Math.max(0, covering.first_team - natural.first_team),
-    youth: Math.max(0, covering.youth - natural.youth),
-  })
 
   /** The pips in words, for screen readers and the hover title. */
   function coverText(covering: Split, natural: Split): string {
@@ -174,16 +175,16 @@
                     size="md"
                   />
                   <span class="rating-figure" aria-hidden="true">
-                    {`${oneDecimal(floor!)}–${oneDecimal(ceiling!)}`}
+                    {averageRangeText(floor!, ceiling!)}
                   </span>
                 </dd>
               {/if}
               <dd class="sub">
                 {#if stats.ability.count > 0}
-                  {`Averaged across ${players(stats.ability.count, 'first-team ')}.`}
+                  {averagedText(stats.ability.count)}
                 {/if}
                 {#if stats.ability.youth_count > 0}
-                  {`${players(stats.ability.youth_count, 'youth ')} not included.`}
+                  {notAveragedText(stats.ability.youth_count)}
                 {/if}
               </dd>
             </div>
@@ -235,8 +236,8 @@
                     <span class="sr-only">{text}</span>
                   </td>
                   <td class:problem={status.startsWith('✕')}>{status}</td>
-                  <td>{count(entry.natural)}</td>
-                  <td>{count(coverOnly(entry))}</td>
+                  <td>{splitText(entry.natural)}</td>
+                  <td>{splitText(entry.cover_only)}</td>
                 </tr>
               {/each}
             </tbody>

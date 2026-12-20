@@ -232,6 +232,7 @@ describe('position-group coverage', () => {
         group,
         covering: { first_team: 0, youth: 0 },
         natural: { first_team: 0, youth: 0 },
+        cover_only: { first_team: 0, youth: 0 },
         in_active_formation: false,
       })),
     )
@@ -258,6 +259,26 @@ describe('position-group coverage', () => {
     expect(group('Striker')).toMatchObject({
       covering: { first_team: 0, youth: 0 },
       natural: { first_team: 0, youth: 0 },
+    })
+  })
+
+  it('counts who covers a group without it being their natural one', () => {
+    const stats = squadStats(
+      slice([
+        // A striker by best position whose positions leave the striker code out.
+        member({ best_position: 'ST' }, ['AMC']),
+        member({ best_position: 'AMC', current_ability_scale: 'youth' }, ['AMC', 'ST']),
+        member({ best_position: 'ST' }, ['ST']),
+      ]),
+    )
+    const group = (name: string) => stats.coverage.find((row) => row.group === name)!
+    expect(group('Striker')).toMatchObject({
+      natural: { first_team: 2, youth: 0 },
+      cover_only: { first_team: 0, youth: 1 },
+    })
+    expect(group('Attacking Midfield')).toMatchObject({
+      natural: { first_team: 0, youth: 1 },
+      cover_only: { first_team: 1, youth: 0 },
     })
   })
 

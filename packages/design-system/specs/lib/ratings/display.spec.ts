@@ -7,7 +7,9 @@ import {
   currentAbilityHalves,
   potentialAbilityHalves,
   averageLabel,
+  averageRangeText,
   averageText,
+  averagedText,
   notAveragedText,
   oneDecimal,
   ratingDisplay,
@@ -161,8 +163,17 @@ describe("an average's text form", () => {
   })
 
   it('counts the youth players beside the averages', () => {
-    expect(notAveragedText(1)).toBe('1 youth player, not averaged')
-    expect(notAveragedText(2)).toBe('2 youth players, not averaged')
+    expect(notAveragedText(1)).toBe('1 youth player not included.')
+    expect(notAveragedText(2)).toBe('2 youth players not included.')
+  })
+
+  it('says how many first-team players the averages cover', () => {
+    expect(averagedText(17)).toBe('Averaged across 17 first-team players.')
+    expect(averagedText(1)).toBe('Averaged across 1 first-team player.')
+  })
+
+  it('writes an averaged range to one decimal each end', () => {
+    expect(averageRangeText(3.25, 3.7)).toBe('3.3–3.7')
   })
 
   it('writes any average to one decimal, rounding half up', () => {

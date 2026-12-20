@@ -3,6 +3,8 @@
 // Keep everything here free of `.svelte` imports.
 export { PITCH } from './positions/pitch.ts'
 export {
+  averagedText,
+  averageRangeText,
   currentAbilityText,
   displayedStars,
   notAveragedText,
