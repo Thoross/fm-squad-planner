@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { POSITION_GROUPS } from '@thoross/fm-squad-planner-shared/catalogue'
-import { GROUP_STYLE, pitchMove, pitchOf } from '#lib/depth-chart/field.ts'
+import { POSITION_GROUPS, SLOT_CODES } from '@thoross/fm-squad-planner-shared/catalogue'
+import { GROUP_STYLE, pitchMove, pitchOf, SLOT_NAMES } from '#lib/depth-chart/field.ts'
 import { chartSave } from './testing/chart-save'
 
 describe('the group styles', () => {
   it('give every position group a band and a shape', () => {
     expect(Object.keys(GROUP_STYLE).sort()).toEqual([...POSITION_GROUPS].sort())
+  })
+
+  it('name every slot code', () => {
+    expect(Object.keys(SLOT_NAMES).sort()).toEqual([...SLOT_CODES].sort())
   })
 
   it('never give two groups in one band the same shape', () => {

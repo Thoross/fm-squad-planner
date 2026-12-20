@@ -1,14 +1,16 @@
-<!-- The selected position's panel (ADR 0029 §3): its slot and group, the
+<!-- The selected position's panel (ADR 0029 §3): its slot's code and name, the
      position's findings, then three stacked parts.
      - Roles: the position group's in- and out-of-possession roles, keyed
        `<group>::<name>` (ADR 0005 §3), and clearable.
      - Depth: one card per configured rank. A filled rank shows the player and
        Move up, Move down and Remove; an empty one says so. Removing a player
-       moves the players below up and keeps them in the squad. − Remove empty spot works
+       moves the players below up and keeps them in the squad. − Rank works
        only while the last rank is empty, so it never pushes anyone off;
-       + Add a backup spot stops at `MAX_DEPTH`.
+       + Rank stops at `MAX_DEPTH`.
      - Add a player: the squad's other natural players here, or the whole
        squad on request, each with Add as #N while a rank is empty.
+     On a phone the panel sits far below the pitch, so Back to the pitch
+     returns focus to the position's card.
      The panel builds each action; the page writes it and announces it. After
      an action, focus moves to the control that carries on from it. -->
 <script lang="ts">
@@ -36,7 +38,8 @@
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
   import type { Registration } from '#lib/registration/registration.ts'
   import { tagsFor } from '#lib/registration/tags.ts'
-  import { GROUP_STYLE } from './field.ts'
+  import { GROUP_STYLE, SLOT_NAMES } from './field.ts'
+  import { cardId } from './grid.ts'
   import {
     addAsNext,
     changeDepth,
@@ -98,11 +101,6 @@
       .sort((a, b) => Number(b.natural) - Number(a.natural)),
   )
   const full = $derived(slots.length >= depth)
-  const spots = $derived(
-    depth === 1
-      ? '1 spot: first choice only'
-      : `${depth} spots: first choice + ${depth - 1} ${depth === 2 ? 'backup' : 'backups'}`,
-  )
   /** The rank Add as fills: the first empty one. */
   const next = $derived(slots.length + 1)
 
@@ -151,12 +149,21 @@
         <span aria-hidden="true" class="contents">
           <SlotChip {code} band={GROUP_STYLE[group].band} />
         </span>
-        <span><span class="sr-only">{`${code} · `}</span>{`${group}`}</span>
+        <span><span class="sr-only">{`${code} · `}</span>{`${SLOT_NAMES[code]}`}</span>
       </h2>
     </Card.Title>
     <Card.Description class="max-w-[75ch]">
       {`${status} Arrow keys move between positions on the pitch.`}
     </Card.Description>
+    <!-- Phone only, as in Figma 60-2: there the panel is a long scroll below the pitch. -->
+    <Button
+      variant="outline"
+      size="sm"
+      class="justify-self-start sm:hidden"
+      onclick={() => document.getElementById(cardId(id))?.focus()}
+    >
+      Back to the pitch
+    </Button>
   </Card.Header>
   <!-- From 1200px Roles, Depth and the add list sit side by side, so no row stretches past its content. -->
   <Card.Content class="grid content-start gap-5 min-[1200px]:grid-cols-3">
@@ -189,14 +196,14 @@
     <section aria-labelledby="panel-depth" class="grid content-start gap-2">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 id="panel-depth" class="font-heading text-md font-semibold">Depth</h3>
-        <span class="text-xs text-muted-foreground tabular-nums">{spots}</span>
+        <span class="text-xs text-muted-foreground tabular-nums">{`Configured ${depth} deep`}</span>
         <span class="ml-auto flex gap-2">
           <Button
             id="panel-rank-less"
             variant="ghost"
             size="sm"
             disabled={depth <= 1 || full}
-            aria-label={`− Remove empty spot at ${code}, now ${depth} spots`}
+            aria-label={`− Rank at ${code}, now configured ${depth} deep`}
             onclick={() =>
               then(
                 changeDepth(save, formationId, id, depth - 1),
@@ -204,14 +211,14 @@
                 'panel-rank-more',
               )}
           >
-            − Remove empty spot
+            − Rank
           </Button>
           <Button
             id="panel-rank-more"
             variant="ghost"
             size="sm"
             disabled={depth >= MAX_DEPTH}
-            aria-label={`+ Add a backup spot at ${code}, now ${depth} spots`}
+            aria-label={`+ Rank at ${code}, now configured ${depth} deep`}
             onclick={() =>
               then(
                 changeDepth(save, formationId, id, depth + 1),
@@ -219,7 +226,7 @@
                 'panel-rank-less',
               )}
           >
-            + Add a backup spot
+            + Rank
           </Button>
         </span>
       </div>
@@ -229,7 +236,7 @@
       <ol class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
         {#each Array.from({ length: depth }, (_, i) => i + 1) as rank (rank)}
           {@const player = players.get(slots[rank - 1]?.player_id ?? '')}
-          {@const role = rank === 1 ? 'First choice' : 'Cover'}
+          {@const role = rank === 1 ? 'First choice' : 'Backup'}
           {#if player}
             {@const last = rank === slots.length}
             {@const nation = members.get(player.id)?.nation}
@@ -345,7 +352,7 @@
       {#if full}
         <p class="text-sm text-muted-foreground">
           {depth < MAX_DEPTH
-            ? 'Depth is full. Remove a player, or add a backup spot.'
+            ? 'Depth is full. Remove a player, or add a rank.'
             : 'Depth is full. Remove a player to add another.'}
         </p>
       {/if}

@@ -54,21 +54,24 @@ space, so the condition can't be met. Ranks move to a panel below the pitch.
 
 Amended 2026-11-25 to follow the Screens canvas's depth chart. The panel stacks
 Roles, Depth and the add list, and its header reads the position's findings.
+*Amended 2026-12-19 (FA 18)* to Figma's copy: the header names the slot,
+`DL · Left back`; the ranks are *Backup*; the depth controls are **− Rank** and
+**+ Rank**, beside `Configured 2 deep`; and on a phone **Back to the pitch**
+returns focus to the position's card.
 
-- **One card per configured rank.** #1 is *First choice*, the rest *Cover*.
+- **One card per configured rank.** #1 is *First choice*, the rest *Backup*.
   A filled rank shows the player, their flag, up to two tags, CA and PA, and
   **Move up**, **Move down** and **Remove**. An empty rank is a dashed card
   that says *Nobody assigned*.
 - **Remove takes that player out.** The players below move up, the depth is
   unchanged, and the player stays in the squad.
-- **− Remove empty spot** lowers the depth, and only while the last rank is
-  empty, so it never pushes anyone off. **+ Add a backup spot** raises it and
-  is disabled at `MAX_DEPTH`. Beside Depth the panel reads the configured
-  depth as spots, `2 spots: first choice + 1 backup`. This replaces + Add #N
-  and Remove #N.
+- **− Rank** lowers the depth, and only while the last rank is empty, so it
+  never pushes anyone off. **+ Rank** raises it and is disabled at
+  `MAX_DEPTH`. Beside Depth the panel reads the configured depth,
+  `Configured 2 deep`. This replaces + Add #N and Remove #N.
 - **Add as #N**, in *Also natural at <slot>*, fills the first empty rank. While
   every rank is filled it is not offered, and the list says to remove a player
-  or add a backup spot. **Show the whole squad** lists everyone not already there,
+  or add a rank. **Show the whole squad** lists everyone not already there,
   natural players first, the rest marked *not natural here*.
 - After each of these, focus moves to the control that carries on from it, so
   a keyboard user is never dropped on the page.
