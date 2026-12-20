@@ -7,7 +7,9 @@ import {
   currentAbilityHalves,
   potentialAbilityHalves,
   averageLabel,
+  averageRangeText,
   averageText,
+  averagedText,
   notAveragedText,
   oneDecimal,
   ratingDisplay,
@@ -161,8 +163,17 @@ describe("an average's text form", () => {
   })
 
   it('counts the youth players beside the averages', () => {
-    expect(notAveragedText(1)).toBe('1 youth player, not averaged')
-    expect(notAveragedText(2)).toBe('2 youth players, not averaged')
+    expect(notAveragedText(1)).toBe('1 youth player not included.')
+    expect(notAveragedText(2)).toBe('2 youth players not included.')
+  })
+
+  it('says how many first-team players the averages cover', () => {
+    expect(averagedText(17)).toBe('Averaged across 17 first-team players.')
+    expect(averagedText(1)).toBe('Averaged across 1 first-team player.')
+  })
+
+  it('writes an averaged range to one decimal each end', () => {
+    expect(averageRangeText(3.25, 3.7)).toBe('3.3–3.7')
   })
 
   it('writes any average to one decimal, rounding half up', () => {
@@ -198,6 +209,26 @@ describe('an average drawn as stars', () => {
     expect(ratingDisplay({ kind: 'average', value: 10 / 3, count: 18 })).toMatchObject({
       text: 'avg 3.3 · 18 players',
       label: 'Average 3.3 of 5 stars over 18 first-team players',
+    })
+  })
+})
+
+describe('an averaged potential drawn as stars', () => {
+  const potential = (floor: number, ceiling: number) =>
+    ratingDisplay({ kind: 'average_potential', floor, ceiling, count: 17 })
+
+  it('fills gold to the floor and headroom to the ceiling, each to the nearest half', () => {
+    expect(potential(3.2, 3.7).halves).toEqual([
+      ...Array(6).fill('gold'),
+      'headroom',
+      ...Array(3).fill('empty'),
+    ])
+  })
+
+  it('carries the range as its text form and label', () => {
+    expect(potential(3.2, 3.7)).toMatchObject({
+      text: 'avg 3.2–3.7 · 17 players',
+      label: 'Average potential 3.2 to 3.7 of 5 stars over 17 first-team players',
     })
   })
 })

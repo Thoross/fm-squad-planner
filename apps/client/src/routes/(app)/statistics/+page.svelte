@@ -9,12 +9,18 @@
      time sit beside it; nationalities close the page. -->
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { playingTimeLabelOf } from '@thoross/fm-squad-planner-shared/catalogue'
+  import {
+    playingTimeFitOf,
+    playingTimeLabelOf,
+    type PlayingTimeFit,
+  } from '@thoross/fm-squad-planner-shared/catalogue'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
   import {
+    averagedText,
+    averageRangeText,
     Nation,
     notAveragedText,
     oneDecimal,
@@ -22,6 +28,8 @@
   } from '@thoross/fm-squad-planner-design-system'
 
   const stats = $derived(activeSave.squadStats)
+  // Null with no active season: no limit to count toward.
+  const registered = $derived(activeSave.registration?.squad.count ?? null)
 
   type Stats = NonNullable<typeof stats>
   type Coverage = Stats['coverage'][number]
@@ -44,18 +52,22 @@
    * One pip per player in the group: natural players filled, players who
    * only cover it as rings; first team gold, then youth grey.
    */
-  function pips({ covering, natural }: Coverage): Pip[] {
-    const scale = (tone: Pip['tone'], cover: number, nat: number): Pip[] => [
+  function pips({ natural, cover_only }: Coverage): Pip[] {
+    const scale = (tone: Pip['tone'], nat: number, cover: number): Pip[] => [
       ...Array.from({ length: nat }, () => ({ tone, natural: true })),
-      ...Array.from({ length: Math.max(0, cover - nat) }, () => ({ tone, natural: false })),
+      ...Array.from({ length: cover }, () => ({ tone, natural: false })),
     ]
     return [
-      ...scale('gold', covering.first_team, natural.first_team),
-      ...scale('grey', covering.youth, natural.youth),
+      ...scale('gold', natural.first_team, cover_only.first_team),
+      ...scale('grey', natural.youth, cover_only.youth),
     ]
   }
 
   const players = (n: number): string => `${n} ${n === 1 ? 'player' : 'players'}`
+
+  /** `3`, or `3 (1 Y)` when some of them are youth. */
+  const splitText = ({ first_team, youth }: Split): string =>
+    youth > 0 ? `${first_team + youth} (${youth} Y)` : `${first_team}`
 
   /** The pips in words, for screen readers and the hover title. */
   function coverText(covering: Split, natural: Split): string {
@@ -68,6 +80,13 @@
     ].join(', ')
   }
 
+  /** Playing time by the players a category fits: any player on the left, the rest beside it. */
+  const FITS: [PlayingTimeFit, string][] = [
+    ['any', 'Any player'],
+    ['goalkeeper', 'Goalkeepers only'],
+    ['outfield', 'Outfield only'],
+  ]
+
   /** A segment's height against the tallest column; each gives up 1px to the 2px gap. */
   const share = (n: number, peak: number): string => `calc(${(n / peak) * 100}% - 1px)`
 </script>
@@ -75,15 +94,6 @@
 <svelte:head>
   <title>Squad statistics · FM Squad Planner</title>
 </svelte:head>
-
-{#snippet rating(label: string, value: number, count: number)}
-  <div class="rating">
-    <span class="rating-label">{label}</span>
-    <Stars rating={{ kind: 'average', value, count }} size="md" />
-    <!-- The exact figure at a glance; the stars' own name already reads it out. -->
-    <span class="rating-figure" aria-hidden="true">{oneDecimal(value)}</span>
-  </div>
-{/snippet}
 
 <h1 class="text-xl font-semibold">Squad statistics</h1>
 
@@ -121,6 +131,9 @@
               <dd class="sub">
                 {`On loan ${stats.headcount.on_loan}, counted · Loaned out ${stats.headcount.loaned_out}, not counted`}
               </dd>
+              {#if registered !== null}
+                <dd class="sub">{`${registered} count toward the squad limit`}</dd>
+              {/if}
               {#if stats.headcount.loaned_out > 0}
                 <dd class="sub">The Squad box above can count loaned-out players.</dd>
               {/if}
@@ -139,22 +152,40 @@
             </div>
 
             <div class="tile">
-              <dt>Ability</dt>
+              <dt>Current ability</dt>
               {#if stats.ability.count === 0}
                 <dd class="none">No first-team players to average.</dd>
               {:else}
                 <!-- With first-team players to average, every figure is a number. -->
-                <dd class="ratings">
-                  {@render rating('Current', stats.ability.current!, stats.ability.count)}
-                  {@render rating('Potential floor', stats.ability.floor!, stats.ability.count)}
-                  {@render rating('Potential ceiling', stats.ability.ceiling!, stats.ability.count)}
+                {@const { current, floor, ceiling, count: averaged } = stats.ability}
+                <!-- The exact figures at a glance; the stars' own names already read them out. -->
+                <dd class="figure rating">
+                  <span aria-hidden="true">{oneDecimal(current!)}</span>
+                  <Stars rating={{ kind: 'average', value: current!, count: averaged }} size="md" />
+                </dd>
+                <dd class="rating">
+                  <span>Potential</span>
+                  <Stars
+                    rating={{
+                      kind: 'average_potential',
+                      floor: floor!,
+                      ceiling: ceiling!,
+                      count: averaged,
+                    }}
+                    size="md"
+                  />
+                  <span class="rating-figure" aria-hidden="true">
+                    {averageRangeText(floor!, ceiling!)}
+                  </span>
                 </dd>
               {/if}
               <dd class="sub">
                 {#if stats.ability.count > 0}
-                  {`Over ${players(stats.ability.count)} in the first team ·`}
+                  {averagedText(stats.ability.count)}
                 {/if}
-                {notAveragedText(stats.ability.youth_count)}
+                {#if stats.ability.youth_count > 0}
+                  {notAveragedText(stats.ability.youth_count)}
+                {/if}
               </dd>
             </div>
           </dl>
@@ -183,6 +214,8 @@
                 <th scope="col">Group</th>
                 <th scope="col">Players</th>
                 <th scope="col">Formation</th>
+                <th scope="col">Natural</th>
+                <th scope="col">Can cover</th>
               </tr>
             </thead>
             <tbody>
@@ -203,6 +236,8 @@
                     <span class="sr-only">{text}</span>
                   </td>
                   <td class:problem={status.startsWith('✕')}>{status}</td>
+                  <td>{splitText(entry.natural)}</td>
+                  <td>{splitText(entry.cover_only)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -226,9 +261,8 @@
               {#each stats.age.profile as { age, first_team, youth } (age)}
                 <div class="column" title={`Age ${age}: ${first_team} first team, ${youth} youth`}>
                   <div class="stack">
-                    <!-- The tallest columns carry their count, so heights have a scale. -->
-                    {#if first_team + youth === agePeak}
-                      <small class="total">{agePeak}</small>
+                    {#if first_team + youth > 0}
+                      <small class="total">{first_team + youth}</small>
                     {/if}
                     {#if youth > 0}
                       <span class="segment" data-tone="grey" style:height={share(youth, agePeak)}
@@ -274,26 +308,32 @@
                 {`No playing time is set for ${stats.playing_time.unset === 1 ? 'the 1 player' : `any of the ${stats.playing_time.unset} players`}. Set it in a player’s editor, or import it from FM.`}
               </p>
             {:else}
-              <table class="playing-time">
-                <thead class="sr-only">
-                  <tr>
-                    <th scope="col">Category</th>
-                    <th scope="col">Players</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each stats.playing_time.entries as { category, count } (category)}
-                    <tr>
-                      <th scope="row">{playingTimeLabelOf(category)}</th>
-                      <td>{count}</td>
-                    </tr>
-                  {/each}
-                  <tr class="unset">
-                    <th scope="row">Unset</th>
-                    <td>{stats.playing_time.unset}</td>
-                  </tr>
-                </tbody>
-              </table>
+              <div class="playing-time">
+                {#each FITS as [fit, name] (fit)}
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">{name}</th>
+                        <th scope="col"><span class="sr-only">Players</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {#each stats.playing_time.entries.filter((e) => playingTimeFitOf(e.category) === fit) as { category, count } (category)}
+                        <tr>
+                          <th scope="row">{playingTimeLabelOf(category)}</th>
+                          <td>{count}</td>
+                        </tr>
+                      {/each}
+                      {#if fit === 'any'}
+                        <tr>
+                          <th scope="row">Unset</th>
+                          <td>{stats.playing_time.unset}</td>
+                        </tr>
+                      {/if}
+                    </tbody>
+                  </table>
+                {/each}
+              </div>
             {/if}
           </section>
         </div>
@@ -394,19 +434,15 @@
   .none {
     font-size: var(--text-sm);
   }
-  .ratings {
-    display: grid;
-    gap: var(--space-1);
-  }
   .rating {
-    display: grid;
-    grid-template-columns: 8rem auto auto;
-    justify-content: start;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-  }
-  .rating-label {
     font-size: var(--text-sm);
+  }
+  .figure.rating {
+    font-size: var(--text-xl);
   }
   .rating-figure {
     color: var(--text-muted);
@@ -470,7 +506,7 @@
     border-top: 1px solid var(--border);
   }
   .coverage tbody th,
-  .coverage td:last-child {
+  .coverage td:not(:first-of-type) {
     white-space: nowrap;
   }
   .pips {
@@ -523,7 +559,6 @@
     gap: var(--space-1);
   }
   .stack {
-    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -532,15 +567,15 @@
     padding-top: 0.75rem;
     border-bottom: 1px solid var(--border);
   }
+  /* Sits on its column and takes no height, so the tallest one's count fills the top padding. */
   .total {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    flex: none;
+    height: 0.75rem;
+    margin-block: -0.75rem -2px;
     color: var(--text-muted);
     font-size: var(--text-2xs);
     font-variant-numeric: tabular-nums;
-    line-height: 1;
+    line-height: 0.75rem;
     text-align: center;
   }
   .stack > .segment:first-of-type {
@@ -561,23 +596,36 @@
     background: var(--star-grey);
   }
 
-  /* Playing time: FM's order, zeros kept so the shape is stable. */
+  /* Playing time: FM's order within each group, zeros kept so the shape is stable.
+     Any player on the left; goalkeepers and outfield stacked beside it. */
   .playing-time {
+    display: grid;
+    align-items: start;
+    gap: 0 var(--space-4);
+  }
+  @media (min-width: 40rem) {
+    .playing-time {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      & > :first-child {
+        grid-row: span 2;
+      }
+    }
+  }
+  .playing-time table {
     width: 100%;
   }
-  .playing-time th,
-  .playing-time td {
-    padding-block: 2px;
+  .playing-time tr {
+    border-bottom: 1px solid var(--border);
   }
-  .playing-time th {
-    padding-left: 0;
+  .playing-time thead th {
+    color: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
   }
   .playing-time td {
     width: 1%;
     text-align: right;
-  }
-  .playing-time tr.unset {
-    border-top: 1px solid var(--border);
   }
 
   /* Nationalities */

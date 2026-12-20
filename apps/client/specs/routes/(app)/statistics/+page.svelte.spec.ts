@@ -118,11 +118,32 @@ describe('the statistics screen', () => {
     await expect.element(summary).toMatchTextContent('Loaned out 1, not counted')
   })
 
-  it('shows each exact average beside its stars', async () => {
+  it('says how many count toward the squad limit, as the registration row counts them', async () => {
+    const bundle = withSquad(SQUAD)
+    // Under-21s exempt: of the five, the unknown age and the loaned-out 31-year-old count.
+    loaded({ ...bundle, seasons: [{ ...bundle.seasons[0]!, counts_u21: false }] }, activeSave)
     await render(Page)
 
-    const figures = section('Summary').element().querySelectorAll('.rating-figure')
-    expect([...figures].map((figure) => figure.textContent)).toEqual(['3.3', '3.2', '4.3'])
+    await expect.element(section('Summary')).toMatchTextContent('2 count toward the squad limit')
+  })
+
+  it('leaves out the squad-limit line with no active season', async () => {
+    const bundle = withSquad(SQUAD)
+    loaded({ ...bundle, clubs: [{ ...bundle.clubs[0]!, active_season_id: null }] }, activeSave)
+    await render(Page)
+
+    await expect.element(section('Summary')).toBeVisible()
+    await expect.element(section('Summary')).not.toMatchTextContent('squad limit')
+  })
+
+  it('shows the current average as the figure and potential as a range, beside their stars', async () => {
+    await render(Page)
+
+    const summary = section('Summary')
+    await expect.element(summary).toMatchTextContent('Current ability 3.3')
+    // The stars' hidden text forms sit between the label and the range.
+    const potential = summary.getByText('Potential').element().parentElement!
+    expect(potential.querySelector('.rating-figure')?.textContent.trim()).toBe('3.2–4.3')
   })
 
   it('draws the ability averages as stars, with the exact figure as the name', async () => {
@@ -135,11 +156,16 @@ describe('the statistics screen', () => {
       .element(current)
       .toHaveAccessibleDescription('Average 3.3 of 5 stars over 3 first-team players')
     // Floors 3, 3.5 and 3; ceilings 4, 5 and 4.
-    await expect.element(ability.getByRole('img', { name: 'avg 3.2 · 3 players' })).toBeVisible()
-    await expect.element(ability.getByRole('img', { name: 'avg 4.3 · 3 players' })).toBeVisible()
+    const potential = ability.getByRole('img', { name: 'avg 3.2–4.3 · 3 players' })
+    await expect.element(potential).toBeVisible()
+    await expect
+      .element(potential)
+      .toHaveAccessibleDescription(
+        'Average potential 3.2 to 4.3 of 5 stars over 3 first-team players',
+      )
     await expect
       .element(ability)
-      .toMatchTextContent('Over 3 players in the first team · 1 youth player, not averaged')
+      .toMatchTextContent('Averaged across 3 first-team players. 1 youth player not included.')
   })
 
   it('shows the exact figure when a keyboard user reaches the stars', async () => {
@@ -165,7 +191,7 @@ describe('the statistics screen', () => {
 
     const ability = section('Summary')
     await expect.element(ability).toMatchTextContent('No first-team players to average.')
-    await expect.element(ability).toMatchTextContent('2 youth players, not averaged')
+    await expect.element(ability).toMatchTextContent('2 youth players not included.')
     expect(ability.getByRole('img').elements()).toHaveLength(0)
   })
 
@@ -179,6 +205,15 @@ describe('the statistics screen', () => {
     expect(cells(row(age, '18'))).toEqual(['1', '1'])
     expect(cells(row(age, '19'))).toEqual(['0', '0'])
     expect(cells(row(age, '20'))).toEqual(['1', '0'])
+  })
+
+  it('writes the count above every age column with players', async () => {
+    await render(Page)
+
+    const totals = [...document.querySelectorAll('.histogram .column')].map(
+      (column) => column.querySelector('.total')?.textContent ?? null,
+    )
+    expect(totals).toEqual(['2', null, '1'])
   })
 
   it('labels every age while they fit, and only the even ones past 20 columns', async () => {
@@ -252,12 +287,46 @@ describe('the statistics screen', () => {
     expect(headers.slice(0, 3)).toEqual([
       'Star Player',
       'Important Player',
-      'First-Choice Goalkeeper',
+      'Breakthrough Prospect',
     ])
-    expect(headers.at(-1)).toBe('Unset')
+    expect(headers).toContain('First-Choice Goalkeeper')
     expect(cells(row(time, 'Star Player'))).toEqual(['1'])
     expect(cells(row(time, 'Backup'))).toEqual(['0'])
     expect(cells(row(time, 'Unset'))).toEqual(['2'])
+  })
+
+  it('groups playing time by the players it fits, unset with any player', async () => {
+    await render(Page)
+
+    const time = section('Playing time')
+    const table = (name: string) =>
+      time.getByRole('table').filter({ has: page.getByRole('columnheader', { name }) })
+    const rows = (name: string) =>
+      table(name)
+        .getByRole('rowheader')
+        .elements()
+        .map((th) => th.textContent.trim())
+    expect(rows('Any player')).toEqual([
+      'Star Player',
+      'Important Player',
+      'Breakthrough Prospect',
+      'Future Prospect',
+      'Youngster',
+      'Emergency Backup',
+      'Surplus to Requirements',
+      'Unset',
+    ])
+    expect(rows('Goalkeepers only')).toEqual([
+      'First-Choice Goalkeeper',
+      'Cup Goalkeeper',
+      'Backup',
+    ])
+    expect(rows('Outfield only')).toEqual([
+      'Regular Starter',
+      'Squad Player',
+      'Impact Sub',
+      'Fringe Player',
+    ])
   })
 
   it('says so, rather than listing zeros, when nobody’s playing time is set', async () => {
@@ -282,14 +351,19 @@ describe('the statistics screen', () => {
 
     const coverage = section('Position coverage')
     expect(coverage.getByRole('rowheader').elements()).toHaveLength(10)
-    // The players in words, then the group's place in the formation.
+    // The players in words, the group's place in the formation, then the
+    // natural and cover-only counts, youth in brackets.
     expect(cells(row(coverage, 'Goalkeeper'))).toEqual([
       '1 first team (1 natural), 0 youth (0 natural)',
       'In formation',
+      '1',
+      '0',
     ])
     expect(cells(row(coverage, 'Full-Back'))).toEqual([
       '1 first team (0 natural), 1 youth (1 natural)',
       '',
+      '1 (1 Y)',
+      '1',
     ])
     expect(cells(row(coverage, 'Striker'))[0]).toMatch(/^0\s*No players$/)
   })
@@ -327,14 +401,14 @@ describe('the statistics screen', () => {
     await render(Page)
 
     // The only striker is loaned out, so the group has no cover.
-    expect(cells(row(section('Position coverage'), 'Striker')).at(-1)).toBe('✕ No cover')
+    expect(cells(row(section('Position coverage'), 'Striker'))[1]).toBe('✕ No cover')
   })
 
   it('marks a used group covered by youth players only', async () => {
     loaded(withSquad([[{ current_ability_scale: 'youth' }, ['GK']]]), activeSave)
     await render(Page)
 
-    expect(cells(row(section('Position coverage'), 'Goalkeeper')).at(-1)).toBe('? Youth only')
+    expect(cells(row(section('Position coverage'), 'Goalkeeper'))[1]).toBe('? Youth only')
   })
 
   it('says when there is no active formation, and judges no group', async () => {
@@ -349,7 +423,7 @@ describe('the statistics screen', () => {
     await expect
       .element(coverage)
       .toMatchTextContent('No active formation, so no group is marked as in use.')
-    expect(cells(row(coverage, 'Goalkeeper')).at(-1)).toBe('')
+    expect(cells(row(coverage, 'Goalkeeper'))[1]).toBe('')
     expect(coverage.element().querySelectorAll('tr.unused')).toHaveLength(0)
   })
 

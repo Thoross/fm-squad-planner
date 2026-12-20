@@ -54,7 +54,10 @@ export type SquadStats = {
   coverage: {
     group: PositionGroup
     covering: Split
+    /** Best position in the group, whether or not their positions include it. */
     natural: Split
+    /** Covering the group, best position elsewhere. */
+    cover_only: Split
     in_active_formation: boolean
   }[]
 }
@@ -151,18 +154,19 @@ function coverageOf(
   squad: readonly PlayerWithPositions[],
   used: ReadonlySet<PositionGroup>,
 ): SquadStats['coverage'] {
-  return POSITION_GROUPS.map((group) => ({
-    group,
-    covering: split(
-      squad
-        .filter(({ positions }) => positions.some((code) => positionGroupOf(code) === group))
-        .map(({ player }) => player),
-    ),
-    natural: split(
-      squad
-        .filter(({ player }) => positionGroupOf(player.best_position ?? '') === group)
-        .map(({ player }) => player),
-    ),
-    in_active_formation: used.has(group),
-  }))
+  return POSITION_GROUPS.map((group) => {
+    const covers = ({ positions }: PlayerWithPositions) =>
+      positions.some((code) => positionGroupOf(code) === group)
+    const natural = ({ player }: PlayerWithPositions) =>
+      positionGroupOf(player.best_position ?? '') === group
+    const of = (test: (row: PlayerWithPositions) => boolean) =>
+      split(squad.filter(test).map(({ player }) => player))
+    return {
+      group,
+      covering: of(covers),
+      natural: of(natural),
+      cover_only: of((row) => covers(row) && !natural(row)),
+      in_active_formation: used.has(group),
+    }
+  })
 }
