@@ -406,14 +406,14 @@ describe('a row’s badge', () => {
       needsDecision: true,
     })
     expect(badge({ group: 'ambiguous', reason: 'several', candidates: ['a', 'b'] })).toEqual({
-      text: '2 in squad',
+      text: 'ambiguous',
       needsDecision: true,
     })
     expect(badge({ group: 'ambiguous', reason: 'collision', candidates: ['a'] }).text).toBe(
-      'same player twice',
+      'ambiguous',
     )
     expect(badge({ group: 'ambiguous', reason: 'target_gone', candidates: [] }).text).toBe(
-      'player deleted',
+      'ambiguous',
     )
     expect(badge({ group: 'rejected', rejections: [] })).toEqual({
       text: 'won’t import',

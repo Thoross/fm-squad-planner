@@ -26,8 +26,8 @@ test('an imported squad lands on the squad screen, and survives a reload', async
 
   const rows = page.getByRole('listbox', { name: 'Rows in the file' })
   await expect(rows.getByRole('option')).toHaveText([
-    /Marc Guéhi\s*add/,
-    /Bukayo Saka\s*add/,
+    /Marc Guéhi .*\badd$/,
+    /Bukayo Saka .*\badd$/,
     /Broken Row\s*! won’t import/,
   ])
   // The list is one Tab stop: walk it by keyboard.
@@ -103,7 +103,7 @@ test('the copied prompt’s answer, pasted, imports', async ({ page, context }) 
   )
   await page.getByLabel('Paste the AI’s answer').fill('```json\n' + answer + '\n```')
   await page.getByRole('button', { name: 'Review pasted JSON' }).click()
-  await expect(page.getByRole('option')).toHaveText([/Marc Guéhi\s*add/])
+  await expect(page.getByRole('option')).toHaveText([/Marc Guéhi .*\badd$/])
   await page.getByRole('button', { name: 'Import', exact: true }).click()
 
   await expect(page).toHaveURL(/\/squad$/)

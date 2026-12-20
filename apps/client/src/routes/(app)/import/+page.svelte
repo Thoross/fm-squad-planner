@@ -90,9 +90,8 @@
   <title>Import · FM Squad Planner</title>
 </svelte:head>
 
-<h1>Import</h1>
-
 {#if parsed === null}
+  <h1>Import</h1>
   <p class="max-w-prose text-sm text-muted-foreground">
     From FM: screenshot your squad view and starting lineup, give them to an AI with the copied
     prompt, then paste its answer here or pick the file it made.
@@ -142,7 +141,12 @@
     </div>
   {/if}
 {:else}
-  <ImportReview file={parsed} save={activeSave} oncommitted={committed} />
+  <ImportReview
+    file={parsed}
+    save={activeSave}
+    oncommitted={committed}
+    onstartagain={() => (parsed = null)}
+  />
 {/if}
 
 <AlertDialog.Root open={leavingTo !== null} onOpenChange={(open) => !open && (leavingTo = null)}>

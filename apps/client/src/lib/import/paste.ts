@@ -14,7 +14,10 @@ function stripFence(text: string): string {
   return FENCE.exec(text)?.[1] ?? text
 }
 
+/** The name every pasted file has, so the review can say it was pasted. */
+export const PASTED_NAME = 'pasted.json'
+
 /** Pasted text as the file the JSON adapter reads. */
 export function pastedFile(text: string): File {
-  return new File([stripFence(text)], 'pasted.json', { type: 'application/json' })
+  return new File([stripFence(text)], PASTED_NAME, { type: 'application/json' })
 }
