@@ -7,7 +7,7 @@
    :root, so a region can force one theme.
 
    The type scale, the font stacks and the radii are Tailwind theme values, in
-   routes/layout.css, so the utilities and the tokens are one set. */
+   src/styles.css, so the utilities and the tokens are one set. */
 
 :root,
 [data-theme='light'] {
@@ -15,11 +15,15 @@
   --surface: #f2f2d3;
   --surface-2: #e4e5c8;
   --border: #bfc2ab;
-  /* The palette's lavender, for the edges of controls and raised cards. Plain
-     dividers stay `--border`. */
-  --border-strong: #a7a5c6;
+  /* The edges of controls and raised cards: the palette's lavender, darkened
+     in light to reach 3:1 on the page. Plain dividers stay `--border`. */
+  --border-strong: #7b79ac;
   --text: #1b264f;
   --text-muted: #8c1c13;
+  /* A field's placeholder. Light is grey-green, so it never reads as typed
+     text or as the maroon of muted text; dark reuses the muted grey, which is
+     already apart from the cream text. */
+  --text-placeholder: #5a6158;
   /* The accent is maroon in light and lavender in dark. It must never read as
      "problem": errors get their own bright red, and nothing else uses it. */
   --accent: #8c1c13;
@@ -104,6 +108,7 @@
     --border-strong: #a7a5c6;
     --text: #fdfcdc;
     --text-muted: #cdd0bc;
+    --text-placeholder: #cdd0bc;
     --accent: #a7a5c6;
     --error: #f47774;
     --success: #7bc47f;
@@ -151,6 +156,7 @@
   --border-strong: #a7a5c6;
   --text: #fdfcdc;
   --text-muted: #cdd0bc;
+  --text-placeholder: #cdd0bc;
   --accent: #a7a5c6;
   --error: #f47774;
   --success: #7bc47f;
