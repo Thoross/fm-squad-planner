@@ -137,8 +137,31 @@ describe('best position', () => {
     const draft = filled({ positions: ['DC', 'DCR', 'DM'], bestPosition: 'DC' })
     setPositions(draft, ['DCR', 'DM'])
     expect(draft.bestPosition).toBe('DC')
+    setPositions(draft, ['DM', 'ST'])
+    expect(draft).toMatchObject({ positions: ['DM', 'ST'], bestPosition: null })
+  })
+
+  it('is the only base when the set covers one', () => {
+    const draft = filled({ positions: [] })
+    setPositions(draft, ['DC', 'DCR'])
+    expect(draft.bestPosition).toBe('DC')
+    setPositions(draft, ['DC', 'DM'])
+    expect(draft.bestPosition).toBe('DC')
     setPositions(draft, ['DM'])
-    expect(draft).toMatchObject({ positions: ['DM'], bestPosition: null })
+    expect(draft.bestPosition).toBe('DM')
+  })
+
+  it('makes a goalkeeper-only set offer the goalkeeper playing times', () => {
+    const draft = filled({ positions: [] })
+    setPositions(draft, ['GK'])
+    expect(draft.bestPosition).toBe('GK')
+    const playingTime = CHOICES.find((choice) => choice.key === 'playingTime')!
+    expect(playingTime.options(draft).map((option) => option.key)).toContain('cup_goalkeeper')
+  })
+
+  it('opens as the only base a prefilled slot covers', () => {
+    expect(newDraft({ positions: ['DCR'] }).bestPosition).toBe('DC')
+    expect(newDraft({}).bestPosition).toBeNull()
   })
 
   it('takes only a base position the set covers', () => {
@@ -193,6 +216,12 @@ describe('a draft of a stored player', () => {
     version: 3,
     created_at: '2026-11-14T12:00:00.000Z',
     updated_at: '2026-11-15T12:00:00.000Z',
+  })
+
+  it('opens a player with no best position as the only base they cover', () => {
+    const unset = { ...stored, best_position: null }
+    expect(newDraft({ player: { player: unset, positions: ['GK'] } }).bestPosition).toBe('GK')
+    expect(newDraft({ player: { player: unset, positions: ['GK', 'DC'] } }).bestPosition).toBeNull()
   })
 
   it('opens with every field the player has', () => {

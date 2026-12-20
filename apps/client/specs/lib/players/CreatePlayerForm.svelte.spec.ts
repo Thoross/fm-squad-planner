@@ -166,7 +166,6 @@ describe('the Tab run', () => {
       'Youth scale',
       'Potential',
       'GK, Goalkeeper',
-      'Best position',
       'Best role',
       'Playing time',
       'Hierarchy',
@@ -282,7 +281,7 @@ describe('saving', () => {
           current_ability_stars: 3,
           potential_floor: 4,
           potential_ceiling: 4,
-          best_position: null,
+          best_position: 'DC',
           club_id: '7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10',
         }),
         // The base grid: Shift+Space on DC takes only the group members it shows.
@@ -514,18 +513,32 @@ describe('best position', () => {
       .elements()
       .map((option) => option.textContent?.trim())
 
+  /** Toggle a base position's cell in the grid. */
+  async function toggle(cell: string) {
+    named('gridcell', cell).element().focus()
+    await userEvent.keyboard(' ')
+  }
+
+  it('is hidden and takes the base when the grid covers only one', async () => {
+    const events = await setUp()
+    await fillRequired()
+    await expect.element(best()).not.toBeInTheDocument()
+    age().element().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved[0]?.player.best_position).toBe('DC')
+  })
+
   it('offers the base positions the grid covers, and is cleared when it stops covering one', async () => {
     const events = await setUp()
     await fillRequired()
-    named('gridcell', 'DM, Defensive Midfield').element().focus()
-    await userEvent.keyboard(' ')
+    await toggle('DM, Defensive Midfield')
+    await toggle('ST, Striker')
     await userEvent.click(best())
-    expect(options()).toEqual(['DC', 'DM'])
+    expect(options()).toEqual(['DC', 'DM', 'ST'])
     await userEvent.keyboard('dm{Enter}')
     await expect.element(best()).toHaveValue('DM')
 
-    named('gridcell', 'DM, Defensive Midfield').element().focus()
-    await userEvent.keyboard(' ')
+    await toggle('DM, Defensive Midfield')
     await expect.element(best()).toHaveValue('')
     await userEvent.keyboard('{Enter}')
     expect(events.saved[0]?.player.best_position).toBeNull()
@@ -534,11 +547,19 @@ describe('best position', () => {
   it('is saved as the player’s best position', async () => {
     const events = await setUp()
     await fillRequired()
+    await toggle('DM, Defensive Midfield')
     await userEvent.click(best())
-    await userEvent.keyboard('dc{Enter}')
+    await userEvent.keyboard('dm{Enter}')
     age().element().focus()
     await userEvent.keyboard('{Enter}')
-    expect(events.saved[0]?.player.best_position).toBe('DC')
+    expect(events.saved[0]?.player.best_position).toBe('DM')
+  })
+
+  it('gives a goalkeeper the goalkeeper playing times once GK is picked', async () => {
+    await setUp()
+    await toggle('GK, Goalkeeper')
+    await userEvent.click(named('combobox', 'Playing time'))
+    await expect.element(page.getByRole('option', { name: 'Cup Goalkeeper' })).toBeInTheDocument()
   })
 })
 
@@ -639,7 +660,7 @@ describe('the edit entry', () => {
     await expect
       .element(named('gridcell', 'GK, Goalkeeper'))
       .toHaveAttribute('aria-selected', 'true')
-    await expect.element(named('combobox', 'Best position')).toHaveValue('GK')
+    await expect.element(named('combobox', 'Best position')).not.toBeInTheDocument()
     await expect.poll(stripText).toBe('In the squad Jordan Pickford Age 32 · GK CA 4 FT PA 4–4.5')
     await expect
       .element(page.getByRole('spinbutton', { name: 'Transfer value from' }))

@@ -127,6 +127,8 @@
       .flatMap((field) => errorsFor(field).map((message) => ({ field, message }))),
   )
 
+  const bestPositions = $derived(bestPositionOptions(entered.positions))
+
   /** The strip's age and positions, as typed. */
   const ageAndPositions = $derived(
     `Age ${entered.age === null ? '?' : entered.age} · ${
@@ -441,18 +443,22 @@
           </FormField>
           <div class="grid gap-4">
             <!-- The bases the grid covers, so it is cleared when the set stops
-                 covering it (ADR 0015 §5). -->
-            <FormField field="best_position" errors={errorsFor('best_position')}>
-              {#snippet children(errorState)}
-                <Select
-                  id="{id}-best-position"
-                  label="Best position"
-                  options={bestPositionOptions(entered.positions)}
-                  bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
-                  {...errorState}
-                />
-              {/snippet}
-            </FormField>
+                 covering it (ADR 0015 §5). With one base there is nothing to
+                 choose: the draft takes it, and the select stays hidden (FE 01)
+                 unless it has an error to show and take focus. -->
+            {#if bestPositions.length > 1 || errorsFor('best_position').length > 0}
+              <FormField field="best_position" errors={errorsFor('best_position')}>
+                {#snippet children(errorState)}
+                  <Select
+                    id="{id}-best-position"
+                    label="Best position"
+                    options={bestPositions}
+                    bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
+                    {...errorState}
+                  />
+                {/snippet}
+              </FormField>
+            {/if}
 
             <FormField field="best_role" errors={errorsFor('best_role')}>
               {#snippet children(errorState)}
