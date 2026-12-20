@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repo root: docker build -f apps/server/Dockerfile .
 
-ARG NODE_VERSION=26
+ARG NODE_VERSION=26.15.1
 
 # Every workspace's package.json, which npm ci needs to check the lockfile.
 FROM scratch AS manifests

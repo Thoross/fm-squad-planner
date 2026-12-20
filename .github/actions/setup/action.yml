@@ -1,12 +1,12 @@
 name: Set up Node and install
-description: Node 26 and npm ci at the repo root, which also builds shared. Run actions/checkout first.
+description: Node 26.15.1 and npm ci at the repo root, which also builds shared. Run actions/checkout first.
 
 runs:
   using: composite
   steps:
     - uses: actions/setup-node@v7
       with:
-        node-version: '26'
+        node-version: '26.15.1'
         cache: npm
     # Every @thoross package is a workspace, so the install needs no token.
     # The root prepare script builds shared's dist/, which the client and

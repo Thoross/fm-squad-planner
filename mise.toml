@@ -1,5 +1,5 @@
 [tools]
-node = "26"
+node = "26.15.1"
 
 # The server's local database in apps/server/compose.yaml: Postgres 18 and
 # PgBouncer, set up the way the Database workflow sets them up, holding `fmsp`
