@@ -12,6 +12,9 @@ import {
 import { playingTimeCategorySchema } from '../catalogue/index.js'
 import { stamps } from './utils.js'
 
+/** Why an age FM doesn't allow is refused. */
+const AGE_OUT_OF_RANGE = 'Age must be a whole number between 14 and 50.'
+
 /**
  * A player's fields with no cross-field rules — the object `playerSchema`
  * refines. Exported because Zod 4 refuses `.pick()` on a refined object, and
@@ -22,7 +25,13 @@ export const playerFieldsSchema = z.object({
   id: uuidSchema,
   club_id: uuidSchema,
   name: nonEmptyTextSchema,
-  age: z.number().int().min(14).max(50).nullable().default(null),
+  age: z
+    .number()
+    .int({ error: AGE_OUT_OF_RANGE })
+    .min(14, { error: AGE_OUT_OF_RANGE })
+    .max(50, { error: AGE_OUT_OF_RANGE })
+    .nullable()
+    .default(null),
   /**
    * A nation code from the catalogue's `NATIONS`: ISO 3166-1 alpha-2, plus
    * `XK` and the four home nations as `GB-ENG`/`GB-SCT`/`GB-WLS`/`GB-NIR`,

@@ -54,7 +54,7 @@
     "@fontsource/nova-mono": "^5.3.0",
     "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "^1.73.0",
-    "@thoross/fm-squad-planner-shared": "0.6.0",
+    "@thoross/fm-squad-planner-shared": "0.7.0",
     "bits-ui": "^2.21.0",
     "cn": "^0.5.2",
     "flag-icons": "7.6.0",
