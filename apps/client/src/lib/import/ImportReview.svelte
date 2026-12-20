@@ -14,13 +14,14 @@
   import * as Accordion from '@thoross/fm-squad-planner-design-system/ui/accordion'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
-  import { Icon, StarRow } from '@thoross/fm-squad-planner-design-system'
+  import { Icon, Nation, StarRow } from '@thoross/fm-squad-planner-design-system'
   import { ratingDisplay } from '@thoross/fm-squad-planner-design-system/values'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { formatPositions } from '#lib/positions/notation.ts'
   import {
     blockingText,
     buildCommit,
@@ -30,10 +31,13 @@
     refusedRows,
     type Commit,
   } from './batch.ts'
+  import Changes from './Changes.svelte'
   import Comparison from './Comparison.svelte'
+  import RatingText from './RatingText.svelte'
   import {
     comparisonOf,
     importsAsOf,
+    whyOf,
     targetKey,
     targetOf,
     targetOptions,
@@ -50,18 +54,21 @@
     startingXiOf,
     xiNotice,
     xiSummary,
+    xiUnplacedText,
     type XiChoices,
   } from './starting-xi.ts'
   import type { ParsedFile } from './decode.ts'
   import { PASTED_NAME } from './paste.ts'
   import {
-    FIELD_LABELS,
     UNDECIDED,
+    arrivesWith,
     badgeOf,
     clubSlice,
     keepEdit,
     propose,
-    valueText,
+    stillKept,
+    suppliedFields,
+    undoKeep,
     type FieldChange,
     type RowDecision,
     type RowEdits,
@@ -91,12 +98,6 @@
   /** Server ADR 0008's statement, once per review (ADR 0016 §9). */
   const CA_PA_STATEMENT =
     'FM hides current and potential ability, so the stars in any file are an estimate, not FM’s figure. Check them before you rely on them.'
-
-  const AMBIGUOUS_WHY = {
-    several: 'Several players in your squad share this name.',
-    collision: 'Another row in this file matches the same player.',
-    target_gone: 'The player you chose has been deleted.',
-  } as const
 
   let decisions: Record<number, RowDecision> = $state({})
   // The save only ever changes by being replaced, so the snapshot is taken
@@ -128,6 +129,21 @@
   const importsAs = $derived(importsAsOf(row, slice))
   const fields = $derived(rowFieldsOf(row.raw, decision.edits))
   /**
+   * The fields each row was told to keep, for *Keeping … · Undo*. One still
+   * shows only while the row's edits hold the squad's value.
+   */
+  const keptByRow = new SvelteMap<number, readonly FieldChange[]>()
+  const kept = $derived(
+    (keptByRow.get(active) ?? []).filter((change) => stillKept(change, decision.edits)),
+  )
+  /** Fields the file gives that match the squad, beyond the changes table's. */
+  const matching = $derived(
+    row.group === 'update' && row.row !== null
+      ? suppliedFields(row.row).length - row.diff.length - kept.length
+      : 0,
+  )
+  const why = $derived(whyOf(row, slice))
+  /**
    * The last conflict's reload (ADR 0016 §6): what changed elsewhere, and the
    * rows marked ↻ with what each did before. A row leaves `marks` once it is
    * checked. Both are reset by the next reload or a commit.
@@ -143,6 +159,18 @@
   )
   /** The rejections of a batch the save refused (`invalid`), on the rows they belong to. */
   const refused = new SvelteMap<number, readonly Rejection[]>()
+  /**
+   * *Correct this row* opens on arriving at a row that can't import as it is,
+   * and then stays as the user leaves it: fixing the row mustn't fold it away.
+   */
+  let correcting: string | undefined = $state()
+  let correctingRow = -1
+  $effect.pre(() => {
+    if (row.index !== correctingRow) {
+      correctingRow = row.index
+      correcting = row.group === 'rejected' || refused.has(row.index) ? 'correct' : undefined
+    }
+  })
   const blocking = $derived(blockingText(counts, unchecked))
   /** Rows that block Import: included ambiguous rows, then ↻ rows still to check. */
   const isBlocker = (r: (typeof proposal.rows)[number]): boolean =>
@@ -214,8 +242,18 @@
     decide(row.index, { edits: { ...decision.edits, ...edits } })
   }
 
+  /** The active row's kept fields, less `change`'s. */
+  const keptBesides = (change: FieldChange) =>
+    (keptByRow.get(row.index) ?? []).filter((c) => c.field !== change.field)
+
   function keep(change: FieldChange): void {
+    keptByRow.set(row.index, [...keptBesides(change), change])
     edit(keepEdit(change))
+  }
+
+  function undo(change: FieldChange): void {
+    keptByRow.set(row.index, keptBesides(change))
+    decide(row.index, { edits: undoKeep(change, decision.edits) })
   }
 
   function answer(chosen: Answer): void {
@@ -389,7 +427,15 @@
       <Accordion.Item value="xi" class="border-b-0">
         <Accordion.Trigger class="px-3">{xiSummary(xi)}</Accordion.Trigger>
         <Accordion.Content class="px-3">
-          <StartingXI bind:xiChoices {xi} {XI_INCOMPLETE} />
+          <StartingXI
+            bind:xiChoices
+            {xi}
+            {XI_INCOMPLETE}
+            unplaced={xiUnplacedText(
+              xi,
+              proposal.rows.filter((r) => r.included && r.group !== 'rejected').length,
+            )}
+          />
         </Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
@@ -491,15 +537,35 @@
       <section
         bind:this={detail}
         class="detail"
-        aria-labelledby="row-heading"
+        aria-labelledby="row-heading row-position"
         onkeydown={onDetailKey}
       >
-        <h3 id="row-heading" class="text-base font-semibold">
-          <span>{row.name}</span>
-          <span class="text-xs font-normal text-muted-foreground">
-            {`row ${row.index + 1} of ${file.rows.length}`}
+        <header class="row-head">
+          <div class="grid gap-0.5">
+            <h3 id="row-heading" class="text-base font-semibold">{row.name}</h3>
+            <p class="meta">
+              {#if fields.nationality !== null}<Nation code={fields.nationality} dense />{/if}
+              {#if fields.age !== null}<span>{fields.age}</span>{/if}
+              {#if fields.positions.length > 0}
+                {#if fields.nationality !== null || fields.age !== null}
+                  <span aria-hidden="true">·</span>
+                {/if}
+                <span>{formatPositions(fields.positions)}</span>
+              {/if}
+            </p>
+          </div>
+          <span id="row-position" class="meta">
+            {`Row ${row.index + 1} of ${file.rows.length}`}
           </span>
-        </h3>
+          <Field.Field orientation="horizontal" class="w-auto">
+            <Checkbox
+              id="import-this-row"
+              checked={row.included}
+              onCheckedChange={(included) => decide(row.index, { included })}
+            />
+            <Field.Label for="import-this-row">Import this row</Field.Label>
+          </Field.Field>
+        </header>
 
         {#if marks.has(row.index)}
           <div class="reload-box" role="group" aria-label="Changed by the reload">
@@ -515,15 +581,6 @@
             {/if}
           </div>
         {/if}
-
-        <Field.Field orientation="horizontal">
-          <Checkbox
-            id="import-this-row"
-            checked={row.included}
-            onCheckedChange={(included) => decide(row.index, { included })}
-          />
-          <Field.Label for="import-this-row">Import this row</Field.Label>
-        </Field.Field>
 
         {#if refused.has(row.index)}
           <div class="why">
@@ -549,8 +606,8 @@
               </ul>
             {/if}
           </div>
-        {:else if row.group === 'ambiguous' && row.included}
-          <p class="why">{`${AMBIGUOUS_WHY[row.reason]} Untick it to leave it out.`}</p>
+        {:else if why !== null}
+          <p>{why}</p>
         {/if}
 
         {#if comparison !== null}
@@ -566,41 +623,52 @@
         />
 
         {#if row.group === 'update' && row.included}
-          {#if row.diff.length === 0}
+          {#if row.diff.length === 0 && kept.length === 0}
             <p class="text-muted-foreground">
               No changes: everything the file says matches your squad.
             </p>
           {:else}
-            <h4 class="text-sm font-semibold">Changes</h4>
-            <ul class="diff">
-              {#each row.diff as change (change.field)}
-                {@const from = valueText(change.field, change.from, slice.currency)}
-                <li>
-                  <span class="text-muted-foreground">{FIELD_LABELS[change.field]}</span>
-                  <s>{from}</s>
-                  <span aria-hidden="true">→</span>
-                  <b>{valueText(change.field, change.to, slice.currency)}</b>
-                  {#if !change.comparable}
-                    <span class="warn">different scale — not comparable</span>
-                  {:else if change.lower}
-                    <span class="warn">▼ lower than now</span>
-                  {/if}
-                  <Button size="sm" variant="outline" onclick={() => keep(change)}>
-                    {`Keep ${from}`}
-                  </Button>
-                </li>
-              {/each}
-            </ul>
+            <Changes diff={row.diff} {kept} currency={slice.currency} onkeep={keep} onundo={undo} />
           {/if}
+          {#if row.diff.length > 0 || kept.length > 0}
+            <p class="text-muted-foreground">
+              {`${matching} other ${matching === 1 ? 'field matches' : 'fields match'} your squad. Fields the file leaves empty are never cleared.`}
+            </p>
+          {/if}
+        {:else if row.group === 'add' && row.included && row.possible_match === null && row.row !== null}
+          <div class="arrives">
+            <p class="title">Arrives with</p>
+            <dl>
+              {#each arrivesWith(row.row, slice.currency) as line (line.label)}
+                <dt>{line.label}</dt>
+                <dd>
+                  {#if line.rating === undefined}{line.text}{:else}<RatingText
+                      rating={line.rating}
+                    />{/if}
+                </dd>
+              {/each}
+            </dl>
+          </div>
         {/if}
 
         {#key row.index}
-          <RowFields
-            {fields}
-            rejections={row.group === 'rejected' ? row.rejections : []}
-            outOfPosition={outOfPosition(row)}
-            onedit={edit}
-          />
+          <Accordion.Root type="single" class="correct" bind:value={correcting}>
+            <Accordion.Item value="correct" class="border-b-0">
+              <Accordion.Trigger class="px-3">Correct this row</Accordion.Trigger>
+              <Accordion.Content class="grid gap-3 px-3">
+                <p class="text-muted-foreground">
+                  What you set here replaces the file’s value in the import. Your squad still
+                  changes only when you press Import.
+                </p>
+                <RowFields
+                  {fields}
+                  rejections={row.group === 'rejected' ? row.rejections : []}
+                  outOfPosition={outOfPosition(row)}
+                  onedit={edit}
+                />
+              </Accordion.Content>
+            </Accordion.Item>
+          </Accordion.Root>
         {/key}
       </section>
     </div>
@@ -785,25 +853,50 @@
     border: 1px solid var(--accent);
     border-radius: var(--radius-md);
   }
-  .why,
-  .warn {
+  .why {
     color: var(--error);
   }
-  .diff {
+  .row-head {
     display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: var(--space-3);
+    align-items: start;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .arrives {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
 
-    & li {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-1);
-      align-items: baseline;
+    & .title {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+    & dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: var(--space-1) var(--space-4);
+      margin: 0;
+      padding: var(--space-2) var(--space-3);
+    }
+    & dt {
+      color: var(--text-muted);
+    }
+    & dd {
+      margin: 0;
     }
   }
-  :global(.xi) {
+  :global(.xi),
+  :global(.correct) {
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background: var(--surface);

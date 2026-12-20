@@ -3,7 +3,7 @@
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
 
-  let { xi, XI_INCOMPLETE, xiChoices = $bindable() } = $props()
+  let { xi, XI_INCOMPLETE, xiChoices = $bindable(), unplaced = null } = $props()
 </script>
 
 {#if xi.kind === 'none'}
@@ -54,6 +54,9 @@
       <li>{line}</li>
     {/each}
   </ul>
+  {#if unplaced !== null}
+    <p class="text-muted-foreground">{unplaced}</p>
+  {/if}
 {/if}
 
 <style>

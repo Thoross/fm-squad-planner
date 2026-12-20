@@ -15,6 +15,7 @@ import {
   outOfPosition,
   startingXiOf,
   xiNotice,
+  xiUnplacedText,
   type StartingXi,
   type XiChoices,
 } from '#lib/import/starting-xi.ts'
@@ -331,5 +332,17 @@ describe('placement', () => {
     expect(placed.map((w) => `${w.op} ${w.entity}`)).toEqual(
       FOUR_2_3_1.map(() => 'create depth_slot'),
     )
+  })
+})
+
+describe('xiUnplacedText', () => {
+  it('counts who arrives outside the eleven, or says nothing when nobody does', () => {
+    const xi = xiFor(saveWith(), elevenRaws(FOUR_2_3_1))
+    expect(xiUnplacedText(xi, 31)).toBe(
+      'The other 20 arrive unplaced. Nobody already in the formation is removed; they move down their slot’s depth.',
+    )
+    expect(xiUnplacedText(xi, 12)).toMatch(/^The other 1 arrives unplaced\./)
+    expect(xiUnplacedText(xi, 11)).toBeNull()
+    expect(xiUnplacedText({ kind: 'none' }, 31)).toBeNull()
   })
 })

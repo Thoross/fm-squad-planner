@@ -5,6 +5,7 @@
      token class) sets it; Figma's `Theme` variant comes from the tokens.
      Decorative unless given a `label`. -->
 <script lang="ts" module>
+  import ArrowRightIcon from '@lucide/svelte/icons/arrow-right'
   import CalendarIcon from '@lucide/svelte/icons/calendar'
   import CheckIcon from '@lucide/svelte/icons/check'
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
@@ -15,6 +16,7 @@
   import XIcon from '@lucide/svelte/icons/x'
 
   const ICONS = {
+    'arrow-right': ArrowRightIcon,
     calendar: CalendarIcon,
     check: CheckIcon,
     'chevron-down': ChevronDownIcon,

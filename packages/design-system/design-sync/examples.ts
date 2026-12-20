@@ -1288,6 +1288,7 @@ export const examples: Record<string, Example> = {
               'x',
               'circle-question-mark',
               'chevron-down',
+              'arrow-right',
               'calendar',
               'sun',
               'moon',

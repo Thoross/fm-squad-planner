@@ -1,9 +1,12 @@
-<!-- The one comparison every exception is resolved in (ADR 0016 §2): the file
-     row and the squad players it could be, values that match in bold, and the
-     answers. It holds no state; an answer is handed back as decisions. -->
+<!-- The one comparison every exception is resolved in (ADR 0016 §2; Figma
+     43-2, 131-4): the file row and the squad players it could be, values that
+     match in bold, and the answers. It holds no state; an answer is handed
+     back as decisions. -->
 <script lang="ts">
+  import * as Table from '@thoross/fm-squad-planner-design-system/ui/table'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { COLUMNS, type Answer, type Comparison } from './comparison.ts'
+  import RatingText from './RatingText.svelte'
 
   let {
     comparison,
@@ -14,96 +17,80 @@
   } = $props()
 </script>
 
-{#snippet answers(list: readonly Answer[])}
+{#snippet answers(list: readonly Answer[], variant: 'secondary' | 'outline')}
   {#each list as a (a.label)}
-    <Button size="sm" variant="outline" onclick={() => onanswer(a)}>{a.label}</Button>
+    <Button size="sm" {variant} onclick={() => onanswer(a)}>{a.label}</Button>
   {/each}
 {/snippet}
 
-<div class="comparison">
+<div class="grid gap-2">
   {#if comparison.lines.length > 0}
-    <div class="scroll">
-      <table>
-        <caption>{comparison.caption}</caption>
-        <thead>
-          <tr>
+    <div class="card">
+      <Table.Root>
+        <caption class="caption">{comparison.caption}</caption>
+        <Table.Header>
+          <Table.Row class="hover:bg-transparent">
             <td></td>
             {#each COLUMNS as column (column)}
-              <th scope="col">{column}</th>
+              <Table.Head scope="col">{column}</Table.Head>
             {/each}
             <td></td>
-          </tr>
-        </thead>
-        <tbody>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
           {#each comparison.lines as line, i (i)}
-            <tr class:struck={line.struck} class:first={i === 0}>
-              <th scope="row">{line.label}</th>
+            <Table.Row
+              class={line.struck ? 'struck' : undefined}
+              data-state={i === 0 ? 'selected' : undefined}
+            >
+              <Table.Head scope="row" class="label">{line.label}</Table.Head>
               {#each line.cells as cell, c (c)}
-                <td class:same={cell.same}>{cell.text}</td>
+                <Table.Cell class={cell.same ? 'font-bold' : undefined}>
+                  {#if cell.rating === undefined}
+                    {cell.text}
+                  {:else}
+                    <RatingText rating={cell.rating} />
+                  {/if}
+                </Table.Cell>
               {/each}
-              <td class="answers">{@render answers(line.answers)}</td>
-            </tr>
+              <Table.Cell class="text-right">
+                <span class="inline-flex gap-1">{@render answers(line.answers, 'secondary')}</span>
+              </Table.Cell>
+            </Table.Row>
           {/each}
-        </tbody>
-      </table>
+        </Table.Body>
+      </Table.Root>
     </div>
+    <p class="text-xs text-muted-foreground">Bold values match the row from the file.</p>
   {:else}
-    <p class="caption">{comparison.caption}</p>
+    <p class="font-semibold">{comparison.caption}</p>
   {/if}
   {#if comparison.answers.length > 0}
-    <div class="answers">{@render answers(comparison.answers)}</div>
+    <div class="flex flex-wrap gap-1">{@render answers(comparison.answers, 'outline')}</div>
   {/if}
 </div>
 
 <style>
-  .comparison {
-    display: grid;
-    gap: var(--space-2);
+  .card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
   }
-  .scroll {
-    overflow-x: auto;
-  }
-  table {
-    border-collapse: collapse;
-    font-size: var(--text-sm);
-  }
-  caption,
   .caption {
-    margin: 0;
-    padding-bottom: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
     font-weight: 600;
     text-align: left;
   }
-  th,
-  td {
-    padding: 3px 8px;
-    border-bottom: 1px solid var(--surface-2);
-    text-align: left;
-    white-space: nowrap;
-  }
-  thead th {
-    font-size: var(--text-xs);
+  .card :global(.label) {
+    color: var(--text-muted);
     font-weight: 400;
-    color: var(--muted-foreground);
   }
-  tbody th {
-    font-weight: 400;
-    color: var(--muted-foreground);
+  .card :global(tbody tr:last-child) {
+    border-bottom: 0;
   }
-  tr.first {
-    background: var(--surface);
-  }
-  td.same {
-    font-weight: 700;
-  }
-  tr.struck td,
-  tr.struck th {
+  .card :global(.struck) {
     text-decoration: line-through;
     opacity: 0.6;
-  }
-  .answers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
   }
 </style>

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   comparisonOf,
   importsAsOf,
+  whyOf,
   targetKey,
   targetOptions,
   type Answer,
@@ -25,7 +26,7 @@ function setup(rows: FileRow[], club: ClubSlice, decisions: Decisions = {}) {
   }
 }
 
-/** Each line as `label: name age nation positions ca potential`, with `*` on values that match. */
+/** Each line as `label: age nation positions ca potential contract`, with `*` on values that match. */
 const linesOf = (comparison: Comparison) =>
   comparison.lines.map(
     (line) =>
@@ -50,9 +51,9 @@ describe('the comparison', () => {
       'One row in your file, 2 players in your squad. Which one is it?',
     )
     expect(linesOf(comparison)).toEqual([
-      'In the file: Josh Nichols | 25 | England | D (C) | 3 FT | 3–4',
-      'Squad player 1: *Josh Nichols | 19 | *England | *D (C) | *3 FT | *3–4',
-      'Squad player 2: *Josh Nichols | 30 | *England | ST (C) | *3 FT | *3–4',
+      'This row: 25 | England | D (C) | 3 FT | 3–4 | —',
+      'Josh Nichols: 19 | *England | *D (C) | *3 FT | *3–4 | *—',
+      'Josh Nichols: 30 | *England | ST (C) | *3 FT | *3–4 | *—',
     ])
     expect(comparison.lines[0]!.answers).toEqual([])
     expect(comparison.lines[1]!.answers).toEqual([
@@ -61,7 +62,12 @@ describe('the comparison', () => {
         decisions: [{ index: 0, change: { target: { player_id: eng.player.id } } }],
       },
     ])
-    expect(comparison.answers).toEqual([])
+    expect(comparison.answers).toEqual([
+      {
+        label: 'Neither: add as a new player',
+        decisions: [{ index: 0, change: { target: 'new' } }],
+      },
+    ])
   })
 
   it('sets colliding rows against the one player, with Use this row and Add as new on each', () => {
@@ -77,9 +83,9 @@ describe('the comparison', () => {
       '2 rows in your file, 1 player in your squad. Which row is them?',
     )
     expect(linesOf(comparison)).toEqual([
-      'In your squad: Solo Guy | — | — | D (C) | 3 FT | 3–4',
-      'File row 1: *Solo Guy | *— | *— | *D (C) | *3 FT | *3–4',
-      'File row 3 (this one): *solo guy | 20 | *— | *D (C) | *3 FT | *3–4',
+      'Solo Guy: — | — | D (C) | 3 FT | 3–4 | —',
+      'File row 1: *— | *— | *D (C) | *3 FT | *3–4 | *—',
+      'File row 3 (this one): 20 | *— | *D (C) | *3 FT | *3–4 | *—',
     ])
     expect(comparison.lines[1]!.answers).toEqual([
       { label: 'Use this row', decisions: [{ index: 2, change: { included: false } }] },
@@ -98,18 +104,18 @@ describe('the comparison', () => {
       'This looks new, but the name is close to someone in your squad. Same player?',
     )
     expect(linesOf(comparison)).toEqual([
-      'In the file: Jon Smith | — | — | D (C) | 3 FT | 3–4',
-      'In your squad: John Smith | *— | *— | *D (C) | *3 FT | *3–4',
+      'This row: — | — | D (C) | 3 FT | 3–4 | —',
+      'John Smith: *— | *— | *D (C) | *3 FT | *3–4 | *—',
     ])
     expect(comparison.lines[1]!.answers).toEqual([
       {
-        label: 'Same player — update them',
+        label: 'Same player',
         decisions: [{ index: 0, change: { target: { player_id: john.player.id } } }],
       },
     ])
     expect(comparison.answers).toEqual([
       {
-        label: 'No — a different player, add them',
+        label: 'No, add as a new player',
         decisions: [{ index: 0, change: { target: 'new' } }],
       },
     ])
@@ -133,14 +139,14 @@ describe('the comparison', () => {
       'The player you chose has been deleted. Is it this one instead?',
     )
     expect(linesOf(comparison)).toEqual([
-      'In the file: Ann Able | — | — | D (C) | 3 FT | 3–4',
-      'You chose (deleted) (struck): *Ann Able | 30 | *— | *D (C) | *3 FT | *3–4',
-      'Squad player 1: *Ann Able | 22 | *— | *D (C) | *3 FT | *3–4',
+      'This row: — | — | D (C) | 3 FT | 3–4 | —',
+      'Ann Able, your choice (deleted) (struck): 30 | *— | *D (C) | *3 FT | *3–4 | *—',
+      'Ann Able: 22 | *— | *D (C) | *3 FT | *3–4 | *—',
     ])
     expect(labels(comparison.lines[2]!.answers)).toEqual(['This one'])
     expect(comparison.answers).toEqual([
       {
-        label: 'No — a different player, add them',
+        label: 'No, add as a new player',
         decisions: [{ index: 0, change: { target: 'new' } }],
       },
       {
@@ -163,11 +169,7 @@ describe('the comparison', () => {
     expect(comparison.caption).toBe(
       'The player you chose has been deleted. Is it one of these instead?',
     )
-    expect(comparison.lines.map((l) => l.label)).toEqual([
-      'In the file',
-      'Squad player 1',
-      'Squad player 2',
-    ])
+    expect(comparison.lines.map((l) => l.label)).toEqual(['This row', 'Ann Able', 'Ann Able'])
   })
 
   it('offers only add or keep deleted when nobody shares a gone target’s name', () => {
@@ -204,10 +206,54 @@ describe('the comparison’s bold', () => {
 
     const [, first, second] = compare(0)!.lines
 
-    expect([first!.cells[4], second!.cells[4]]).toEqual([
-      { text: '3 Y', same: false },
+    expect([first!.cells[3], second!.cells[3]]).toMatchObject([
+      { text: '3 Y', same: false, rating: { kind: 'current_ability', stars: 3, scale: 'youth' } },
       { text: '3 FT', same: true },
     ])
+  })
+
+  it('shows potential as stars and the contract as FM writes the date', () => {
+    const ann = member('Ann Able', { contract_expiry: '2027-05-31' })
+    const { compare } = setup(
+      fileRows(raw('Ann Able', { contract_expiry: '2027-05-31' })),
+      slice(ann, member('Ann Able')),
+    )
+
+    const [, first] = compare(0)!.lines
+
+    expect(first!.cells[4]).toMatchObject({
+      text: '3–4',
+      rating: { kind: 'potential_ability', floor: 3, ceiling: 4 },
+    })
+    expect(first!.cells[5]).toEqual({ text: '31/5/2027', same: true })
+  })
+})
+
+describe('why a row needs you', () => {
+  const why = (rows: FileRow[], club: ClubSlice, decisions: Decisions = {}) =>
+    propose(rows, club, decisions).rows.map((r) => whyOf(r, club))
+
+  it('says what each exception is, and nothing for a row that needs no answer', () => {
+    expect(
+      why(
+        fileRows(raw('Jon Smith'), raw('Twin'), raw('Solo Guy'), raw('solo guy'), raw('Zed')),
+        slice(member('John Smith'), member('Twin'), member('Twin'), member('Solo Guy')),
+      ),
+    ).toEqual([
+      'Nobody in your squad is called Jon Smith, but John Smith is close. Until you answer, this row adds a new player.',
+      'Two players in your squad are called Twin, so the import can’t guess, and nothing imports until you pick one, add a new player, or untick the row.',
+      'Another row in this file matches the same player. Untick it to leave it out.',
+      'Another row in this file matches the same player. Untick it to leave it out.',
+      null,
+    ])
+  })
+
+  it('says nothing for an unticked row', () => {
+    expect(
+      why(fileRows(raw('Twin')), slice(member('Twin'), member('Twin')), {
+        0: { ...UNDECIDED, included: false },
+      }),
+    ).toEqual([null])
   })
 })
 
@@ -239,11 +285,11 @@ describe('Imports as', () => {
       ),
     ).toEqual([
       { kind: 'resolved', name: 'Ann Able', how: 'matched by name' },
-      { kind: 'resolved', name: 'New player', how: 'no match in your squad' },
+      { kind: 'resolved', name: 'a new player', how: 'no one in your squad has this name' },
       { kind: 'resolved', name: 'Bob Baker', how: 'your choice' },
       { kind: 'undecided' },
       { kind: 'undecided' },
-      { kind: 'resolved', name: 'New player', how: 'your choice' },
+      { kind: 'resolved', name: 'a new player', how: 'your choice' },
     ])
   })
 

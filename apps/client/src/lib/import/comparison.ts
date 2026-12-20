@@ -4,7 +4,7 @@
 // Until it is answered there is no target select. A resolved row names its
 // target, and Change offers the one select over every squad player.
 import { normaliseName } from '@thoross/fm-squad-planner-shared/import-format'
-import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
+import type { Rating, SelectOption } from '@thoross/fm-squad-planner-design-system'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
 import { dash, line, nationText, playerValues, rowValues } from './comparison-lines.ts'
@@ -26,11 +26,13 @@ export interface Cell {
   readonly text: string
   /** Equal to the line it is compared with, and shown bold. */
   readonly same: boolean
+  /** Current ability or potential, drawn as stars beside `text`. */
+  readonly rating?: Rating
 }
 
 export interface ComparisonLine {
   readonly label: string
-  /** Name, age, nation, positions, current ability, potential. */
+  /** Age, nation, positions, current ability, potential, contract expiry (`COLUMNS`). */
   readonly cells: readonly Cell[]
   /** The deleted choice of a `target_gone` row. */
   readonly struck: boolean
@@ -45,14 +47,26 @@ export interface Comparison {
   readonly answers: readonly Answer[]
 }
 
-export const COLUMNS = ['Name', 'Age', 'Nation', 'Positions', 'CA', 'Potential'] as const
+export const COLUMNS = [
+  'Age',
+  'Nation',
+  'Positions',
+  'Current ability',
+  'Potential',
+  'Contract expires',
+] as const
+
+/** The file row's line, compared against (Figma 43-2). */
+const THIS_ROW = 'This row'
 
 const answer = (label: string, index: number, change: Partial<RowDecision>): Answer => ({
   label,
   decisions: [{ index, change }],
 })
 
-const ADD_THEM = 'No — a different player, add them'
+/** Add the row as a new player, against one squad player or several. */
+const NO_ADD = 'No, add as a new player'
+const NEITHER = 'Neither: add as a new player'
 const KEEP_DELETED = 'Keep them deleted — don’t import this row'
 
 /**
@@ -72,8 +86,8 @@ export function comparisonOf(
   }
   const players = new Map(slice.players.map((m) => [m.player.id, m]))
   const file = rowValues(row.row)
-  const candidateLine = (m: PlayerWithPositions, k: number) =>
-    line(`Squad player ${k + 1}`, playerValues(m), file, [
+  const candidateLine = (m: PlayerWithPositions) =>
+    line(m.player.name, playerValues(m), file, [
       answer('This one', row.index, { target: { player_id: m.player.id } }),
     ])
 
@@ -82,14 +96,14 @@ export function comparisonOf(
     return {
       caption: 'This looks new, but the name is close to someone in your squad. Same player?',
       lines: [
-        line('In the file', file, null),
-        line('In your squad', playerValues(near), file, [
-          answer('Same player — update them', row.index, {
+        line(THIS_ROW, file, null),
+        line(near.player.name, playerValues(near), file, [
+          answer('Same player', row.index, {
             target: { player_id: near.player.id },
           }),
         ]),
       ],
-      answers: [answer(ADD_THEM, row.index, { target: 'new' })],
+      answers: [answer(NO_ADD, row.index, { target: 'new' })],
     }
   }
   if (row.group !== 'ambiguous') {
@@ -100,8 +114,8 @@ export function comparisonOf(
       const candidates = row.candidates.map((id) => players.get(id)!)
       return {
         caption: `One row in your file, ${candidates.length} players in your squad. Which one is it?`,
-        lines: [line('In the file', file, null), ...candidates.map(candidateLine)],
-        answers: [],
+        lines: [line(THIS_ROW, file, null), ...candidates.map(candidateLine)],
+        answers: [answer(NEITHER, row.index, { target: 'new' })],
       }
     }
     case 'collision': {
@@ -117,7 +131,7 @@ export function comparisonOf(
       return {
         caption: `${rivals.length} rows in your file, 1 player in your squad. Which row is them?`,
         lines: [
-          line('In your squad', squad, null),
+          line(player.player.name, squad, null),
           ...rivals.map((r) =>
             line(
               `File row ${r.index + 1}${r.index === row.index ? ' (this one)' : ''}`,
@@ -155,15 +169,55 @@ export function comparisonOf(
       return {
         caption: `The player you chose has been deleted. Is it ${candidates.length === 1 ? 'this one' : 'one of these'} instead?`,
         lines: [
-          line('In the file', file, null),
+          line(THIS_ROW, file, null),
           ...(chosen === undefined
             ? []
-            : [line('You chose (deleted)', playerValues(chosen), file, [], true)]),
+            : [
+                line(
+                  `${chosen.player.name}, your choice (deleted)`,
+                  playerValues(chosen),
+                  file,
+                  [],
+                  true,
+                ),
+              ]),
           ...candidates.map(candidateLine),
         ],
-        answers: [answer(ADD_THEM, row.index, { target: 'new' }), keep],
+        answers: [
+          answer(candidates.length === 1 ? NO_ADD : NEITHER, row.index, { target: 'new' }),
+          keep,
+        ],
       }
     }
+  }
+}
+
+const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+
+/**
+ * Why an included exception needs you, said above its comparison (Figma
+ * 43-2, 131-4), or `null` for a row that needs nothing.
+ */
+export function whyOf(row: ProposedRow, slice: ClubSlice): string | null {
+  if (!row.included) {
+    return null
+  }
+  if (row.group === 'add' && row.possible_match !== null) {
+    const near = slice.players.find((m) => m.player.id === row.possible_match)!.player.name
+    return `Nobody in your squad is called ${row.name}, but ${near} is close. Until you answer, this row adds a new player.`
+  }
+  if (row.group !== 'ambiguous') {
+    return null
+  }
+  switch (row.reason) {
+    case 'several': {
+      const count = COUNT_WORDS[row.candidates.length] ?? String(row.candidates.length)
+      return `${count} players in your squad are called ${row.name}, so the import can’t guess, and nothing imports until you pick one, add a new player, or untick the row.`
+    }
+    case 'collision':
+      return 'Another row in this file matches the same player. Untick it to leave it out.'
+    case 'target_gone':
+      return 'The player you chose has been deleted. Untick it to leave it out.'
   }
 }
 
@@ -190,8 +244,8 @@ export function importsAsOf(row: ProposedRow, slice: ClubSlice): ImportsAs {
       }
       return {
         kind: 'resolved',
-        name: 'New player',
-        how: row.via === 'chosen' ? 'your choice' : 'no match in your squad',
+        name: 'a new player',
+        how: row.via === 'chosen' ? 'your choice' : 'no one in your squad has this name',
       }
     case 'update': {
       const player = slice.players.find((m) => m.player.id === row.player_id)!.player

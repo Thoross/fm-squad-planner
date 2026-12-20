@@ -252,6 +252,38 @@ uncommitted review still asks to confirm.
 >   rows). Under that it gives what blocks Import or the result notice.
 >   **Resolve <name> →** goes to the first blocker and into its details.
 
+> **Amended 2026-12-19 (Figma alignment FA 16).** The detail pane and the
+> comparison take the look and copy of Figma 93-2, 110-2, 52-2, 43-2, 131-4,
+> 47-2 and 53-2. These changes replace the parts of §§1–5 and §7.1 that they
+> contradict.
+>
+> - **Header.** The name, then nation, age and positions, *Row n of m* and
+>   the *Import this row* tick, above the reload box. The tick moves out of
+>   §1's order; the rest of it holds.
+> - ***Imports as*** reads *undecided* for an exception and "a new player"
+>   ("no one in your squad has this name" or "your choice") for an add.
+>   **Change…** opens the one select, with *Esc keeps <name>.* under it.
+> - **The comparison** is a table of Age, Nation, Positions, Current ability,
+>   Potential and Contract expires, each line labelled *This row* or the
+>   player's name, under a line saying why the row needs you. The answers
+>   are **Same player** / **No, add as a new player** for a possible match,
+>   **This one** and **Neither: add as a new player** for `several`, and
+>   **This one**, an add (**No, add as a new player** with one candidate,
+>   **Neither…** with more) and **Keep them deleted** for `target_gone`.
+> - **The diff** is the *Change Row* table: Player field, Current squad,
+>   → Import file, Keep. A drop reads **↓ lower than now**. A kept field
+>   stays in its row as *Keeping <value> · Undo* until it is undone or
+>   corrected to something else. Under the table: *N other fields match your
+>   squad. Fields the file leaves empty are never cleared.*
+> - **An add** shows *Arrives with*: both ratings, best position, the
+>   Starting XI slot, then each other field the file gives.
+> - **The row's fields (§4)** fold into **Correct this row**, which opens on
+>   arriving at a rejected or refused row and otherwise starts closed.
+> - **§7.1's text forms** gain stars in the diff, the comparison and *Arrives
+>   with*: each rating shows its stars beside its text form, which stays.
+> - **The Starting XI bar** says when the import adds a formation, and the
+>   details end with how many rows arrive outside the eleven.
+
 ## Consequences
 
 - **The shared package releases the CA-not-above-PA rule** (§8): client ticket
