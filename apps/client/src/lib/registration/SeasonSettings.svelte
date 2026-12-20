@@ -13,10 +13,8 @@
   import { Select, SettingsSection } from '@thoross/fm-squad-planner-design-system'
   import FormField from '#lib/players/FormField.svelte'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
-
-  const NUMBER_INPUT =
-    'w-32 tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
   const periods = WAGE_PERIODS.map((key) => ({ key, label: WAGE_PERIOD_LABELS[key] }))
 
@@ -132,13 +130,14 @@
           <div class="flex flex-wrap items-end gap-4">
             <div class="grid gap-2">
               <Field.Label for="wage_budget">Wage budget</Field.Label>
-              <Input
+              <MoneyInput
                 id="wage_budget"
                 type="number"
                 min="0"
                 step="1"
                 inputmode="numeric"
-                class={NUMBER_INPUT}
+                currency={activeSave.current!.document.save.display_currency}
+                class="w-36"
                 bind:value={() => season.wage_budget, setBudget}
                 {...errorState}
               />

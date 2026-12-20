@@ -7,6 +7,7 @@ import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
 import { snapshotFor } from '../storage/testing/fixtures'
 import { storedSave } from '#specs/fixtures/storedSave.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
+import { addonsOf } from '#specs/utils/input-group.ts'
 
 /** A loaded save whose dialog builds over `doc` and records what it commits. */
 async function harness(doc: SaveBundle = storedSave()) {
@@ -48,6 +49,16 @@ describe('Advance Season', () => {
     await expect
       .element(dialog.getByText('Start the next season. Every player’s age goes up by one.'))
       .toBeVisible()
+  })
+
+  it('shows the save’s currency before the wage budget', async () => {
+    const doc = storedSave()
+    doc.save.display_currency = 'USD'
+    await harness(doc)
+
+    const dialog = await open()
+
+    expect(addonsOf(dialog.getByLabelText('Wage budget'))).toEqual(['$'])
   })
 
   it('offers the previous season’s registration limits and toggles to edit', async () => {

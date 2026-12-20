@@ -605,6 +605,60 @@ export const examples: Record<string, Example> = {
       },
     ],
   },
+  InputGroup: {
+    group: 'Forms',
+    height: 200,
+    summary:
+      'The Input with a text addon inside its box, such as a money field’s £ or p/w. The addon is no part of the value or the field’s name.',
+    stories: [
+      {
+        name: 'States',
+        nodes: [
+          stack(
+            {
+              c: 'InputGroup',
+              children: [
+                { c: 'InputGroupInput', props: { 'aria-label': 'Wage', value: '18500' } },
+                { c: 'InputGroupAddon', children: [{ c: 'InputGroupText', children: '£' }] },
+                {
+                  c: 'InputGroupAddon',
+                  props: { align: 'inline-end' },
+                  children: [{ c: 'InputGroupText', children: 'p/w' }],
+                },
+              ],
+            },
+            {
+              c: 'InputGroup',
+              children: [
+                { c: 'InputGroupInput', props: { 'aria-label': 'Wage budget', value: '85000' } },
+                { c: 'InputGroupAddon', children: [{ c: 'InputGroupText', children: '£' }] },
+              ],
+            },
+            {
+              c: 'InputGroup',
+              children: [
+                {
+                  c: 'InputGroupInput',
+                  props: { 'aria-label': 'Wage', value: '-400', 'aria-invalid': true },
+                },
+                { c: 'InputGroupAddon', children: [{ c: 'InputGroupText', children: '£' }] },
+              ],
+            },
+            {
+              c: 'InputGroup',
+              children: [
+                {
+                  c: 'InputGroupInput',
+                  props: { 'aria-label': 'Wage', value: '18500', disabled: true },
+                },
+                { c: 'InputGroupAddon', children: [{ c: 'InputGroupText', children: '£' }] },
+              ],
+            },
+          ),
+        ],
+      },
+    ],
+  },
   Textarea: {
     group: 'Forms',
     height: 96,

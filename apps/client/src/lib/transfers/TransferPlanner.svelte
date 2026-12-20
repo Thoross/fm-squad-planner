@@ -25,6 +25,7 @@
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import { Textarea } from '@thoross/fm-squad-planner-design-system/ui/textarea'
   import { Select } from '@thoross/fm-squad-planner-design-system'
+  import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import type { PlayerDraft } from '#lib/players/draft.ts'
@@ -346,22 +347,18 @@
       />
     </td>
     <td class="py-2 pr-2" data-cap="Expected wage">
-      <div class="flex items-center gap-1.5">
-        <Input
-          aria-label={`Expected wage for ${display}`}
-          inputmode="decimal"
-          class="tabular-nums"
-          value={target.expected_wage_amount === null
-            ? ''
-            : AMOUNT.format(target.expected_wage_amount)}
-          aria-invalid={wageRefused[target.id] || undefined}
-          aria-describedby={wageRefused[target.id] ? `wage-refused-${target.id}` : undefined}
-          onchange={(event) => setExpectedWage(target, event.currentTarget.value)}
-        />
-        <span class="text-xs text-muted-foreground">
-          {PERIOD_ABBREVIATIONS[target.expected_wage_period ?? wagePeriod]}
-        </span>
-      </div>
+      <MoneyInput
+        aria-label={`Expected wage for ${display}`}
+        inputmode="decimal"
+        currency={document.save.display_currency}
+        trailing={PERIOD_ABBREVIATIONS[target.expected_wage_period ?? wagePeriod]}
+        value={target.expected_wage_amount === null
+          ? ''
+          : AMOUNT.format(target.expected_wage_amount)}
+        aria-invalid={wageRefused[target.id] || undefined}
+        aria-describedby={wageRefused[target.id] ? `wage-refused-${target.id}` : undefined}
+        onchange={(event) => setExpectedWage(target, event.currentTarget.value)}
+      />
       {#if wageRefused[target.id]}
         <p id={`wage-refused-${target.id}`} class="mt-1 text-xs text-destructive">
           Enter the wage as a number, such as 3,500

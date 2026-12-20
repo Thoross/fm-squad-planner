@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { currencyName, currencyOptions, exactMoneyText, moneyText } from '#lib/save/currency.ts'
+import { currencySymbol, currencyOptions, exactMoneyText, moneyText } from '#lib/save/currency.ts'
 
 describe('moneyText', () => {
   it('writes a whole amount with the currency’s symbol, grouped in thousands', () => {
@@ -21,10 +21,11 @@ describe('exactMoneyText', () => {
   })
 })
 
-describe('currencyName', () => {
-  it('names the currency for a hint', () => {
-    expect(currencyName('GBP')).toBe('British pounds')
-    expect(currencyName('EUR')).toBe('euros')
+describe('currencySymbol', () => {
+  it('gives the symbol a money input shows beside its figure', () => {
+    expect(currencySymbol('GBP')).toBe('£')
+    expect(currencySymbol('EUR')).toBe('€')
+    expect(currencySymbol('ISK')).toBe('kr')
   })
 })
 

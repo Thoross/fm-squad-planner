@@ -93,6 +93,14 @@ export {
   FieldError,
 } from './components/ui/field/index.ts'
 export { Input } from './components/ui/input/index.ts'
+export {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupText,
+  InputGroupTextarea,
+} from './components/ui/input-group/index.ts'
 export { Label } from './components/ui/label/index.ts'
 export {
   Popover,

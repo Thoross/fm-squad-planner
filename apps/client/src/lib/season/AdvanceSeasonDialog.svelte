@@ -16,6 +16,7 @@
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { DatePicker, Select } from '@thoross/fm-squad-planner-design-system'
+  import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { LIMITS, TOGGLES } from '#lib/registration/season-fields.ts'
   import { advanceDefaults, advanceSeason, lapsedContracts, type AdvanceInput } from './advance.ts'
   import { replaceText } from './undo.ts'
@@ -121,12 +122,12 @@
           <div class="flex flex-wrap items-end gap-4">
             <Field.Field class="w-40">
               <Field.Label for="advance-budget">Wage budget</Field.Label>
-              <Input
+              <MoneyInput
                 id="advance-budget"
                 type="number"
                 min="0"
                 step="1"
-                class={NUMBER_INPUT}
+                currency={doc!.save.display_currency}
                 bind:value={() => fields!.wage_budget, (v) => (fields!.wage_budget = v ?? null)}
               />
             </Field.Field>

@@ -60,6 +60,12 @@ uses a `bits-ui` combobox.
 > are one `ui/progress`: the meter is `size="lg"`, and over budget it takes
 > `tone="destructive"`. It is not a second component, because the two differ
 > only in height and fill colour.
+>
+> **Amended 2026-12-19 (fe gaps ticket 15):** input groups come from
+> shadcn-svelte too. The client's money inputs are its `MoneyInput`, which
+> puts the save's currency symbol in a leading addon (and `p/w` in a trailing
+> one where the period is fixed). Our copy grows to 44px on phones with the
+> Input, and its addon text is regular weight, as Figma draws it.
 
 ### 2. Where it lives and how it's imported
 
