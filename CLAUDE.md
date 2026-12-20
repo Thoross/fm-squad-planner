@@ -13,7 +13,7 @@ The infra (`fm-squad-planner-infra`) stays in its own repo.
 
 ## Setup
 
-Node 26 (`mise.toml`). Run `npm install` at the root, never in a package: there
+Node 26.15.1 (`mise.toml`). Run `npm install` at the root, never in a package: there
 is one lockfile. Its `prepare` script installs the commit hook and builds
 shared, which the client and server import from its `dist/`. Rebuild shared
 (`npm run build -w @thoross/fm-squad-planner-shared`) after changing it.
