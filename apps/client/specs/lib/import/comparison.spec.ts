@@ -248,6 +248,13 @@ describe('why a row needs you', () => {
     ])
   })
 
+  it('writes ten or more players as a numeral', () => {
+    const twins = Array.from({ length: 10 }, () => member('Twin'))
+    expect(why(fileRows(raw('Twin')), slice(...twins))).toEqual([
+      '10 players in your squad are called Twin, so the import can’t guess, and nothing imports until you pick one, add a new player, or untick the row.',
+    ])
+  })
+
   it('says nothing for an unticked row', () => {
     expect(
       why(fileRows(raw('Twin')), slice(member('Twin'), member('Twin')), {

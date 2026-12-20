@@ -280,6 +280,29 @@ describe('the detail pane', () => {
     expect(head).toBe('Alan Able WAL 25 · ST (C) Row 1 of 1 Import this row')
   })
 
+  it('heads a row with no nation or age with its positions alone, and counts one match as one', async () => {
+    await renderRows(
+      raw('Alan Able', { positions: ['ST'], current_ability_stars: 2, potential_ceiling: 5 }),
+    )
+
+    const head = document.querySelector('.row-head')!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(head).toBe('Alan Able ST (C) Row 1 of 1 Import this row')
+    await expect
+      .element(
+        page.getByText(
+          '1 other field matches your squad. Fields the file leaves empty are never cleared.',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('heads a row with no positions with what it has', async () => {
+    await renderRows(raw('Alan Able', { age: 25, positions: [] }))
+
+    const head = document.querySelector('.row-head')!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(head).toBe('Alan Able 25 Row 1 of 1 Import this row')
+  })
+
   it('names an update’s target and lists only the changes, flagging a drop', async () => {
     await renderReview()
 

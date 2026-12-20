@@ -137,12 +137,6 @@
   const kept = $derived(
     (keptByRow.get(active) ?? []).filter((change) => stillKept(change, decision.edits)),
   )
-  /** Fields the file gives that match the squad, beyond the changes table's. */
-  const matching = $derived(
-    row.group === 'update' && row.row !== null
-      ? suppliedFields(row.row).length - row.diff.length - kept.length
-      : 0,
-  )
   const why = $derived(whyOf(row, slice))
   /**
    * The last conflict's reload (ADR 0016 §6): what changed elsewhere, and the
@@ -632,6 +626,9 @@
             <Changes diff={row.diff} {kept} currency={slice.currency} onkeep={keep} onundo={undo} />
           {/if}
           {#if row.diff.length > 0 || kept.length > 0}
+            <!-- Fields the file gives that match the squad, beyond the table's. An
+                 update is only ever proposed from a parsed row. -->
+            {@const matching = suppliedFields(row.row!).length - row.diff.length - kept.length}
             <p class="text-muted-foreground">
               {`${matching} other ${matching === 1 ? 'field matches' : 'fields match'} your squad. Fields the file leaves empty are never cleared.`}
             </p>
