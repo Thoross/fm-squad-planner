@@ -25,4 +25,64 @@ describe('the comparison', () => {
     await page.getByRole('button', { name: 'Keep them deleted — don’t import this row' }).click()
     expect(onanswer).toHaveBeenCalledWith(keep)
   })
+  it('draws the lines in a table named by its caption, ratings as stars and text, matches bold', async () => {
+    const same = { label: 'Same player', decisions: [] }
+    const neither = { label: 'Neither: add as a new player', decisions: [] }
+    const cells = (ca: 'first_team' | 'youth', same: boolean) => [
+      { text: '24', same },
+      { text: 'ENG', same },
+      { text: 'D (C)', same },
+      {
+        text: ca === 'youth' ? '3 Y' : '3 FT',
+        same,
+        rating: { kind: 'current_ability' as const, stars: 3, scale: ca },
+      },
+      { text: '3–4', same: false },
+      { text: '31/5/2027', same },
+    ]
+    const comparison: ComparisonData = {
+      caption: 'Is this the same player?',
+      lines: [
+        { label: 'This row', cells: cells('first_team', false), struck: false, answers: [] },
+        { label: 'Ann Able', cells: cells('first_team', true), struck: false, answers: [same] },
+        {
+          label: 'Ann Able, your choice (deleted)',
+          cells: cells('youth', false),
+          struck: true,
+          answers: [],
+        },
+      ],
+      answers: [neither],
+    }
+    const onanswer = vi.fn()
+    await render(Comparison, { comparison, onanswer })
+
+    const table = page.getByRole('table', { name: 'Is this the same player?' })
+    await expect.element(table).toBeVisible()
+    expect(
+      table
+        .getByRole('columnheader')
+        .elements()
+        .map((h) => h.textContent?.trim()),
+    ).toEqual(['Age', 'Nation', 'Positions', 'Current ability', 'Potential', 'Contract expires'])
+
+    const [file, ann, gone] = table.getByRole('row').elements().slice(1)
+    expect(file!.dataset.state).toBe('selected')
+    expect(gone!.classList.contains('struck')).toBe(true)
+    expect([...ann!.querySelectorAll('td.font-bold')].map((td) => td.textContent?.trim())).toEqual([
+      '24',
+      'ENG',
+      'D (C)',
+      '3 FT',
+      '31/5/2027',
+    ])
+    // The stars are hidden; the text form is what is read.
+    const ca = ann!.querySelectorAll('td')[3]!
+    expect(ca.querySelector('[aria-hidden="true"] svg, [aria-hidden="true"] *')).not.toBeNull()
+    await expect.element(page.getByText('Bold values match the row from the file.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Same player' }).click()
+    await page.getByRole('button', { name: 'Neither: add as a new player' }).click()
+    expect(onanswer.mock.calls).toEqual([[same], [neither]])
+  })
 })

@@ -87,3 +87,33 @@ export function fieldsForChange(field: DiffField, value: unknown): RowEdits {
       return { [field]: value }
   }
 }
+
+/**
+ * The fields `row` gives a value for, as the diff counts them: the four every
+ * row has, then each optional field it supplies. A field it leaves out is never
+ * cleared, so it isn't counted.
+ */
+export function suppliedFields(row: CanonicalRow): DiffField[] {
+  return [
+    'name',
+    'positions',
+    'current_ability',
+    'potential',
+    ...OPTIONAL_FIELDS.filter((field) => row[field] !== undefined),
+  ]
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** `change` was kept and `edits` still holds the stored value, so *Keeping … · Undo* still applies. */
+export function stillKept(change: FieldChange, edits: RowEdits): boolean {
+  return Object.entries(keepEdit(change)).every(([key, value]) =>
+    same(edits[key as keyof RowEdits], value),
+  )
+}
+
+/** *Undo* a Keep: drop the edit it wrote, so the file's value applies again. */
+export function undoKeep(change: FieldChange, edits: RowEdits): RowEdits {
+  const keys = new Set(Object.keys(keepEdit(change)))
+  return Object.fromEntries(Object.entries(edits).filter(([key]) => !keys.has(key)))
+}

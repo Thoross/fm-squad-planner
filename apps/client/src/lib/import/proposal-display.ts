@@ -1,5 +1,7 @@
-// The review's labels for a proposal, shared by the diff and reload summaries.
+// The review's labels for a proposal: the diff, the reload summaries and *Arrives with*.
 import { playingTimeLabelOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
+import type { Rating } from '@thoross/fm-squad-planner-design-system'
 import {
   currentAbilityText,
   potentialAbilityText,
@@ -10,9 +12,11 @@ import {
   HOMEGROWN_LABELS,
   OWNERSHIP_LABELS,
   WAGE_PERIOD_LABELS,
+  WAGE_PERIOD_SHORT_LABELS,
 } from '#lib/players/draft.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
 import { exactMoneyText } from '#lib/save/currency.ts'
+import { dayText } from '#lib/transfers/plan.ts'
 import type { RatedCurrentAbility } from '#lib/ratings/compare.ts'
 import type { DiffField, Potential, ProposedRow } from './propose.ts'
 
@@ -68,6 +72,8 @@ export function valueText(field: DiffField, value: unknown, currency: string): s
       return formatPositions(value as readonly SlotCode[])
     case 'playing_time':
       return playingTimeLabelOf(value as string) ?? String(value)
+    case 'contract_expiry':
+      return dayText(value as string)
     case 'counts_as_foreign':
       return value === true ? 'Yes' : 'No'
     case 'wage_amount':
@@ -105,4 +111,67 @@ export function badgeOf(row: ProposedRow): Badge {
     case 'rejected':
       return { text: 'won’t import', needsDecision: true }
   }
+}
+
+/**
+ * Current ability or potential as a rating to draw as stars, from the diff's
+ * value for that field; `null` for any other field, or no value.
+ */
+export function abilityRating(field: DiffField, value: unknown): Rating | null {
+  if (value === null || value === undefined) {
+    return null
+  }
+  if (field === 'current_ability') {
+    const ca = value as RatedCurrentAbility
+    return {
+      kind: 'current_ability',
+      stars: ca.current_ability_stars,
+      scale: ca.current_ability_scale,
+    }
+  }
+  if (field === 'potential') {
+    const pa = value as Potential
+    return { kind: 'potential_ability', floor: pa.floor, ceiling: pa.ceiling }
+  }
+  return null
+}
+
+/** One line of *Arrives with*: a rating draws as stars, everything else as text. */
+export interface ArrivalLine {
+  readonly label: string
+  readonly text: string
+  readonly rating?: Rating
+}
+
+// Age and nation are in the detail pane's header, and the wage line carries its period.
+const NOT_LISTED = new Set<string>(['age', 'nationality', 'wage_period'])
+
+/**
+ * What a new player arrives with (Figma 47-2): both ratings, best position,
+ * the Starting XI slot, then each other optional field the row supplies.
+ */
+export function arrivesWith(row: CanonicalRow, currency: string): ArrivalLine[] {
+  const rated = (field: 'current_ability' | 'potential', value: unknown): ArrivalLine => ({
+    label: FIELD_LABELS[field],
+    text: valueText(field, value, currency),
+    rating: abilityRating(field, value)!,
+  })
+  const field = (name: (typeof OPTIONAL_FIELDS)[number]): ArrivalLine => ({
+    label: FIELD_LABELS[name],
+    text:
+      name === 'wage_amount'
+        ? `${valueText(name, row[name], currency)} ${WAGE_PERIOD_SHORT_LABELS[row.wage_period!]}`
+        : valueText(name, row[name], currency),
+  })
+  const given = OPTIONAL_FIELDS.filter((name) => row[name] !== undefined && !NOT_LISTED.has(name))
+  return [
+    rated('current_ability', {
+      current_ability_stars: row.current_ability_stars,
+      current_ability_scale: row.current_ability_scale,
+    }),
+    rated('potential', { floor: row.potential_floor, ceiling: row.potential_ceiling }),
+    ...given.filter((name) => name === 'best_position').map(field),
+    { label: 'Starting XI slot', text: row.selected_slot ?? 'Not in the starting eleven' },
+    ...given.filter((name) => name !== 'best_position').map(field),
+  ]
 }

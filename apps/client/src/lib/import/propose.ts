@@ -19,8 +19,16 @@ import type { FileRow } from './decode.ts'
 import { nearMatch, type Candidate } from './near-match.ts'
 import { diffOf } from './proposal-diff.ts'
 
-export { keepEdit } from './proposal-diff.ts'
-export { FIELD_LABELS, badgeOf, valueText, type Badge } from './proposal-display.ts'
+export { keepEdit, stillKept, suppliedFields, undoKeep } from './proposal-diff.ts'
+export {
+  FIELD_LABELS,
+  abilityRating,
+  arrivesWith,
+  badgeOf,
+  valueText,
+  type ArrivalLine,
+  type Badge,
+} from './proposal-display.ts'
 
 /** The active club, as the import needs it: its players with their positions. */
 export interface ClubSlice {

@@ -224,7 +224,7 @@ function lineFor(
   return `${reordered}${pick.name} → ${pick.slot} #1${shifted}${grew}`
 }
 
-/** The Starting XI bar's one line, shown with its details folded away (Figma 93-2). */
+/** The Starting XI bar's one line, shown with its details folded away (Figma 93-2, 53-2). */
 export function xiSummary(xi: StartingXi): string {
   if (xi.kind === 'none') {
     return 'Starting XI: nobody in this file is marked for it'
@@ -233,11 +233,11 @@ export function xiSummary(xi: StartingXi): string {
     return XI_INCOMPLETE
   }
   const target = xi.target
-  const into =
-    target.kind === 'existing'
-      ? `${target.formation.name}${target.active ? ', your active formation' : ''}`
-      : `a new formation, ${target.name}`
-  return `Starting XI: ${xi.picks.length} players go into ${into}`
+  if (target.kind === 'new') {
+    return `Starting XI: no formation has these eleven slots, so the import adds ${target.name}`
+  }
+  const active = target.active ? ', your active formation' : ''
+  return `Starting XI: ${xi.picks.length} players go into ${target.formation.name}${active}`
 }
 
 /** The result notice's sentence on where the eleven went, or `null` when nothing was placed. */
@@ -253,4 +253,18 @@ export function xiNotice(xi: StartingXi): string | null {
   }
   const active = target.active ? ', now active' : ''
   return `Starting XI placed at rank 1 in a new formation, ${target.name}${active}.`
+}
+
+/**
+ * Under the placements (Figma 53-2): the `arriving` rows that aren't in the
+ * eleven, and what happens to who is already in the formation. `null` when
+ * nothing is placed or everyone arriving is in the eleven.
+ */
+export function xiUnplacedText(xi: StartingXi, arriving: number): string | null {
+  const others = xi.kind === 'placed' ? arriving - xi.picks.length : 0
+  if (others <= 0) {
+    return null
+  }
+  const verb = others === 1 ? 'arrives' : 'arrive'
+  return `The other ${others} ${verb} unplaced. Nobody already in the formation is removed; they move down their slot’s depth.`
 }

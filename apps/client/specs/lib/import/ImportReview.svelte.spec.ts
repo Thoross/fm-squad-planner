@@ -56,9 +56,19 @@ const optionTexts = () => [...list().element().querySelectorAll('[role="option"]
 /** `element` is inside the detail pane. */
 const detailHas = (element: Element | null) =>
   page
-    .getByRole('region', { name: /row \d+ of \d+/ })
+    .getByRole('region', { name: /Row \d+ of \d+/ })
     .element()
     .contains(element)
+/** The changes table's rows, as text. */
+const changeRows = () =>
+  [
+    ...page
+      .getByRole('table', { name: /^\d+ changes?$/ })
+      .element()
+      .querySelectorAll('tr'),
+  ].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())
+/** Open *Correct this row*, where the row's fields are. */
+const correctThisRow = () => page.getByRole('button', { name: 'Correct this row' }).click()
 const tabNames = () =>
   page
     .getByRole('tab')
@@ -172,9 +182,7 @@ describe('the list of rows', () => {
     list().element().focus()
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
     expect(activeName()).toBe('New Boy')
-    await expect
-      .element(page.getByRole('heading', { level: 3, name: /row \d+ of \d+/ }))
-      .toHaveTextContent('New Boy row 3 of 5')
+    await expect.element(page.getByRole('region', { name: 'New Boy Row 3 of 5' })).toBeVisible()
     await userEvent.keyboard('{End}{ArrowDown}')
     expect(activeName()).toBe('Broken')
     await userEvent.keyboard('{Home}{ArrowUp}{x}')
@@ -265,29 +273,87 @@ describe('the detail pane', () => {
     expect(activeOption().textContent).toContain('update · 2')
   })
 
+  it('heads the row with its nation, age and positions, and where it is in the file', async () => {
+    await renderRows(raw('Alan Able', { age: 25, nationality: 'GB-WLS', positions: ['ST'] }))
+
+    const head = document.querySelector('.row-head')!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(head).toBe('Alan Able WAL 25 · ST (C) Row 1 of 1 Import this row')
+  })
+
+  it('heads a row with no nation or age with its positions alone, and counts one match as one', async () => {
+    await renderRows(
+      raw('Alan Able', { positions: ['ST'], current_ability_stars: 2, potential_ceiling: 5 }),
+    )
+
+    const head = document.querySelector('.row-head')!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(head).toBe('Alan Able ST (C) Row 1 of 1 Import this row')
+    await expect
+      .element(
+        page.getByText(
+          '1 other field matches your squad. Fields the file leaves empty are never cleared.',
+        ),
+      )
+      .toBeVisible()
+  })
+
+  it('heads a row with no positions with what it has', async () => {
+    await renderRows(raw('Alan Able', { age: 25, positions: [] }))
+
+    const head = document.querySelector('.row-head')!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(head).toBe('Alan Able 25 Row 1 of 1 Import this row')
+  })
+
   it('names an update’s target and lists only the changes, flagging a drop', async () => {
     await renderReview()
 
     await expect.element(page.getByText('Imports as: Alan Able (matched by name)')).toBeVisible()
-    const lines = [...document.querySelectorAll('.diff li')].map((li) =>
-      li.textContent!.replace(/\s+/g, ' ').trim(),
-    )
-    expect(lines).toEqual([
-      'Current ability 3 FT → 2.5 FT ▼ lower than now Keep 3 FT',
-      'Age 24 → 25 Keep 24',
+    await expect.element(page.getByText('2 changes')).toBeVisible()
+    expect(changeRows()).toEqual([
+      'Player field Current squad to Import file Keep',
+      'Current ability 3 FT 2.5 FT ↓ lower than now Keep 3 FT',
+      'Age 24 25 Keep 24',
     ])
+    await expect
+      .element(
+        page.getByText(
+          '3 other fields match your squad. Fields the file leaves empty are never cleared.',
+        ),
+      )
+      .toBeVisible()
   })
 
-  it('puts a value back with Keep, so it drops out of the diff', async () => {
+  it('puts a value back with Keep, so it drops out of the diff, and Undo brings it back', async () => {
     await renderReview()
 
     await page.getByRole('button', { name: 'Keep 3 FT' }).click()
     await page.getByRole('button', { name: 'Keep 24' }).click()
 
-    await expect
-      .element(page.getByText('No changes: everything the file says matches your squad.'))
-      .toBeVisible()
     expect(activeOption().textContent).toContain('unchanged')
+    expect(changeRows().slice(1)).toEqual([
+      'Current ability Keeping 3 FT · Undo',
+      'Age Keeping 24 · Undo',
+    ])
+
+    await page.getByRole('button', { name: 'Undo keeping Age' }).click()
+
+    expect(activeOption().textContent).toContain('update · 1')
+    expect(changeRows().slice(1)).toEqual([
+      'Current ability Keeping 3 FT · Undo',
+      'Age 24 25 Keep 24',
+    ])
+  })
+
+  it('drops Keeping once the kept field is corrected to something else', async () => {
+    await renderReview()
+
+    await page.getByRole('button', { name: 'Keep 24' }).click()
+    await correctThisRow()
+    await page.getByRole('spinbutton', { name: 'Age' }).fill('30')
+
+    expect(changeRows().slice(1)).toEqual([
+      'Current ability 3 FT 2.5 FT ↓ lower than now Keep 3 FT',
+      'Age 24 30 Keep 24',
+    ])
   })
 
   it('marks a scale flip as not comparable', async () => {
@@ -309,8 +375,17 @@ describe('the detail pane', () => {
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
 
     await expect
-      .element(page.getByText('Imports as: New player (no match in your squad)'))
+      .element(page.getByText('Imports as: a new player (no one in your squad has this name)'))
       .toBeVisible()
+    await expect.element(page.getByText('Arrives with')).toBeVisible()
+    const arrives = [...document.querySelectorAll('.arrives dt')].map(
+      (dt) => `${dt.textContent}: ${dt.nextElementSibling!.textContent!.trim()}`,
+    )
+    expect(arrives).toEqual([
+      'Current ability: 3 FT',
+      'Potential: 3–4',
+      'Starting XI slot: Not in the starting eleven',
+    ])
   })
 
   it('says why an ambiguous row is, and how to leave it out', async () => {
@@ -320,7 +395,9 @@ describe('the detail pane', () => {
 
     await expect
       .element(
-        page.getByText('Several players in your squad share this name. Untick it to leave it out.'),
+        page.getByText(
+          'Two players in your squad are called Twin, so the import can’t guess, and nothing imports until you pick one, add a new player, or untick the row.',
+        ),
       )
       .toBeVisible()
   })
@@ -374,7 +451,11 @@ describe('resolving an exception in the comparison', () => {
     await expect
       .element(page.getByRole('table', { name: /One row in your file, 2 players in your squad/ }))
       .toBeVisible()
-    expect(importsAsText()).toBe('Imports as: Undecided — choose in the comparison')
+    expect(importsAsText()).toBe('Imports as: undecided')
+    await expect.element(page.getByText('Bold values match the row from the file.')).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Neither: add as a new player' }))
+      .toBeVisible()
     expect(document.querySelector('[role="combobox"][aria-label="Imports as"]')).toBeNull()
     expect(page.getByRole('button', { name: /^Change who/ }).elements()).toHaveLength(0)
 
@@ -405,14 +486,21 @@ describe('resolving an exception in the comparison', () => {
     await expect
       .element(page.getByRole('table', { name: /the name is close to someone in your squad/ }))
       .toBeVisible()
+    await expect
+      .element(
+        page.getByText(
+          'Nobody in your squad is called Alan Abel, but Alan Able is close. Until you answer, this row adds a new player.',
+        ),
+      )
+      .toBeVisible()
 
-    await page.getByRole('button', { name: 'Same player — update them' }).click()
+    await page.getByRole('button', { name: 'Same player' }).click()
     expect(importsAsText()).toBe('Imports as: Alan Able (your choice)')
 
     await page.getByRole('button', { name: 'Change who Alan Abel imports as' }).click()
     await page.getByRole('option', { name: /^Match by name/ }).click()
-    await page.getByRole('button', { name: 'No — a different player, add them' }).click()
-    expect(importsAsText()).toBe('Imports as: New player (your choice)')
+    await page.getByRole('button', { name: 'No, add as a new player' }).click()
+    expect(importsAsText()).toBe('Imports as: a new player (your choice)')
     expect(activeOption().textContent).not.toContain('!')
   })
 })
@@ -420,11 +508,15 @@ describe('resolving an exception in the comparison', () => {
 describe('changing a resolved row’s target', () => {
   it('opens the one select, focused and open, and collapses back to Change on a pick', async () => {
     await renderRows(raw('Alan Able'))
+    await expect
+      .element(page.getByRole('button', { name: 'Change who Alan Able imports as' }))
+      .toHaveTextContent('Change…')
 
     await page.getByRole('button', { name: 'Change who Alan Able imports as' }).click()
 
     const select = page.getByRole('combobox', { name: 'Imports as' })
     await expect.element(select).toHaveFocus()
+    await expect.element(page.getByText('Esc keeps Alan Able.')).toBeVisible()
     await expect.element(select).toHaveAttribute('aria-expanded', 'true')
     const options = [
       ...document.querySelectorAll(
@@ -437,7 +529,7 @@ describe('changing a resolved row’s target', () => {
 
     await page.getByRole('option', { name: /^Add as a new player/ }).click()
 
-    expect(importsAsText()).toBe('Imports as: New player (your choice)')
+    expect(importsAsText()).toBe('Imports as: a new player (your choice)')
     await expect
       .element(page.getByRole('button', { name: 'Change who Alan Able imports as' }))
       .toHaveFocus()
@@ -487,13 +579,14 @@ describe('fixing a row in the detail pane', () => {
     expect(activeOption().textContent).toContain('add')
     expect(activeOption().textContent).not.toContain('won’t import')
     await expect.element(age).not.toHaveAttribute('aria-invalid')
-    expect(importsAsText()).toBe('Imports as: New player (no match in your squad)')
+    expect(importsAsText()).toBe('Imports as: a new player (no one in your squad has this name)')
   })
 
   it('edits an accepted row too, which re-matches its diff', async () => {
     await renderRows(raw('Alan Able', { age: 24 }))
     expect(activeOption().textContent).toContain('unchanged')
 
+    await correctThisRow()
     await page.getByRole('spinbutton', { name: 'Age' }).fill('26')
 
     expect(activeOption().textContent).toContain('update · 1')
@@ -501,7 +594,17 @@ describe('fixing a row in the detail pane', () => {
 
   it('offers the create form’s fields, with positions on the full grid and no name', async () => {
     await renderRows(raw('Alan Able'))
+    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).not.toBeInTheDocument()
 
+    await correctThisRow()
+
+    await expect
+      .element(
+        page.getByText(
+          'What you set here replaces the file’s value in the import. Your squad still changes only when you press Import.',
+        ),
+      )
+      .toBeVisible()
     await expect.element(page.getByRole('combobox', { name: 'Nationality' })).toBeVisible()
     await expect.element(page.getByRole('slider', { name: 'Current ability' })).toBeVisible()
     await expect.element(page.getByRole('switch', { name: 'Youth scale' })).toBeVisible()
@@ -927,7 +1030,9 @@ describe('the starting eleven (ADR 0014 §7)', () => {
 
     await expect
       .element(xiBar())
-      .toHaveTextContent('Starting XI: 11 players go into a new formation, 4-2-3-1')
+      .toHaveTextContent(
+        'Starting XI: no formation has these eleven slots, so the import adds 4-2-3-1',
+      )
     await textOf(xiSection(), /the import adds one/)
     await expect.element(page.getByLabelText('Formation name')).toHaveValue('4-2-3-1')
     await textOf(xiSection(), /It becomes your active formation\./)
@@ -981,6 +1086,15 @@ describe('the starting eleven (ADR 0014 §7)', () => {
     await renderXi(elevenRaws(), save)
 
     await textOf(xiSection(), /Into Plan A, the formation with these eleven slots\./)
+  })
+
+  it('says who arrives outside the eleven', async () => {
+    await renderXi([...elevenRaws(), raw('Spare Man')])
+
+    await textOf(
+      xiSection(),
+      /The other 1 arrives unplaced\. Nobody already in the formation is removed; they move down their slot’s depth\./,
+    )
   })
 
   it('makes a new formation active only when the checkbox is ticked', async () => {
