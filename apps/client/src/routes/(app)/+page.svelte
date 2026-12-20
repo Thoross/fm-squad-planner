@@ -1,17 +1,21 @@
 <!-- The depth chart (ADR 0029, with ADR 0019 §§6–9 and ADR 0012), top to
-     bottom: the title with the open tab's actions (rename, change shape, move
-     left or right, delete behind a confirm that names who leaves its chart),
-     the formation tabs, the Depth risk card, the pitch with the squad list
-     beside it, and the selected position's panel. The tabs activate on Enter,
-     Space or a click only, because opening one moves `active_formation_id`;
-     the trailing "+" opens the grid dialog, and saving appends the new tab,
-     opens it and makes it active. A club with no formation gets a bare pitch
+     bottom: the title; the formation tabs with the open tab's actions right
+     of them (rename, change shape, and in More ▾ move left or right, and
+     delete behind a confirm that names who leaves its chart); the pitch
+     toolbar; the pitch with the Depth risk card under it, or on the toolbar's
+     second tab the squad list; and the selected position's panel (FA 17). The
+     toolbar says how much of the formation is covered and switches the cards
+     between names, ability and age; an empty squad gets its status line only.
+     The formation tabs activate on Enter, Space or a click only, because
+     opening one moves `active_formation_id`; the trailing + Add formation…
+     opens the grid dialog, and saving appends the new tab, opens it and
+     makes it active. A club with no formation gets a bare pitch
      with "Pick a shape" over it: a preset, or *Custom…* for the grid dialog.
      The selected position is the screen's own, and always set: on open and on
      a tab switch it is the first finding's position, otherwise the first in
      `sort_order`; a finding or a card selects another. A mouse, pen or touch
-     user can drag players onto a card, which places at #1, or onto the squad
-     list, which takes them out (ADR 0007 §2). One polite live region says what
+     user can drag a card's player onto another card, which places at #1 (ADR
+     0007 §2). One polite live region says what
      each operation did, a drop included. Players carry their registration
      tags, read-only (ADR 0024 §§3–4). -->
 <script lang="ts">
@@ -21,13 +25,15 @@
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
+  import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import * as Empty from '@thoross/fm-squad-planner-design-system/ui/empty'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { Label } from '@thoross/fm-squad-planner-design-system/ui/label'
   import FormationDialog from '#lib/formations/FormationDialog.svelte'
-  import { Pitch } from '@thoross/fm-squad-planner-design-system'
+  import { Pitch, type PositionCardShow } from '@thoross/fm-squad-planner-design-system'
   import * as Card from '@thoross/fm-squad-planner-design-system/ui/card'
   import * as Tabs from '@thoross/fm-squad-planner-design-system/ui/tabs'
+  import * as ToggleGroup from '@thoross/fm-squad-planner-design-system/ui/toggle-group'
   import { resolve } from '$app/paths'
   import DepthRiskFindings from '#lib/depth-risk/DepthRiskFindings.svelte'
   import { depthRisk, formationSlice, groupByPosition } from '#lib/depth-risk/depth-risk.ts'
@@ -35,7 +41,8 @@
   import PositionPanel from '#lib/depth-chart/PositionPanel.svelte'
   import PositionPitch from '#lib/depth-chart/PositionPitch.svelte'
   import SquadList from '#lib/depth-chart/SquadList.svelte'
-  import { cardId, squadRowId } from '#lib/depth-chart/grid.ts'
+  import { cardId, coveredCount, squadGroupsOf, squadRowId } from '#lib/depth-chart/grid.ts'
+  import { pitchSummary } from '#lib/depth-risk/words.ts'
   import AddPlayerDialog from '#lib/players/AddPlayerDialog.svelte'
   import { Drag } from '#lib/depth-chart/drag.svelte.ts'
   import { dropAction, parseDrag, parseDrop } from '#lib/depth-chart/drop.ts'
@@ -96,7 +103,7 @@
     return result
   }
 
-  /** The "+" tab's value: opening it opens the grid dialog, not a tab. */
+  /** + Add formation…'s value: opening it opens the grid dialog, not a tab. */
   const NEW_TAB = 'new-formation'
 
   function openTab(id: string) {
@@ -134,6 +141,14 @@
   // eleven problems, so its pitch shows no findings.
   const findings = $derived(emptySquad ? [] : depthRisk(formationSlice(save, open!.id)))
   const findingsAt = $derived(groupByPosition(findings))
+  const summary = $derived(
+    pitchSummary(open!.name, positions.length, coveredCount(save, open!.id), findings),
+  )
+  const unplaced = $derived(squadGroupsOf(save, open!.id).unassigned.length)
+
+  /** The pitch toolbar's tab, and what the cards show (FA 17). */
+  let view: 'pitch' | 'squad' = $state('pitch')
+  let show: PositionCardShow = $state('ability')
 
   /** The position picked on this tab, kept on the screen only (ADR 0029 §2). */
   let picked: { formationId: string; positionId: string } | null = $state(null)
@@ -227,21 +242,13 @@
     ondrop: async (source, target) => {
       const from = parseDrag(source)!
       const to = parseDrop(target)!
-      const action = dropAction(save, open!.id, from, to)
-      if (action === null || !act(action).ok) {
+      if (!act(dropAction(save, open!.id, from, to)).ok) {
         return
       }
-      // A squad row keeps focus, as its picker gives it back; the row moves
-      // group when its player is first placed, so it is focused again. A card
-      // dropped on a card follows its player there.
-      if (from.kind === 'player') {
-        await tick()
-        document.getElementById(squadRowId(from.playerId))!.focus()
-      } else if (to.kind === 'slot') {
-        cursor = to.positionId
-        await tick()
-        document.getElementById(cardId(to.positionId))!.focus()
-      }
+      // A card dropped on a card follows its player there.
+      cursor = to.positionId
+      await tick()
+      document.getElementById(cardId(to.positionId))!.focus()
     },
   })
 
@@ -253,40 +260,42 @@
   <title>Depth chart · FM Squad Planner</title>
 </svelte:head>
 
-<div class="flex flex-wrap items-center justify-between gap-3">
-  <h1 class="text-xl font-semibold">Depth chart</h1>
-  {#if open}
-    <div class="flex flex-wrap gap-2">
-      <Button variant="secondary" size="sm" onclick={startRename}>Rename…</Button>
-      <Button variant="secondary" size="sm" onclick={() => (reshaping = true)}>
-        Change shape…
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={tabs[0].id === open.id}
-        onclick={() => run(moveFormation(save, open.id, -1))}
-      >
-        Move left
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={tabs.at(-1)!.id === open.id}
-        onclick={() => run(moveFormation(save, open.id, 1))}
-      >
-        Move right
-      </Button>
-      <Button variant="outline" size="sm" onclick={() => ((refusal = ''), (deleting = true))}>
-        Delete…
-      </Button>
-    </div>
-  {/if}
-</div>
+<h1 class="text-xl font-semibold">Depth chart</h1>
 
 {#if refusal}
   <p class="text-sm text-destructive" role="alert">{refusal}</p>
 {/if}
+
+{#snippet pitchAndRisk()}
+  <!-- Depth risk sits under the pitch, as in Figma (FA 19). Below 640px four
+       cards don't fit side by side, so the pitch scrolls. -->
+  <div
+    class="overflow-x-auto"
+    {@attach (node) => {
+      node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
+    }}
+  >
+    <div class="min-w-[600px] sm:min-w-0">
+      <PositionPitch
+        {save}
+        formationId={open!.id}
+        findings={findingsAt}
+        {selected}
+        {show}
+        bind:cursor
+        registration={activeSave.registration}
+        onselect={(positionId) => (picked = { formationId: open!.id, positionId })}
+      />
+    </div>
+  </div>
+  <DepthRiskFindings
+    {save}
+    {findings}
+    positions={positions.length}
+    {emptySquad}
+    onselect={selectFromFinding}
+  />
+{/snippet}
 
 {#if tabs.length === 0}
   <!-- A bare pitch, the presets over it (ADR 0019 §6). -->
@@ -319,54 +328,64 @@
   </div>
 {:else}
   <Tabs.Root bind:value={() => open?.id ?? '', openTab} activationMode="manual">
-    <Tabs.List aria-label="Formations">
-      {#each tabs as formation (formation.id)}
-        <Tabs.Trigger value={formation.id} id={`formation-tab-${formation.id}`}>
-          {formation.name}
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <Tabs.List aria-label="Formations">
+        {#each tabs as formation (formation.id)}
+          <Tabs.Trigger value={formation.id} id={`formation-tab-${formation.id}`}>
+            {formation.name}
+          </Tabs.Trigger>
+        {/each}
+        <Tabs.Trigger value={NEW_TAB}>
+          <PlusIcon aria-hidden="true" />
+          Add formation…
         </Tabs.Trigger>
-      {/each}
-      <Tabs.Trigger value={NEW_TAB} aria-label="Add a formation">
-        <PlusIcon aria-hidden="true" />
-      </Tabs.Trigger>
-    </Tabs.List>
+      </Tabs.List>
+      {#if open}
+        <div class="ml-auto flex flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onclick={startRename}>Rename…</Button>
+          <Button variant="secondary" size="sm" onclick={() => (reshaping = true)}>
+            Change shape…
+          </Button>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              {#snippet child({ props })}
+                <Button variant="outline" size="sm" {...props}>
+                  More <span aria-hidden="true">▾</span>
+                </Button>
+              {/snippet}
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end">
+              <DropdownMenu.Item
+                disabled={tabs[0].id === open.id}
+                onSelect={() => run(moveFormation(save, open.id, -1))}
+              >
+                Move left
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                disabled={tabs.at(-1)!.id === open.id}
+                onSelect={() => run(moveFormation(save, open.id, 1))}
+              >
+                Move right
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item
+                variant="destructive"
+                onSelect={() => ((refusal = ''), (deleting = true))}
+              >
+                Delete…
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        </div>
+      {/if}
+    </div>
     {#if open}
       <Tabs.Content value={open.id} class="grid gap-4">
-        <!-- The squad list sits beside the pitch from 1440px and wraps below it
-             before then, so the cards are wide enough for a full name. -->
-        <div
-          class="grid content-start gap-4 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(240px,320px)]"
-          {@attach drag.attach}
-        >
-          <!-- Depth risk sits under the pitch, in its column, as in Figma (FA 19). -->
-          <div class="grid content-start gap-4">
-            <!-- Below 640px four cards don't fit side by side, so the pitch scrolls. -->
-            <div
-              class="overflow-x-auto"
-              {@attach (node) => {
-                node.scrollLeft = (node.scrollWidth - node.clientWidth) / 2
-              }}
-            >
-              <div class="min-w-[600px] sm:min-w-0">
-                <PositionPitch
-                  {save}
-                  formationId={open.id}
-                  findings={findingsAt}
-                  {selected}
-                  bind:cursor
-                  registration={activeSave.registration}
-                  onselect={(positionId) => (picked = { formationId: open.id, positionId })}
-                />
-              </div>
-            </div>
-            <DepthRiskFindings
-              {save}
-              {findings}
-              positions={positions.length}
-              {emptySquad}
-              onselect={selectFromFinding}
-            />
-          </div>
+        <div class="grid content-start gap-4" {@attach drag.attach}>
           {#if emptySquad}
+            <!-- An empty squad has nobody to count or list: the status line only. -->
+            <p class="text-sm text-muted-foreground">{summary}</p>
+            {@render pitchAndRisk()}
             <Card.Root>
               <Card.Content>
                 <Empty.Root>
@@ -384,13 +403,47 @@
               </Card.Content>
             </Card.Root>
           {:else}
-            <SquadList
-              {save}
-              formationId={open.id}
-              bind:current={squadCurrent}
-              registration={activeSave.registration}
-              onopen={openPlayer}
-            />
+            <Tabs.Root bind:value={view} class="gap-4">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Tabs.List aria-label="Pitch or squad">
+                  <Tabs.Trigger value="pitch">Pitch</Tabs.Trigger>
+                  <Tabs.Trigger value="squad">{`Not in this formation · ${unplaced}`}</Tabs.Trigger>
+                </Tabs.List>
+                <p class="ml-auto text-sm text-muted-foreground">{summary}</p>
+                {#if view === 'pitch'}
+                  <ToggleGroup.Root
+                    type="single"
+                    variant="outline"
+                    aria-label="Show on the cards"
+                    bind:value={
+                      () => show,
+                      // A single toggle group unpresses on a second click: keep one pressed.
+                      (value) => {
+                        if (value) {
+                          show = value
+                        }
+                      }
+                    }
+                  >
+                    <ToggleGroup.Item value="names">Names</ToggleGroup.Item>
+                    <ToggleGroup.Item value="ability">Ability</ToggleGroup.Item>
+                    <ToggleGroup.Item value="age">Age</ToggleGroup.Item>
+                  </ToggleGroup.Root>
+                {/if}
+              </div>
+              <Tabs.Content value="pitch" class="grid content-start gap-4">
+                {@render pitchAndRisk()}
+              </Tabs.Content>
+              <Tabs.Content value="squad">
+                <SquadList
+                  {save}
+                  formationId={open.id}
+                  bind:current={squadCurrent}
+                  registration={activeSave.registration}
+                  onopen={openPlayer}
+                />
+              </Tabs.Content>
+            </Tabs.Root>
           {/if}
         </div>
         <PositionPanel

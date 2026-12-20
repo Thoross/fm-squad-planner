@@ -1,5 +1,5 @@
 // What a drop on the depth chart does (ADR 0007 §§2–3): every drop goes
-// through `placeAt` or a take-out, so a drag and the keyboard path agree.
+// through `placeAt`, so a drag and the keyboard path agree.
 import { describe, expect, it } from 'vite-plus/test'
 import { dropAction, dropKey, parseDrag, parseDrop, dragKey } from '#lib/depth-chart/drop.ts'
 import { chartSave, slotted } from './testing/chart-save'
@@ -28,19 +28,15 @@ function namesAt(after: SaveBundle, positionId: string) {
 }
 
 function drop(source: string, target: string) {
-  const action = dropAction(save, formationId, parseDrag(source)!, parseDrop(target)!)!
+  const action = dropAction(save, formationId, parseDrag(source)!, parseDrop(target)!)
   return { ...action, after: applyEdits(save, action.edits) }
 }
 
 describe('the drag and drop keys', () => {
-  it('round-trips a slot, a squad row, a slot target and the squad list', () => {
+  it('round-trips a slot and a slot target', () => {
     expect(parseDrag(dragKey({ kind: 'slot', positionId: 'p', playerId: 'x' }))).toEqual({
       kind: 'slot',
       positionId: 'p',
-      playerId: 'x',
-    })
-    expect(parseDrag(dragKey({ kind: 'player', playerId: 'x' }))).toEqual({
-      kind: 'player',
       playerId: 'x',
     })
     expect(parseDrop(dropKey({ kind: 'slot', positionId: 'p', rank: 2 }))).toEqual({
@@ -48,34 +44,34 @@ describe('the drag and drop keys', () => {
       positionId: 'p',
       rank: 2,
     })
-    expect(parseDrop(dropKey({ kind: 'squad' }))).toEqual({ kind: 'squad' })
   })
 
   it('reads anything else as no source or target', () => {
     expect(parseDrag(undefined)).toBeNull()
     expect(parseDrag('nonsense')).toBeNull()
     expect(parseDrag('slot:p')).toBeNull()
-    expect(parseDrag('player')).toBeNull()
+    expect(parseDrag('player:x')).toBeNull()
     expect(parseDrop(undefined)).toBeNull()
     expect(parseDrop('slot:p:x')).toBeNull()
     expect(parseDrop('slot:p')).toBeNull()
     expect(parseDrop('nonsense')).toBeNull()
+    expect(parseDrop('squad')).toBeNull()
   })
 })
 
 describe('a drop', () => {
-  it('places a squad row on an empty slot', () => {
-    const result = drop(`player:${idOf('Martin Odegaard')}`, `slot:${AMR}:2`)
-    expect(result.announcement).toBe('Martin Odegaard placed at AMR #2.')
-    expect(namesAt(result.after, AMR)).toEqual(['Bukayo Saka', 'Martin Odegaard'])
+  it('places on an empty slot', () => {
+    const result = drop(`slot:${AMC}:${idOf('Kai Havertz')}`, `slot:${AMR}:2`)
+    expect(result.announcement).toBe('Kai Havertz placed at AMR #2.')
+    expect(namesAt(result.after, AMR)).toEqual(['Bukayo Saka', 'Kai Havertz'])
   })
 
   it('inserts onto a filled slot, the last player of a full position falling off', () => {
-    const result = drop(`player:${idOf('Martin Odegaard')}`, `slot:${AMC}:1`)
+    const result = drop(`slot:${AMR}:${idOf('Bukayo Saka')}`, `slot:${AMC}:1`)
     expect(result.announcement).toBe(
-      'Martin Odegaard placed at AMC #1. Kai Havertz moved down one. Ethan Nwaneri fell off the bottom of AMC — still in the squad.',
+      'Bukayo Saka placed at AMC #1. Kai Havertz moved down one. Ethan Nwaneri fell off the bottom of AMC — still in the squad.',
     )
-    expect(namesAt(result.after, AMC)).toEqual(['Martin Odegaard', 'Kai Havertz'])
+    expect(namesAt(result.after, AMC)).toEqual(['Bukayo Saka', 'Kai Havertz'])
   })
 
   it('copies a slotted player dragged to another position, keeping the old slot', () => {
@@ -97,27 +93,5 @@ describe('a drop', () => {
     const result = drop(`slot:${AMC}:${idOf('Kai Havertz')}`, `slot:${AMC}:1`)
     expect(result.edits).toEqual([])
     expect(result.announcement).toBe('Kai Havertz was already at AMC #1.')
-  })
-
-  it('takes a slotted player out on a drop on the squad list', () => {
-    const result = drop(`slot:${AMC}:${idOf('Kai Havertz')}`, 'squad')
-    expect(result.announcement).toBe(
-      'Kai Havertz taken out of AMC #1. Ethan Nwaneri moved up one. Now unassigned — still in the squad.',
-    )
-    expect(namesAt(result.after, AMC)).toEqual(['Ethan Nwaneri'])
-    expect(result.after.players).toHaveLength(4)
-  })
-
-  it('does nothing for a squad row dropped back on the squad list', () => {
-    expect(
-      dropAction(
-        save,
-        formationId,
-        { kind: 'player', playerId: idOf('Kai Havertz') },
-        {
-          kind: 'squad',
-        },
-      ),
-    ).toBeNull()
   })
 })

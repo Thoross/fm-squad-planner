@@ -37,7 +37,7 @@ describe('the formation tabs', () => {
     await expect.element(tab('4-4-2')).toHaveAttribute('aria-selected', 'true')
     await expect.element(tab('4-4-2')).toHaveAttribute('tabindex', '0')
     await expect.element(tab('4-2-3-1')).toHaveAttribute('tabindex', '-1')
-    await expect.element(page.getByRole('tabpanel')).toBeVisible()
+    await expect.element(page.getByRole('tabpanel').first()).toBeVisible()
   })
 
   it('moves the active formation when a tab is picked', async () => {
@@ -70,8 +70,8 @@ describe('the formation tabs', () => {
     expect(activeName(activeSave)).toBe('4-2-3-1')
 
     await userEvent.keyboard('{ArrowRight}{ArrowRight}')
-    // The "+" is last in the arrow order.
-    await expect.element(named('tab', 'Add a formation')).toHaveFocus()
+    // + Add formation… is last in the arrow order.
+    await expect.element(named('tab', 'Add formation…')).toHaveFocus()
     await userEvent.keyboard('{ArrowLeft}')
     await expect.element(tab('3-4-3')).toHaveFocus()
     await userEvent.keyboard(' ')
@@ -97,7 +97,7 @@ describe('the formation tabs', () => {
     await given(store, activeSave, '4-4-2')
     await render(Page)
 
-    await named('tab', 'Add a formation').click()
+    await named('tab', 'Add formation…').click()
     await gridDialog(page).getByRole('button', { name: '5-3-2 (wing-backs)' }).click()
     await page.getByLabelText('Name', { exact: true }).fill('Back five')
     await named('button', 'Save formation').click()

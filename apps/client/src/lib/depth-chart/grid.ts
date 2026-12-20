@@ -1,6 +1,7 @@
-// The squad list beside the depth chart's pitch (ADR 0007 §4): its rows, each
-// named as a screen reader reads it, in their two groups. Pure, so the
-// component only renders and wires keys.
+// The squad list on the pitch toolbar's own tab (ADR 0007 §4, FA 17): its
+// rows, each named as a screen reader reads it, in their two groups; and how
+// much of the formation is covered. Pure, so the component only renders and
+// wires keys.
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { seatsOf, squadRowName } from './pickers.ts'
 
@@ -38,4 +39,20 @@ export function squadGroupsOf(
     unassigned: rows.filter((r) => r.seats.length === 0),
     inChart: rows.filter((r) => r.seats.length > 0),
   }
+}
+
+/**
+ * How many of the formation's positions have someone available: a player in
+ * the chart there who isn't loaned out, as the pitch's cover counts them.
+ */
+export function coveredCount(save: SaveBundle, formationId: string): number {
+  const away = new Set(save.players.filter((p) => p.ownership === 'loaned_out').map((p) => p.id))
+  const positions = new Set(
+    save.formation_positions.filter((fp) => fp.formation_id === formationId).map((fp) => fp.id),
+  )
+  return new Set(
+    save.depth_slots
+      .filter((s) => positions.has(s.formation_position_id) && !away.has(s.player_id))
+      .map((s) => s.formation_position_id),
+  ).size
 }

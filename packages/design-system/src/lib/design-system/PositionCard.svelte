@@ -2,7 +2,8 @@
      button, which the app makes part of the pitch's one Tab stop. It shows
      the slot code, its roles' short forms from 1200px wide, and the depth badge, then the
      first choice's name, flag and
-     up to two tags, and their current ability and potential. No #2: cover
+     up to two tags, then their current ability and potential, their age, or
+     nothing more, as `show` asks. No #2: cover
      lives in the position panel. Pressed while selected. An empty position
      is dashed and says "Nobody assigned". It fills its pitch column up
      to 240px, centred in it. -->
@@ -18,7 +19,12 @@
     tags?: readonly { text: string; meaning: string }[]
     currentAbility: Rating
     potential: Rating
+    /** Whole years; null or absent while unknown. */
+    age?: number | null
   }
+
+  /** What the card shows under the name: nothing more, the ratings, or the age. */
+  export type PositionCardShow = 'names' | 'ability' | 'age'
 </script>
 
 <script lang="ts">
@@ -40,6 +46,7 @@
     roles = [],
     player,
     selected = false,
+    show = 'ability',
     ref = $bindable(null),
     class: className,
     ...rest
@@ -59,6 +66,7 @@
     /** The first choice, or none while nobody is assigned. */
     player?: PositionCardPlayer
     selected?: boolean
+    show?: PositionCardShow
     ref?: HTMLButtonElement | null
   } = $props()
 </script>
@@ -112,8 +120,12 @@
         <Tag text={tag.text} meaning={tag.meaning} />
       {/each}
     </span>
-    {@render ratingRow('CA', player.currentAbility)}
-    {@render ratingRow('PA', player.potential)}
+    {#if show === 'ability'}
+      {@render ratingRow('CA', player.currentAbility)}
+      {@render ratingRow('PA', player.potential)}
+    {:else if show === 'age'}
+      <span class="text-sm text-muted-foreground">{`Age ${player.age ?? 'unknown'}`}</span>
+    {/if}
   {:else}
     <span class="text-muted-foreground">Nobody assigned</span>
   {/if}

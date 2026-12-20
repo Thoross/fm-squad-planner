@@ -60,6 +60,16 @@ export function badgeLabel(
     : findings.map((f) => `${SEVERITY_WORD[f.severity]}: ${findingText(f, name)}`).join(' ')
 }
 
+/** `1 critical`, `3 warnings`, `1 note`: each severity there is, worst first. */
+function tally(findings: readonly Finding[]): string[] {
+  const of = (severity: Severity) => findings.filter((f) => f.severity === severity).length
+  return [
+    count(of('critical'), 'critical', 'critical'),
+    count(of('warning'), 'warning', 'warnings'),
+    count(of('note'), 'note', 'notes'),
+  ].filter((part) => !part.startsWith('0 '))
+}
+
 /**
  * The Depth risk card's summary, as Figma words it: `1 critical · 3 warnings ·
  * 1 note. 5 positions have no risk. Select a finding to open its position.`
@@ -68,18 +78,29 @@ export function riskSummary(findings: readonly Finding[], positions: number): st
   if (findings.length === 0) {
     return 'No depth risks in this formation.'
   }
-  const of = (severity: Severity) => findings.filter((f) => f.severity === severity).length
-  const tally = [
-    count(of('critical'), 'critical', 'critical'),
-    count(of('warning'), 'warning', 'warnings'),
-    count(of('note'), 'note', 'notes'),
-  ].filter((part) => !part.startsWith('0 '))
   const safe = positions - new Set(findings.map((f) => f.formation_position_id)).size
   return [
-    `${tally.join(' · ')}.`,
+    `${tally(findings).join(' · ')}.`,
     safe > 0 && `${count(safe, 'position has', 'positions have')} no risk.`,
     'Select a finding to open its position.',
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/**
+ * The pitch toolbar's status line, as Figma words it (FA 17): `4-4-2 · 10 of
+ * 11 covered · 1 critical · 3 warnings · 1 note`, or `4-4-2 · 11 positions ·
+ * none filled` while nobody is placed.
+ */
+export function pitchSummary(
+  name: string,
+  positions: number,
+  filled: number,
+  findings: readonly Finding[],
+): string {
+  if (filled === 0) {
+    return `${name} · ${positions} positions · none filled`
+  }
+  return [`${name} · ${filled} of ${positions} covered`, ...tally(findings)].join(' · ')
 }
