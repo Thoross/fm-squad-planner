@@ -66,7 +66,8 @@ describe('deleting a formation', () => {
     fillChart()
     await render(Page)
 
-    await named('button', 'Delete…').click()
+    await named('button', 'More').click()
+    await named('menuitem', 'Delete…').click()
     const confirm = page.getByRole('alertdialog')
     await expect.element(confirm).toHaveAccessibleName('Delete 4-2-3-1?')
     await expect
@@ -102,7 +103,8 @@ describe('deleting a formation', () => {
     ])
     await render(Page)
 
-    await named('button', 'Delete…').click()
+    await named('button', 'More').click()
+    await named('menuitem', 'Delete…').click()
     await expect
       .element(page.getByRole('alertdialog'))
       .toHaveAccessibleDescription(
@@ -114,7 +116,8 @@ describe('deleting a formation', () => {
     await given(store, activeSave, '4-4-2')
     await render(Page)
 
-    await named('button', 'Delete…').click()
+    await named('button', 'More').click()
+    await named('menuitem', 'Delete…').click()
     await expect
       .element(page.getByRole('alertdialog'))
       .toHaveAccessibleDescription('Nobody is on its chart. This can’t be undone.')
@@ -127,7 +130,8 @@ describe('deleting a formation', () => {
   it('keeps the formation on Cancel', async () => {
     await given(store, activeSave, '4-4-2')
     await render(Page)
-    await named('button', 'Delete…').click()
+    await named('button', 'More').click()
+    await named('menuitem', 'Delete…').click()
 
     await named('button', 'Cancel').click()
 
@@ -138,7 +142,8 @@ describe('deleting a formation', () => {
   it('keeps the confirm open when the delete is refused', async () => {
     await given(store, activeSave, '4-4-2')
     await render(Page)
-    await named('button', 'Delete…').click()
+    await named('button', 'More').click()
+    await named('menuitem', 'Delete…').click()
 
     activeSave.reloading = true
     await named('button', 'Delete formation').click()

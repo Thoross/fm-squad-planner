@@ -95,6 +95,14 @@ Opening a tab moves the active formation pointer, which is a stored write
 (ADR 0019 §7). So arrows only move focus along the tabs, and Enter, Space or a
 click opens one. The `+` tab is last in the arrow order.
 
+*Amended 2026-12-19 (FA 17):* the `+` tab reads **+ Add formation…**, and the
+open tab's Rename…, Change shape… and More ▾ (move left, move right, delete)
+sit right of the tabs. A pitch toolbar follows: **Pitch | Not in this
+formation · N** tabs, the second holding the squad list, a status line
+(`4-4-2 · 10 of 11 covered · 1 critical · 3 warnings`), and a **Names / Ability
+/ Age** toggle for what the cards show under the name. An empty squad gets the
+status line only (`4-4-2 · 11 positions · none filled`).
+
 ### 6. The registration row's only control is a link (amends ADR 0024 §2)
 
 The row is no longer one `<a>`. Each limit is a plain group with its own
@@ -126,13 +134,15 @@ no control, and so no Tab stop.
 - Whether the squad list beside the pitch keeps ADR 0007 §4's **In the chart**
   group. The canvas shows only **Not in this formation**, which leaves players
   at #2 and below with no player-side way in. Deferred to a later pass over
-  that page.
+  that page. *FA 17 (2026-12-19):* the list moved onto its own tab and keeps
+  both groups.
 
 ## Consequences
 
 - `DepthChart.svelte`'s grid and its keyboard handling are replaced, and
   `FormationField.svelte` stops being `aria-hidden`. Drag's drop targets (ADR
-  0007 §2) become the PositionCards and the squad list.
+  0007 §2) become the PositionCards and the squad list. *FA 17:* the
+  PositionCards only, once the list moved onto its own tab.
 - `PositionSettings.svelte`'s depth control folds into the Depth column.
 - The design system gains PositionCard, SlotChip, DepthBadge, a wrapping
   Button, Tabs, Tag, RegistrationRow and ShellHeader as the handoff describes,

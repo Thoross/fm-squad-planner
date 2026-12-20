@@ -108,4 +108,20 @@ describe('a position card', () => {
     await userEvent.click(card())
     expect(onclick).toHaveBeenCalledOnce()
   })
+
+  it('shows the name alone, the ratings, or the age, as the pitch asks', async () => {
+    const text = () => card().element().textContent!.replace(/\s+/g, ' ')
+    const props = { code: 'DL', band: 'defence', badgeLabel: '1 deep' } as const
+    const { rerender } = await render(PositionCard, { ...props, player, show: 'names' })
+    expect(text()).toContain('Rhys Fenwick')
+    expect(text()).not.toContain('Current ability')
+    expect(text()).not.toContain('Age')
+
+    await rerender({ ...props, player: { ...player, age: 19 }, show: 'age' })
+    expect(text()).toContain('Age 19')
+    expect(text()).not.toContain('Current ability')
+
+    await rerender({ ...props, player, show: 'age' })
+    expect(text()).toContain('Age unknown')
+  })
 })

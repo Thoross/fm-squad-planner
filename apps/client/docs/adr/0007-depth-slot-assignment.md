@@ -84,6 +84,11 @@ is read out.
 > **Amended by ADR 0029 (2026-11-20):** the drop targets are the position
 > cards, where a drop places the player at #1, and the squad list. The
 > mechanics below are unchanged.
+>
+> **Amended 2026-12-19 (FA 17):** the squad list moved onto the pitch
+> toolbar's own tab, so it is never on screen with the pitch. Drag sources and
+> drop targets are now the position cards only: a squad row is no drag source,
+> and the list is no drop target. Taking a player out is the panel's Remove.
 
 The keyboard path does not mirror drags. It is a different, shorter route to
 the same operations, so **drag has no keyboard mode of its own**. That removes
@@ -127,6 +132,10 @@ Havertz*. The label uses the same wording as the announcement in §5.
   them."* There is no error state for it.
 
 ### 4. Unassigned players live in the squad list, grouped first
+
+> **Amended 2026-12-19 (FA 17):** the list sits on the pitch toolbar's
+> **Not in this formation · N** tab rather than beside the chart, and keeps both
+> groups. It is no longer a drop target (§2).
 
 Beside the chart, the squad list has two groups: **"Not in this formation"**,
 then **"In the chart"**. "Unassigned" is per formation, because a player can be

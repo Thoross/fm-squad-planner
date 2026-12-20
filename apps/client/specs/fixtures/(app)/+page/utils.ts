@@ -43,13 +43,14 @@ export async function given(
 }
 
 export const tab = (name: string) => named('tab', name)
-/** The formations' tabs, without the trailing "+". */
+/** The formations' tabs, without the trailing + Add formation…. */
 export const tabNames = (page: BrowserPage) =>
   page
+    .getByRole('tablist', { name: 'Formations' })
     .getByRole('tab')
     .elements()
-    .filter((el) => el.getAttribute('aria-label') !== 'Add a formation')
     .map((el) => el.textContent.trim())
+    .filter((name) => name !== 'Add formation…')
 /** The pitch's cards' slot codes, in the order a screen reader meets them. */
 export const cardCodes = (page: BrowserPage) =>
   page

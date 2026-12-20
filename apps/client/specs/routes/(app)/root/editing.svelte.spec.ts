@@ -77,11 +77,14 @@ describe('editing a tab', () => {
     await given(store, activeSave, '4-4-2', '4-2-3-1')
     await render(Page)
 
-    await expect.element(named('button', 'Move left')).toBeDisabled()
-    await named('button', 'Move right').click()
+    // Both sit in More ▾, right of the tabs.
+    await named('button', 'More').click()
+    await expect.element(named('menuitem', 'Move left')).toHaveAttribute('aria-disabled', 'true')
+    await named('menuitem', 'Move right').click()
     expect(tabNames(page)).toEqual(['4-2-3-1', '4-4-2'])
-    await expect.element(named('button', 'Move right')).toBeDisabled()
-    await named('button', 'Move left').click()
+    await named('button', 'More').click()
+    await expect.element(named('menuitem', 'Move right')).toHaveAttribute('aria-disabled', 'true')
+    await named('menuitem', 'Move left').click()
     expect(tabNames(page)).toEqual(['4-4-2', '4-2-3-1'])
   })
 

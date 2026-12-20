@@ -4,13 +4,19 @@
      sit, Home and End go to the first and last, and Enter or a click selects
      a card (`aria-pressed`). Delete and Backspace do nothing, so the pitch has
      no destructive key. Each card shows the first choice and a badge of the
-     worst finding there, or the available cover, and from 1200px its roles. Every card is a drop target
+     worst finding there, or the available cover, and from 1200px its roles;
+     under the name, the ratings, the age or nothing, as `show` asks. Every card is a drop target
      that places at #1, and a card with a first choice is a drag source (ADR
      0007 §2), for the page's drag to read. -->
 <script lang="ts">
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
   import type { NationCode } from '@thoross/fm-squad-planner-shared/catalogue'
-  import { Pitch, PitchLine, PositionCard } from '@thoross/fm-squad-planner-design-system'
+  import {
+    Pitch,
+    PitchLine,
+    PositionCard,
+    type PositionCardShow,
+  } from '@thoross/fm-squad-planner-design-system'
   import { tick } from 'svelte'
   import type { Finding } from '#lib/depth-risk/depth-risk.ts'
   import { badgeLabel, worstOf } from '#lib/depth-risk/words.ts'
@@ -30,6 +36,7 @@
     selected,
     cursor = $bindable(null),
     registration = null,
+    show = 'ability',
     onselect,
   }: {
     save: SaveBundle
@@ -42,6 +49,8 @@
     cursor?: string | null
     /** The registration counter, for each player's tags; none without it. */
     registration?: Registration | null
+    /** What each card shows under the name (FA 17). */
+    show?: PositionCardShow
     onselect: (positionId: string) => void
   } = $props()
 
@@ -101,7 +110,9 @@
               floor: first.potential_floor,
               ceiling: first.potential_ceiling,
             },
+            age: first.age,
           }}
+          {show}
           selected={spot.positionId === selected}
           tabindex={spot.positionId === roving ? 0 : -1}
           data-drop={dropKey({ kind: 'slot', positionId: spot.positionId, rank: 1 })}
