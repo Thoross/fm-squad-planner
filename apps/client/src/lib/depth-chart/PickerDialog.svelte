@@ -38,6 +38,8 @@
       readonly slotCode: SlotCode
       readonly clubId: string
       readonly currency: string
+      /** The active season's end, where a new contract opens. */
+      readonly seasonEnd: string | null
       readonly onsave: (added: PlayerWithPositions) => EditResult
     }
   } = $props()
@@ -50,7 +52,13 @@
   let status = $state('')
 
   const prefill = $derived(
-    typedName === null ? null : { name: typedName, positions: [create!.slotCode] },
+    typedName === null
+      ? null
+      : {
+          name: typedName,
+          positions: [create!.slotCode],
+          contractExpiry: create!.seasonEnd,
+        },
   )
 
   function reset() {
