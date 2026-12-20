@@ -224,6 +224,22 @@ function lineFor(
   return `${reordered}${pick.name} → ${pick.slot} #1${shifted}${grew}`
 }
 
+/** The Starting XI bar's one line, shown with its details folded away (Figma 93-2). */
+export function xiSummary(xi: StartingXi): string {
+  if (xi.kind === 'none') {
+    return 'Starting XI: nobody in this file is marked for it'
+  }
+  if (xi.kind === 'incomplete') {
+    return XI_INCOMPLETE
+  }
+  const target = xi.target
+  const into =
+    target.kind === 'existing'
+      ? `${target.formation.name}${target.active ? ', your active formation' : ''}`
+      : `a new formation, ${target.name}`
+  return `Starting XI: ${xi.picks.length} players go into ${into}`
+}
+
 /** The result notice's sentence on where the eleven went, or `null` when nothing was placed. */
 export function xiNotice(xi: StartingXi): string | null {
   if (xi.kind !== 'placed') {

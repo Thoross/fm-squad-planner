@@ -85,11 +85,6 @@ export interface Badge {
   readonly needsDecision: boolean
 }
 
-const AMBIGUOUS_TEXT = {
-  collision: 'same player twice',
-  target_gone: 'player deleted',
-} as const
-
 export function badgeOf(row: ProposedRow): Badge {
   if (!row.included) {
     return { text: 'not imported', needsDecision: false }
@@ -104,14 +99,9 @@ export function badgeOf(row: ProposedRow): Badge {
       return row.possible_match === null
         ? { text: 'add', needsDecision: false }
         : { text: 'add · could be same', needsDecision: true }
+    // Figma 93-2: the pill says only that it is; the detail pane says why.
     case 'ambiguous':
-      return {
-        text:
-          row.reason === 'several'
-            ? `${row.candidates.length} in squad`
-            : AMBIGUOUS_TEXT[row.reason],
-        needsDecision: true,
-      }
+      return { text: 'ambiguous', needsDecision: true }
     case 'rejected':
       return { text: 'won’t import', needsDecision: true }
   }

@@ -11,7 +11,11 @@
   import { tick } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
   import type { Rejection } from '@thoross/fm-squad-planner-shared'
+  import * as Accordion from '@thoross/fm-squad-planner-design-system/ui/accordion'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
+  import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
+  import { Icon, StarRow } from '@thoross/fm-squad-planner-design-system'
+  import { ratingDisplay } from '@thoross/fm-squad-planner-design-system/values'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
@@ -45,9 +49,11 @@
     outOfPosition,
     startingXiOf,
     xiNotice,
+    xiSummary,
     type XiChoices,
   } from './starting-xi.ts'
   import type { ParsedFile } from './decode.ts'
+  import { PASTED_NAME } from './paste.ts'
   import {
     FIELD_LABELS,
     UNDECIDED,
@@ -60,6 +66,7 @@
     type RowDecision,
     type RowEdits,
   } from './propose.ts'
+  import { REVIEW_TABS, reviewSummary, startAgainText, type ReviewTabKey } from './review.ts'
   import ImportAlert from '#lib/components/Import/ImportAlert.svelte'
   import StartingXI from '#lib/components/Import/StartingXI.svelte'
 
@@ -67,12 +74,19 @@
     file,
     save,
     oncommitted,
+    onstartagain,
   }: {
     file: ParsedFile
     save: ActiveSave
     /** The import was stored: the result notice, for the squad screen. */
     oncommitted: (notice: string) => void
+    /** Start again? was confirmed: drop the review and go back to pick or paste a file. */
+    onstartagain: () => void
   } = $props()
+
+  /** What the file was, as the subtitle names it. */
+  const source = $derived(file.name === PASTED_NAME ? 'Pasted JSON' : file.name)
+  let startingAgain = $state(false)
 
   /** Server ADR 0008's statement, once per review (ADR 0016 §9). */
   const CA_PA_STATEMENT =
@@ -130,6 +144,37 @@
   /** The rejections of a batch the save refused (`invalid`), on the rows they belong to. */
   const refused = new SvelteMap<number, readonly Rejection[]>()
   const blocking = $derived(blockingText(counts, unchecked))
+  /** Rows that block Import: included ambiguous rows, then ↻ rows still to check. */
+  const isBlocker = (r: (typeof proposal.rows)[number]): boolean =>
+    (r.included && r.group === 'ambiguous') || (marks.has(r.index) && r.group !== 'ambiguous')
+  const blockers = $derived(proposal.rows.filter(isBlocker))
+  const summary = $derived(
+    reviewSummary(
+      blockers.length,
+      proposal.rows.filter((r) => rowBadge(r).needsDecision && !isBlocker(r)).length,
+    ),
+  )
+
+  let tab: ReviewTabKey = $state('all')
+  const tabs = $derived(
+    REVIEW_TABS.map((t) => ({
+      ...t,
+      rows: proposal.rows.filter((r) => t.shows(r, rowBadge(r).needsDecision)),
+    })),
+  )
+  /** The rows on the chosen tab, in file order. */
+  const onTab = $derived(tabs.find((t) => t.key === tab)!.rows)
+  /** The row last answered: it stays in the list while it is active. */
+  let held: number | null = $state(null)
+  /**
+   * What the list shows: the tab's rows, and a row you answer until you move
+   * off it or change tab, so answering a row never hides it from under you
+   * (ADR 0016 §1).
+   */
+  const visible = $derived(
+    proposal.rows.filter((r) => onTab.includes(r) || (r.index === held && held === active)),
+  )
+  const activeShown = $derived(visible.some((r) => r.index === active))
   let statementShown = $state(true)
   /** Waiting on the commit: the review is locked. */
   let committing = $state(false)
@@ -149,6 +194,7 @@
   function decide(index: number, change: Partial<RowDecision>): void {
     const decision = decisions[index] ?? UNDECIDED
     decisions[index] = { ...decision, ...change }
+    held = index
     // Choosing a target or leaving the row out is a decision about it, so it
     // checks a ↻ row too.
     if (change.target !== undefined || change.included === false) {
@@ -178,27 +224,71 @@
     }
   }
 
+  /** Show `key`'s rows, moving to its first row if the active one isn't among them. */
+  function chooseTab(key: ReviewTabKey): void {
+    tab = key
+    held = null
+    if (!onTab.some((r) => r.index === active)) {
+      active = onTab[0]?.index ?? active
+    }
+  }
+
+  async function onTabKey(event: KeyboardEvent): Promise<void> {
+    const at = REVIEW_TABS.findIndex((t) => t.key === tab)
+    const to = {
+      ArrowLeft: (at + REVIEW_TABS.length - 1) % REVIEW_TABS.length,
+      ArrowRight: (at + 1) % REVIEW_TABS.length,
+      Home: 0,
+      End: REVIEW_TABS.length - 1,
+    }[event.key]
+    if (to === undefined) {
+      return
+    }
+    event.preventDefault()
+    chooseTab(REVIEW_TABS[to]!.key)
+    await tick()
+    document.getElementById(`import-tab-${tab}`)?.focus()
+  }
+
+  /** Go to `r`, on a tab that shows it, and into its details. */
+  async function resolve(r: (typeof proposal.rows)[number]): Promise<void> {
+    if (!onTab.includes(r)) {
+      tab = 'needs'
+    }
+    active = r.index
+    await tick()
+    detail!.querySelector<HTMLElement>('button')!.focus()
+  }
+
   async function onListKey(event: KeyboardEvent): Promise<void> {
-    const last = proposal.rows.length - 1
+    // An empty tab has no row to act on; ! still finds one on another tab.
+    if (visible.length === 0 && event.key !== '!') {
+      return
+    }
     switch (event.key) {
+      // The tab's rows are in file order, so the next one down has the next index up.
       case 'ArrowDown':
-        active = Math.min(last, active + 1)
+        active = visible.find((r) => r.index > active)?.index ?? active
         break
       case 'ArrowUp':
-        active = Math.max(0, active - 1)
+        active = visible.findLast((r) => r.index < active)?.index ?? active
         break
       case 'Home':
-        active = 0
+        active = visible[0]!.index
         break
       case 'End':
-        active = last
+        active = visible.at(-1)!.index
         break
       case ' ':
         decide(row.index, { included: !row.included })
         break
       case '!': {
         const after = [...proposal.rows.slice(active + 1), ...proposal.rows.slice(0, active + 1)]
-        active = after.find((r) => rowBadge(r).needsDecision)?.index ?? active
+        const next = after.find((r) => rowBadge(r).needsDecision)
+        if (next !== undefined) {
+          active = next.index
+          tab = onTab.includes(next) ? tab : 'needs'
+        }
         break
       }
       case 'Enter':
@@ -211,7 +301,7 @@
     }
     event.preventDefault()
     await tick()
-    list!.querySelector(`#import-row-${active}`)!.scrollIntoView({ block: 'nearest' })
+    list!.querySelector(`#import-row-${active}`)?.scrollIntoView({ block: 'nearest' })
   }
 
   function onDetailKey(event: KeyboardEvent): void {
@@ -281,38 +371,77 @@
 
 <section class="review" aria-labelledby="review-heading">
   <div class="review" inert={locked}>
-    <header class="grid gap-1">
-      <h2 id="review-heading" class="text-lg font-semibold">
-        {`Review ${file.name}`}
-        <span class="text-sm font-normal text-muted-foreground">
-          {`· ${file.rows.length} rows`}
-        </span>
-      </h2>
-      <p class="text-sm" data-testid="import-counts">
-        {`${counts.updated} update · ${counts.unchanged} unchanged · ${counts.added} add · ${counts.ambiguous.length} ambiguous · ${counts.notImported.length} won’t be imported`}
-      </p>
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="grid gap-1">
+        <h1 id="review-heading">Review import</h1>
+        <p class="text-sm text-muted-foreground">
+          {`${source} · ${file.rows.length} rows, in the order the file lists them`}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onclick={() => (startingAgain = true)}>
+        Start again…
+      </Button>
     </header>
 
     <ImportAlert {CA_PA_STATEMENT} {marks} bind:statementShown {reload} />
 
-    <section class="xi" aria-labelledby="xi-heading">
-      <h3 id="xi-heading" class="text-base font-semibold">Starting XI</h3>
-      <StartingXI bind:xiChoices {xi} {XI_INCOMPLETE} />
-    </section>
+    <Accordion.Root type="single" class="xi">
+      <Accordion.Item value="xi" class="border-b-0">
+        <Accordion.Trigger class="px-3">{xiSummary(xi)}</Accordion.Trigger>
+        <Accordion.Content class="px-3">
+          <StartingXI bind:xiChoices {xi} {XI_INCOMPLETE} />
+        </Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+
+    <!-- One Tab stop; ←/→/Home/End move between the tabs and choose them. -->
+    <div role="tablist" aria-label="Show rows" class="tabs" tabindex="-1" onkeydown={onTabKey}>
+      {#each tabs as t (t.key)}
+        <button
+          type="button"
+          role="tab"
+          id={`import-tab-${t.key}`}
+          aria-selected={t.key === tab}
+          aria-controls="import-rows"
+          tabindex={t.key === tab ? 0 : -1}
+          class="tab"
+          onclick={() => chooseTab(t.key)}
+        >
+          {#if t.key === 'needs'}<span class="needs-mark" aria-hidden="true">!</span>{/if}
+          {`${t.label} · ${t.rows.length}`}
+        </button>
+      {/each}
+    </div>
 
     <div class="split">
-      <div class="grid gap-1">
+      <div
+        class="grid gap-1"
+        id="import-rows"
+        role="tabpanel"
+        aria-labelledby={`import-tab-${tab}`}
+      >
+        <div class="list-head" aria-hidden="true">
+          <span></span><span>Row</span><span>Player</span><span>Ability</span><span>Status</span>
+        </div>
         <div
           bind:this={list}
           class="list"
           role="listbox"
           tabindex="0"
           aria-label="Rows in the file"
-          aria-activedescendant={`import-row-${active}`}
+          aria-activedescendant={activeShown ? `import-row-${active}` : undefined}
           onkeydown={onListKey}
         >
-          {#each proposal.rows as r (r.index)}
+          {#each visible as r (r.index)}
             {@const badge = rowBadge(r)}
+            {@const ability =
+              r.row === null
+                ? null
+                : ratingDisplay({
+                    kind: 'current_ability',
+                    stars: r.row.current_ability_stars,
+                    scale: r.row.current_ability_scale,
+                  })}
             <!-- The list is the one stop: keys move the active row, a click picks it. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
@@ -328,16 +457,33 @@
                 list!.focus()
               }}
             >
-              <span aria-hidden="true">{r.included ? '☑' : '☐'}</span>
+              <span class="tick">
+                {#if r.included}<Icon name="check" size="sm" />{/if}
+              </span>
+              <span class="num">{r.index + 1}</span>
               <span class="name">{`${marks.has(r.index) ? '↻ ' : ''}${r.name}`}</span>
-              <span class="badge" class:needs={badge.needsDecision}>
+              <span class="ability">
+                {#if ability !== null}
+                  <StarRow halves={ability.halves} size="sm" />
+                  <span class="sr-only">{ability.text}</span>
+                {/if}
+              </span>
+              <span
+                class="badge"
+                class:needs={badge.needsDecision}
+                class:quiet={!badge.needsDecision && (badge.text === 'unchanged' || !r.included)}
+              >
                 {`${badge.needsDecision ? '! ' : ''}${badge.text}`}
               </span>
             </div>
           {/each}
         </div>
+        {#if visible.length === 0}
+          <p class="empty">No rows on this tab.</p>
+        {/if}
         <p class="text-xs text-muted-foreground" aria-hidden="true">
-          ↑↓ move · Space tick · Enter details · ! next that needs you · Esc back
+          ↑↓ move · Space ticks · Enter goes to its details, Esc comes back · ! next that needs you
+          · ←→ on the tabs
         </p>
       </div>
 
@@ -466,10 +612,21 @@
         <Alert.Description>{failure.message}</Alert.Description>
       </Alert.Root>
     {/if}
-    {#if blocking !== null}
-      <span class="why">{blocking}</span>
-    {:else}
-      <span>{`${importNotice(counts)}.`}</span>
+    <div class="grid gap-0.5" data-testid="review-summary">
+      {#if summary !== null}
+        <span class="why">{summary}</span>
+      {/if}
+      {#if blocking !== null}
+        <span class="why">{blocking}</span>
+      {:else}
+        <span>{`${importNotice(counts)}.`}</span>
+      {/if}
+    </div>
+    <span class="grow"></span>
+    {#if blockers[0] !== undefined && !locked}
+      <Button variant="ghost" onclick={() => resolve(blockers[0]!)}>
+        {`Resolve ${blockers[0].name}`} <span aria-hidden="true">→</span>
+      </Button>
     {/if}
     <Button disabled={!canCommit(counts, unchecked, xi) || committing} onclick={commit}>
       {committing ? 'Importing…' : failure?.retry ? 'Retry' : 'Import'}
@@ -479,6 +636,21 @@
     {/if}
   </div>
 </section>
+
+<AlertDialog.Root bind:open={startingAgain}>
+  <AlertDialog.Content>
+    <AlertDialog.Header>
+      <AlertDialog.Title>Start again?</AlertDialog.Title>
+      <AlertDialog.Description>{startAgainText(decisions)}</AlertDialog.Description>
+    </AlertDialog.Header>
+    <AlertDialog.Footer>
+      <AlertDialog.Cancel>Keep reviewing</AlertDialog.Cancel>
+      <AlertDialog.Action variant="destructive" onclick={onstartagain}>
+        Start again
+      </AlertDialog.Action>
+    </AlertDialog.Footer>
+  </AlertDialog.Content>
+</AlertDialog.Root>
 
 <style>
   .review {
@@ -507,12 +679,67 @@
       outline: 2px solid var(--accent);
     }
   }
-  .option {
+  /* ✓ · row number · name · stars · status pill, as Figma's Review Row. */
+  .option,
+  .list-head {
     display: grid;
-    grid-template-columns: 1.4em 1fr auto;
-    gap: var(--space-1);
-    padding: 3px 6px;
+    grid-template-columns: 1.2em 2em 1fr auto 6.5em;
+    gap: var(--space-2);
+    align-items: center;
+    padding: 4px 8px;
+  }
+  .option {
+    border-top: 1px solid var(--border);
     cursor: pointer;
+  }
+  .list-head {
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .num {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .tick {
+    display: inline-flex;
+  }
+  .ability {
+    display: inline-flex;
+  }
+  .empty {
+    padding: var(--space-2);
+    color: var(--text-muted);
+  }
+  .tabs {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+  .tab {
+    margin-bottom: -1px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[aria-selected='true'] {
+      border-color: var(--accent);
+      color: var(--text);
+      font-weight: 600;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+  .needs-mark {
+    color: var(--error);
   }
   .active {
     background: var(--selected);
@@ -524,14 +751,22 @@
     text-decoration: line-through;
     opacity: 0.6;
   }
+  /* Figma's Status Pill: Default (info), Neutral and Danger. */
   .badge {
-    align-self: center;
+    justify-self: end;
     padding: 0 6px;
+    border: 1px solid var(--pill-info-edge);
     border-radius: 8px;
-    background: var(--surface-2);
+    background: var(--pill-info-bg);
     font-size: var(--text-xs);
+    white-space: nowrap;
 
+    &.quiet {
+      border-color: var(--border);
+      background: var(--surface-2);
+    }
     &.needs {
+      border-color: var(--error);
       background: var(--error);
       color: var(--bg);
     }
@@ -568,9 +803,10 @@
       align-items: baseline;
     }
   }
-  .xi {
-    display: grid;
-    gap: var(--space-2);
+  :global(.xi) {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
     font-size: var(--text-sm);
   }
   .commit {

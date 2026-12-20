@@ -36,8 +36,9 @@ async function renderReview(outcomes: ImportOutcome[] = [{ outcome: 'applied' }]
     importBatch.mockResolvedValueOnce(outcome)
   }
   const oncommitted = vi.fn()
-  await render(ImportReview, { file: FILE, save, oncommitted })
-  return { save, importBatch, oncommitted }
+  const onstartagain = vi.fn()
+  await render(ImportReview, { file: FILE, save, oncommitted, onstartagain })
+  return { save, importBatch, oncommitted, onstartagain }
 }
 
 const list = () => page.getByRole('listbox', { name: 'Rows in the file' })
@@ -48,24 +49,119 @@ const activeName = () => activeOption().querySelector('.name')!.textContent
 const shows = (role: string, text: string) =>
   vi.waitFor(() => expect(document.querySelector(`[role="${role}"]`)?.textContent).toContain(text))
 const importButton = () => page.getByRole('button', { name: /^(Import|Retry|Importing…)$/ })
+/** A Review Row as `☑ name pill`: ☑ when it has the tick, ☐ when it hasn't. */
+const rowText = (o: Element) =>
+  `${o.querySelector('.tick svg') ? '☑' : '☐'} ${o.querySelector('.name')!.textContent} ${o.querySelector('.badge')!.textContent!.trim()}`
+const optionTexts = () => [...list().element().querySelectorAll('[role="option"]')].map(rowText)
+/** `element` is inside the detail pane. */
+const detailHas = (element: Element | null) =>
+  page
+    .getByRole('region', { name: /row \d+ of \d+/ })
+    .element()
+    .contains(element)
+const tabNames = () =>
+  page
+    .getByRole('tab')
+    .elements()
+    .map((t) => t.textContent!.replace(/\s+/g, ' ').trim())
 
 describe('the list of rows', () => {
   it('shows every row in file order with a badge, ! on those that need a decision', async () => {
     await renderReview()
 
-    const options = [...list().element().querySelectorAll('[role="option"]')].map((o) =>
-      o.textContent!.replace(/\s+/g, ' ').trim(),
-    )
-    expect(options).toEqual([
+    expect(optionTexts()).toEqual([
       '☑ Alan Able update · 2',
-      '☑ Solo Guy ! same player twice',
+      '☑ Solo Guy ! ambiguous',
       '☑ New Boy add',
-      '☑ solo guy ! same player twice',
+      '☑ solo guy ! ambiguous',
       '☑ Broken ! won’t import',
     ])
+    // Row number, name, the file's current ability as stars, and the pill.
+    expect(
+      list().element().querySelector('[role="option"]')!.textContent!.replace(/\s+/g, ' ').trim(),
+    ).toBe('1 Alan Able 2.5 FT update · 2')
+  })
+
+  it('is headed by where the file came from, with tabs counting each kind of row', async () => {
+    await renderReview()
+
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Review import')
     await expect
-      .element(page.getByTestId('import-counts'))
-      .toHaveTextContent('1 update · 0 unchanged · 1 add · 2 ambiguous · 1 won’t be imported')
+      .element(page.getByText('squad.csv · 5 rows, in the order the file lists them'))
+      .toBeVisible()
+    expect(tabNames()).toEqual([
+      'All · 5',
+      '! Needs you · 3',
+      'Updates · 1',
+      'Adds · 1',
+      'Unchanged · 0',
+      'Not imported · 1',
+    ])
+  })
+
+  it('shows only the chosen tab’s rows, with ←→ moving between the tabs', async () => {
+    await renderReview()
+
+    await page.getByRole('tab', { name: /Needs you/ }).click()
+    expect(optionTexts()).toEqual([
+      '☑ Solo Guy ! ambiguous',
+      '☑ solo guy ! ambiguous',
+      '☑ Broken ! won’t import',
+    ])
+    // The active row wasn't on the tab, so its first row is.
+    expect(activeName()).toBe('Solo Guy')
+    list().element().focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(activeName()).toBe('solo guy')
+
+    page
+      .getByRole('tab', { name: /Needs you/ })
+      .element()
+      .focus()
+    // Keys the tabs don't use do nothing.
+    await userEvent.keyboard('x{ArrowRight}')
+    expect(document.activeElement!.textContent).toContain('Updates')
+    expect(optionTexts()).toEqual(['☑ Alan Able update · 2'])
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    expect(optionTexts()).toEqual([])
+    await expect.element(page.getByText('No rows on this tab.')).toBeVisible()
+    // Nothing on the tab to tick or open.
+    list().element().focus()
+    await userEvent.keyboard('{ }{Enter}')
+    expect(document.activeElement).toBe(list().element())
+    expect(page.getByRole('tab', { name: /Not imported/ }).element().textContent).toContain('· 1')
+  })
+
+  it('keeps a row you answer in view until you move off it', async () => {
+    await renderReview()
+    await page.getByRole('tab', { name: /Updates/ }).click()
+    list().element().focus()
+
+    await userEvent.keyboard('{ }')
+
+    // Off the tab now, but still there, still active.
+    expect(page.getByRole('tab', { name: /Updates/ }).element().textContent).toContain('· 0')
+    expect(optionTexts()).toEqual(['☐ Alan Able not imported'])
+    expect(activeName()).toBe('Alan Able')
+    await page.getByRole('tab', { name: /^All/ }).click()
+    await page.getByRole('tab', { name: /Updates/ }).click()
+    expect(optionTexts()).toEqual([])
+  })
+
+  it('goes to the Needs you tab when ! jumps to a row the tab hides', async () => {
+    await renderReview()
+    await page.getByRole('tab', { name: /Adds/ }).click()
+
+    list().element().focus()
+    await userEvent.keyboard('!')
+
+    expect(activeName()).toBe('solo guy')
+    expect(
+      page
+        .getByRole('tab', { name: /Needs you/ })
+        .element()
+        .getAttribute('aria-selected'),
+    ).toBe('true')
   })
 
   it('is one Tab stop, moved with ↑ ↓ Home End, the detail pane following', async () => {
@@ -92,7 +188,7 @@ describe('the list of rows', () => {
 
     await userEvent.keyboard('{ArrowDown}{ }')
 
-    expect(activeOption().textContent).toContain('☐')
+    expect(rowText(activeOption())).toMatch(/^☐/)
     expect(activeOption().textContent).toContain('not imported')
     // Unticking one of two rows on one player unblocks the other.
     expect(document.getElementById('import-row-3')!.textContent).toContain('update · 1')
@@ -200,7 +296,7 @@ describe('the detail pane', () => {
       name: 'f.json',
       rows: fileRows(raw('Alan Able', { current_ability_scale: 'youth' })),
     }
-    await render(ImportReview, { file, save, oncommitted: vi.fn() })
+    await render(ImportReview, { file, save, oncommitted: vi.fn(), onstartagain: vi.fn() })
 
     await expect.element(page.getByText('different scale — not comparable')).toBeVisible()
     expect(document.body.textContent).not.toContain('lower than now')
@@ -220,7 +316,7 @@ describe('the detail pane', () => {
   it('says why an ambiguous row is, and how to leave it out', async () => {
     const save = loaded(squad())
     const file = { name: 'f.csv', rows: fileRows(raw('Twin')) }
-    await render(ImportReview, { file, save, oncommitted: vi.fn() })
+    await render(ImportReview, { file, save, oncommitted: vi.fn(), onstartagain: vi.fn() })
 
     await expect
       .element(
@@ -261,6 +357,7 @@ async function renderRows(...rows: Record<string, unknown>[]) {
     file: { name: 'f.csv', rows: fileRows(...rows) },
     save,
     oncommitted: vi.fn(),
+    onstartagain: vi.fn(),
   })
   list().element().focus()
 }
@@ -468,6 +565,7 @@ describe('committing', () => {
       file: { name: 'f.csv', rows: fileRows(raw('Twin')) },
       save,
       oncommitted: vi.fn(),
+      onstartagain: vi.fn(),
     })
 
     await expect
@@ -481,6 +579,7 @@ describe('committing', () => {
       file: { name: 'f.csv', rows: fileRows(raw('Alan Able', { age: 24 })) },
       save,
       oncommitted: vi.fn(),
+      onstartagain: vi.fn(),
     })
 
     await expect
@@ -644,10 +743,6 @@ describe('a conflict’s reload', () => {
     return rendered
   }
 
-  const options = () =>
-    [...list().element().querySelectorAll('[role="option"]')].map((o) =>
-      o.textContent!.replace(/\s+/g, ' ').trim(),
-    )
   const banner = () => page.getByTestId('reload-banner')
   const reloadBox = () => page.getByRole('group', { name: 'Changed by the reload' })
   const reloadBoxText = () => reloadBox().element().textContent!.replace(/\s+/g, ' ').trim()
@@ -660,7 +755,7 @@ describe('a conflict’s reload', () => {
       .toHaveTextContent(
         'Alan Able was edited and Solo Guy was deleted elsewhere. The review now reads against the save as it is: 3 rows changed by the reload to check.',
       )
-    expect(options()).toEqual([
+    expect(optionTexts()).toEqual([
       '☑ ↻ Alan Able ! check',
       // The untick survives the reload.
       '☐ Solo Guy not imported',
@@ -696,7 +791,7 @@ describe('a conflict’s reload', () => {
     await expect.element(importButton()).toBeDisabled()
 
     await page.getByRole('button', { name: 'Mark as checked' }).click()
-    expect(options()[0]).toBe('☑ Alan Able update · 1')
+    expect(optionTexts()[0]).toBe('☑ Alan Able update · 1')
     await expect.element(banner()).toMatchTextContent('2 rows changed by the reload to check.')
 
     list().element().focus()
@@ -721,12 +816,12 @@ describe('a conflict’s reload', () => {
 
     list().element().focus()
     await userEvent.keyboard('{ }')
-    expect(options()[0]).toBe('☐ Alan Able not imported')
+    expect(optionTexts()[0]).toBe('☐ Alan Able not imported')
 
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
     await page.getByRole('button', { name: 'Change who New Boy imports as' }).click()
     await page.getByRole('option', { name: /^Add as a new player/ }).click()
-    expect(options()[2]).toBe('☑ New Boy add')
+    expect(optionTexts()[2]).toBe('☑ New Boy add')
     await expect.element(banner()).toMatchTextContent('1 row changed by the reload to check.')
   })
 
@@ -737,6 +832,7 @@ describe('a conflict’s reload', () => {
       file: { name: 'f.csv', rows: fileRows(raw('Twin', { age: 30 })) },
       save,
       oncommitted: vi.fn(),
+      onstartagain: vi.fn(),
     })
     await page.getByRole('button', { name: 'This one' }).first().click()
     // Elsewhere, the chosen Twin is deleted.
@@ -810,11 +906,18 @@ describe('the starting eleven (ADR 0014 §7)', () => {
       file: { name: 'xi.json', rows: fileRows(...raws) },
       save,
       oncommitted,
+      onstartagain: vi.fn(),
     })
+    // The bar folds the details away until it is opened.
+    await xiBar().click()
     return { importBatch, oncommitted }
   }
 
-  const xiSection = () => page.getByRole('region', { name: 'Starting XI' })
+  const xiBar = () => page.getByRole('button', { name: /^Starting XI/ })
+  /** What the opened bar shows. */
+  const xiSection = () => ({
+    element: () => document.querySelector('.xi [data-slot="accordion-content"]')!,
+  })
   /** The element `locator` finds comes to read like `text`. */
   const textOf = (locator: { element: () => Element }, text: RegExp) =>
     vi.waitFor(() => expect(locator.element().textContent).toMatch(text))
@@ -822,6 +925,9 @@ describe('the starting eleven (ADR 0014 §7)', () => {
   it('proposes a new formation, lists the placements, and places them in the one batch', async () => {
     const { importBatch, oncommitted } = await renderXi(elevenRaws())
 
+    await expect
+      .element(xiBar())
+      .toHaveTextContent('Starting XI: 11 players go into a new formation, 4-2-3-1')
     await textOf(xiSection(), /the import adds one/)
     await expect.element(page.getByLabelText('Formation name')).toHaveValue('4-2-3-1')
     await textOf(xiSection(), /It becomes your active formation\./)
@@ -855,6 +961,9 @@ describe('the starting eleven (ADR 0014 §7)', () => {
 
   it('places the eleven in the existing formation with their slots', async () => {
     const { importBatch } = await renderXi(elevenRaws(), withFormation('Plan A', ELEVEN))
+    await expect
+      .element(xiBar())
+      .toHaveTextContent('Starting XI: 11 players go into Plan A, your active formation')
 
     await textOf(
       xiSection(),
@@ -911,5 +1020,68 @@ describe('the starting eleven (ADR 0014 §7)', () => {
         'Out of position: ST isn’t one of this player’s positions. FM allows it, so the pick stands.',
       )
     await expect.element(page.getByText('add', { exact: true })).toBeVisible()
+  })
+})
+
+describe('the footer', () => {
+  const summary = () => page.getByTestId('review-summary')
+
+  it('counts blockers and optional reviews, and resolves the first blocker', async () => {
+    await renderReview()
+
+    await expect
+      .element(summary())
+      .toMatchTextContent(
+        /^2 blockers · 1 optional review\s*2 ambiguous rows to resolve before you can import: Solo Guy, solo guy\.$/,
+      )
+    // On a tab that shows it, Resolve stays on the tab.
+    await page.getByRole('button', { name: /^Resolve Solo Guy/ }).click()
+    expect(activeName()).toBe('Solo Guy')
+    expect(page.getByRole('tab', { name: /^All/ }).element().getAttribute('aria-selected')).toBe(
+      'true',
+    )
+    await page.getByRole('tab', { name: /Adds/ }).click()
+    await page.getByRole('button', { name: /^Resolve Solo Guy/ }).click()
+
+    expect(activeName()).toBe('Solo Guy')
+    expect(
+      page
+        .getByRole('tab', { name: /Needs you/ })
+        .element()
+        .getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(detailHas(document.activeElement)).toBe(true)
+  })
+
+  it('has nothing to resolve once nothing blocks', async () => {
+    await renderReview()
+    list().element().focus()
+    // Untick both rows that claim Solo Guy.
+    await userEvent.keyboard('{ArrowDown}{ }{ArrowDown}{ArrowDown}{ }')
+
+    await expect.element(summary()).toMatchTextContent(/^1 optional review\s*1 updated, 1 added,/)
+    expect(page.getByRole('button', { name: /^Resolve/ }).elements()).toHaveLength(0)
+  })
+})
+
+describe('Start again', () => {
+  it('asks first, saying what it drops, and only Start again drops the review', async () => {
+    const { onstartagain } = await renderReview()
+    list().element().focus()
+    await userEvent.keyboard('{ArrowDown}{ }')
+
+    await page.getByRole('button', { name: 'Start again…' }).click()
+    const dialog = page.getByRole('alertdialog', { name: 'Start again?' })
+    await expect
+      .element(dialog)
+      .toMatchTextContent(
+        'Nothing from this file has been imported yet. Starting again drops this review, including the 1 row you’ve answered, and takes you back to pick or paste a file.',
+      )
+    await dialog.getByRole('button', { name: 'Keep reviewing' }).click()
+    expect(onstartagain).not.toHaveBeenCalled()
+
+    await page.getByRole('button', { name: 'Start again…' }).click()
+    await page.getByRole('button', { name: 'Start again', exact: true }).click()
+    expect(onstartagain).toHaveBeenCalledOnce()
   })
 })

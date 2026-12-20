@@ -178,6 +178,16 @@ describe('leaving with a review', () => {
     await expect.element(page.getByRole('listbox')).toBeVisible()
   }
 
+  it('goes back to pick or paste a file on Start again, and then lets you go', async () => {
+    await reviewing()
+
+    await page.getByRole('button', { name: 'Start again…' }).click()
+    await page.getByRole('button', { name: 'Start again', exact: true }).click()
+
+    await expect.element(page.getByLabelText('Squad file')).toBeVisible()
+    expect(navigate('link')).not.toHaveBeenCalled()
+  })
+
   it('lets you go when there is no review', async () => {
     await render(Page)
 

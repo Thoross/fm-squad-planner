@@ -224,6 +224,34 @@ prototyped. So do the commit that locks the review while it waits, the result
 notice, and the review surviving every failure. Leaving `/import` with an
 uncommitted review still asks to confirm.
 
+> **Amended 2026-12-19 (Figma alignment FA 15).** The review takes the layout
+> of Figma's import review (93-2, 100-2). These changes replace the parts of
+> §1, §9 and §10 that they contradict.
+>
+> - **Header.** *Review import*, then where the file came from (*Pasted JSON*
+>   or the file's name) and its row count. **Start again…** asks *Start
+>   again?*, says how many answered rows and changed values it drops, and goes
+>   back to pick or paste a file. Leaving `/import` still asks *Discard this
+>   import?*.
+> - **Banners across the top.** The CA/PA statement (§9), then the Starting XI
+>   as one line in a bar that opens to the details §10 lists. It no longer
+>   sits under the panes.
+> - **Status tabs replace the header's counts:** All, Needs you, Updates,
+>   Adds, Unchanged and Not imported, each with its count. Updates, Adds,
+>   Unchanged and Not imported count as the result notice does; Needs you
+>   holds every row whose badge has a `!`. A tab shows its rows in file order,
+>   so §1's rule holds within it. A row you answer stays in the list until you
+>   move off it or change tab, even once it no longer belongs there. The tabs
+>   are one Tab stop: ← → Home End move between them. `!` goes to the Needs
+>   you tab when the row it finds isn't on the current one.
+> - **List rows** show the tick, the row number, the name, the file's current
+>   ability as stars, and the badge. An ambiguous row's badge reads
+>   `ambiguous` for all three reasons; the detail pane says which.
+> - **The commit bar** counts what is left: blockers (ambiguous rows and ↻
+>   rows to check, which block Import) and optional reviews (the other `!`
+>   rows). Under that it gives what blocks Import or the result notice.
+>   **Resolve <name> →** goes to the first blocker and into its details.
+
 ## Consequences
 
 - **The shared package releases the CA-not-above-PA rule** (§8): client ticket
