@@ -7,6 +7,8 @@ import {
   CONTRACT_TYPE_OPTIONS,
   choose,
   bestPositionOptions,
+  bestRoleKey,
+  bestRoleOptions,
   buildPlayer,
   fieldOf,
   firstInvalid,
@@ -16,6 +18,7 @@ import {
   newDraft,
   playingTimeOptions,
   setBestPosition,
+  setBestRole,
   setPositions,
   type PlayerDraft,
 } from '#lib/players/draft.ts'
@@ -486,5 +489,54 @@ describe('the field a rejection belongs to', () => {
     expect(
       invalidFields(at('version', 'potential_floor', 'name', 'potential_ceiling', 'ownership')),
     ).toEqual(['name', 'potential', 'ownership', 'form'])
+  })
+})
+
+describe('the best role', () => {
+  it('offers the in-possession roles of every group the positions cover, keyed by group', () => {
+    const options = bestRoleOptions(['DL', 'WBL'], '')
+    expect(options.map((o) => o.key)).toEqual([
+      'Full-Back::Full-Back',
+      'Full-Back::Inside Full-Back',
+      'Full-Back::Inside Wing-Back',
+      'Full-Back::Playmaking Wing-Back',
+      'Full-Back::Wing-Back',
+      'Wing-Back::Advanced Wing-Back',
+      'Wing-Back::Inside Wing-Back',
+      'Wing-Back::Playmaking Wing-Back',
+      'Wing-Back::Wing-Back',
+    ])
+    expect(options[4]).toMatchObject({ label: 'Wing-Back', detail: 'Full-Back' })
+  })
+
+  it('offers each group once, in catalogue order, however many of its positions are picked', () => {
+    const groups = bestRoleOptions(['ST', 'DCL', 'DC'], '').map((o) => o.detail)
+    expect([...new Set(groups)]).toEqual(['Centre-Back', 'Striker'])
+  })
+
+  it('offers nothing with no positions', () => {
+    expect(bestRoleOptions([], '')).toEqual([])
+  })
+
+  it('keeps a saved role that is none of the options, as its own option', () => {
+    const options = bestRoleOptions(['GK'], 'SK')
+    expect(options.at(-1)).toEqual({ key: 'SK', label: 'SK' })
+    expect(bestRoleKey(['GK'], 'SK')).toBe('SK')
+  })
+
+  it('picks the first group’s option for a saved name, matched exactly', () => {
+    expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back')).toBe('Full-Back::Wing-Back')
+    expect(bestRoleOptions(['DL', 'WBL'], 'Wing-Back')).toHaveLength(9)
+    expect(bestRoleKey(['DL'], '')).toBeNull()
+  })
+
+  it('stores the picked role’s name, and clears to blank', () => {
+    const draft = filled()
+    setBestRole(draft, 'Wing-Back::Advanced Wing-Back')
+    expect(draft.bestRole).toBe('Advanced Wing-Back')
+    setBestRole(draft, 'SK')
+    expect(draft.bestRole).toBe('SK')
+    setBestRole(draft, null)
+    expect(draft.bestRole).toBe('')
   })
 })

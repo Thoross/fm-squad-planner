@@ -23,7 +23,10 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import {
   BASE_POSITIONS,
+  POSITION_GROUPS,
   baseOf,
+  inPossessionRolesOf,
+  positionGroupOf,
   playingTimeCategoriesFor,
   playingTimeLabelOf,
   type BasePosition,
@@ -32,6 +35,7 @@ import {
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
+import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
 import type { FieldKey } from './draft-fields.ts'
 import type { PlayerWithPositions } from './squad.ts'
 
@@ -265,6 +269,45 @@ function soleBase(bases: readonly BasePosition[]): BasePosition | null {
 export function setBestPosition(draft: PlayerDraft, key: string | null): void {
   draft.bestPosition = keyIn(basesOf(draft.positions), key)
   draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
+}
+
+/**
+ * The best-role select's options: the in-possession roles of every group the
+ * positions cover, keyed `<group>::<name>` as the depth chart's are, since a
+ * name can sit under two groups. A saved role that is none of them stays as
+ * an option of its own, keyed by itself, so opening a player never wipes it.
+ */
+export function bestRoleOptions(
+  positions: readonly SlotCode[],
+  saved: string,
+): readonly SelectOption[] {
+  const covered = new Set(positions.map((code) => positionGroupOf(code)))
+  const options: SelectOption[] = POSITION_GROUPS.filter((group) => covered.has(group)).flatMap(
+    (group) =>
+      inPossessionRolesOf(group).map((name) => ({
+        key: roleKey(group, name),
+        label: name,
+        detail: group,
+      })),
+  )
+  const name = saved.trim()
+  if (name !== '' && !options.some((option) => option.label === name)) {
+    options.push({ key: name, label: name })
+  }
+  return options
+}
+
+/** The option a saved best role picks: the first group's of that name, or itself. */
+export function bestRoleKey(positions: readonly SlotCode[], saved: string): string | null {
+  const name = saved.trim()
+  return name === ''
+    ? null
+    : bestRoleOptions(positions, name).find((option) => option.label === name)!.key
+}
+
+/** Set the best role from its select's key; the player keeps only the name. */
+export function setBestRole(draft: PlayerDraft, key: string | null): void {
+  draft.bestRole = key === null ? '' : roleNameOf(key)
 }
 
 /**

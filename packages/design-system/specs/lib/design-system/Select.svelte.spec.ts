@@ -43,6 +43,21 @@ const highlighted = () => {
 
 const expectHighlighted = (text: string) => expect.poll(highlighted).toContain(text)
 
+describe('disabled', () => {
+  it('cannot be focused or cleared', async () => {
+    await render(Harness, {
+      props: { options: squad, events, value: 'p1', disabled: true },
+    })
+
+    await expect.element(box()).toBeDisabled()
+    await expect.element(clearButton()).not.toBeInTheDocument()
+    await userEvent.click(before())
+    await userEvent.tab()
+    await expect.element(after()).toHaveFocus()
+    expect(events.changes).toEqual([])
+  })
+})
+
 describe('as an ARIA 1.2 combobox', () => {
   it('keeps its name when its label is hidden, for a select in a list row', async () => {
     await render(Harness, { props: { options: squad, events, hideLabel: true } })
