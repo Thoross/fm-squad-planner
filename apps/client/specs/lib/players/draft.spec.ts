@@ -528,6 +528,8 @@ describe('the best role', () => {
     expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back')).toBe('Full-Back::Wing-Back')
     expect(bestRoleOptions(['DL', 'WBL'], 'Wing-Back')).toHaveLength(9)
     expect(bestRoleKey(['DL'], '')).toBeNull()
+    expect(bestRoleKey(['DL'], 'inside full-back')).toBe('Full-Back::Inside Full-Back')
+    expect(bestRoleOptions(['DL'], 'inside full-back')).toHaveLength(5)
   })
 
   it('stores the picked role’s name, and clears to blank', () => {

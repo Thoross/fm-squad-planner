@@ -32,6 +32,7 @@ import {
   type BasePosition,
   type NationCode,
   type PlayingTimeCategory,
+  type PositionGroup,
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
@@ -271,6 +272,15 @@ export function setBestPosition(draft: PlayerDraft, key: string | null): void {
   draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
 }
 
+/** The position groups a set covers, once each, in catalogue order. */
+function groupsOf(positions: readonly SlotCode[]): PositionGroup[] {
+  const covered = new Set(positions.map((code) => positionGroupOf(code)))
+  return POSITION_GROUPS.filter((group) => covered.has(group))
+}
+
+/** Role names match without case, as the depth chart's prefill matches them. */
+const sameRole = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
 /**
  * The best-role select's options: the in-possession roles of every group the
  * positions cover, keyed `<group>::<name>` as the depth chart's are, since a
@@ -281,28 +291,37 @@ export function bestRoleOptions(
   positions: readonly SlotCode[],
   saved: string,
 ): readonly SelectOption[] {
-  const covered = new Set(positions.map((code) => positionGroupOf(code)))
-  const options: SelectOption[] = POSITION_GROUPS.filter((group) => covered.has(group)).flatMap(
-    (group) =>
-      inPossessionRolesOf(group).map((name) => ({
-        key: roleKey(group, name),
-        label: name,
-        detail: group,
-      })),
+  const options: SelectOption[] = groupsOf(positions).flatMap((group) =>
+    inPossessionRolesOf(group).map((name) => ({
+      key: roleKey(group, name),
+      label: name,
+      detail: group,
+    })),
   )
-  const name = saved.trim()
-  if (name !== '' && !options.some((option) => option.label === name)) {
-    options.push({ key: name, label: name })
+  const key = bestRoleKey(positions, saved)
+  if (key !== null && !options.some((option) => option.key === key)) {
+    options.push({ key, label: key })
   }
   return options
 }
 
-/** The option a saved best role picks: the first group's of that name, or itself. */
+/**
+ * The option a saved best role picks: the first covered group's role of that
+ * name, or the saved text itself when no group has it. The player keeps only
+ * the name, so a name two groups share reopens under the first.
+ */
 export function bestRoleKey(positions: readonly SlotCode[], saved: string): string | null {
   const name = saved.trim()
-  return name === ''
-    ? null
-    : bestRoleOptions(positions, name).find((option) => option.label === name)!.key
+  if (name === '') {
+    return null
+  }
+  for (const group of groupsOf(positions)) {
+    const role = inPossessionRolesOf(group).find((r) => sameRole(r, name))
+    if (role !== undefined) {
+      return roleKey(group, role)
+    }
+  }
+  return name
 }
 
 /** Set the best role from its select's key; the player keeps only the name. */

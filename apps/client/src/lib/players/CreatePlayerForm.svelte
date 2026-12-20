@@ -99,6 +99,8 @@
     draft === null ? newDraft(prefill) : prefill.name ? { ...draft, name: prefill.name } : draft
   /** What has been entered: the draft, as the controls edit it. */
   const entered = $derived(draft!)
+  /** Best role waits on positions: its roles come from their groups. */
+  const noPositions = $derived(entered.positions.length === 0)
 
   const id = $props.id()
   /** Who is saved: the edited player, or a new one with a fresh id. */
@@ -474,8 +476,8 @@
                   id="{id}-best-role"
                   label="Best role"
                   options={bestRoleOptions(entered.positions, entered.bestRole)}
-                  disabled={entered.positions.length === 0}
-                  placeholder={entered.positions.length === 0 ? 'Pick positions first' : ''}
+                  disabled={noPositions}
+                  placeholder={noPositions ? 'Pick positions first' : ''}
                   bind:value={
                     () => bestRoleKey(entered.positions, entered.bestRole),
                     (key) => setBestRole(entered, key)
