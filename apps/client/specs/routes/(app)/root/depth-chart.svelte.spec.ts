@@ -168,7 +168,7 @@ describe('the depth chart', () => {
 
     await userEvent.keyboard('{Enter}')
     await expect.element(card('DMR')).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(panel()).toHaveAccessibleName('DMR · Defensive Midfield')
+    await expect.element(panel()).toHaveAccessibleName('DMR · Right defensive midfielder')
 
     await drain(store)
     await userEvent.keyboard('{Delete}{Backspace}')
@@ -186,7 +186,34 @@ describe('the depth chart', () => {
     await expect.element(card('AMC')).toHaveFocus()
     await expect.element(card('AMC')).toHaveAttribute('aria-pressed', 'true')
     await expect.element(card('AMC')).toHaveAttribute('tabindex', '0')
-    await expect.element(panel()).toHaveAccessibleName('AMC · Attacking Midfield')
+    await expect.element(panel()).toHaveAccessibleName('AMC · Attacking midfielder')
+  })
+
+  it('heads the panel with the slot’s code and name, and how to move on', async () => {
+    await chart()
+    await card('DL').click()
+
+    await expect.element(panel()).toHaveAccessibleName('DL · Left back')
+    await expect
+      .element(panel().getByText(/Arrow keys move between positions on the pitch\.$/))
+      .toBeVisible()
+    await expect.element(panel().getByText('Configured 2 deep')).toBeVisible()
+    await expect
+      .element(
+        panel().getByText('Removing a player keeps them in the squad. The players below move up.'),
+      )
+      .toBeVisible()
+    // Back to the pitch is for the phone, where the panel sits far below it.
+    expect(panel().getByRole('button', { name: 'Back to the pitch' }).query()).toBeNull()
+  })
+
+  it('takes a phone back to the selected position on the pitch', async () => {
+    await page.viewport(390, 844)
+    await chart()
+    await card('DL').click()
+
+    await panel().getByRole('button', { name: 'Back to the pitch' }).click()
+    await expect.element(card('DL')).toHaveFocus()
   })
 
   it('adds, moves and removes players and ranks in the panel, announcing each', async () => {
@@ -203,11 +230,9 @@ describe('the depth chart', () => {
     expect(slotsAt('AMC')).toEqual(['Alan Able', 'Bob Baker'])
     // Full: no Add as, and no − Rank, which would push someone off.
     await expect
-      .element(panel().getByText('Depth is full. Remove a player, or add a backup spot.'))
+      .element(panel().getByText('Depth is full. Remove a player, or add a rank.'))
       .toBeVisible()
-    await expect
-      .element(panel().getByRole('button', { name: /^− Remove empty spot/ }))
-      .toBeDisabled()
+    await expect.element(panel().getByRole('button', { name: /^− Rank/ })).toBeDisabled()
 
     await panel().getByRole('button', { name: 'Move up, Bob Baker to #1' }).click()
     await expect.element(announced()).toHaveTextContent('Bob Baker now AMC #1, Alan Able #2.')
@@ -240,29 +265,25 @@ describe('the depth chart', () => {
     await expect.element(panel().getByText('Nobody assigned').first()).toBeVisible()
     expect(document.activeElement?.id).toBe('panel-1-empty')
 
-    await panel().getByRole('button', { name: '+ Add a backup spot at AMC, now 2 spots' }).click()
+    await panel().getByRole('button', { name: '+ Rank at AMC, now configured 2 deep' }).click()
     await expect.element(announced()).toHaveTextContent('AMC now has 3 slots.')
-    await panel().getByRole('button', { name: '− Remove empty spot at AMC, now 3 spots' }).click()
+    await panel().getByRole('button', { name: '− Rank at AMC, now configured 3 deep' }).click()
     await expect.element(announced()).toHaveTextContent('AMC now has 2 slots.')
-    await expect.element(panel().getByText('2 spots: first choice + 1 backup')).toBeVisible()
-    await panel().getByRole('button', { name: '− Remove empty spot at AMC, now 2 spots' }).click()
-    await expect.element(panel().getByText('1 spot: first choice only')).toBeVisible()
+    await expect.element(panel().getByText('Configured 2 deep')).toBeVisible()
+    await panel().getByRole('button', { name: '− Rank at AMC, now configured 2 deep' }).click()
+    await expect.element(panel().getByText('Configured 1 deep')).toBeVisible()
   })
 
-  it('disables + Add a backup spot at the most ranks a position can have', async () => {
+  it('disables + Rank at the most ranks a position can have', async () => {
     await chart()
     await card('AMC').click()
     for (let depth = 2; depth < MAX_DEPTH; depth++) {
       await panel()
-        .getByRole('button', { name: `+ Add a backup spot at AMC, now ${depth} spots` })
+        .getByRole('button', { name: `+ Rank at AMC, now configured ${depth} deep` })
         .click()
     }
-    await expect
-      .element(panel().getByText(`${MAX_DEPTH} spots: first choice + ${MAX_DEPTH - 1} backups`))
-      .toBeVisible()
-    await expect
-      .element(panel().getByRole('button', { name: /^\+ Add a backup spot/ }))
-      .toBeDisabled()
+    await expect.element(panel().getByText(`Configured ${MAX_DEPTH} deep`)).toBeVisible()
+    await expect.element(panel().getByRole('button', { name: /^\+ Rank/ })).toBeDisabled()
   })
 
   it('offers the whole squad on request, marking who is out of position and where they sit', async () => {

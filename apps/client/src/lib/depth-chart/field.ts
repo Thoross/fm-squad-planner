@@ -3,7 +3,7 @@
 // them. Each position group has a band, and the squad screen also draws each
 // group's shape, so colour is never the only cue.
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
-import type { PositionGroup } from '@thoross/fm-squad-planner-shared/catalogue'
+import type { PositionGroup, SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import { positionsOf } from '#lib/formations/edits.ts'
 import { PITCH } from '@thoross/fm-squad-planner-design-system/values'
 
@@ -28,6 +28,34 @@ export const GROUP_STYLE: Readonly<Record<PositionGroup, { band: Band; shape: Sh
   'Attacking Midfield': { band: 'attack', shape: 'circle' },
   Winger: { band: 'attack', shape: 'diamond' },
   Striker: { band: 'attack', shape: 'triangle' },
+}
+
+/** Each slot code's name, as the position panel heads it: `DL` is "Left back" (Figma 22-2). */
+export const SLOT_NAMES: Readonly<Record<SlotCode, string>> = {
+  GK: 'Goalkeeper',
+  DC: 'Centre back',
+  DCR: 'Right centre back',
+  DCL: 'Left centre back',
+  DR: 'Right back',
+  DL: 'Left back',
+  WBR: 'Right wing back',
+  WBL: 'Left wing back',
+  DM: 'Defensive midfielder',
+  DMR: 'Right defensive midfielder',
+  DML: 'Left defensive midfielder',
+  MC: 'Central midfielder',
+  MCR: 'Right central midfielder',
+  MCL: 'Left central midfielder',
+  MR: 'Right midfielder',
+  ML: 'Left midfielder',
+  AMC: 'Attacking midfielder',
+  AMCR: 'Right attacking midfielder',
+  AMCL: 'Left attacking midfielder',
+  AMR: 'Right winger',
+  AML: 'Left winger',
+  ST: 'Striker',
+  STR: 'Right striker',
+  STL: 'Left striker',
 }
 
 /** Each shape in a 24-unit box, centred. */
