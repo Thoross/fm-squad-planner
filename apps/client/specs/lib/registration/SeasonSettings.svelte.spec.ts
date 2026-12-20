@@ -10,6 +10,7 @@ import { activeSave } from '#lib/save/active-save.svelte.ts'
 import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
 import { loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
 import { expectListUnclipped } from '#specs/utils/combobox.ts'
+import { addonsOf } from '#specs/utils/input-group.ts'
 import { registrationSave } from './testing/club'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) => {
@@ -56,6 +57,13 @@ describe('on the active season', () => {
       .element(page.getByRole('textbox', { name: 'League' }))
       .toHaveValue('Premier League')
     await expect.element(limit('Wage budget')).toHaveValue(null)
+  })
+
+  it('shows the save’s currency before the wage budget', async () => {
+    activeSave.current!.document.save.display_currency = 'EUR'
+    await render(SeasonSettings)
+
+    expect(addonsOf(limit('Wage budget'))).toEqual(['€'])
   })
 
   it('leaves registration to its own screen', async () => {

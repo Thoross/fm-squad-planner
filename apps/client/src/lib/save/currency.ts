@@ -31,15 +31,13 @@ export function exactMoneyText(amount: number, currency: string): string {
   return money(currency, Number.isInteger(amount) ? 0 : 2).format(amount)
 }
 
-/** The currency in words, for a hint: `British pounds`, `euros`. */
-export function currencyName(currency: string): string {
-  return currencyPart(
-    new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'name' }),
-  )
+/** The currency's symbol, for a money input's addon: `£`, `€`. */
+export function currencySymbol(currency: string): string {
+  return currencyPart(money(currency, 0))
 }
 
 /** The Currency select's options, `GBP (£)`, always with the save's own. */
 export function currencyOptions(current: string): { key: string; label: string }[] {
   const codes = CURRENCIES.includes(current) ? CURRENCIES : [...CURRENCIES, current].sort()
-  return codes.map((code) => ({ key: code, label: `${code} (${currencyPart(money(code, 0))})` }))
+  return codes.map((code) => ({ key: code, label: `${code} (${currencySymbol(code)})` }))
 }

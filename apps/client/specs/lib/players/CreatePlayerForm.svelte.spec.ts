@@ -10,6 +10,7 @@ import Harness, { type FormEvents } from './testing/FormHarness.svelte'
 import { named } from './testing/named.ts'
 import { expectEmptyNameFocused, fillRatings } from './testing/player-form.ts'
 import { expectListUnclipped } from '#specs/utils/combobox.ts'
+import { addonsOf as addons } from '#specs/utils/input-group.ts'
 
 const ok = { ok: true } as const
 
@@ -572,19 +573,20 @@ describe('current ability above potential', () => {
   })
 })
 
-describe('the wage hint', () => {
-  it('names the save’s currency and the wage’s period, and where to change them', async () => {
+describe('the money fields', () => {
+  const addonsOf = (name: string) => addons(page.getByRole('spinbutton', { name }))
+
+  it('show the save’s currency in the box, and the wage its period', async () => {
     await setUp()
+    expect(addonsOf('Wage per week')).toEqual(['£', 'p/w'])
+    expect(addonsOf('Transfer value from')).toEqual(['£'])
+    expect(addonsOf('Transfer value to')).toEqual(['£'])
     await expect
-      .element(
-        page.getByText(
-          'In British pounds per week. Change the currency and wage period in Settings.',
-        ),
-      )
+      .element(page.getByText('Change the currency and wage period in Settings.', { exact: true }))
       .toBeVisible()
   })
 
-  it('follows another currency and a stored player’s period', async () => {
+  it('follow another currency and a stored player’s period', async () => {
     const player = ENTITY_SCHEMAS.player.parse({
       id: crypto.randomUUID(),
       club_id: '7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10',
@@ -598,11 +600,8 @@ describe('the wage hint', () => {
       wage_period: 'per_annum',
     })
     await setUp({ entry: 'edit', player: { player, positions: ['DC'] }, currency: 'EUR' })
-    await expect
-      .element(
-        page.getByText('In euros per annum. Change the currency and wage period in Settings.'),
-      )
-      .toBeVisible()
+    expect(addonsOf('Wage per annum')).toEqual(['€', 'p/a'])
+    expect(addonsOf('Transfer value from')).toEqual(['€'])
   })
 })
 

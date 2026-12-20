@@ -9,6 +9,7 @@ import { activeSave } from '#lib/save/active-save.svelte.ts'
 import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
 import { expectEmptyNameFocused } from '#specs/lib/players/testing/player-form.ts'
 import { named } from '../players/testing/named.ts'
+import { addonsOf } from '#specs/utils/input-group.ts'
 import {
   expectCentreBackPrefill,
   expectSignedTarget,
@@ -443,6 +444,15 @@ describe('a target’s expected wage (client ADR 0030 §2)', () => {
       .elements()
       .map((th) => th.textContent.trim())
     expect(headers.slice(3, 6)).toEqual(['Priority', 'Expected wage', 'Notes'])
+  })
+
+  it('shows the save’s currency before the figure and its period after', async () => {
+    const save = withPlan(plannerSave(), '2027/28', { targets: [{ name: 'Cy Back' }] })
+    save.save.display_currency = 'EUR'
+    load(save)
+    await render(TransferPlanner)
+
+    expect(addonsOf(cell())).toEqual(['€', 'p/w'])
   })
 
   it('stores what is typed per week when the season has no budget, shows it, and clears it', async () => {

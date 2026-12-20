@@ -31,7 +31,8 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { formatPositions } from '#lib/positions/notation.ts'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
-  import { currencyName } from '#lib/save/currency.ts'
+  import MoneyInput from '#lib/save/MoneyInput.svelte'
+  import { PERIOD_ABBREVIATIONS } from '#lib/wage-budget/wage-text.ts'
   import FormField from './FormField.svelte'
   import {
     AVAILABILITY_CHOICE,
@@ -70,7 +71,7 @@
     /** The typed name, or for `edit` the player being edited. */
     prefill: Prefill
     clubId: string
-    /** The save's display currency, which the wage hint names. */
+    /** The save's display currency, which the money fields show. */
     currency: string
     /**
      * Held by the caller, so Esc can keep it. A kept draft is reopened with
@@ -254,6 +255,29 @@
     min="0"
     step="1"
     class={NUMBER_INPUT}
+    bind:value={get, set}
+    {...rest}
+    {...errorState}
+  />
+{/snippet}
+
+<!-- A whole-number amount of money, with the save's currency before it and
+     `trailing` after it, if given. -->
+{#snippet moneyInput(
+  inputId: string,
+  get: () => number | null,
+  set: (value: number | null) => void,
+  errorState: ErrorState,
+  rest: Record<string, string>,
+  trailing?: string,
+)}
+  <MoneyInput
+    id={inputId}
+    type="number"
+    min="0"
+    step="1"
+    {currency}
+    {trailing}
     bind:value={get, set}
     {...rest}
     {...errorState}
@@ -512,18 +536,15 @@
             <Field.Label for="{id}-wage">
               Wage {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}
             </Field.Label>
-            {@render numberInput(
+            {@render moneyInput(
               `${id}-wage`,
               () => entered.wage,
               (value) => (entered.wage = value),
               errorState,
               { placeholder: 'e.g. 18500' },
+              PERIOD_ABBREVIATIONS[entered.wagePeriod],
             )}
-            <Field.Description>
-              In {currencyName(currency)}
-              {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}. Change the currency and wage
-              period in Settings.
-            </Field.Description>
+            <Field.Description>Change the currency and wage period in Settings.</Field.Description>
           {/snippet}
         </FormField>
 
@@ -532,7 +553,7 @@
           {#snippet children(errorState)}
             <Field.Label id="{id}-value-label">Transfer value</Field.Label>
             <div class="flex items-center gap-2">
-              {@render numberInput(
+              {@render moneyInput(
                 `${id}-value-low`,
                 () => entered.transferValueLow,
                 (value) => (entered.transferValueLow = value),
@@ -540,7 +561,7 @@
                 { placeholder: 'From', 'aria-label': 'Transfer value from' },
               )}
               <span aria-hidden="true">–</span>
-              {@render numberInput(
+              {@render moneyInput(
                 `${id}-value-high`,
                 () => entered.transferValueHigh,
                 (value) => (entered.transferValueHigh = value),
