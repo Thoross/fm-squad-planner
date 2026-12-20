@@ -142,9 +142,9 @@
   const findings = $derived(emptySquad ? [] : depthRisk(formationSlice(save, open!.id)))
   const findingsAt = $derived(groupByPosition(findings))
   const summary = $derived(
-    pitchSummary(open?.name ?? '', positions.length, coveredCount(save, open!.id), findings),
+    pitchSummary(open!.name, positions.length, coveredCount(save, open!.id), findings),
   )
-  const unplaced = $derived(open === null ? 0 : squadGroupsOf(save, open.id).unassigned.length)
+  const unplaced = $derived(squadGroupsOf(save, open!.id).unassigned.length)
 
   /** The pitch toolbar's tab, and what the cards show (FA 17). */
   let view: 'pitch' | 'squad' = $state('pitch')

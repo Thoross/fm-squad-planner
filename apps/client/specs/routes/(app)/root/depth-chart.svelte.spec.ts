@@ -630,6 +630,9 @@ describe('the depth chart', () => {
     await named('radio', 'Age').click()
     await expect.element(card('AMC').getByText(`Age ${age ?? 'unknown'}`)).toBeVisible()
     expect(ability().query()).toBeNull()
+    // Clicking the pressed one again leaves it pressed: the cards always show something.
+    await named('radio', 'Age').click()
+    await expect.element(named('radio', 'Age')).toBeChecked()
   })
 
   it('draws eleven empty cards and the Empty card for an empty squad', async () => {
