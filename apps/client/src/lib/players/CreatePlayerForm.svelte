@@ -537,7 +537,7 @@
         <FormField field="wage" errors={errorsFor('wage')}>
           {#snippet children(errorState)}
             <Field.Label for="{id}-wage">
-              Wage ({WAGE_PERIOD_SHORT_LABELS[entered.wagePeriod]})
+              {`Wage (${WAGE_PERIOD_SHORT_LABELS[entered.wagePeriod]})`}
             </Field.Label>
             {@render moneyInput(
               `${id}-wage`,
