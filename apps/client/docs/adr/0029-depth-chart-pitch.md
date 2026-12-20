@@ -73,6 +73,11 @@ returns focus to the position's card.
   every rank is filled it is not offered, and the list says to remove a player
   or add a rank. **Show the whole squad** lists everyone not already there,
   natural players first, the rest marked *not natural here*.
+- **Create a player…** beside the add list (*amended 2026-12-20, FE 07*) opens
+  the add-player form with the position's slot code. Saving creates the player
+  and places them at the first empty rank in one batch. While every rank is
+  filled, as after *Save and add another*, the new player only joins the
+  squad: it never adds a rank.
 - After each of these, focus moves to the control that carries on from it, so
   a keyboard user is never dropped on the page.
 
