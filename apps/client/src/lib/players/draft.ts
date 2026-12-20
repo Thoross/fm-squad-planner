@@ -23,15 +23,20 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import {
   BASE_POSITIONS,
+  POSITION_GROUPS,
   baseOf,
+  inPossessionRolesOf,
+  positionGroupOf,
   playingTimeCategoriesFor,
   playingTimeLabelOf,
   type BasePosition,
   type NationCode,
   type PlayingTimeCategory,
+  type PositionGroup,
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
+import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
 import type { FieldKey } from './draft-fields.ts'
 import type { PlayerWithPositions } from './squad.ts'
 
@@ -267,6 +272,68 @@ export function setBestPosition(draft: PlayerDraft, key: string | null): void {
   draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
 }
 
+/** The position groups a set covers, once each, in catalogue order. */
+function groupsOf(positions: readonly SlotCode[]): PositionGroup[] {
+  const covered = new Set(positions.map((code) => positionGroupOf(code)))
+  return POSITION_GROUPS.filter((group) => covered.has(group))
+}
+
+/** Role names match without case, as the depth chart's prefill matches them. */
+const sameRole = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/**
+ * The best-role select's options: the in-possession roles of every group the
+ * positions cover, keyed `<group>::<name>` as the depth chart's are, since a
+ * name can sit under two groups. A saved role that is none of them stays as
+ * an option of its own, keyed by itself, so opening a player never wipes it.
+ */
+export function bestRoleOptions(
+  positions: readonly SlotCode[],
+  saved: string,
+): readonly SelectOption[] {
+  const options: SelectOption[] = groupsOf(positions).flatMap((group) =>
+    inPossessionRolesOf(group).map((name) => ({
+      key: roleKey(group, name),
+      label: name,
+      detail: group,
+    })),
+  )
+  const key = bestRoleKey(positions, saved)
+  if (key !== null && !options.some((option) => option.key === key)) {
+    options.push({ key, label: roleNameOf(key) })
+  }
+  return options
+}
+
+/**
+ * The option a saved best role picks. A `<group>::<name>` key keeps its group
+ * while the positions cover it; a bare name, such as a transfer target's
+ * role, or a key whose group is gone, takes the first covered group with a
+ * role of that name. Anything else, such as an imported FM abbreviation, is
+ * its own key.
+ */
+export function bestRoleKey(positions: readonly SlotCode[], saved: string): string | null {
+  const text = saved.trim()
+  if (text === '') {
+    return null
+  }
+  const groups = groupsOf(positions)
+  const name = roleNameOf(text)
+  const own = groups.find((group) => roleKey(group, name) === text)
+  for (const group of own === undefined ? groups : [own]) {
+    const role = inPossessionRolesOf(group).find((r) => sameRole(r, name))
+    if (role !== undefined) {
+      return roleKey(group, role)
+    }
+  }
+  return text
+}
+
+/** Set the best role from its select's key, which the player stores. */
+export function setBestRole(draft: PlayerDraft, key: string | null): void {
+  draft.bestRole = key ?? ''
+}
+
 /**
  * Set the position set, clearing a best position it no longer covers, and
  * taking the base when it covers only one.
@@ -428,7 +495,7 @@ export function buildPlayer(draft: PlayerDraft, base: PlayerBase): Built {
     age: draft.age,
     nationality: draft.nationality,
     best_position: draft.bestPosition,
-    best_role: textOrNull(draft.bestRole),
+    best_role: bestRoleKey(draft.positions, draft.bestRole),
     current_ability_stars: draft.currentAbility,
     current_ability_scale: draft.scale,
     potential_floor: draft.potentialFloor,

@@ -88,6 +88,12 @@ pass:
 > highlighted, but Enter, a click and Tab never pick it. Change shape's Move
 > players step (ADR 0019 §8) needs this to grey out a code another row has
 > taken. The options are `{ key, label, detail?, search?, disabled? }[]`.
+>
+> **Amended 2026-12-20 (FE 03):** the whole select may be `disabled`. The
+> input is disabled, so it leaves the Tab run and cannot open, and the clear
+> button is hidden, so a disabled select cannot be cleared either (§4). The
+> placeholder can say why, as the player form's Best role does until positions
+> are picked.
 
 Filtering is token-wise substring matching over `label`, `detail` and
 `search`. It ignores case and folds diacritics (`ode` finds Ødegaard, with `ø`,

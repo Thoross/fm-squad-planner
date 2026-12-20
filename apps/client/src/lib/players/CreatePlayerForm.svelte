@@ -42,6 +42,8 @@
     WAGE_PERIOD_LABELS,
     WAGE_PERIOD_SHORT_LABELS,
     bestPositionOptions,
+    bestRoleKey,
+    bestRoleOptions,
     buildPlayer,
     choose,
     fieldOf,
@@ -49,6 +51,7 @@
     invalidFields,
     newDraft,
     setBestPosition,
+    setBestRole,
     setPositions,
     type Choice,
     type Entry,
@@ -96,6 +99,8 @@
     draft === null ? newDraft(prefill) : prefill.name ? { ...draft, name: prefill.name } : draft
   /** What has been entered: the draft, as the controls edit it. */
   const entered = $derived(draft!)
+  /** Best role waits on positions: its roles come from their groups. */
+  const noPositions = $derived(entered.positions.length === 0)
 
   const id = $props.id()
   /** Who is saved: the edited player, or a new one with a fresh id. */
@@ -464,11 +469,19 @@
 
             <FormField field="best_role" errors={errorsFor('best_role')}>
               {#snippet children(errorState)}
-                <Field.Label for="{id}-best-role">Best role</Field.Label>
-                <Input
+                <!-- The roles of the groups the positions cover, as the depth
+                     chart's panel offers them; a saved role none of them
+                     matches stays (FE 03). -->
+                <Select
                   id="{id}-best-role"
-                  bind:value={entered.bestRole}
-                  autocomplete="off"
+                  label="Best role"
+                  options={bestRoleOptions(entered.positions, entered.bestRole)}
+                  disabled={noPositions}
+                  placeholder={noPositions ? 'Pick positions first' : ''}
+                  bind:value={
+                    () => bestRoleKey(entered.positions, entered.bestRole),
+                    (key) => setBestRole(entered, key)
+                  }
                   {...errorState}
                 />
               {/snippet}

@@ -107,6 +107,42 @@ describe('entry', () => {
   })
 })
 
+describe('the best role', () => {
+  const role = () => named('combobox', 'Best role')
+
+  it('is disabled with a hint until positions are picked', async () => {
+    await setUp()
+    await expect.element(role()).toBeDisabled()
+    await expect.element(role()).toHaveAttribute('placeholder', 'Pick positions first')
+    await fillRequired()
+    await expect.element(role()).toBeEnabled()
+  })
+
+  it('offers the in-possession roles of the positions’ groups, keyed by group', async () => {
+    await setUp()
+    await fillRequired()
+    await userEvent.click(role())
+    await expect
+      .poll(() =>
+        page
+          .getByRole('option')
+          .elements()
+          .map((o) => o.textContent!.trim()),
+      )
+      .toEqual([
+        'Advanced Centre-Back Centre-Back',
+        'Ball-Playing Centre-Back Centre-Back',
+        'Centre-Back Centre-Back',
+        'No-Nonsense Centre-Back Centre-Back',
+        'Overlapping Centre-Back Centre-Back',
+        'Wide Centre-Back Centre-Back',
+      ])
+    await userEvent.click(named('option', 'Wide Centre-Back Centre-Back'))
+    await expect.element(role()).toHaveValue('Wide Centre-Back')
+    expect(draft().bestRole).toBe('Centre-Back::Wide Centre-Back')
+  })
+})
+
 describe('the sign entry', () => {
   const cell = (name: string) => named('gridcell', name)
 
@@ -118,9 +154,7 @@ describe('the sign entry', () => {
     await expect.element(age()).toHaveFocus()
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
     await expect.element(cell('DC, Centre-Back')).toHaveAttribute('aria-selected', 'true')
-    await expect
-      .element(page.getByRole('textbox', { name: 'Best role' }))
-      .toHaveValue('Ball-Playing Centre-Back')
+    await expect.element(named('combobox', 'Best role')).toHaveValue('Ball-Playing Centre-Back')
   })
 
   it('opens a position-only target on Name', async () => {
@@ -166,7 +200,7 @@ describe('the Tab run', () => {
       'Youth scale',
       'Potential',
       'GK, Goalkeeper',
-      'Best role',
+      // Best role is disabled until positions are picked.
       'Playing time',
       'Hierarchy',
       'Availability',
@@ -686,7 +720,9 @@ describe('the edit entry', () => {
     await expect
       .element(page.getByRole('spinbutton', { name: 'Transfer value to' }))
       .toHaveValue(30000000)
-    await expect.element(page.getByRole('textbox', { name: 'Best role' })).toHaveValue('SK')
+    // FM's abbreviation, as an import stores it: kept, though no option matches.
+    await expect.element(named('combobox', 'Best role')).toHaveValue('SK')
+    expect(draft().bestRole).toBe('SK')
     await expect.element(named('combobox', 'Hierarchy')).toHaveValue('Team leader')
     await expect.element(named('combobox', 'Availability')).toHaveValue('Injured')
     await expect
@@ -736,13 +772,14 @@ describe('the edit entry', () => {
     const events = await editing()
     await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value from' }), '15000000')
     await userEvent.fill(page.getByRole('spinbutton', { name: 'Transfer value to' }), '25000000')
-    await userEvent.fill(page.getByRole('textbox', { name: 'Best role' }), 'GK')
+    await userEvent.click(named('combobox', 'Best role'))
+    await userEvent.click(named('option', 'Ball-Playing Goalkeeper Goalkeeper'))
     await userEvent.fill(page.getByRole('textbox', { name: 'Availability note' }), 'Fit again')
     await userEvent.click(named('button', 'Save changes'))
     expect(events.saved[0]?.player).toMatchObject({
       transfer_value_low: 15000000,
       transfer_value_high: 25000000,
-      best_role: 'GK',
+      best_role: 'Goalkeeper::Ball-Playing Goalkeeper',
       availability_note: 'Fit again',
     })
   })

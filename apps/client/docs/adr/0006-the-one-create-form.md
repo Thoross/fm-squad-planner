@@ -316,6 +316,19 @@ Name behind Shift+Tab.
 >   *In British pounds per week. Change the currency and wage period in
 >   Settings.*
 
+> **Amended 2026-12-20 (FE 03).** Best role is the one select (ADR 0005),
+> no longer free text. It offers the in-possession roles of every position
+> group the positions cover, keyed `<group>::<name>` with the group as each
+> option's detail, as the depth chart's panel offers a position's roles. The
+> player stores the key, so a name two groups share keeps the group picked; a
+> bare name, such as a transfer target's role, is saved under the first
+> covered group with that role. The import review compares and shows a best
+> role by its name. A saved role none of them matches, such as an imported FM
+> abbreviation, stays as an option of its own. With no positions the select is
+> disabled and says to pick positions first, so it leaves a fresh add form's
+> Tab run. With Best position hidden until the positions cover two bases
+> (FE 01), that run is 22 stops.
+
 ## Consequences
 
 - **The sign entry is not a fork.** It has no field of its own (amended for
