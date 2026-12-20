@@ -33,6 +33,7 @@
   } from './batch.ts'
   import Changes from './Changes.svelte'
   import Comparison from './Comparison.svelte'
+  import Panel from './Panel.svelte'
   import RatingText from './RatingText.svelte'
   import {
     comparisonOf,
@@ -636,19 +637,21 @@
             </p>
           {/if}
         {:else if row.group === 'add' && row.included && row.possible_match === null && row.row !== null}
-          <div class="arrives">
-            <p class="title">Arrives with</p>
-            <dl>
-              {#each arrivesWith(row.row, slice.currency) as line (line.label)}
-                <dt>{line.label}</dt>
-                <dd>
-                  {#if line.rating === undefined}{line.text}{:else}<RatingText
-                      rating={line.rating}
-                    />{/if}
-                </dd>
-              {/each}
-            </dl>
-          </div>
+          {@const arrival = arrivesWith(row.row, slice.currency)}
+          <Panel title="Arrives with">
+            {#snippet children(titleId)}
+              <dl class="arrives" aria-labelledby={titleId}>
+                {#each arrival as line (line.label)}
+                  <dt>{line.label}</dt>
+                  <dd>
+                    {#if line.rating === undefined}{line.text}{:else}<RatingText
+                        rating={line.rating}
+                      />{/if}
+                  </dd>
+                {/each}
+              </dl>
+            {/snippet}
+          </Panel>
         {/if}
 
         {#key row.index}
@@ -873,21 +876,12 @@
     font-size: var(--text-xs);
   }
   .arrives {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
 
-    & .title {
-      padding: var(--space-2) var(--space-3);
-      border-bottom: 1px solid var(--border);
-      font-weight: 600;
-    }
-    & dl {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: var(--space-1) var(--space-4);
-      margin: 0;
-      padding: var(--space-2) var(--space-3);
-    }
     & dt {
       color: var(--text-muted);
     }

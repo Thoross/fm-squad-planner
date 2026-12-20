@@ -33,7 +33,7 @@ describe('the changes table', () => {
       onundo: vi.fn(),
     })
 
-    await expect.element(page.getByText('2 changes')).toBeVisible()
+    await expect.element(page.getByRole('table', { name: '2 changes' })).toBeVisible()
     const rows = page
       .getByRole('row')
       .elements()

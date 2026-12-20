@@ -6,6 +6,7 @@
   import * as Table from '@thoross/fm-squad-planner-design-system/ui/table'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { COLUMNS, type Answer, type Comparison } from './comparison.ts'
+  import Panel from './Panel.svelte'
   import RatingText from './RatingText.svelte'
 
   let {
@@ -25,42 +26,47 @@
 
 <div class="grid gap-2">
   {#if comparison.lines.length > 0}
-    <div class="card">
-      <Table.Root>
-        <caption class="caption">{comparison.caption}</caption>
-        <Table.Header>
-          <Table.Row class="hover:bg-transparent">
-            <td></td>
-            {#each COLUMNS as column (column)}
-              <Table.Head scope="col">{column}</Table.Head>
-            {/each}
-            <td></td>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {#each comparison.lines as line, i (i)}
-            <Table.Row
-              class={line.struck ? 'struck' : undefined}
-              data-state={i === 0 ? 'selected' : undefined}
-            >
-              <Table.Head scope="row" class="label">{line.label}</Table.Head>
-              {#each line.cells as cell, c (c)}
-                <Table.Cell class={cell.same ? 'font-bold' : undefined}>
-                  {#if cell.rating === undefined}
-                    {cell.text}
-                  {:else}
-                    <RatingText rating={cell.rating} />
-                  {/if}
-                </Table.Cell>
+    <Panel title={comparison.caption}>
+      {#snippet children(titleId)}
+        <Table.Root aria-labelledby={titleId}>
+          <Table.Header>
+            <Table.Row class="hover:bg-transparent">
+              <td></td>
+              {#each COLUMNS as column (column)}
+                <Table.Head scope="col">{column}</Table.Head>
               {/each}
-              <Table.Cell class="text-right">
-                <span class="inline-flex gap-1">{@render answers(line.answers, 'secondary')}</span>
-              </Table.Cell>
+              <td></td>
             </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
-    </div>
+          </Table.Header>
+          <Table.Body>
+            {#each comparison.lines as line, i (i)}
+              <Table.Row
+                class={line.struck ? 'struck' : undefined}
+                data-state={i === 0 ? 'selected' : undefined}
+              >
+                <Table.Head scope="row" class="font-normal text-muted-foreground">
+                  {line.label}
+                </Table.Head>
+                {#each line.cells as cell, c (c)}
+                  <Table.Cell class={cell.same ? 'font-bold' : undefined}>
+                    {#if cell.rating === undefined}
+                      {cell.text}
+                    {:else}
+                      <RatingText rating={cell.rating} />
+                    {/if}
+                  </Table.Cell>
+                {/each}
+                <Table.Cell class="text-right">
+                  <span class="inline-flex gap-1">
+                    {@render answers(line.answers, 'secondary')}
+                  </span>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      {/snippet}
+    </Panel>
     <p class="text-xs text-muted-foreground">Bold values match the row from the file.</p>
   {:else}
     <p class="font-semibold">{comparison.caption}</p>
@@ -71,25 +77,7 @@
 </div>
 
 <style>
-  .card {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-  }
-  .caption {
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border);
-    font-weight: 600;
-    text-align: left;
-  }
-  .card :global(.label) {
-    color: var(--text-muted);
-    font-weight: 400;
-  }
-  .card :global(tbody tr:last-child) {
-    border-bottom: 0;
-  }
-  .card :global(.struck) {
+  :global(tr.struck) {
     text-decoration: line-through;
     opacity: 0.6;
   }

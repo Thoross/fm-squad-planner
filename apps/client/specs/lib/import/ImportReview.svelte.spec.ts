@@ -61,9 +61,12 @@ const detailHas = (element: Element | null) =>
     .contains(element)
 /** The changes table's rows, as text. */
 const changeRows = () =>
-  [...document.querySelectorAll('.changes tr')].map((r) =>
-    r.textContent!.replace(/\s+/g, ' ').trim(),
-  )
+  [
+    ...page
+      .getByRole('table', { name: /^\d+ changes?$/ })
+      .element()
+      .querySelectorAll('tr'),
+  ].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())
 /** Open *Correct this row*, where the row's fields are. */
 const correctThisRow = () => page.getByRole('button', { name: 'Correct this row' }).click()
 const tabNames = () =>
