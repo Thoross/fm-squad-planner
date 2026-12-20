@@ -97,12 +97,14 @@ export interface PlayerDraft {
  * What the caller opens the form with: a typed name, or the player being
  * edited. The depth chart's Create also passes the slot's position, which
  * opens as its base (ADR 0007 §1), and Sign a player passes the target's
- * position and role (ADR 0023 §6).
+ * position and role (ADR 0023 §6). A new player's contract opens to the
+ * active season's end, which the caller passes.
  */
 export interface Prefill {
   readonly name?: string
   readonly positions?: readonly SlotCode[]
   readonly bestRole?: string
+  readonly contractExpiry?: string | null
   /** The wage period for a wage not yet entered: the active season's (ADR 0006, FE 02 amendment). */
   readonly wagePeriod?: WagePeriod
   readonly player?: PlayerWithPositions
@@ -123,7 +125,7 @@ export function newDraft(prefill: Prefill): PlayerDraft {
     potentialCeiling: null,
     positions: bases,
     bestPosition: soleBase(bases),
-    contractExpiry: null,
+    contractExpiry: prefill.contractExpiry ?? null,
     wage: null,
     wagePeriod: prefill.wagePeriod ?? 'per_week',
     transferValueLow: null,

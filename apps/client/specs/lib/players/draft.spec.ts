@@ -76,6 +76,11 @@ describe('a new draft', () => {
     expect(newDraft({}).bestRole).toBe('')
   })
 
+  it('takes the contract expiry its caller opens with, the season’s end', () => {
+    expect(newDraft({ contractExpiry: '2027-06-30' }).contractExpiry).toBe('2027-06-30')
+    expect(newDraft({}).contractExpiry).toBeNull()
+  })
+
   it('puts the wage in the period it is opened with, the season’s, else per week', () => {
     expect(newDraft({ wagePeriod: 'per_annum' }).wagePeriod).toBe('per_annum')
     expect(newDraft({}).wagePeriod).toBe('per_week')
@@ -261,6 +266,12 @@ describe('a draft of a stored player', () => {
       availabilityNote: 'Back in two weeks',
       notes: 'Penalty saver',
     })
+  })
+
+  it('keeps a stored expiry, even none, over the season’s end', () => {
+    const unset = { ...stored, contract_expiry: null }
+    const prefill = { player: { player: unset, positions: ['GK' as const] } }
+    expect(newDraft({ ...prefill, contractExpiry: '2028-06-30' }).contractExpiry).toBeNull()
   })
 
   it('opens a fixed potential with no ceiling, as the sliders hold it', () => {

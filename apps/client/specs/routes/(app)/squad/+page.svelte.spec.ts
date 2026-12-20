@@ -124,6 +124,8 @@ describe('adding a player', () => {
       op: 'create',
       entity: 'player',
       positions: ['DC'],
+      // FE 05: a new contract runs to the active season's end.
+      row: { contract_expiry: activeSave.activeSeason!.end_date },
     })
   })
 

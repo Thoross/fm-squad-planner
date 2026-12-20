@@ -169,6 +169,8 @@ describe('the form', () => {
     await submitWithRatings()
 
     await expectSignedTarget(doc, store, target.id, 'Marc Guéhi')
+    const signed = doc().players.find((p) => p.name === 'Marc Guéhi')!
+    expect(signed.contract_expiry).toBe(activeSave.activeSeason!.end_date)
 
     // A signed target is no longer offered.
     await userEvent.click(named('button', 'Sign a player…'))

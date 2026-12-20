@@ -53,7 +53,13 @@
     })),
   )
 
-  const prefillOf = (name: string) => ({ name, positions, wagePeriod: activeSave.wagePeriod })
+  /** A new contract runs to the season's end (FE 05). */
+  const prefillOf = (name: string) => ({
+    name,
+    positions,
+    wagePeriod: activeSave.wagePeriod,
+    contractExpiry: activeSave.activeSeason?.end_date,
+  })
 
   let open = $state(false)
   /** The name typed before Create, while the form is open. */

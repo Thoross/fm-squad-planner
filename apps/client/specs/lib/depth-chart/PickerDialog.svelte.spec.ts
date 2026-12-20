@@ -39,6 +39,7 @@ async function renderPicker(withCreate = false, result: EditResult = { ok: true 
           slotCode: 'AMC',
           clubId: crypto.randomUUID(),
           currency: 'GBP',
+          seasonEnd: '2027-06-30',
           wagePeriod: 'per_week' as const,
           onsave: vi.fn<(added: PlayerWithPositions) => EditResult>(() => result),
         }
@@ -161,6 +162,7 @@ describe('Create, from the player picker', () => {
     const [added] = vi.mocked(props.create!.onsave).mock.calls[0]
     expect(added.player.name).toBe('Gabriel Jesus')
     expect(added.positions).toEqual(['AMC'])
+    expect(added.player.contract_expiry).toBe('2027-06-30')
     await expect.element(dialog()).not.toBeInTheDocument()
   })
 

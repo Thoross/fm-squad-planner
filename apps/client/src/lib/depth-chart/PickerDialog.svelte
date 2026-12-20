@@ -39,6 +39,8 @@
       readonly slotCode: SlotCode
       readonly clubId: string
       readonly currency: string
+      /** The active season's end, where a new contract opens. */
+      readonly seasonEnd: string | null
       /** A new player's wage period: the active season's. */
       readonly wagePeriod: WagePeriod
       readonly onsave: (added: PlayerWithPositions) => EditResult
@@ -55,7 +57,12 @@
   const prefill = $derived(
     typedName === null
       ? null
-      : { name: typedName, positions: [create!.slotCode], wagePeriod: create!.wagePeriod },
+      : {
+          name: typedName,
+          positions: [create!.slotCode],
+          contractExpiry: create!.seasonEnd,
+          wagePeriod: create!.wagePeriod,
+        },
   )
 
   function reset() {
