@@ -300,33 +300,38 @@ export function bestRoleOptions(
   )
   const key = bestRoleKey(positions, saved)
   if (key !== null && !options.some((option) => option.key === key)) {
-    options.push({ key, label: key })
+    options.push({ key, label: roleNameOf(key) })
   }
   return options
 }
 
 /**
- * The option a saved best role picks: the first covered group's role of that
- * name, or the saved text itself when no group has it. The player keeps only
- * the name, so a name two groups share reopens under the first.
+ * The option a saved best role picks. A `<group>::<name>` key keeps its group
+ * while the positions cover it; a bare name, such as a transfer target's
+ * role, or a key whose group is gone, takes the first covered group with a
+ * role of that name. Anything else, such as an imported FM abbreviation, is
+ * its own key.
  */
 export function bestRoleKey(positions: readonly SlotCode[], saved: string): string | null {
-  const name = saved.trim()
-  if (name === '') {
+  const text = saved.trim()
+  if (text === '') {
     return null
   }
-  for (const group of groupsOf(positions)) {
+  const groups = groupsOf(positions)
+  const name = roleNameOf(text)
+  const own = groups.find((group) => roleKey(group, name) === text)
+  for (const group of own === undefined ? groups : [own]) {
     const role = inPossessionRolesOf(group).find((r) => sameRole(r, name))
     if (role !== undefined) {
       return roleKey(group, role)
     }
   }
-  return name
+  return text
 }
 
-/** Set the best role from its select's key; the player keeps only the name. */
+/** Set the best role from its select's key, which the player stores. */
 export function setBestRole(draft: PlayerDraft, key: string | null): void {
-  draft.bestRole = key === null ? '' : roleNameOf(key)
+  draft.bestRole = key ?? ''
 }
 
 /**
@@ -490,7 +495,7 @@ export function buildPlayer(draft: PlayerDraft, base: PlayerBase): Built {
     age: draft.age,
     nationality: draft.nationality,
     best_position: draft.bestPosition,
-    best_role: textOrNull(draft.bestRole),
+    best_role: bestRoleKey(draft.positions, draft.bestRole),
     current_ability_stars: draft.currentAbility,
     current_ability_scale: draft.scale,
     potential_floor: draft.potentialFloor,

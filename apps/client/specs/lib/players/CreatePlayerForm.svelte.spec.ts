@@ -118,7 +118,7 @@ describe('the best role', () => {
     await expect.element(role()).toBeEnabled()
   })
 
-  it('offers the in-possession roles of the positions’ groups and stores the name', async () => {
+  it('offers the in-possession roles of the positions’ groups, keyed by group', async () => {
     await setUp()
     await fillRequired()
     await userEvent.click(role())
@@ -139,7 +139,7 @@ describe('the best role', () => {
       ])
     await userEvent.click(named('option', 'Wide Centre-Back Centre-Back'))
     await expect.element(role()).toHaveValue('Wide Centre-Back')
-    expect(draft().bestRole).toBe('Wide Centre-Back')
+    expect(draft().bestRole).toBe('Centre-Back::Wide Centre-Back')
   })
 })
 
@@ -779,7 +779,7 @@ describe('the edit entry', () => {
     expect(events.saved[0]?.player).toMatchObject({
       transfer_value_low: 15000000,
       transfer_value_high: 25000000,
-      best_role: 'Ball-Playing Goalkeeper',
+      best_role: 'Goalkeeper::Ball-Playing Goalkeeper',
       availability_note: 'Fit again',
     })
   })

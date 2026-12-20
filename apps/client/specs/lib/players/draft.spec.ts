@@ -524,7 +524,7 @@ describe('the best role', () => {
     expect(bestRoleKey(['GK'], 'SK')).toBe('SK')
   })
 
-  it('picks the first group’s option for a saved name, matched exactly', () => {
+  it('picks the first group’s option for a bare saved name, matched without case', () => {
     expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back')).toBe('Full-Back::Wing-Back')
     expect(bestRoleOptions(['DL', 'WBL'], 'Wing-Back')).toHaveLength(9)
     expect(bestRoleKey(['DL'], '')).toBeNull()
@@ -532,13 +532,37 @@ describe('the best role', () => {
     expect(bestRoleOptions(['DL'], 'inside full-back')).toHaveLength(5)
   })
 
-  it('stores the picked role’s name, and clears to blank', () => {
+  it('keeps a saved key’s group while the positions cover it', () => {
+    expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back::Wing-Back')).toBe('Wing-Back::Wing-Back')
+    // Its group gone, the name finds the first covered group that has it.
+    expect(bestRoleKey(['DL'], 'Wing-Back::Wing-Back')).toBe('Full-Back::Wing-Back')
+  })
+
+  it('names a saved key no covered group has by its role', () => {
+    expect(bestRoleKey(['GK'], 'Wing-Back::Advanced Wing-Back')).toBe(
+      'Wing-Back::Advanced Wing-Back',
+    )
+    expect(bestRoleOptions(['GK'], 'Wing-Back::Advanced Wing-Back').at(-1)).toEqual({
+      key: 'Wing-Back::Advanced Wing-Back',
+      label: 'Advanced Wing-Back',
+    })
+  })
+
+  it('holds the picked key, and clears to blank', () => {
     const draft = filled()
     setBestRole(draft, 'Wing-Back::Advanced Wing-Back')
-    expect(draft.bestRole).toBe('Advanced Wing-Back')
-    setBestRole(draft, 'SK')
-    expect(draft.bestRole).toBe('SK')
+    expect(draft.bestRole).toBe('Wing-Back::Advanced Wing-Back')
     setBestRole(draft, null)
     expect(draft.bestRole).toBe('')
+  })
+
+  it('saves the role as group::name, a bare name keyed by the first covered group', () => {
+    const saved = (positions: PlayerDraft['positions'], bestRole: string) => {
+      const built = buildPlayer(filled({ positions, bestRole }), ids)
+      return built.ok ? built.player.best_role : built
+    }
+    expect(saved(['DL', 'WBL'], 'Wing-Back::Wing-Back')).toBe('Wing-Back::Wing-Back')
+    expect(saved(['DC'], 'Ball-Playing Centre-Back')).toBe('Centre-Back::Ball-Playing Centre-Back')
+    expect(saved(['GK'], ' SK ')).toBe('SK')
   })
 })

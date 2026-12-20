@@ -14,6 +14,7 @@ import {
   WAGE_PERIOD_LABELS,
   WAGE_PERIOD_SHORT_LABELS,
 } from '#lib/players/draft.ts'
+import { roleNameOf } from '#lib/depth-chart/operations.ts'
 import { formatPositions } from '#lib/positions/notation.ts'
 import { exactMoneyText } from '#lib/save/currency.ts'
 import { dayText } from '#lib/transfers/plan.ts'
@@ -74,6 +75,8 @@ export function valueText(field: DiffField, value: unknown, currency: string): s
       return playingTimeLabelOf(value as string) ?? String(value)
     case 'contract_expiry':
       return dayText(value as string)
+    case 'best_role':
+      return roleNameOf(value as string)
     case 'counts_as_foreign':
       return value === true ? 'Yes' : 'No'
     case 'wage_amount':

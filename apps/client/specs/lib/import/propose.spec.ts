@@ -237,6 +237,15 @@ describe('an update’s diff', () => {
     expect(diffOf(member('Ann Able', { age: 24 }), {})).toEqual([])
   })
 
+  it('compares a stored best role by its name, keeping the group the user picked', () => {
+    const stored = member('Ann Able', { best_role: 'Wing-Back::Wing-Back' })
+    expect(diffOf(stored, { best_role: 'Wing-Back' })).toEqual([])
+    expect(diffOf(stored, { best_role: 'IWB' })[0]).toMatchObject({
+      from: 'Wing-Back::Wing-Back',
+      to: 'IWB',
+    })
+  })
+
   it('lists only the changed fields, plain ones from → to', () => {
     expect(
       diffOf(member('Ann Able', { age: 24, ownership: 'owned' }), { age: 25, ownership: 'owned' }),
@@ -370,6 +379,11 @@ describe('how values read', () => {
     expect(change('playing_time', 'unheard_of')).toBe('unheard_of')
     expect(change('counts_as_foreign', true)).toBe('Yes')
     expect(change('counts_as_foreign', false)).toBe('No')
+  })
+
+  it('writes a best role by its name, not its group', () => {
+    expect(change('best_role', 'Wing-Back::Inside Wing-Back')).toBe('Inside Wing-Back')
+    expect(change('best_role', 'SK')).toBe('SK')
   })
 
   it('writes plain values as they are, and none as a dash', () => {

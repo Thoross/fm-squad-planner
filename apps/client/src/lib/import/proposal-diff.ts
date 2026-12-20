@@ -1,4 +1,5 @@
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+import { roleNameOf } from '#lib/depth-chart/operations.ts'
 import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import { compareCurrentAbility, type RatedCurrentAbility } from '#lib/ratings/compare.ts'
@@ -55,7 +56,13 @@ export function diffOf(row: CanonicalRow, member: PlayerWithPositions): FieldCha
   }
   for (const field of OPTIONAL_FIELDS) {
     const to = row[field]
-    if (to !== undefined && to !== player[field]) {
+    // A best role is stored `<group>::<name>`; the file may name the role alone.
+    const sameRole =
+      field === 'best_role' &&
+      typeof to === 'string' &&
+      player.best_role !== null &&
+      roleNameOf(to) === roleNameOf(player.best_role)
+    if (to !== undefined && to !== player[field] && !sameRole) {
       plain(field, player[field], to)
     }
   }
