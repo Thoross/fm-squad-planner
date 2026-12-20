@@ -342,13 +342,15 @@ describe('saving', () => {
         .elements()
         .map((button) => button.textContent!.trim()),
     ).toEqual([
-      'Too big: expected number to be <=50',
+      'Age must be a whole number between 14 and 50.',
       'Needs a star rating.',
       'Needs a star rating.',
       'A player needs at least one position',
     ])
     await expect.element(age()).toHaveFocus()
-    await expect.element(age()).toHaveAccessibleDescription('Too big: expected number to be <=50')
+    await expect
+      .element(age())
+      .toHaveAccessibleDescription('Age must be a whole number between 14 and 50.')
     await expect.element(age()).toHaveAttribute('aria-invalid', 'true')
     expect(page.getByText('Needs a star rating.').elements()).toHaveLength(4)
     const current = named('slider', 'Current ability')
@@ -779,5 +781,24 @@ describe('the edit entry', () => {
     const events = await editing()
     await userEvent.keyboard('{Escape}')
     expect(events.backs).toBe(1)
+  })
+})
+
+describe('age', () => {
+  it('is bounded to 14–50, the range shared accepts', async () => {
+    await setUp()
+    await expect.element(age()).toHaveAttribute('min', '14')
+    await expect.element(age()).toHaveAttribute('max', '50')
+  })
+
+  it.each(['13', '51', '19.5'])('refuses %s with a message that names the range', async (typed) => {
+    const events = await setUp()
+    await fillRequired()
+    await age().fill(typed)
+    await userEvent.click(save())
+    expect(events.saved).toEqual([])
+    await expect
+      .element(toFix())
+      .toMatchTextContent('Age must be a whole number between 14 and 50.')
   })
 })

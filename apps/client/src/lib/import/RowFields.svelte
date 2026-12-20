@@ -55,7 +55,8 @@
         <Input
           id="{id}-age"
           type="number"
-          min="0"
+          min="14"
+          max="50"
           step="1"
           class={NUMBER_INPUT}
           bind:value={() => fields.age, (age) => set('age', age)}

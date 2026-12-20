@@ -245,7 +245,7 @@
 {/snippet}
 
 <!-- A whole-number input, read and written through `get`/`set` since a
-     snippet can't take a bindable value. -->
+     snippet can't take a bindable value. Its bounds come in `rest`. -->
 {#snippet numberInput(
   inputId: string,
   get: () => number | null,
@@ -256,7 +256,6 @@
   <Input
     id={inputId}
     type="number"
-    min="0"
     step="1"
     class={NUMBER_INPUT}
     bind:value={get, set}
@@ -379,7 +378,7 @@
                 () => entered.age,
                 (value) => (entered.age = value),
                 errorState,
-                { placeholder: 'e.g. 19' },
+                { placeholder: 'e.g. 19', min: '14', max: '50' },
               )}
             {/snippet}
           </FormField>

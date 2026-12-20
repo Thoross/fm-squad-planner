@@ -48,3 +48,12 @@ describe('the row’s fields', () => {
     expect(onedit).toHaveBeenCalledWith({ selected_slot: 'ST' })
   })
 })
+
+describe('age', () => {
+  it('is bounded to 14–50, the range shared accepts', async () => {
+    await renderFields()
+    const age = page.getByRole('spinbutton', { name: 'Age' })
+    await expect.element(age).toHaveAttribute('min', '14')
+    await expect.element(age).toHaveAttribute('max', '50')
+  })
+})
