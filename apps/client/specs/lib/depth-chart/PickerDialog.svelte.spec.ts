@@ -40,6 +40,7 @@ async function renderPicker(withCreate = false, result: EditResult = { ok: true 
           clubId: crypto.randomUUID(),
           currency: 'GBP',
           seasonEnd: '2027-06-30',
+          wagePeriod: 'per_week' as const,
           onsave: vi.fn<(added: PlayerWithPositions) => EditResult>(() => result),
         }
       : undefined,

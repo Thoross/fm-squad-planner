@@ -5,9 +5,12 @@
      which the next Create restores (§5). The draft is dropped when the dialog
      closes or a save succeeds. A save is one edit to the active save: *Save
      player* closes the dialog, and *Save and add another player* opens a
-     blank form in its place, so several players are added in one go. -->
+     blank form in its place, so several players are added in one go. Given
+     `positions`, it opens straight on the form with them; `onsave` lets a
+     caller write more edits in the same batch. -->
 <script lang="ts">
   import { tick } from 'svelte'
+  import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
   import { Select } from '@thoross/fm-squad-planner-design-system'
@@ -22,11 +25,22 @@
     squad,
     clubId,
     variant = 'default',
+    label = 'Add a player…',
+    positions,
+    onsave = (added) =>
+      activeSave.edit([
+        { op: 'create', entity: 'player', row: added.player, positions: added.positions },
+      ]),
   }: {
     squad: readonly SquadMember[]
     clubId: string
     /** The trigger's look; the depth chart's empty squad draws it outline. */
     variant?: 'default' | 'outline'
+    label?: string
+    /** The positions a new player starts with; given, the dialog opens on the form. */
+    positions?: readonly SlotCode[]
+    /** Write the new player: one edit to the active save. */
+    onsave?: (added: PlayerWithPositions) => EditResult
   } = $props()
 
   const SEARCH_ID = 'add-player-search'
@@ -38,6 +52,14 @@
       detail: formatPositions(positions),
     })),
   )
+
+  /** A new contract runs to the season's end (FE 05). */
+  const prefillOf = (name: string) => ({
+    name,
+    positions,
+    wagePeriod: activeSave.wagePeriod,
+    contractExpiry: activeSave.activeSeason?.end_date,
+  })
 
   let open = $state(false)
   /** The name typed before Create, while the form is open. */
@@ -67,15 +89,9 @@
     typedName = typed
   }
 
-  /** What the form opens with: a new contract runs to the season's end (FE 05). */
-  const prefill = $derived({
-    name: typedName ?? '',
-    contractExpiry: activeSave.activeSeason?.end_date,
-  })
-
   /** Esc in the form: back to the search, keeping a dirty draft. */
   function leaveForm() {
-    if (!isDirty(draft!, prefill)) {
+    if (!isDirty(draft!, prefillOf(typedName!))) {
       draft = null
     }
     status = draft === null ? '' : 'Your draft is kept. Choose Create to carry on.'
@@ -83,12 +99,12 @@
   }
 
   /** Save player closes the dialog; Save and add another opens a blank form. */
-  function save({ player, positions }: PlayerWithPositions, another: boolean): EditResult {
-    const result = activeSave.edit([{ op: 'create', entity: 'player', row: player, positions }])
+  function save(added: PlayerWithPositions, another: boolean): EditResult {
+    const result = onsave(added)
     if (result.ok) {
       draft = null
       if (another) {
-        void addAnother(player.name)
+        void addAnother(added.player.name)
       } else {
         open = false
         reset()
@@ -112,7 +128,7 @@
 </script>
 
 {#snippet trigger(props: Record<string, unknown>)}
-  <Button size="sm" {variant} {...props}>Add a player…</Button>
+  <Button size="sm" {variant} {...props}>{label}</Button>
 {/snippet}
 
 <PlayerDialog
@@ -122,7 +138,11 @@
   onclose={reset}
   onOpenAutoFocus={(event) => {
     event.preventDefault()
-    document.getElementById(SEARCH_ID)?.focus()
+    if (positions) {
+      void create('')
+    } else {
+      document.getElementById(SEARCH_ID)?.focus()
+    }
   }}
 >
   <Dialog.Header>
@@ -152,7 +172,7 @@
   {#if typedName !== null}
     <CreatePlayerForm
       entry="add"
-      {prefill}
+      prefill={prefillOf(typedName)}
       {clubId}
       currency={activeSave.current!.document.save.display_currency}
       bind:draft

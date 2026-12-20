@@ -71,7 +71,7 @@
   /** Esc in the form: back to the picker, keeping a dirty draft. */
   async function leaveForm() {
     const target = signing!
-    const dirty = isDirty(draft!, signPrefill(target, season!.end_date))
+    const dirty = isDirty(draft!, signPrefill(target, activeSave.wagePeriod, season!.end_date))
     // One kept draft at a time; a clean look at another target leaves it be.
     if (dirty) {
       kept = { targetId: target.id, draft: draft! }
@@ -151,7 +151,7 @@
     {#if signing !== null}
       <CreatePlayerForm
         entry="sign"
-        prefill={signPrefill(signing, season!.end_date)}
+        prefill={signPrefill(signing, activeSave.wagePeriod, season!.end_date)}
         {clubId}
         currency={activeSave.current!.document.save.display_currency}
         bind:draft

@@ -1,4 +1,5 @@
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
+import { roleNameOf } from '#lib/depth-chart/operations.ts'
 import { OPTIONAL_FIELDS, type CanonicalRow } from '@thoross/fm-squad-planner-shared/import-format'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import { compareCurrentAbility, type RatedCurrentAbility } from '#lib/ratings/compare.ts'
@@ -55,7 +56,13 @@ export function diffOf(row: CanonicalRow, member: PlayerWithPositions): FieldCha
   }
   for (const field of OPTIONAL_FIELDS) {
     const to = row[field]
-    if (to !== undefined && to !== player[field]) {
+    // A best role is stored `<group>::<name>`; the file may name the role alone.
+    const sameRole =
+      field === 'best_role' &&
+      typeof to === 'string' &&
+      player.best_role !== null &&
+      roleNameOf(to) === roleNameOf(player.best_role)
+    if (to !== undefined && to !== player[field] && !sameRole) {
       plain(field, player[field], to)
     }
   }
@@ -86,4 +93,34 @@ export function fieldsForChange(field: DiffField, value: unknown): RowEdits {
     default:
       return { [field]: value }
   }
+}
+
+/**
+ * The fields `row` gives a value for, as the diff counts them: the four every
+ * row has, then each optional field it supplies. A field it leaves out is never
+ * cleared, so it isn't counted.
+ */
+export function suppliedFields(row: CanonicalRow): DiffField[] {
+  return [
+    'name',
+    'positions',
+    'current_ability',
+    'potential',
+    ...OPTIONAL_FIELDS.filter((field) => row[field] !== undefined),
+  ]
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** `change` was kept and `edits` still holds the stored value, so *Keeping … · Undo* still applies. */
+export function stillKept(change: FieldChange, edits: RowEdits): boolean {
+  return Object.entries(keepEdit(change)).every(([key, value]) =>
+    same(edits[key as keyof RowEdits], value),
+  )
+}
+
+/** *Undo* a Keep: drop the edit it wrote, so the file's value applies again. */
+export function undoKeep(change: FieldChange, edits: RowEdits): RowEdits {
+  const keys = new Set(Object.keys(keepEdit(change)))
+  return Object.fromEntries(Object.entries(edits).filter(([key]) => !keys.has(key)))
 }

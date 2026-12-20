@@ -21,9 +21,6 @@ test('an edited player keeps the change after a reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit player…' }).click()
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeFocused()
   await page.getByRole('spinbutton', { name: 'Age', exact: true }).fill('25')
-  await page.getByRole('combobox', { name: 'Best position' }).click()
-  await page.keyboard.type('dc')
-  await page.keyboard.press('Enter')
   await page.getByRole('textbox', { name: 'Notes' }).fill('Captain material')
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
@@ -33,7 +30,6 @@ test('an edited player keeps the change after a reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Marc Guéhi', exact: true }).click()
   await page.getByRole('button', { name: 'Edit player…' }).click()
   await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toHaveValue('25')
-  await expect(page.getByRole('combobox', { name: 'Best position' })).toHaveValue('DC')
   await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveValue('Captain material')
 })
 

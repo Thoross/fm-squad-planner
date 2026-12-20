@@ -31,8 +31,8 @@ test('a keyboard user reaches the squad statistics', async ({ page }) => {
   await expect(summary).toContainText('At the club 1')
   await expect(page.getByRole('img', { name: 'avg 3.0 · 1 player' })).toBeVisible()
   const coverage = page.getByRole('region', { name: 'Position coverage' })
-  // Covering one first-team player; no best position, so natural to none.
+  // Covering one first-team player, natural there: a centre-back alone has DC as best position.
   await expect(coverage.getByRole('row', { name: /Centre-Back/ })).toContainText(
-    '1 first team (0 natural), 0 youth (0 natural)',
+    '1 first team (1 natural), 0 youth (0 natural)',
   )
 })

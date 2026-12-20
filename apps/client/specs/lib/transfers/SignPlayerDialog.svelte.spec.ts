@@ -109,6 +109,17 @@ describe('the form', () => {
     await expectCentreBackPrefill('Marc Guéhi')
   })
 
+  it('puts the wage in the active season’s period', async () => {
+    const save = planned()
+    const season = save.seasons.find((s) => s.id === save.clubs[0]!.active_season_id)!
+    season.wage_budget = 2600000
+    season.wage_budget_period = 'per_annum'
+    await open(save)
+    await userEvent.keyboard('marc{Enter}')
+
+    await expect.element(named('spinbutton', 'Wage (p/a)')).toBeVisible()
+  })
+
   it('opens a position-only target on Name, its two-sided position left to pick', async () => {
     await open(planned())
 
