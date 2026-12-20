@@ -201,3 +201,23 @@ describe('an average drawn as stars', () => {
     })
   })
 })
+
+describe('an averaged potential drawn as stars', () => {
+  const potential = (floor: number, ceiling: number) =>
+    ratingDisplay({ kind: 'average_potential', floor, ceiling, count: 17 })
+
+  it('fills gold to the floor and headroom to the ceiling, each to the nearest half', () => {
+    expect(potential(3.2, 3.7).halves).toEqual([
+      ...Array(6).fill('gold'),
+      'headroom',
+      ...Array(3).fill('empty'),
+    ])
+  })
+
+  it('carries the range as its text form and label', () => {
+    expect(potential(3.2, 3.7)).toMatchObject({
+      text: 'avg 3.2–3.7 · 17 players',
+      label: 'Average potential 3.2 to 3.7 of 5 stars over 17 first-team players',
+    })
+  })
+})

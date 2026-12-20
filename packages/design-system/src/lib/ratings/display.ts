@@ -110,14 +110,26 @@ export function notAveragedText(youthCount: number): string {
   return `${playerCount(youthCount, 'youth')}, not averaged`
 }
 
+/** `avg 3.2–3.7 · 17 players`: an averaged potential's text form. */
+export function averagePotentialText(floor: number, ceiling: number, count: number): string {
+  return `avg ${oneDecimal(floor)}–${oneDecimal(ceiling)} · ${playerCount(count)}`
+}
+
+/** `Average potential 3.2 to 3.7 of 5 stars over 17 first-team players`. */
+export function averagePotentialLabel(floor: number, ceiling: number, count: number): string {
+  return `Average potential ${oneDecimal(floor)} to ${oneDecimal(ceiling)} of 5 stars over ${playerCount(count, 'first-team')}`
+}
+
 /**
  * A rating as one value: current ability with its scale, a potential ability
- * range, or an ability average over `count` first-team players.
+ * range, or an ability average, or a potential range averaged, over `count`
+ * first-team players.
  */
 export type Rating =
   | { kind: 'current_ability'; stars: number; scale: CurrentAbilityScale }
   | { kind: 'potential_ability'; floor: number; ceiling: number }
   | { kind: 'average'; value: number; count: number }
+  | { kind: 'average_potential'; floor: number; ceiling: number; count: number }
 
 /** Everything a rating draws and says, in one place. */
 export type RatingDisplay = { halves: StarHalf[]; text: string; label: string }
@@ -130,6 +142,14 @@ export function ratingDisplay(rating: Rating): RatingDisplay {
       halves: currentAbilityHalves(roundToHalf(value), 'first_team'),
       text: averageText(value, count),
       label: averageLabel(value, count),
+    }
+  }
+  if (rating.kind === 'average_potential') {
+    const { floor, ceiling, count } = rating
+    return {
+      halves: potentialAbilityHalves(roundToHalf(floor), roundToHalf(ceiling)),
+      text: averagePotentialText(floor, ceiling, count),
+      label: averagePotentialLabel(floor, ceiling, count),
     }
   }
   if (rating.kind === 'current_ability') {
