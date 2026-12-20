@@ -248,7 +248,7 @@
       aria-required={required}
       aria-invalid={invalid}
       aria-describedby={describedby}
-      class="h-full w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+      class="h-full w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-placeholder md:text-sm"
       placeholder={open ? (selected?.label ?? placeholder) : placeholder}
       value={open ? text : (selected?.label ?? '')}
       {onkeydown}

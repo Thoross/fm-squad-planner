@@ -40,8 +40,18 @@ describe('the colour tokens', () => {
 
   it.each(THEMES)('keep every text colour at 4.5:1 or better in %s', (theme) => {
     const bg = tokenIn(theme, '--bg')
-    for (const token of ['--text', '--text-muted', '--accent', '--error']) {
+    for (const token of ['--text', '--text-muted', '--text-placeholder', '--accent', '--error']) {
       expect(contrast(tokenIn(theme, token), bg), token).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  // A control's edge is all that marks it out, so it needs 3:1 (WCAG 1.4.11).
+  it.each(THEMES)('keep the edge of a control at 3:1 or better in %s', (theme) => {
+    for (const ground of ['--bg', '--raised']) {
+      expect(
+        contrast(tokenIn(theme, '--border-strong'), tokenIn(theme, ground)),
+        ground,
+      ).toBeGreaterThanOrEqual(3)
     }
   })
 
