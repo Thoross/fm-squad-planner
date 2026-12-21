@@ -246,6 +246,84 @@ it('lists the bill as player cards on a phone', async () => {
   expect(bill().query()).toBeNull()
 })
 
+const seasonRow = (label: string) =>
+  activeSave.current!.document.seasons.find((s) => s.label === label)!
+const budgetBox = () => page.getByRole('spinbutton', { name: 'Wage budget', exact: true })
+const periodBox = () => page.getByRole('combobox', { name: 'Budget period' })
+/** Type a budget after clearing the box. */
+async function enterBudget(text: string): Promise<void> {
+  await userEvent.clear(budgetBox())
+  if (text !== '') {
+    await userEvent.type(budgetBox(), text)
+  }
+}
+
+describe('setting the budget on the screen', () => {
+  it('sets a budget where there was none, and measures the bill against it', async () => {
+    const season = seasonRow('2027/28')
+    season.wage_budget = null
+    season.wage_budget_period = null
+    await render(WageBudget)
+
+    await userEvent.click(periodBox())
+    await userEvent.keyboard('annum{Enter}')
+    expect(seasonRow('2027/28').wage_budget_period).toBeNull()
+    await enterBudget('300000')
+
+    expect(seasonRow('2027/28')).toMatchObject({
+      wage_budget: 300000,
+      wage_budget_period: 'per_annum',
+    })
+    await expect.element(figure('Wage budget')).toHaveTextContent('£300,000 p/a')
+    await expect.element(figure('Left in budget')).toHaveTextContent('£66,000 p/a')
+    expect(page.getByText('No wage budget is set for 2027/28').query()).toBeNull()
+  })
+
+  it('edits the budget and its period, each as one change to the season', async () => {
+    const edit = vi.spyOn(activeSave, 'edit')
+    await render(WageBudget)
+    await expect.element(budgetBox()).toHaveValue(260000)
+
+    await userEvent.click(periodBox())
+    await userEvent.keyboard('week{Enter}')
+    expect(seasonRow('2027/28')).toMatchObject({
+      wage_budget: 260000,
+      wage_budget_period: 'per_week',
+    })
+    expect(edit).toHaveBeenCalledTimes(1)
+    expect(edit.mock.calls[0]![0]).toEqual([
+      { op: 'update', entity: 'season', row: expect.objectContaining({ label: '2027/28' }) },
+    ])
+
+    await enterBudget('')
+    expect(seasonRow('2027/28')).toMatchObject({ wage_budget: null, wage_budget_period: null })
+    edit.mockRestore()
+  })
+
+  it('shows a refused budget under the field and stores nothing for it', async () => {
+    await render(WageBudget)
+
+    await enterBudget('-5')
+    await expect.element(page.getByText('Cannot be negative.')).toBeVisible()
+    await expect.element(budgetBox()).toHaveAttribute('aria-invalid', 'true')
+    // Clearing the box stored no budget; the refused -5 never lands.
+    expect(seasonRow('2027/28').wage_budget).toBeNull()
+  })
+
+  it('edits a past season’s budget, leaving the active season’s alone', async () => {
+    await render(WageBudget)
+    await userEvent.click(picker())
+    await userEvent.keyboard('2026{Enter}')
+    await expect.element(budgetBox()).toHaveValue(4000)
+
+    await enterBudget('4500')
+
+    expect(seasonRow('2026/27').wage_budget).toBe(4500)
+    expect(seasonRow('2027/28').wage_budget).toBe(260000)
+    await expect.element(figure('Wage budget for 2026/27')).toHaveTextContent('£4,500 p/w')
+  })
+})
+
 describe('the season picker', () => {
   it('reads a past season’s budget, marked as past, with no bill against it', async () => {
     await render(WageBudget)
