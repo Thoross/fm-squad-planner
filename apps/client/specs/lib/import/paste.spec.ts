@@ -53,6 +53,7 @@ describe('pasteRefusal (FA 14, Figma 41-2)', () => {
   it('is null for text that parses, fenced or not, closed or not', () => {
     expect(pasteRefusal('```json\n[1]\n```')).toBeNull()
     expect(pasteRefusal('```json\n[{"name": "A"}]')).toBeNull()
+    expect(pasteRefusal('[{}, []]')).toBeNull()
   })
 
   it('says a cut-off answer ends early, on its last line, counting the fence', () => {
@@ -77,6 +78,8 @@ describe('pasteRefusal (FA 14, Figma 41-2)', () => {
     expect(pasteRefusal('[\r\n1,\r\n2,,\r\n]')).toEqual({ line: 3, message: invalid })
     expect(pasteRefusal('[{"a": 1},\n{"b": 2]')).toEqual({ line: 2, message: invalid })
     expect(pasteRefusal("[\n{'name': 'A'}]")).toEqual({ line: 2, message: invalid })
+    // A raw tab inside a string, which JSON only takes escaped.
+    expect(pasteRefusal('[\n"A\tB"]')).toEqual({ line: 2, message: invalid })
   })
 
   it('isn’t fooled by brackets and escaped quotes inside strings', () => {

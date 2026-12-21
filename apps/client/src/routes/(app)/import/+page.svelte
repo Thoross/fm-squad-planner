@@ -113,7 +113,7 @@
     >
       {number}
     </span>
-    {title}
+    {`${title}`}
   </h2>
 {/snippet}
 
