@@ -7,7 +7,7 @@ import '../../../src/routes/layout.css'
 import type { Batch } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
-import { expectEmptyNameFocused } from '#specs/lib/players/testing/player-form.ts'
+import { expectEmptyNameFocused, formColumns } from '#specs/lib/players/testing/player-form.ts'
 import { named } from '../players/testing/named.ts'
 import { addonsOf } from '#specs/utils/input-group.ts'
 import {
@@ -707,6 +707,32 @@ describe('signing a target', () => {
 
     await expect.element(named('textbox', 'Name for Marc Guéhi')).toHaveFocus()
     await expect.element(named('checkbox', 'Show signed (2)')).toBeChecked()
+  })
+
+  it('keeps the form’s columns apart at every width, side by side only where both fit', async () => {
+    await renderSigningPlan()
+    const seen: Record<number, string> = {}
+    const was = [window.innerWidth, window.innerHeight] as const
+    try {
+      for (const width of [1440, 1280, 1024, 992, 960, 900, 768, 700, 640]) {
+        await page.viewport(width, 900)
+        await userEvent.click(named('button', 'Sign Marc Guéhi'))
+        await expect.element(page.getByTestId('registration-panel')).toBeVisible()
+        seen[width] = formColumns()
+        await userEvent.click(named('button', 'Close'))
+        await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+      }
+    } finally {
+      await page.viewport(...was)
+    }
+    // formColumns() has found nothing under the panel at each width; where it
+    // stops fitting beside the column is the form's to decide.
+    expect([seen[1440], seen[1024], seen[768], seen[640]]).toEqual([
+      'side by side',
+      'side by side',
+      'stacked',
+      'stacked',
+    ])
   })
 
   it('refuses a target signed while the form was open', async () => {

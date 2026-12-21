@@ -1,14 +1,14 @@
 // The one create form (ADR 0006) in real Chromium: the two columns and the
 // summary strip, the Tab run, Enter, Esc and Cancel, and refused saves.
 import { page, userEvent } from 'vite-plus/test/browser'
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 import { newDraft } from '#lib/players/draft.ts'
 import Harness, { type FormEvents } from './testing/FormHarness.svelte'
 import { named } from './testing/named.ts'
-import { expectEmptyNameFocused, fillRatings } from './testing/player-form.ts'
+import { expectEmptyNameFocused, fillRatings, formColumns } from './testing/player-form.ts'
 import { expectListUnclipped } from '#specs/utils/combobox.ts'
 import { addonsOf as addons } from '#specs/utils/input-group.ts'
 
@@ -104,6 +104,29 @@ describe('entry', () => {
     await userEvent.keyboard('24')
     await fillRequired()
     await expect.poll(stripText).toBe('In the squad Marc Age 24 · D (C) CA 3 FT PA 4')
+  })
+})
+
+// On a 1280px page, so the split is seen to follow the form's host, not the
+// viewport (issue FE16).
+describe('the two columns', () => {
+  let was: [number, number]
+  beforeEach(() => {
+    was = [window.innerWidth, window.innerHeight]
+    return page.viewport(1280, 900)
+  })
+  afterEach(() => page.viewport(...was))
+
+  it('sets the panel beside the player column in a 5xl dialog’s 960px', async () => {
+    await setUp({ entry: 'sign', width: 960 })
+    await expect.element(page.getByTestId('registration-panel')).toBeVisible()
+    expect(formColumns()).toBe('side by side')
+  })
+
+  it('stacks the panel under the player column in a host too narrow for both', async () => {
+    await setUp({ entry: 'sign', width: 608 })
+    await expect.element(page.getByTestId('registration-panel')).toBeVisible()
+    expect(formColumns()).toBe('stacked')
   })
 })
 

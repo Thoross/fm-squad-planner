@@ -28,6 +28,7 @@
     player,
     prefill,
     currency = 'GBP',
+    width,
   }: {
     events: FormEvents
     entry?: Entry
@@ -38,6 +39,8 @@
     /** The whole prefill, in place of `name`: a target's, for the sign entry. */
     prefill?: Prefill
     currency?: string
+    /** The host's width in px, as a dialog would give the form; the page's by default. */
+    width?: number
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -45,7 +48,10 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div onkeydown={(event) => event.key === 'Escape' && events.escapesPast++}>
+<div
+  style:width={width === undefined ? undefined : `${width}px`}
+  onkeydown={(event) => event.key === 'Escape' && events.escapesPast++}
+>
   <button type="button">Search</button>
   <CreatePlayerForm
     {entry}

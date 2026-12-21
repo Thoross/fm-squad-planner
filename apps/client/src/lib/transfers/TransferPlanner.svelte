@@ -689,7 +689,7 @@
 
 <Dialog.Root open={signing !== null} onOpenChange={(next) => next || closeSign()}>
   <Dialog.Content
-    class="max-h-[90vh] content-start gap-6 overflow-y-auto p-6 sm:max-w-2xl sm:p-8"
+    class="max-h-[90vh] content-start gap-6 overflow-y-auto p-6 sm:max-w-5xl sm:p-8"
     onOpenAutoFocus={(event) => event.preventDefault()}
     onCloseAutoFocus={(event) => event.preventDefault()}
   >
