@@ -73,3 +73,4 @@ if [ "$pin" = true ]; then out shared '.'; else out shared '^packages/shared/'; 
 out design_system "$shared_api|^packages/design-system/"
 out client "$shared_api|$design_system_api|^apps/client/"
 out server "$shared_api|^apps/server/"
+out api_proxy '^apps/api-proxy/'

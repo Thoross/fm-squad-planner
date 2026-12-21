@@ -5,7 +5,8 @@
     "packages/shared",
     "packages/design-system",
     "apps/client",
-    "apps/server"
+    "apps/server",
+    "apps/api-proxy"
   ],
   "type": "module",
   "scripts": {
