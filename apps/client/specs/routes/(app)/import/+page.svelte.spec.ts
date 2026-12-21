@@ -99,6 +99,49 @@ describe('the import screen', () => {
   })
 })
 
+describe('the three steps (Figma 39-2, 75-2)', () => {
+  it('says nothing changes until the review, then numbers the steps', async () => {
+    await render(Page)
+
+    await expect
+      .element(page.getByText(/^\s*Bring your squad over from FM, or update it\./))
+      .toHaveTextContent(
+        'Bring your squad over from FM, or update it. Nothing changes until you’ve reviewed every row and pressed Import.',
+      )
+    expect(
+      page
+        .getByRole('heading', { level: 2 })
+        .elements()
+        .map((h) => h.textContent!.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['1 Copy the prompt', '2 Give it your screenshots', '3 Bring back its answer'])
+    await expect
+      .element(page.getByRole('listitem').filter({ hasText: 'Registration' }))
+      .toHaveTextContent('Registration, optional, for who counts as foreign.')
+    await expect.element(page.getByText('or', { exact: true })).toBeVisible()
+    await expect
+      .element(page.getByText(/^\s*Making the file yourself\?/))
+      .toHaveTextContent(
+        'Making the file yourself? The file format lists every column and the values each one takes.',
+      )
+  })
+
+  it('puts the steps side by side on a desktop and stacks them on a phone', async () => {
+    await page.viewport(1440, 900)
+    await render(Page)
+    const tops = () =>
+      page
+        .getByRole('heading', { level: 2 })
+        .elements()
+        .map((h) => Math.round(h.getBoundingClientRect().top))
+
+    expect(new Set(tops()).size).toBe(1)
+
+    await page.viewport(390, 844)
+    await vi.waitFor(() => expect(tops()).toEqual([...tops()].sort((a, b) => a - b)))
+    expect(new Set(tops()).size).toBe(3)
+  })
+})
+
 describe('the AI prompt (ADR 0022 §2)', () => {
   it('copies the fixed prompt to the clipboard, and says so', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
@@ -138,36 +181,47 @@ describe('pasting an AI’s answer (ADR 0022 §4)', () => {
     await render(Page)
 
     await expect.element(page.getByRole('button', { name: 'Review pasted JSON' })).toBeDisabled()
-    await page.getByLabelText('Paste the AI’s answer').fill('   ')
+    await page.getByLabelText('The AI’s answer').fill('   ')
     await expect.element(page.getByRole('button', { name: 'Review pasted JSON' })).toBeDisabled()
   })
 
   it('reviews pasted JSON, with its wrapping code fence stripped', async () => {
     await render(Page)
 
-    await page.getByLabelText('Paste the AI’s answer').fill('```json\n' + ANSWER + '\n```')
+    await page.getByLabelText('The AI’s answer').fill('```json\n' + ANSWER + '\n```')
     await page.getByRole('button', { name: 'Review pasted JSON' }).click()
 
     await expect.element(page.getByRole('listbox', { name: 'Rows in the file' })).toBeVisible()
     await expect.element(page.getByRole('option', { name: /New Boy/ })).toBeVisible()
   })
 
-  it('refuses unreadable pasted text whole, saying why', async () => {
+  it('refuses unreadable pasted text in one sentence, with the line and what to do', async () => {
     await render(Page)
 
-    await page.getByLabelText('Paste the AI’s answer').fill('Sure! Here is the squad.')
+    await page.getByLabelText('The AI’s answer').fill('```json\n[\n  {\n    "name": "Luke Ma')
     await page.getByRole('button', { name: 'Review pasted JSON' }).click()
 
-    // The decoder's own reason follows; its wording is the package's.
-    await expect.element(page.getByRole('alert')).toBeVisible()
-    expect(page.getByRole('alert').element().textContent).toMatch(
-      /^\s*The pasted text can’t be imported:\s*Not valid JSON/,
-    )
-    // The parser's reason, then what to do about it.
-    expect(page.getByRole('alert').element().textContent).toContain(
-      'Paste only the JSON, from its first { to its last }, without the AI’s words around it.',
-    )
-    await expect.element(page.getByLabelText('Paste the AI’s answer')).toBeVisible()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'The pasted text can’t be imported. Line 4: the JSON ends early, so the AI’s answer was probably cut off. Ask it to finish, then paste the whole answer.',
+      )
+    await expect
+      .element(page.getByLabelText('The AI’s answer'))
+      .toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('gives the decoder’s reason when the pasted text is JSON but not a list', async () => {
+    await render(Page)
+
+    await page.getByLabelText('The AI’s answer').fill('{"name": "New Boy"}')
+    await page.getByRole('button', { name: 'Review pasted JSON' }).click()
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent(
+        'The pasted text can’t be imported. A JSON import is a list of players: [ {…}, {…} ].',
+      )
   })
 })
 
