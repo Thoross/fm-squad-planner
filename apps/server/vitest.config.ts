@@ -17,7 +17,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       // Process entrypoints hold only wiring: they call a covered function and
       // exit on failure. Everything they call is covered.
-      exclude: ['src/index.ts', 'src/db/migrate-cli.ts'],
+      exclude: ['src/index.ts', 'src/sweep.ts', 'src/db/migrate-cli.ts'],
       // 100% of src/, enforced. The database specs are part of it, so the total
       // is only reachable with the test database env set (see CLAUDE.md).
       thresholds: { 100: true },

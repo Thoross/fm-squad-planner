@@ -23,6 +23,9 @@ export type LogFields = {
   limit?: string
   total?: number
   max?: number
+  // Shares of the Neon period's CU-hours and transfer used (ADR 0025 §5).
+  compute_share?: number
+  transfer_share?: number
   page?: string
 }
 
@@ -38,6 +41,8 @@ const ALLOWED_FIELDS = [
   'limit',
   'total',
   'max',
+  'compute_share',
+  'transfer_share',
   'page',
 ] as const satisfies readonly (keyof LogFields)[]
 

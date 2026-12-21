@@ -146,4 +146,77 @@ describe('createKindeManagement', () => {
     expect(await kinde.deleteUser('kp_one')).toBe(false)
     expect(stub.calls).toHaveLength(0)
   })
+
+  describe('listUserIds', () => {
+    const fiveUsers = ['kp_1', 'kp_2', 'kp_3', 'kp_4', 'kp_5']
+
+    it('walks every page and answers every user id', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      stub.setUsers(async () => fiveUsers)
+
+      expect(await kinde.listUserIds()).toEqual(new Set(fiveUsers))
+      // Pages of LIST_PAGE_SIZE: three calls, the first without a token.
+      expect(stub.calls.map((call) => call.query)).toEqual([
+        { page_size: '500' },
+        { page_size: '500', next_token: '2' },
+        { page_size: '500', next_token: '4' },
+      ])
+      expect(stub.calls.every((call) => call.authorization === 'Bearer stub-token-1')).toBe(true)
+    })
+
+    it('answers an empty set for an environment with no users', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      expect(await kinde.listUserIds()).toEqual(new Set())
+    })
+
+    it('answers undefined when any page fails, so no partial list is used', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      stub.setUsers(async () => fiveUsers)
+      stub.onCall(async (call) => (call.query.next_token === '2' ? 'fail' : undefined))
+
+      expect(await kinde.listUserIds()).toBeUndefined()
+    })
+
+    it.each(['garbage', 'hang'] as const)(
+      'answers undefined for a page that is %s',
+      async (mode) => {
+        const kinde = createKindeManagement(stubConfig(stub, 100))
+        stub.setApi(mode)
+        expect(await kinde.listUserIds()).toBeUndefined()
+      },
+    )
+
+    it('answers undefined for a user without a string id', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      stub.setUsers(async () => ['kp_1', 7 as unknown as string])
+      expect(await kinde.listUserIds()).toBeUndefined()
+    })
+
+    it('answers undefined when the mint fails', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      stub.setToken('fail')
+      expect(await kinde.listUserIds()).toBeUndefined()
+      expect(stub.calls).toHaveLength(0)
+    })
+  })
+
+  describe('userExists', () => {
+    it('answers true for a user Kinde holds, and false on its 404', async () => {
+      const kinde = createKindeManagement(stubConfig(stub))
+      stub.setUsers(async () => ['kp_1'])
+
+      expect(await kinde.userExists('kp_1')).toBe(true)
+      expect(await kinde.userExists('kp_2')).toBe(false)
+      expect(stub.calls.map((call) => [call.method, call.path, call.query])).toEqual([
+        ['GET', '/api/v1/user', { id: 'kp_1' }],
+        ['GET', '/api/v1/user', { id: 'kp_2' }],
+      ])
+    })
+
+    it.each(['fail', 'hang'] as const)('answers undefined when the call is %s', async (mode) => {
+      const kinde = createKindeManagement(stubConfig(stub, 100))
+      stub.setApi(mode)
+      expect(await kinde.userExists('kp_1')).toBeUndefined()
+    })
+  })
 })

@@ -44,7 +44,7 @@ load one into a shell with `set -a; . ./.env.test; set +a`. Without them the dat
 total cannot reach 100%. No spec may depend on a row from `local-db/seed.sql`:
 each spec creates its own data.
 
-Process entrypoints (`src/index.ts`, `src/db/migrate-cli.ts`) are
+Process entrypoints (`src/index.ts`, `src/sweep.ts`, `src/db/migrate-cli.ts`) are
 excluded and must stay wiring only: put any logic in a module they call, and
 cover it there. Don't use `v8 ignore` comments to reach the number.
 
