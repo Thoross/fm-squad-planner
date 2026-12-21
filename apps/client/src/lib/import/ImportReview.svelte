@@ -229,6 +229,11 @@
   function decide(index: number, change: Partial<RowDecision>): void {
     setDecision(index, change)
     held = index
+    // An answer given by hand since the last Resolve all… is no longer its to undo.
+    if (applied !== null && (change.target !== undefined || change.included !== undefined)) {
+      const before = applied.before.filter((b) => b.index !== index)
+      applied = before.length === 0 ? null : { ...applied, before }
+    }
   }
 
   function setDecision(index: number, change: Partial<RowDecision>): void {
@@ -289,7 +294,7 @@
     }
   }
 
-  /** Put back the answers from before the last action. Values corrected since stay. */
+  /** Put back the answers from before the last action. Answers and values given since stay. */
   function undoBulk(): void {
     for (const { index, answer, mark } of applied!.before) {
       setDecision(index, answer)

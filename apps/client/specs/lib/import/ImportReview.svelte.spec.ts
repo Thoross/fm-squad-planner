@@ -2,7 +2,7 @@
 // keyboard contract, the tick, the diff and Keep, the CA/PA statement, and a
 // commit that waits and locks (ADR 0014 §8).
 import { page, userEvent } from 'vite-plus/test/browser'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -72,6 +72,12 @@ const correctThisRow = () => page.getByRole('button', { name: 'Correct this row'
 /** A Resolve all… action, whose name ends in its count. */
 const menuItem = (label: string) =>
   page.getByRole('menuitem', { name: new RegExp(`^${label} \\d+$`) })
+const trigger = () => page.getByRole('button', { name: 'Resolve all…' })
+/** Apply a Resolve all… action. */
+const choose = async (label: string) => {
+  await trigger().click()
+  await menuItem(label).click()
+}
 const tabNames = () =>
   page
     .getByRole('tab')
@@ -977,10 +983,6 @@ describe('a conflict’s reload', () => {
       oncommitted: vi.fn(),
       onstartagain: vi.fn(),
     })
-    const choose = async (name: string) => {
-      await page.getByRole('button', { name: 'Resolve all…' }).click()
-      await menuItem(name).click()
-    }
     await choose('Leave out every row that won’t import')
     // Elsewhere, the near miss is renamed to another one.
     importBatch.mockImplementationOnce(
@@ -1229,11 +1231,6 @@ describe('Resolve all…', () => {
       raw('Broken', { age: -3 }),
       raw('Alan Abel', { age: 24 }),
     )
-  const trigger = () => page.getByRole('button', { name: 'Resolve all…' })
-  const choose = async (name: string) => {
-    await trigger().click()
-    await menuItem(name).click()
-  }
   const undo = () => page.getByRole('button', { name: 'Undo' })
 
   it('offers five actions on every tab, each with its count, 0 disabled', async () => {
@@ -1311,12 +1308,12 @@ describe('Resolve all…', () => {
 
   it('leaves the tabs scrolling on a phone, the page no wider than the screen', async () => {
     const { innerWidth, innerHeight } = window
+    onTestFinished(() => page.viewport(innerWidth, innerHeight))
     await page.viewport(390, 800)
     await review()
 
     await expect.element(trigger()).toBeInViewport()
     expect(document.documentElement.scrollWidth).toBe(390)
-    await page.viewport(innerWidth, innerHeight)
   })
 
   it('adds no row to a tab it wasn’t on', async () => {
@@ -1352,6 +1349,27 @@ describe('Resolve all…', () => {
     expect(page.getByText(/^Added 2 ambiguous rows/).elements()).toHaveLength(0)
     expect(undo().elements()).toHaveLength(0)
     await expect.element(importButton()).toBeDisabled()
+  })
+
+  it('keeps an answer given by hand since, and goes once there’s nothing to undo', async () => {
+    await renderRows(raw('Twin', { age: 30 }), raw('Twin', { age: 31 }))
+    await choose('Add every ambiguous row as a new player')
+    const chooseTwin = async () => {
+      await page.getByRole('button', { name: 'Change who Twin imports as' }).click()
+      await page.getByRole('option', { name: /^Twin/ }).first().click()
+    }
+    await chooseTwin()
+
+    await undo().click()
+
+    expect(optionTexts()).toEqual(['☑ Twin update · 1', '☑ Twin ! ambiguous'])
+
+    await choose('Leave out every ambiguous row')
+    await userEvent.keyboard('{Escape}')
+    list().element().focus()
+    await userEvent.keyboard('{End}{ }')
+    expect(optionTexts()[1]).toBe('☑ Twin ! ambiguous')
+    expect(undo().elements()).toHaveLength(0)
   })
 
   it('moves to a row the tab shows when Undo takes the active one off it', async () => {

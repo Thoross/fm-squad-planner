@@ -295,8 +295,8 @@ uncommitted review still asks to confirm.
 > - **Two rows close to one player** both land on them under *Use every
 >   possible match*, and so become a `collision` to resolve.
 > - **A line above the list** names the rows changed, with **Undo**, which puts
->   back their answers and ↻ marks but keeps values corrected since. A
->   conflict's reload drops it.
+>   back their answers and ↻ marks but keeps answers given and values
+>   corrected by hand since. A conflict's reload drops it.
 > - **Rows answered this way** stay in the list until you change tab, not only
 >   while active.
 

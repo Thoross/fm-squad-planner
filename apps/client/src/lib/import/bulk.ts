@@ -60,8 +60,8 @@ export function bulkActions(rows: readonly ProposedRow[]): readonly (readonly Bu
         'Use every possible match',
         matches,
         ({ player_id }) => ({ target: { player_id } }),
-        'Used # possible match',
-        'Used # possible matches',
+        'Matched # row to your squad',
+        'Matched # rows to your squad',
       ),
       action(
         'Add every possible match as new',

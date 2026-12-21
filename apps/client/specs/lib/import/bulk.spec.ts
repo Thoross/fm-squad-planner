@@ -38,7 +38,7 @@ describe('Resolve all…', () => {
     expect(actions().map((a) => a.done)).toEqual([
       'Added 3 ambiguous rows as new players: Solo Guy, solo guy, Twin.',
       'Left out 3 ambiguous rows: Solo Guy, solo guy, Twin.',
-      'Used 1 possible match: Luc Owen.',
+      'Matched 1 row to your squad: Luc Owen.',
       'Added 1 possible match as new: Luc Owen.',
       'Left out 2 rows that won’t import: Broken, Bust.',
     ])
@@ -47,7 +47,7 @@ describe('Resolve all…', () => {
     expect(one[1]!.done).toBe('Left out 1 ambiguous row: Twin.')
     expect(one[4]!.done).toBe('Left out 1 row that won’t import: Broken.')
     const two = actions({}, fileRows(raw('Luc Owen'), raw('Luk Owen')))
-    expect(two[2]!.done).toBe('Used 2 possible matches: Luc Owen, Luk Owen.')
+    expect(two[2]!.done).toBe('Matched 2 rows to your squad: Luc Owen, Luk Owen.')
     expect(two[3]!.done).toBe('Added 2 possible matches as new: Luc Owen, Luk Owen.')
   })
 
