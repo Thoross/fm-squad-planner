@@ -3,6 +3,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
+import FieldLabel from '#lib/components/ui/field/field-label.svelte'
 import type { SelectOption } from '#lib/design-system/select-filter.ts'
 import Harness, { type SelectEvents } from './testing/SelectHarness.svelte'
 
@@ -112,6 +113,16 @@ describe('as an ARIA 1.2 combobox', () => {
     await render(Harness, { props: { options: squad, events } })
     await userEvent.click(box())
     await expect.element(box()).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+describe('its label', () => {
+  it("has a Field.Label's line height, so a select lines up with the inputs beside it", async () => {
+    await render(Harness, { props: { options: squad, events } })
+    const field = (await render(FieldLabel, { for: 'x' })).container.querySelector('label')!
+    const label = document.querySelector('label[for="player"]')!
+
+    expect(getComputedStyle(label).lineHeight).toBe(getComputedStyle(field).lineHeight)
   })
 })
 

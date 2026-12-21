@@ -230,7 +230,8 @@
 </script>
 
 <div class="relative grid gap-2" data-slot="select">
-  <Label for={id} class={hideLabel ? 'sr-only' : undefined}>{label}</Label>
+  <!-- Field.Label's line height, so a select lines up with the inputs beside it. -->
+  <Label for={id} class={['leading-snug', hideLabel && 'sr-only']}>{label}</Label>
   <div
     class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:bg-input/50 has-disabled:opacity-50 max-sm:h-11 dark:bg-input/30"
   >
