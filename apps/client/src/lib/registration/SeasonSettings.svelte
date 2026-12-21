@@ -6,27 +6,20 @@
      the one Season settings heading, so the season picker visibly governs
      everything below it. -->
 <script lang="ts">
-  import { WAGE_PERIOD_LABELS } from '#lib/players/draft.ts'
-  import { WAGE_PERIODS, type Season, type WagePeriod } from '@thoross/fm-squad-planner-shared'
+  import type { Season } from '@thoross/fm-squad-planner-shared'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { Select, SettingsSection } from '@thoross/fm-squad-planner-design-system'
   import FormField from '#lib/players/FormField.svelte'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
-  import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
-
-  const periods = WAGE_PERIODS.map((key) => ({ key, label: WAGE_PERIOD_LABELS[key] }))
+  import WageBudgetField from '#lib/season/WageBudgetField.svelte'
 
   // Everything below the season is read only while one is shown, so the save,
   // the club and its active season are there.
   const picker = new SeasonPicker()
   const season = $derived(picker.season)
   const past = $derived(picker.past)
-
-  /** The period a budget is entered in, kept while there is no budget to hold it. */
-  let chosenPeriod: WagePeriod = $state('per_week')
-  const period = $derived(season!.wage_budget_period ?? chosenPeriod)
 
   /** Each field's refusal, until its next change. */
   let errors: Record<string, readonly string[]> = $state({})
@@ -43,21 +36,6 @@
   function pick(id: string): void {
     picker.picked = id
     errors = {}
-  }
-
-  function setBudget(value: number | null): void {
-    chosenPeriod = period
-    update('wage_budget', {
-      wage_budget: value,
-      wage_budget_period: value === null ? null : period,
-    })
-  }
-
-  function setPeriod(key: WagePeriod): void {
-    chosenPeriod = key
-    if (season!.wage_budget !== null) {
-      update('wage_budget', { wage_budget_period: key })
-    }
   }
 </script>
 
@@ -125,35 +103,7 @@
       title="Wage budget"
       description={`What FM gave you for ${season.label}. Advance Season asks for the next one.`}
     >
-      <FormField field="wage_budget" errors={errors.wage_budget ?? []}>
-        {#snippet children(errorState)}
-          <div class="flex flex-wrap items-end gap-4">
-            <div class="grid gap-2">
-              <Field.Label for="wage_budget">Wage budget</Field.Label>
-              <MoneyInput
-                id="wage_budget"
-                type="number"
-                min="0"
-                step="1"
-                inputmode="numeric"
-                currency={activeSave.current!.document.save.display_currency}
-                class="w-36"
-                bind:value={() => season.wage_budget, setBudget}
-                {...errorState}
-              />
-            </div>
-            <div class="w-40">
-              <Select
-                id="wage_budget_period"
-                label="Budget period"
-                options={periods}
-                required
-                bind:value={() => period, (key) => setPeriod(key as WagePeriod)}
-              />
-            </div>
-          </div>
-        {/snippet}
-      </FormField>
+      {#key season.id}<WageBudgetField {season} />{/key}
     </SettingsSection>
   </section>
 {/if}

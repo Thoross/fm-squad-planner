@@ -126,6 +126,30 @@ describe('a refused change', () => {
     expect(seasonRow('2027/28').wage_budget).toBe(5000)
   })
 
+  it('shows a refused league under its field', async () => {
+    // No rule refuses a league today; a future one still reaches the user.
+    const edit = vi.spyOn(activeSave, 'edit').mockReturnValue({
+      ok: false,
+      reason: 'invalid',
+      rejections: [
+        {
+          entity: 'season',
+          id: null,
+          label: '2027/28',
+          index: null,
+          rule: 'shape',
+          path: ['league_name'],
+          message: 'Too long.',
+        },
+      ],
+    })
+    await render(SeasonSettings)
+
+    await userEvent.type(page.getByRole('textbox', { name: 'League' }), 'x')
+    await expect.element(page.getByText('Too long.')).toBeVisible()
+    edit.mockRestore()
+  })
+
   it('shows no message while the save reloads', async () => {
     await render(SeasonSettings)
     await expect.element(limit('Wage budget')).toBeVisible()
