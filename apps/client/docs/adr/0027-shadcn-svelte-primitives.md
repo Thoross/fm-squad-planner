@@ -121,6 +121,10 @@ the edit is listed here so an `update` doesn't silently revert it:
   than an invalid `translateX(--5%)`, and `aria-valuenow` stays within
   `aria-valuemax`. A caller showing the real percentage passes it as
   `aria-valuetext`.
+- `dialog/dialog-content.svelte`: the 1rem margin each side is the width,
+  `w-[calc(100%_-_2rem)]`, not `w-full max-w-[calc(100%_-_2rem)]`. A caller's
+  `sm:max-w-5xl` replaced that max-width, so a wide dialog touched the screen's
+  edges from 640px to 1024px (fe gaps ticket 16).
 - Phone sizes (figma-alignment 05): below `sm` every tap target is 44px.
   `button/button.svelte` has `max-sm:min-h-11` in its base and
   `max-sm:min-w-11` on the four icon sizes; `input/input.svelte` has
