@@ -294,6 +294,9 @@ uncommitted review still asks to confirm.
 >   there: it needs the comparison.
 > - **Two rows close to one player** both land on them under *Use every
 >   possible match*, and so become a `collision` to resolve.
+> - **A row given a player** counts as answered even when another row lands on
+>   them too, so an action changes only the other row. Two rows both given one
+>   player are resolved in the comparison.
 > - **A line above the list** names the rows changed, with **Undo**, which puts
 >   back their answers and ↻ marks but keeps answers given and values
 >   corrected by hand since. A conflict's reload drops it.

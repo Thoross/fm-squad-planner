@@ -15,7 +15,7 @@ const ROWS = fileRows(
   raw('Bust', { age: -3 }),
 )
 const actions = (decisions: Decisions = {}, rows = ROWS) =>
-  bulkActions(propose(rows, SQUAD, decisions).rows).flat()
+  bulkActions(propose(rows, SQUAD, decisions).rows, decisions).flat()
 
 describe('Resolve all…', () => {
   it('answers each kind of unanswered row as its single-row answer would', () => {
@@ -61,6 +61,27 @@ describe('Resolve all…', () => {
 
     // With row 0 a new player, row 1 is the only one left on Solo Guy.
     expect(answered.map((a) => a.decisions.map((d) => d.index))).toEqual([[], [], [], [], [5]])
+  })
+
+  it('leaves a player chosen by hand alone when another row lands on them too', () => {
+    const rows = fileRows(raw('Luke Owen'), raw('Luc Owen'))
+    const chosen = { 1: { ...UNDECIDED, target: { player_id: LUKE.player.id } } }
+    expect(propose(rows, SQUAD, chosen).rows.map((r) => r.group)).toEqual([
+      'ambiguous',
+      'ambiguous',
+    ])
+
+    const [addNew, leaveOut] = actions(chosen, rows)
+
+    expect(addNew!.decisions.map((d) => d.index)).toEqual([0])
+    expect(leaveOut!.decisions.map((d) => d.index)).toEqual([0])
+  })
+
+  it('still answers a row whose chosen player was deleted', () => {
+    const rows = fileRows(raw('Luc Owen'))
+    const gone = { 0: { ...UNDECIDED, target: { player_id: 'deleted' } } }
+
+    expect(actions(gone, rows)[0]!.decisions.map((d) => d.index)).toEqual([0])
   })
 
   it('leaves two rows on one possible match ambiguous, not both imported', () => {

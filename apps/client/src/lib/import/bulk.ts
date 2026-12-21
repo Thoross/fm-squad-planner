@@ -1,8 +1,9 @@
 // The review's Resolve all… menu (Figma 502-48511): one answer given to every
 // row of a kind that has none yet. A row counts as unanswered by what the
-// proposal says of it, so one already resolved or unticked is never touched.
+// proposal says of it, so one already resolved or unticked is never touched,
+// nor is one given a player that another row lands on too.
 import type { Answer } from './comparison.ts'
-import type { ProposedRow, RowDecision } from './propose.ts'
+import type { Decisions, ProposedRow, RowDecision } from './propose.ts'
 
 export interface BulkAction extends Answer {
   /** What it did, once applied: `Left out 1 ambiguous row: Charlie Davies.` */
@@ -26,9 +27,15 @@ function action<Row extends ProposedRow>(
 }
 
 /** The menu's actions, in the groups its separators make. */
-export function bulkActions(rows: readonly ProposedRow[]): readonly (readonly BulkAction[])[] {
+export function bulkActions(
+  rows: readonly ProposedRow[],
+  decisions: Decisions,
+): readonly (readonly BulkAction[])[] {
   const included = rows.filter((row) => row.included)
-  const ambiguous = included.filter((row) => row.group === 'ambiguous')
+  const chosen = (row: ProposedRow) => typeof decisions[row.index]?.target === 'object'
+  const ambiguous = included.filter(
+    (row) => row.group === 'ambiguous' && !(row.reason === 'collision' && chosen(row)),
+  )
   const rejected = included.filter((row) => row.group === 'rejected')
   const matches = included.flatMap((row) =>
     row.group === 'add' && row.possible_match !== null

@@ -204,7 +204,7 @@
     ),
   )
   const activeShown = $derived(visible.some((r) => r.index === active))
-  const bulk = $derived(bulkActions(proposal.rows))
+  const bulk = $derived(bulkActions(proposal.rows, decisions))
   /** The last Resolve all… action, and what Undo puts back: each row's answer and ↻ mark. */
   let applied: {
     done: string
