@@ -40,6 +40,7 @@ jobs:
       design_system: ${{ steps.changes.outputs.design_system }}
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
+      api_proxy: ${{ steps.changes.outputs.api_proxy }}
       playwright_image: ${{ steps.playwright.outputs.image }}
     steps:
       - uses: actions/checkout@v7
@@ -388,6 +389,24 @@ jobs:
           export PGBOUNCER_APP_URL="postgres://app:${APP_PW}@127.0.0.1:6432/fmsp"
           npx vp test run --coverage
 
+  # The API proxy Worker (server ADR 0013). It imports no workspace, so only
+  # its own files run it. Its deploy belongs to server-deploy.yml.
+  api-proxy:
+    name: 'api-proxy: format, lint, types, test'
+    needs: changes
+    if: needs.changes.outputs.api_proxy == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api-proxy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+
   # The one required check. It runs even when jobs before it were skipped or
   # failed, and passes only if every job that ran passed. The deploy jobs are
   # left out: a Cloudflare outage should not block a merge.
@@ -404,6 +423,7 @@ jobs:
       - server-checks
       - server-image
       - server-database
+      - api-proxy
     runs-on: ubuntu-latest
     steps:
       - env:
