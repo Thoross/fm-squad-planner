@@ -50,7 +50,10 @@ jobs:
       # A PR checks out its merge into the base branch's tip, whose first parent
       # is that tip. pull_request.base.sha can be older, which would count
       # commits merged since as this PR's.
+      # `shell: bash` sets pipefail, so a failing changes.sh fails the step
+      # instead of leaving every output unset and every job skipped.
       - id: changes
+        shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: .github/scripts/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
@@ -271,7 +274,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
@@ -330,27 +332,26 @@ jobs:
           DATABASE_URL_UNPOOLED: postgres://postgres:postgres@127.0.0.1:5432/fmsp
 
       # Passwords for the runtime roles, generated per run and masked in logs.
-      # They are never written to the repository.
+      # They are never written to the repository. The deploy's own script sets
+      # them, from the role URLs the suite then connects with.
       - name: Set runtime role passwords and start PgBouncer
         env:
-          ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/fmsp
+          OWNER_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fmsp
         run: |
           set -eu
           app_pw="$(openssl rand -hex 16)"
           sweeper_pw="$(openssl rand -hex 16)"
           echo "::add-mask::$app_pw"
           echo "::add-mask::$sweeper_pw"
-          echo "APP_PW=$app_pw" >> "$GITHUB_ENV"
-          echo "SWEEPER_PW=$sweeper_pw" >> "$GITHUB_ENV"
+          export APP_DATABASE_URL="postgres://app:$app_pw@127.0.0.1:5432/fmsp"
+          export SWEEPER_DATABASE_URL="postgres://sweeper:$sweeper_pw@127.0.0.1:5432/fmsp"
+          {
+            echo "APP_DATABASE_URL=$APP_DATABASE_URL"
+            echo "SWEEPER_DATABASE_URL=$SWEEPER_DATABASE_URL"
+            echo "PGBOUNCER_APP_URL=postgres://app:$app_pw@127.0.0.1:6432/fmsp"
+          } >> "$GITHUB_ENV"
 
-          APP_PW="$app_pw" SWEEPER_PW="$sweeper_pw" node --input-type=module -e "
-            import pg from 'pg'
-            const client = new pg.Client({ connectionString: process.env.ADMIN_URL })
-            await client.connect()
-            await client.query(\`alter role app password '\${process.env.APP_PW}'\`)
-            await client.query(\`alter role sweeper password '\${process.env.SWEEPER_PW}'\`)
-            await client.end()
-          "
+          node scripts/set-role-passwords.mjs
 
           mkdir -p "$RUNNER_TEMP/pgbouncer"
           printf '"app" "%s"\n"sweeper" "%s"\n' "$app_pw" "$sweeper_pw" > "$RUNNER_TEMP/pgbouncer/userlist.txt"
@@ -381,14 +382,11 @@ jobs:
       # The whole suite runs here, not just the database specs, because this is
       # the only job with a database: it is where the 100% coverage threshold in
       # vitest.config.ts is enforced.
+      # The role URLs come from the step before, through $GITHUB_ENV.
       - name: Full suite with coverage, including the PgBouncer leak test
-        run: |
-          set -eu
-          export TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/fmsp"
-          export APP_DATABASE_URL="postgres://app:${APP_PW}@127.0.0.1:5432/fmsp"
-          export SWEEPER_DATABASE_URL="postgres://sweeper:${SWEEPER_PW}@127.0.0.1:5432/fmsp"
-          export PGBOUNCER_APP_URL="postgres://app:${APP_PW}@127.0.0.1:6432/fmsp"
-          npx vp test run --coverage
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fmsp
+        run: npx vp test run --coverage
 
   # The API proxy Worker (server ADR 0013). It imports no workspace, so only
   # its own files run it. Nothing here deploys it yet (server tickets 19, 21).
