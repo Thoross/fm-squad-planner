@@ -8,7 +8,10 @@
        only while the last rank is empty, so it never pushes anyone off;
        + Rank stops at `MAX_DEPTH`.
      - Add a player: the squad's other natural players here, or the whole
-       squad on request, each with Add as #N while a rank is empty.
+       squad on request, each with Add as #N while a rank is empty. Create a
+       player opens the add-player form with the position's slot code, and
+       saving places the new player at the first empty rank, in one batch.
+       With every rank filled, the player only joins the squad.
      On a phone the panel sits far below the pitch, so Back to the pitch
      returns focus to the position's card.
      The panel builds each action; the page writes it and announces it. After
@@ -33,7 +36,9 @@
   import type { Finding } from '#lib/depth-risk/depth-risk.ts'
   import { badgeLabel } from '#lib/depth-risk/words.ts'
   import type { Edit } from '#lib/save/write-queue.ts'
-  import { squadOf } from '#lib/players/squad.ts'
+  import AddPlayerDialog from '#lib/players/AddPlayerDialog.svelte'
+  import { squadOf, type PlayerWithPositions } from '#lib/players/squad.ts'
+  import type { EditResult } from '#lib/save/active-save.svelte.ts'
   import { formatPositions } from '#lib/positions/notation.ts'
   import RegistrationTags from '#lib/registration/RegistrationTags.svelte'
   import type { Registration } from '#lib/registration/registration.ts'
@@ -69,7 +74,7 @@
     findings: readonly Finding[]
     registration?: Registration | null
     /** Write a chart action and announce it. */
-    act: (action: ChartAction) => void
+    act: (action: ChartAction) => EditResult
     /** Write a plain edit, such as a role. */
     run: (edits: readonly Edit[]) => void
   } = $props()
@@ -115,6 +120,27 @@
       (natural ? '' : ' (not natural here)') +
       (seats.length === 0 ? ' · not in this formation' : ` · ${seats.join(', ')}`)
     )
+  }
+
+  /**
+   * Create a player and place them at the first empty rank, in one batch.
+   * With none empty, as after Save and add another, they only join the squad.
+   */
+  function createHere({ player, positions }: PlayerWithPositions): EditResult {
+    const created: Edit = { op: 'create', entity: 'player', row: player, positions }
+    if (full) {
+      return act({ edits: [created], announcement: `${player.name} added to the squad.` })
+    }
+    const placed = addAsNext(
+      { ...save, players: [...save.players, player] },
+      formationId,
+      id,
+      player.id,
+    )
+    return act({
+      ...placed,
+      edits: [created, ...placed.edits],
+    })
   }
 
   /** Do the action, then focus the first of `ids` still there and enabled. */
@@ -348,6 +374,14 @@
         >
           {wholeSquad ? 'Natural players only' : 'Show the whole squad'}
         </Button>
+        <AddPlayerDialog
+          squad={[...members.values()]}
+          {clubId}
+          variant="outline"
+          label="Create a player…"
+          positions={[code]}
+          onsave={createHere}
+        />
       </div>
       {#if full}
         <p class="text-sm text-muted-foreground">

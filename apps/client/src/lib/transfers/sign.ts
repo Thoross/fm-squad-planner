@@ -5,6 +5,7 @@ import {
   rejection,
   type SaveBundle,
   type TransferPlanTarget,
+  type WagePeriod,
 } from '@thoross/fm-squad-planner-shared'
 import { baseOf, slotCodesOf, type SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { Prefill } from '#lib/players/draft.ts'
@@ -23,13 +24,21 @@ export function outstandingTargets(save: SaveBundle, seasonId: string): Transfer
 
 /**
  * What the sign entry opens with: the target's name, or none for a
- * position-only target, its role, and its position where the group narrows to
+ * position-only target, its role, the wage period, and its position where the group narrows to
  * one base position (a Centre-Back is `DC`; a Full-Back may be `DR` or `DL`).
  * The form's positions grid holds it, and an empty set is refused at save.
+ * A target has no contract, so it opens to `seasonEnd`, as a new player does.
  */
 export function signPrefill(
   target: Pick<TransferPlanTarget, 'name' | 'position_group' | 'in_possession_role'>,
-): Prefill & { readonly name: string; readonly positions: SlotCode[]; readonly bestRole: string } {
+  wagePeriod: WagePeriod,
+  seasonEnd: string | null,
+): Prefill & {
+  readonly name: string
+  readonly positions: SlotCode[]
+  readonly bestRole: string
+  readonly contractExpiry: string | null
+} {
   const bases =
     target.position_group === null
       ? []
@@ -38,6 +47,8 @@ export function signPrefill(
     name: target.name ?? '',
     positions: bases.length === 1 ? bases : [],
     bestRole: target.in_possession_role ?? '',
+    wagePeriod,
+    contractExpiry: seasonEnd,
   }
 }
 

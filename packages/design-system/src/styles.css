@@ -12,7 +12,8 @@
    Domine for headings, National Park for body text and Nova Mono for
    monospace, served from the Fontsource packages that +layout.svelte imports,
    with system fallbacks. 14px body for the dense squad view, and the scale
-   10/12/13/14/16/20/24/32. Tailwind's own sizes and radii are reset, so the
+   10/12/13/14/16/20/24/32, each with its line height from Figma's text styles
+   (type-tag … type-display). Tailwind's own sizes and radii are reset, so the
    scale is closed. `static` emits every value, used or not. */
 @theme static {
   --text-*: initial;
@@ -22,13 +23,21 @@
     'National Park Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Nova Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --text-2xs: 10px;
+  --text-2xs--line-height: 14px;
   --text-xs: 12px;
+  --text-xs--line-height: 16px;
   --text-sm: 13px;
+  --text-sm--line-height: 18px;
   --text-base: 14px;
+  --text-base--line-height: 20px;
   --text-md: 16px;
+  --text-md--line-height: 22px;
   --text-lg: 20px;
+  --text-lg--line-height: 26px;
   --text-xl: 24px;
+  --text-xl--line-height: 30px;
   --text-2xl: 32px;
+  --text-2xl--line-height: 38px;
   --radius-sm: 3px;
   --radius-md: 6px;
   /* The shadcn-svelte components round controls with `rounded-lg` and cards
@@ -56,6 +65,7 @@
   --color-secondary-foreground: var(--text);
   --color-muted: var(--surface);
   --color-muted-foreground: var(--text-muted);
+  --color-placeholder: var(--text-placeholder);
   --color-accent: var(--surface-2);
   --color-accent-foreground: var(--text);
   --color-destructive: var(--error);
@@ -84,6 +94,7 @@
     color: var(--text);
     font-family: var(--font-sans);
     font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
   h1,
   h2,

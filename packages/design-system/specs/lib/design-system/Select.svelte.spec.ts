@@ -3,6 +3,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { beforeEach, describe, expect, it } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/styles.css'
+import FieldLabel from '#lib/components/ui/field/field-label.svelte'
 import type { SelectOption } from '#lib/design-system/select-filter.ts'
 import Harness, { type SelectEvents } from './testing/SelectHarness.svelte'
 
@@ -42,6 +43,21 @@ const highlighted = () => {
 }
 
 const expectHighlighted = (text: string) => expect.poll(highlighted).toContain(text)
+
+describe('disabled', () => {
+  it('cannot be focused or cleared', async () => {
+    await render(Harness, {
+      props: { options: squad, events, value: 'p1', disabled: true },
+    })
+
+    await expect.element(box()).toBeDisabled()
+    await expect.element(clearButton()).not.toBeInTheDocument()
+    await userEvent.click(before())
+    await userEvent.tab()
+    await expect.element(after()).toHaveFocus()
+    expect(events.changes).toEqual([])
+  })
+})
 
 describe('as an ARIA 1.2 combobox', () => {
   it('keeps its name when its label is hidden, for a select in a list row', async () => {
@@ -97,6 +113,24 @@ describe('as an ARIA 1.2 combobox', () => {
     await render(Harness, { props: { options: squad, events } })
     await userEvent.click(box())
     await expect.element(box()).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+describe('its label', () => {
+  it("has a Field.Label's line height, so a select lines up with the inputs beside it", async () => {
+    await render(Harness, { props: { options: squad, events } })
+    const field = (await render(FieldLabel, { for: 'x' })).container.querySelector('label')!
+    const label = document.querySelector('label[for="player"]')!
+
+    expect(getComputedStyle(label).lineHeight).toBe(getComputedStyle(field).lineHeight)
+  })
+})
+
+describe('a picked label too long to fit', () => {
+  it('ends in an ellipsis, not a hard cut (FE18)', async () => {
+    await render(Harness, { props: { options: squad, events } })
+
+    expect(getComputedStyle(document.querySelector('#player')!).textOverflow).toBe('ellipsis')
   })
 })
 

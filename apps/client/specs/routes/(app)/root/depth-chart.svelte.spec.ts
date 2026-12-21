@@ -20,6 +20,7 @@ import Page from '../../../../src/routes/(app)/+page.svelte'
 import { shared } from '../../../utils/mocks.ts'
 import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
+import { fillRatings } from '#specs/lib/players/testing/player-form.ts'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
 import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
 import '../../../../src/routes/layout.css'
@@ -320,6 +321,58 @@ describe('the depth chart', () => {
         ),
       )
       .toBeVisible()
+  })
+
+  it('creates a player for the position, placed at its first empty rank in the same batch', async () => {
+    keepSquad()
+    await chart()
+    await card('AMC').click()
+    await panel().getByRole('button', { name: 'Create a player…' }).click()
+
+    const name = named('textbox', 'Name')
+    await expect.element(name).toHaveFocus()
+    await expect
+      .element(page.getByRole('gridcell', { name: /^AMC,/ }))
+      .toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('New Ten')
+    await fillRatings()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(announced()).toHaveTextContent('New Ten placed at AMC #1.')
+    expect(slotsAt('AMC')).toEqual(['New Ten'])
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0]!.batch.writes.map((write) => [write.op, write.entity])).toEqual([
+      ['create', 'player'],
+      ['create', 'depth_slot'],
+    ])
+    await drain(store)
+  })
+
+  it('only adds a created player to the squad while every rank is filled', async () => {
+    keepSquad()
+    await chart()
+    await card('AMC').click()
+    await panel().getByRole('button', { name: 'Add as #1, Alan Able at AMC' }).click()
+    const less = panel().getByRole('button', { name: /^− Rank/ })
+    while (!less.element().hasAttribute('disabled')) {
+      await less.click()
+    }
+    await drain(store)
+
+    await panel().getByRole('button', { name: 'Create a player…' }).click()
+    await userEvent.keyboard('Spare Ten')
+    await fillRatings()
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(announced()).toHaveTextContent('Spare Ten added to the squad.')
+    expect(slotsAt('AMC')).toEqual(['Alan Able'])
+    expect(doc(activeSave).players.some((p) => p.name === 'Spare Ten')).toBe(true)
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0]!.batch.writes.map((write) => [write.op, write.entity])).toEqual([
+      ['create', 'player'],
+    ])
+    await drain(store)
   })
 
   it('reads the selected position’s findings in the panel', async () => {

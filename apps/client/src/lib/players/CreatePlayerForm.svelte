@@ -31,6 +31,7 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { formatPositions } from '#lib/positions/notation.ts'
   import type { EditResult } from '#lib/save/active-save.svelte.ts'
+  import { currencyName } from '#lib/save/currency.ts'
   import MoneyInput from '#lib/save/MoneyInput.svelte'
   import { PERIOD_ABBREVIATIONS } from '#lib/wage-budget/wage-text.ts'
   import FormField from './FormField.svelte'
@@ -39,7 +40,10 @@
     CHOICES,
     HIERARCHY_CHOICE,
     WAGE_PERIOD_LABELS,
+    WAGE_PERIOD_SHORT_LABELS,
     bestPositionOptions,
+    bestRoleKey,
+    bestRoleOptions,
     buildPlayer,
     choose,
     fieldOf,
@@ -47,6 +51,7 @@
     invalidFields,
     newDraft,
     setBestPosition,
+    setBestRole,
     setPositions,
     type Choice,
     type Entry,
@@ -94,6 +99,8 @@
     draft === null ? newDraft(prefill) : prefill.name ? { ...draft, name: prefill.name } : draft
   /** What has been entered: the draft, as the controls edit it. */
   const entered = $derived(draft!)
+  /** Best role waits on positions: its roles come from their groups. */
+  const noPositions = $derived(entered.positions.length === 0)
 
   const id = $props.id()
   /** Who is saved: the edited player, or a new one with a fresh id. */
@@ -126,6 +133,8 @@
       .filter((field) => field !== 'form')
       .flatMap((field) => errorsFor(field).map((message) => ({ field, message }))),
   )
+
+  const bestPositions = $derived(bestPositionOptions(entered.positions))
 
   /** The strip's age and positions, as typed. */
   const ageAndPositions = $derived(
@@ -241,7 +250,7 @@
 {/snippet}
 
 <!-- A whole-number input, read and written through `get`/`set` since a
-     snippet can't take a bindable value. -->
+     snippet can't take a bindable value. Its bounds come in `rest`. -->
 {#snippet numberInput(
   inputId: string,
   get: () => number | null,
@@ -252,7 +261,6 @@
   <Input
     id={inputId}
     type="number"
-    min="0"
     step="1"
     class={NUMBER_INPUT}
     bind:value={get, set}
@@ -379,7 +387,7 @@
                 () => entered.age,
                 (value) => (entered.age = value),
                 errorState,
-                { placeholder: 'e.g. 19' },
+                { placeholder: 'e.g. 19', min: '14', max: '50' },
               )}
             {/snippet}
           </FormField>
@@ -430,7 +438,9 @@
 
       <section class="grid gap-3">
         {@render heading('Positions', 'Pick every position FM rates them natural or accomplished')}
-        <div class="grid items-start gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <!-- The selects sit under the grid, not beside it: beside it they were
+             too narrow for FM's longer role names (FE 18). -->
+        <div class="grid gap-4">
           <FormField field="positions" errors={errorsFor('positions')} class="w-auto">
             {#snippet children(errorState)}
               <PositionsGrid
@@ -443,28 +453,40 @@
               />
             {/snippet}
           </FormField>
-          <div class="grid gap-4">
+          <div class="grid items-start gap-4 sm:grid-cols-2">
             <!-- The bases the grid covers, so it is cleared when the set stops
-                 covering it (ADR 0015 §5). -->
-            <FormField field="best_position" errors={errorsFor('best_position')}>
-              {#snippet children(errorState)}
-                <Select
-                  id="{id}-best-position"
-                  label="Best position"
-                  options={bestPositionOptions(entered.positions)}
-                  bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
-                  {...errorState}
-                />
-              {/snippet}
-            </FormField>
+                 covering it (ADR 0015 §5). With one base there is nothing to
+                 choose: the draft takes it, and the select stays hidden (FE 01)
+                 unless it has an error to show and take focus. -->
+            {#if bestPositions.length > 1 || errorsFor('best_position').length > 0}
+              <FormField field="best_position" errors={errorsFor('best_position')}>
+                {#snippet children(errorState)}
+                  <Select
+                    id="{id}-best-position"
+                    label="Best position"
+                    options={bestPositions}
+                    bind:value={() => entered.bestPosition, (key) => setBestPosition(entered, key)}
+                    {...errorState}
+                  />
+                {/snippet}
+              </FormField>
+            {/if}
 
             <FormField field="best_role" errors={errorsFor('best_role')}>
               {#snippet children(errorState)}
-                <Field.Label for="{id}-best-role">Best role</Field.Label>
-                <Input
+                <!-- The roles of the groups the positions cover, as the depth
+                     chart's panel offers them; a saved role none of them
+                     matches stays (FE 03). -->
+                <Select
                   id="{id}-best-role"
-                  bind:value={entered.bestRole}
-                  autocomplete="off"
+                  label="Best role"
+                  options={bestRoleOptions(entered.positions, entered.bestRole)}
+                  disabled={noPositions}
+                  placeholder={noPositions ? 'Pick positions first' : ''}
+                  bind:value={
+                    () => bestRoleKey(entered.positions, entered.bestRole),
+                    (key) => setBestRole(entered, key)
+                  }
                   {...errorState}
                 />
               {/snippet}
@@ -537,11 +559,12 @@
           {/snippet}
         </FormField>
 
-        <!-- The period is the one FM reported, kept for a stored player. -->
+        <!-- The period is the season's for a new player, and the one FM reported,
+             kept, for a stored one. -->
         <FormField field="wage" errors={errorsFor('wage')}>
           {#snippet children(errorState)}
             <Field.Label for="{id}-wage">
-              Wage {WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}
+              {`Wage (${WAGE_PERIOD_SHORT_LABELS[entered.wagePeriod]})`}
             </Field.Label>
             {@render moneyInput(
               `${id}-wage`,
@@ -551,7 +574,9 @@
               { placeholder: 'e.g. 18500' },
               PERIOD_ABBREVIATIONS[entered.wagePeriod],
             )}
-            <Field.Description>Change the currency and wage period in Settings.</Field.Description>
+            <Field.Description>
+              {`In ${currencyName(currency)} ${WAGE_PERIOD_LABELS[entered.wagePeriod].toLowerCase()}. Change the currency and wage period in Settings.`}
+            </Field.Description>
           {/snippet}
         </FormField>
 

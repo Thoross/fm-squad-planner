@@ -23,6 +23,7 @@ export default defineConfig({
       'cn',
       '@internationalized/date',
       'zod',
+      '@lucide/svelte/icons/arrow-right',
       '@lucide/svelte/icons/calendar',
       '@lucide/svelte/icons/check',
       '@lucide/svelte/icons/chevron-down',

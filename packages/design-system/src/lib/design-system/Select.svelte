@@ -19,6 +19,7 @@
     options,
     value = $bindable(null),
     required = false,
+    disabled = false,
     hideLabel = false,
     placeholder = '',
     create,
@@ -34,6 +35,8 @@
     value?: string | null
     /** A required select has no clear button. */
     required?: boolean
+    /** Out of the tab order and unchangeable; the placeholder can say why. */
+    disabled?: boolean
     /** Keep the label for screen readers only, where a row already names what is picked. */
     hideLabel?: boolean
     placeholder?: string
@@ -65,7 +68,7 @@
 
   const listId = $derived(`${id}-listbox`)
   const selected = $derived(options.find((option) => option.key === value))
-  const clearable = $derived(!required && value !== null)
+  const clearable = $derived(!required && !disabled && value !== null)
 
   const rows = $derived.by((): Row[] => {
     const out: Row[] = filterOptions(options, text).map((option, index) => ({
@@ -227,9 +230,10 @@
 </script>
 
 <div class="relative grid gap-2" data-slot="select">
-  <Label for={id} class={hideLabel ? 'sr-only' : undefined}>{label}</Label>
+  <!-- Field.Label's line height, so a select lines up with the inputs beside it. -->
+  <Label for={id} class={['leading-snug', hideLabel && 'sr-only']}>{label}</Label>
   <div
-    class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 max-sm:h-11 dark:bg-input/30"
+    class="flex h-8 items-center rounded-lg border border-input bg-transparent transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:bg-input/50 has-disabled:opacity-50 max-sm:h-11 dark:bg-input/30"
   >
     {#if !open && selected && lead}
       <span class="flex pl-2.5" aria-hidden="true">{@render lead(selected)}</span>
@@ -238,6 +242,7 @@
       bind:this={input}
       {id}
       type="text"
+      {disabled}
       role="combobox"
       autocomplete="off"
       spellcheck="false"
@@ -248,7 +253,7 @@
       aria-required={required}
       aria-invalid={invalid}
       aria-describedby={describedby}
-      class="h-full w-full min-w-0 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+      class="h-full w-full min-w-0 bg-transparent px-2.5 text-base text-ellipsis outline-none placeholder:text-placeholder disabled:cursor-not-allowed md:text-sm"
       placeholder={open ? (selected?.label ?? placeholder) : placeholder}
       value={open ? text : (selected?.label ?? '')}
       {onkeydown}

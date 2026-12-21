@@ -1,0 +1,24 @@
+{
+  // The API proxy Worker (server ADR 0013). The top level is staging, so a
+  // bare `wrangler deploy` never reaches prod; `--env prod` deploys fmsp-api.
+  // OpenTofu owns both Workers' custom domains, so no route or domain is
+  // declared here (server ADR 0028 §5).
+  // Each environment's ORIGIN_SECRET is a Worker secret, set with
+  // `wrangler secret put ORIGIN_SECRET [--env prod]`.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "fmsp-api-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // Served only on its custom domain.
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "UPSTREAM": "https://api-staging-465125554517.us-west1.run.app" },
+  "env": {
+    "prod": {
+      "name": "fmsp-api",
+      "workers_dev": false,
+      "preview_urls": false,
+      "vars": { "UPSTREAM": "https://api-prod-465125554517.us-west1.run.app" },
+    },
+  },
+}

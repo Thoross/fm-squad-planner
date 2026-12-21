@@ -2,7 +2,8 @@
      the active season's budget, with what is left or the overspend, then who
      the bill is made of. The bill is the current squad's, and the squad has no
      history, so a past season picked in the season picker shows its budget
-     alone. The picker and the loaned-out toggle are local to the screen:
+     alone. Its budget can be set and edited here, as in season settings.
+     The picker and the loaned-out toggle are local to the screen:
      neither is in the URL or stored, and both reset when the screen is left
      (ADR 0009 §4). -->
 <script lang="ts">
@@ -19,6 +20,7 @@
   import { squadOf } from '#lib/players/squad.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { SeasonPicker } from '#lib/season/season-picker.svelte.ts'
+  import WageBudgetField from '#lib/season/WageBudgetField.svelte'
   import { moneyText } from '#lib/save/currency.ts'
   import { saleOf } from '#lib/transfers/plan.ts'
   import { wageBill, type BillRow } from './wage-bill.ts'
@@ -186,6 +188,9 @@
             </p>
           </div>
         {/if}
+
+        <!-- The same edit as season settings. A past season's budget is editable here too, as there. -->
+        {#key season.id}<WageBudgetField {season} />{/key}
 
         {#if bill}
           {@const unwaged = unwagedText(bill.unwaged.length)}

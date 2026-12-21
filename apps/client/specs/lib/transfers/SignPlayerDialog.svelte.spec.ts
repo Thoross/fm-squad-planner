@@ -109,6 +109,17 @@ describe('the form', () => {
     await expectCentreBackPrefill('Marc Guéhi')
   })
 
+  it('puts the wage in the active season’s period', async () => {
+    const save = planned()
+    const season = save.seasons.find((s) => s.id === save.clubs[0]!.active_season_id)!
+    season.wage_budget = 2600000
+    season.wage_budget_period = 'per_annum'
+    await open(save)
+    await userEvent.keyboard('marc{Enter}')
+
+    await expect.element(named('spinbutton', 'Wage (p/a)')).toBeVisible()
+  })
+
   it('opens a position-only target on Name, its two-sided position left to pick', async () => {
     await open(planned())
 
@@ -158,6 +169,8 @@ describe('the form', () => {
     await submitWithRatings()
 
     await expectSignedTarget(doc, store, target.id, 'Marc Guéhi')
+    const signed = doc().players.find((p) => p.name === 'Marc Guéhi')!
+    expect(signed.contract_expiry).toBe(activeSave.activeSeason!.end_date)
 
     // A signed target is no longer offered.
     await userEvent.click(named('button', 'Sign a player…'))

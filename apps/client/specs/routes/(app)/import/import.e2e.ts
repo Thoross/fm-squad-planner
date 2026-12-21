@@ -33,9 +33,7 @@ test('an imported squad lands on the squad screen, and survives a reload', async
   // The list is one Tab stop: walk it by keyboard.
   await rows.focus()
   await page.keyboard.press('End')
-  await expect(page.getByRole('heading', { level: 3, name: /row \d+ of \d+/ })).toContainText(
-    'Broken Row',
-  )
+  await expect(page.getByRole('region', { name: /^Broken Row Row \d+ of \d+$/ })).toBeVisible()
   await expect(page.getByText(/^Won’t be imported until fixed/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Import', exact: true }).click()
@@ -101,7 +99,7 @@ test('the copied prompt’s answer, pasted, imports', async ({ page, context }) 
     null,
     2,
   )
-  await page.getByLabel('Paste the AI’s answer').fill('```json\n' + answer + '\n```')
+  await page.getByLabel('The AI’s answer').fill('```json\n' + answer + '\n```')
   await page.getByRole('button', { name: 'Review pasted JSON' }).click()
   await expect(page.getByRole('option')).toHaveText([/Marc Guéhi .*\badd$/])
   await page.getByRole('button', { name: 'Import', exact: true }).click()

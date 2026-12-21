@@ -23,15 +23,20 @@ import {
 } from '@thoross/fm-squad-planner-shared'
 import {
   BASE_POSITIONS,
+  POSITION_GROUPS,
   baseOf,
+  inPossessionRolesOf,
+  positionGroupOf,
   playingTimeCategoriesFor,
   playingTimeLabelOf,
   type BasePosition,
   type NationCode,
   type PlayingTimeCategory,
+  type PositionGroup,
   type SlotCode,
 } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
+import { roleKey, roleNameOf } from '#lib/depth-chart/operations.ts'
 import type { FieldKey } from './draft-fields.ts'
 import type { PlayerWithPositions } from './squad.ts'
 
@@ -68,8 +73,8 @@ export interface PlayerDraft {
   /** A wage from a number input, `null` while blank. */
   wage: number | null
   /**
-   * The period the wage is in: per week for a new player (ADR 0006 §2), and
-   * whatever FM reported for a stored one, which the form keeps.
+   * The period the wage is in: whatever FM reported for a stored wage, which
+   * the form keeps, and otherwise the prefill's, the active season's.
    */
   wagePeriod: WagePeriod
   /** A transfer value range; one end alone is taken as both. */
@@ -92,19 +97,24 @@ export interface PlayerDraft {
  * What the caller opens the form with: a typed name, or the player being
  * edited. The depth chart's Create also passes the slot's position, which
  * opens as its base (ADR 0007 §1), and Sign a player passes the target's
- * position and role (ADR 0023 §6).
+ * position and role (ADR 0023 §6). A new player's contract opens to the
+ * active season's end, which the caller passes.
  */
 export interface Prefill {
   readonly name?: string
   readonly positions?: readonly SlotCode[]
   readonly bestRole?: string
+  readonly contractExpiry?: string | null
+  /** The wage period for a wage not yet entered: the active season's (ADR 0006, FE 02 amendment). */
+  readonly wagePeriod?: WagePeriod
   readonly player?: PlayerWithPositions
 }
 
 export function newDraft(prefill: Prefill): PlayerDraft {
   if (prefill.player) {
-    return draftOf(prefill.player)
+    return draftOf(prefill.player, prefill.wagePeriod)
   }
+  const bases = basesOf(prefill.positions ?? [])
   return {
     name: prefill.name ?? '',
     age: null,
@@ -113,11 +123,11 @@ export function newDraft(prefill: Prefill): PlayerDraft {
     scale: 'first_team',
     potentialFloor: null,
     potentialCeiling: null,
-    positions: basesOf(prefill.positions ?? []),
-    bestPosition: null,
-    contractExpiry: null,
+    positions: bases,
+    bestPosition: soleBase(bases),
+    contractExpiry: prefill.contractExpiry ?? null,
     wage: null,
-    wagePeriod: 'per_week',
+    wagePeriod: prefill.wagePeriod ?? 'per_week',
     transferValueLow: null,
     transferValueHigh: null,
     contractType: 'full_time',
@@ -146,8 +156,9 @@ function countsAsForeignKey(stored: boolean | null): CountsAsForeign {
  * the same in FM's notation, and saving stores them. A side-slot best
  * position from before ADR 0015 §5 folds the same way.
  */
-function draftOf({ player, positions }: PlayerWithPositions): PlayerDraft {
+function draftOf({ player, positions }: PlayerWithPositions, wagePeriod?: WagePeriod): PlayerDraft {
   const best = player.best_position === null ? undefined : baseOf(player.best_position)
+  const bases = basesOf(positions)
   return {
     name: player.name,
     age: player.age,
@@ -157,11 +168,11 @@ function draftOf({ player, positions }: PlayerWithPositions): PlayerDraft {
     potentialFloor: player.potential_floor,
     potentialCeiling:
       player.potential_ceiling === player.potential_floor ? null : player.potential_ceiling,
-    positions: basesOf(positions),
-    bestPosition: best ?? null,
+    positions: bases,
+    bestPosition: best ?? soleBase(bases),
     contractExpiry: player.contract_expiry,
     wage: player.wage_amount,
-    wagePeriod: player.wage_period ?? 'per_week',
+    wagePeriod: player.wage_period ?? wagePeriod ?? 'per_week',
     transferValueLow: player.transfer_value_low,
     transferValueHigh: player.transfer_value_high,
     contractType: player.contract_type,
@@ -248,6 +259,11 @@ function basesOf(positions: readonly SlotCode[]): BasePosition[] {
   return BASE_POSITIONS.filter((base) => covered.has(base))
 }
 
+/** The base when there is only one to pick, as the form then hides the select. */
+function soleBase(bases: readonly BasePosition[]): BasePosition | null {
+  return bases.length === 1 ? bases[0]! : null
+}
+
 /**
  * Set the best position from the key its select handed back, kept to the
  * bases the set covers. A playing time the new position can't have is
@@ -258,12 +274,75 @@ export function setBestPosition(draft: PlayerDraft, key: string | null): void {
   draft.playingTime = keyIn(playingTimeCategoriesFor(draft.bestPosition), draft.playingTime)
 }
 
-/** Set the position set, clearing a best position it no longer covers. */
+/** The position groups a set covers, once each, in catalogue order. */
+function groupsOf(positions: readonly SlotCode[]): PositionGroup[] {
+  const covered = new Set(positions.map((code) => positionGroupOf(code)))
+  return POSITION_GROUPS.filter((group) => covered.has(group))
+}
+
+/** Role names match without case, as the depth chart's prefill matches them. */
+const sameRole = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/**
+ * The best-role select's options: the in-possession roles of every group the
+ * positions cover, keyed `<group>::<name>` as the depth chart's are, since a
+ * name can sit under two groups. A saved role that is none of them stays as
+ * an option of its own, keyed by itself, so opening a player never wipes it.
+ */
+export function bestRoleOptions(
+  positions: readonly SlotCode[],
+  saved: string,
+): readonly SelectOption[] {
+  const options: SelectOption[] = groupsOf(positions).flatMap((group) =>
+    inPossessionRolesOf(group).map((name) => ({
+      key: roleKey(group, name),
+      label: name,
+      detail: group,
+    })),
+  )
+  const key = bestRoleKey(positions, saved)
+  if (key !== null && !options.some((option) => option.key === key)) {
+    options.push({ key, label: roleNameOf(key) })
+  }
+  return options
+}
+
+/**
+ * The option a saved best role picks. A `<group>::<name>` key keeps its group
+ * while the positions cover it; a bare name, such as a transfer target's
+ * role, or a key whose group is gone, takes the first covered group with a
+ * role of that name. Anything else, such as an imported FM abbreviation, is
+ * its own key.
+ */
+export function bestRoleKey(positions: readonly SlotCode[], saved: string): string | null {
+  const text = saved.trim()
+  if (text === '') {
+    return null
+  }
+  const groups = groupsOf(positions)
+  const name = roleNameOf(text)
+  const own = groups.find((group) => roleKey(group, name) === text)
+  for (const group of own === undefined ? groups : [own]) {
+    const role = inPossessionRolesOf(group).find((r) => sameRole(r, name))
+    if (role !== undefined) {
+      return roleKey(group, role)
+    }
+  }
+  return text
+}
+
+/** Set the best role from its select's key, which the player stores. */
+export function setBestRole(draft: PlayerDraft, key: string | null): void {
+  draft.bestRole = key ?? ''
+}
+
+/**
+ * Set the position set, clearing a best position it no longer covers, and
+ * taking the base when it covers only one.
+ */
 export function setPositions(draft: PlayerDraft, positions: SlotCode[]): void {
   draft.positions = positions
-  if (draft.bestPosition !== null) {
-    setBestPosition(draft, draft.bestPosition)
-  }
+  setBestPosition(draft, soleBase(basesOf(positions)) ?? draft.bestPosition)
 }
 
 const AVAILABILITY_LABELS: Record<Availability, string> = {
@@ -418,7 +497,7 @@ export function buildPlayer(draft: PlayerDraft, base: PlayerBase): Built {
     age: draft.age,
     nationality: draft.nationality,
     best_position: draft.bestPosition,
-    best_role: textOrNull(draft.bestRole),
+    best_role: bestRoleKey(draft.positions, draft.bestRole),
     current_ability_stars: draft.currentAbility,
     current_ability_scale: draft.scale,
     potential_floor: draft.potentialFloor,

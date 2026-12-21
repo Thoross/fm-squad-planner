@@ -1,5 +1,5 @@
 <!-- *Imports as* (ADR 0016 §3): a resolved row names its target and how it got
-     there, with Change. Change swaps in the one select (ADR 0005), focused and
+     there, with Change…, which swaps in the one select (ADR 0005), focused and
      open; picking, Esc and leaving it collapse back and return focus to
      Change. An exception says it is undecided and offers no select, since it
      is answered only in the comparison. -->
@@ -59,12 +59,12 @@
 
 {#if importsAs.kind === 'undecided'}
   <p>
-    <b>Imports as:</b> <i class="text-muted-foreground">Undecided — choose in the comparison</i>
+    <b>Imports as:</b> <span class="text-muted-foreground">undecided</span>
   </p>
 {:else if importsAs.kind === 'resolved'}
   {#if editing}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="max-w-sm" {onkeydown} {onfocusout}>
+    <div class="grid max-w-sm gap-1" {onkeydown} {onfocusout}>
       <Select
         id={`${id}-select`}
         label="Imports as"
@@ -79,6 +79,7 @@
           }
         }
       />
+      <p class="text-xs text-muted-foreground">{`Esc keeps ${importsAs.name}.`}</p>
     </div>
   {:else}
     <div class="flex flex-wrap items-center gap-2">
@@ -94,7 +95,7 @@
         aria-label={`Change who ${name} imports as`}
         onclick={edit}
       >
-        Change
+        Change…
       </Button>
     </div>
   {/if}

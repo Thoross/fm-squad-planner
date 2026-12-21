@@ -303,6 +303,32 @@ Name behind Shift+Tab.
 >   right panel, then Cancel and the saves: 24 stops from Age to *Save
 >   player*. The headers are no longer stops.
 
+> **Amended 2026-12-19 (FE 02).** A new wage is no longer always per week.
+> These changes replace the 2026-11-17 amendment's *labelled Wage, still
+> stored per week*.
+>
+> - **The period** of a new player's wage, or a stored player's with none, is
+>   the active season's wage budget period, else per week, as a target's
+>   expected wage already is (ADR 0030 §2). A stored wage keeps the period FM
+>   reported.
+> - **The label** names the period, *Wage (p/w)* or *Wage (p/a)*, and the
+>   hint under the field names the currency and the period, as Figma has it:
+>   *In British pounds per week. Change the currency and wage period in
+>   Settings.*
+
+> **Amended 2026-12-20 (FE 03).** Best role is the one select (ADR 0005),
+> no longer free text. It offers the in-possession roles of every position
+> group the positions cover, keyed `<group>::<name>` with the group as each
+> option's detail, as the depth chart's panel offers a position's roles. The
+> player stores the key, so a name two groups share keeps the group picked; a
+> bare name, such as a transfer target's role, is saved under the first
+> covered group with that role. The import review compares and shows a best
+> role by its name. A saved role none of them matches, such as an imported FM
+> abbreviation, stays as an option of its own. With no positions the select is
+> disabled and says to pick positions first, so it leaves a fresh add form's
+> Tab run. With Best position hidden until the positions cover two bases
+> (FE 01), that run is 22 stops.
+
 ## Consequences
 
 - **The sign entry is not a fork.** It has no field of its own (amended for

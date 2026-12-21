@@ -406,3 +406,11 @@ describe('a nationality is a known catalogue code (client ADR 0013)', () => {
     expect(result.rejections[0]?.rule).toBe('nation_unknown')
   })
 })
+
+describe('an age FM does not allow', () => {
+  it.each([13, 51, 19.5])('refuses %s with a message that names the range', (age) => {
+    expect(validateRecord('player', { ...soundPlayer, age }).rejections).toMatchObject([
+      { path: ['age'], message: 'Age must be a whole number between 14 and 50.' },
+    ])
+  })
+})

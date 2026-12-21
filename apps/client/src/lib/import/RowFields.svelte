@@ -48,8 +48,6 @@
 </script>
 
 <div class="grid gap-4">
-  <h4 class="text-sm font-semibold">The row’s fields</h4>
-
   <div class="grid gap-4 sm:grid-cols-2">
     <FormField field="age" errors={errorsFor('age')}>
       {#snippet children(errorState)}
@@ -57,7 +55,8 @@
         <Input
           id="{id}-age"
           type="number"
-          min="0"
+          min="14"
+          max="50"
           step="1"
           class={NUMBER_INPUT}
           bind:value={() => fields.age, (age) => set('age', age)}

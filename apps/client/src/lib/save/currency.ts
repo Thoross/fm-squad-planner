@@ -36,6 +36,13 @@ export function currencySymbol(currency: string): string {
   return currencyPart(money(currency, 0))
 }
 
+/** The currency in words, as an amount of it reads: `British pounds`, `euros`. */
+export function currencyName(currency: string): string {
+  return currencyPart(
+    new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'name' }),
+  )
+}
+
 /** The Currency select's options, `GBP (£)`, always with the save's own. */
 export function currencyOptions(current: string): { key: string; label: string }[] {
   const codes = CURRENCIES.includes(current) ? CURRENCIES : [...CURRENCIES, current].sort()

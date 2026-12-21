@@ -7,6 +7,8 @@ import {
   CONTRACT_TYPE_OPTIONS,
   choose,
   bestPositionOptions,
+  bestRoleKey,
+  bestRoleOptions,
   buildPlayer,
   fieldOf,
   firstInvalid,
@@ -16,6 +18,7 @@ import {
   newDraft,
   playingTimeOptions,
   setBestPosition,
+  setBestRole,
   setPositions,
   type PlayerDraft,
 } from '#lib/players/draft.ts'
@@ -72,6 +75,16 @@ describe('a new draft', () => {
     )
     expect(newDraft({}).bestRole).toBe('')
   })
+
+  it('takes the contract expiry its caller opens with, the season’s end', () => {
+    expect(newDraft({ contractExpiry: '2027-06-30' }).contractExpiry).toBe('2027-06-30')
+    expect(newDraft({}).contractExpiry).toBeNull()
+  })
+
+  it('puts the wage in the period it is opened with, the season’s, else per week', () => {
+    expect(newDraft({ wagePeriod: 'per_annum' }).wagePeriod).toBe('per_annum')
+    expect(newDraft({}).wagePeriod).toBe('per_week')
+  })
 })
 
 describe('dirty', () => {
@@ -80,6 +93,8 @@ describe('dirty', () => {
     expect(isDirty(newDraft(prefill), prefill)).toBe(false)
     expect(isDirty({ ...newDraft(prefill), age: 24 }, prefill)).toBe(true)
     expect(isDirty({ ...newDraft(prefill), positions: ['GK'] }, prefill)).toBe(true)
+    const yearly = { name: 'Marc Guéhi', wagePeriod: 'per_annum' } as const
+    expect(isDirty(newDraft(yearly), yearly)).toBe(false)
   })
 })
 
@@ -137,8 +152,31 @@ describe('best position', () => {
     const draft = filled({ positions: ['DC', 'DCR', 'DM'], bestPosition: 'DC' })
     setPositions(draft, ['DCR', 'DM'])
     expect(draft.bestPosition).toBe('DC')
+    setPositions(draft, ['DM', 'ST'])
+    expect(draft).toMatchObject({ positions: ['DM', 'ST'], bestPosition: null })
+  })
+
+  it('is the only base when the set covers one', () => {
+    const draft = filled({ positions: [] })
+    setPositions(draft, ['DC', 'DCR'])
+    expect(draft.bestPosition).toBe('DC')
+    setPositions(draft, ['DC', 'DM'])
+    expect(draft.bestPosition).toBe('DC')
     setPositions(draft, ['DM'])
-    expect(draft).toMatchObject({ positions: ['DM'], bestPosition: null })
+    expect(draft.bestPosition).toBe('DM')
+  })
+
+  it('makes a goalkeeper-only set offer the goalkeeper playing times', () => {
+    const draft = filled({ positions: [] })
+    setPositions(draft, ['GK'])
+    expect(draft.bestPosition).toBe('GK')
+    const playingTime = CHOICES.find((choice) => choice.key === 'playingTime')!
+    expect(playingTime.options(draft).map((option) => option.key)).toContain('cup_goalkeeper')
+  })
+
+  it('opens as the only base a prefilled slot covers', () => {
+    expect(newDraft({ positions: ['DCR'] }).bestPosition).toBe('DC')
+    expect(newDraft({}).bestPosition).toBeNull()
   })
 
   it('takes only a base position the set covers', () => {
@@ -195,6 +233,12 @@ describe('a draft of a stored player', () => {
     updated_at: '2026-11-15T12:00:00.000Z',
   })
 
+  it('opens a player with no best position as the only base they cover', () => {
+    const unset = { ...stored, best_position: null }
+    expect(newDraft({ player: { player: unset, positions: ['GK'] } }).bestPosition).toBe('GK')
+    expect(newDraft({ player: { player: unset, positions: ['GK', 'DC'] } }).bestPosition).toBeNull()
+  })
+
   it('opens with every field the player has', () => {
     expect(newDraft({ player: { player: stored, positions: ['GK'] } })).toEqual({
       name: 'Jordan Pickford',
@@ -224,6 +268,12 @@ describe('a draft of a stored player', () => {
     })
   })
 
+  it('keeps a stored expiry, even none, over the season’s end', () => {
+    const unset = { ...stored, contract_expiry: null }
+    const prefill = { player: { player: unset, positions: ['GK' as const] } }
+    expect(newDraft({ ...prefill, contractExpiry: '2028-06-30' }).contractExpiry).toBeNull()
+  })
+
   it('opens a fixed potential with no ceiling, as the sliders hold it', () => {
     const fixed = { ...stored, potential_ceiling: 4 }
     expect(newDraft({ player: { player: fixed, positions: ['GK'] } }).potentialCeiling).toBeNull()
@@ -245,6 +295,13 @@ describe('a draft of a stored player', () => {
     const side = { ...stored, best_position: 'DC', playing_time: null }
     const positions = ['DCR', 'DML', 'DCL', 'DMR', 'WBR'] as const
     expect(newDraft({ player: { player: side, positions } }).positions).toEqual(['DC', 'WBR', 'DM'])
+  })
+
+  it('keeps a stored wage’s period, and gives one with no wage the season’s', () => {
+    const player = { player: stored, positions: ['GK' as const] }
+    expect(newDraft({ player, wagePeriod: 'per_week' }).wagePeriod).toBe('per_annum')
+    const unpaid = { ...player, player: { ...stored, wage_amount: null, wage_period: null } }
+    expect(newDraft({ player: unpaid, wagePeriod: 'per_annum' }).wagePeriod).toBe('per_annum')
   })
 
   it('is clean until something changes', () => {
@@ -443,5 +500,80 @@ describe('the field a rejection belongs to', () => {
     expect(
       invalidFields(at('version', 'potential_floor', 'name', 'potential_ceiling', 'ownership')),
     ).toEqual(['name', 'potential', 'ownership', 'form'])
+  })
+})
+
+describe('the best role', () => {
+  it('offers the in-possession roles of every group the positions cover, keyed by group', () => {
+    const options = bestRoleOptions(['DL', 'WBL'], '')
+    expect(options.map((o) => o.key)).toEqual([
+      'Full-Back::Full-Back',
+      'Full-Back::Inside Full-Back',
+      'Full-Back::Inside Wing-Back',
+      'Full-Back::Playmaking Wing-Back',
+      'Full-Back::Wing-Back',
+      'Wing-Back::Advanced Wing-Back',
+      'Wing-Back::Inside Wing-Back',
+      'Wing-Back::Playmaking Wing-Back',
+      'Wing-Back::Wing-Back',
+    ])
+    expect(options[4]).toMatchObject({ label: 'Wing-Back', detail: 'Full-Back' })
+  })
+
+  it('offers each group once, in catalogue order, however many of its positions are picked', () => {
+    const groups = bestRoleOptions(['ST', 'DCL', 'DC'], '').map((o) => o.detail)
+    expect([...new Set(groups)]).toEqual(['Centre-Back', 'Striker'])
+  })
+
+  it('offers nothing with no positions', () => {
+    expect(bestRoleOptions([], '')).toEqual([])
+  })
+
+  it('keeps a saved role that is none of the options, as its own option', () => {
+    const options = bestRoleOptions(['GK'], 'SK')
+    expect(options.at(-1)).toEqual({ key: 'SK', label: 'SK' })
+    expect(bestRoleKey(['GK'], 'SK')).toBe('SK')
+  })
+
+  it('picks the first group’s option for a bare saved name, matched without case', () => {
+    expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back')).toBe('Full-Back::Wing-Back')
+    expect(bestRoleOptions(['DL', 'WBL'], 'Wing-Back')).toHaveLength(9)
+    expect(bestRoleKey(['DL'], '')).toBeNull()
+    expect(bestRoleKey(['DL'], 'inside full-back')).toBe('Full-Back::Inside Full-Back')
+    expect(bestRoleOptions(['DL'], 'inside full-back')).toHaveLength(5)
+  })
+
+  it('keeps a saved key’s group while the positions cover it', () => {
+    expect(bestRoleKey(['DL', 'WBL'], 'Wing-Back::Wing-Back')).toBe('Wing-Back::Wing-Back')
+    // Its group gone, the name finds the first covered group that has it.
+    expect(bestRoleKey(['DL'], 'Wing-Back::Wing-Back')).toBe('Full-Back::Wing-Back')
+  })
+
+  it('names a saved key no covered group has by its role', () => {
+    expect(bestRoleKey(['GK'], 'Wing-Back::Advanced Wing-Back')).toBe(
+      'Wing-Back::Advanced Wing-Back',
+    )
+    expect(bestRoleOptions(['GK'], 'Wing-Back::Advanced Wing-Back').at(-1)).toEqual({
+      key: 'Wing-Back::Advanced Wing-Back',
+      label: 'Advanced Wing-Back',
+    })
+  })
+
+  it('holds the picked key, and clears to blank', () => {
+    const draft = filled()
+    setBestRole(draft, 'Wing-Back::Advanced Wing-Back')
+    expect(draft.bestRole).toBe('Wing-Back::Advanced Wing-Back')
+    setBestRole(draft, null)
+    expect(draft.bestRole).toBe('')
+  })
+
+  it('saves the role as group::name, a bare name keyed by the first covered group', () => {
+    const saved = (positions: PlayerDraft['positions'], bestRole: string) => {
+      const built = buildPlayer(filled({ positions, bestRole }), ids)
+      return built.ok ? built.player.best_role : built
+    }
+    expect(saved(['DL', 'WBL'], 'Wing-Back::Wing-Back')).toBe('Wing-Back::Wing-Back')
+    expect(saved(['DC'], 'Ball-Playing Centre-Back')).toBe('Centre-Back::Ball-Playing Centre-Back')
+    expect(saved(['GK'], ' SK ')).toBe('SK')
   })
 })
