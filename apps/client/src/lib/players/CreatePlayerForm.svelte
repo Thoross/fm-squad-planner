@@ -313,7 +313,7 @@
 
 <!-- Esc reaches the form from any control but an open select, which stops it. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<form bind:this={formElement} novalidate onsubmit={save} {onkeydown} class="grid gap-6">
+<form bind:this={formElement} novalidate onsubmit={save} {onkeydown} class="@container grid gap-6">
   {#if toFix.length > 0}
     <Alert.Root variant="destructive" aria-labelledby="{id}-to-fix" data-testid="to-fix">
       <Alert.Title id="{id}-to-fix">
@@ -356,8 +356,12 @@
     </span>
   </div>
 
-  <div class="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_22.5rem]">
-    <div class="grid gap-6">
+  <!-- Two columns only when the form, not the viewport, is wide enough: the
+       player column needs about 30rem, or its position grid and the selects
+       beside it run under the panel. 56rem (@4xl) is that, the panel and the
+       gap, and a 5xl dialog clears it. -->
+  <div class="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+    <div class="grid gap-6" data-testid="player-column">
       <section class="grid gap-3">
         {@render heading('Player')}
         <div class="grid gap-4 sm:grid-cols-[3fr_2.5fr_3.5fr]">
@@ -528,7 +532,10 @@
       </section>
     </div>
 
-    <div class="grid gap-5 rounded-lg border border-border bg-muted/40 p-4">
+    <div
+      class="grid gap-5 rounded-lg border border-border bg-muted/40 p-4"
+      data-testid="registration-panel"
+    >
       <section class="grid gap-3">
         {@render heading('Registration', 'Counts toward the squad registration limits')}
         {@render choiceSelect(choiceOf('counts_as_foreign'))}

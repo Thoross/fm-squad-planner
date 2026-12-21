@@ -7,7 +7,7 @@ import '../../../src/routes/layout.css'
 import type { Batch } from '@thoross/fm-squad-planner-shared'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
-import { expectEmptyNameFocused } from '#specs/lib/players/testing/player-form.ts'
+import { expectEmptyNameFocused, formColumns } from '#specs/lib/players/testing/player-form.ts'
 import { named } from '../players/testing/named.ts'
 import { addonsOf } from '#specs/utils/input-group.ts'
 import {
@@ -707,6 +707,40 @@ describe('signing a target', () => {
 
     await expect.element(named('textbox', 'Name for Marc Guéhi')).toHaveFocus()
     await expect.element(named('checkbox', 'Show signed (2)')).toBeChecked()
+  })
+
+  // A 5xl dialog is 64rem, or the screen less 1rem each side; its form, 4rem
+  // narrower, splits from 56rem (896px). So the switch is between 960px and
+  // 1000px of screen.
+  it('keeps the form’s columns apart at every width, side by side only where both fit', async () => {
+    await renderSigningPlan()
+    const seen: Record<number, string> = {}
+    const was = [window.innerWidth, window.innerHeight] as const
+    try {
+      for (const width of [1440, 1280, 1024, 1000, 960, 900, 768, 700, 640]) {
+        await page.viewport(width, 900)
+        await userEvent.click(named('button', 'Sign Marc Guéhi'))
+        await expect.element(page.getByTestId('registration-panel')).toBeVisible()
+        const dialog = page.getByRole('dialog').element().getBoundingClientRect()
+        const margin = Math.round(Math.min(dialog.left, width - dialog.right))
+        seen[width] = `${formColumns()}, margin ${margin >= 16 ? 'kept' : margin}`
+        await userEvent.click(named('button', 'Close'))
+        await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+      }
+    } finally {
+      await page.viewport(...was)
+    }
+    expect(seen).toEqual({
+      1440: 'side by side, margin kept',
+      1280: 'side by side, margin kept',
+      1024: 'side by side, margin kept',
+      1000: 'side by side, margin kept',
+      960: 'stacked, margin kept',
+      900: 'stacked, margin kept',
+      768: 'stacked, margin kept',
+      700: 'stacked, margin kept',
+      640: 'stacked, margin kept',
+    })
   })
 
   it('refuses a target signed while the form was open', async () => {
