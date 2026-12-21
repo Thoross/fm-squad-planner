@@ -37,16 +37,16 @@ health endpoint at `http://localhost:8080/healthz`.
 
 ## Development commands
 
-| Command                | What it does                                                    |
-| ---------------------- | --------------------------------------------------------------- |
-| `npm run build`        | Compile the API to `dist/`                                      |
-| `npm run typecheck`    | Check application and test types                                |
-| `npm run lint`         | Run ESLint                                                      |
-| `npm run format:check` | Check formatting with Prettier                                  |
-| `npx vitest run`       | Run the available tests once                                    |
-| `mise run coverage`    | Run the full suite with the local database and enforce coverage |
-| `mise run link`        | Use the sibling shared-package checkout                         |
-| `mise run unlink`      | Restore the published shared package                            |
+| Command             | What it does                                                    |
+| ------------------- | --------------------------------------------------------------- |
+| `npm run build`     | Compile the API to `dist/`                                      |
+| `npm run typecheck` | Check application and test types                                |
+| `npm run lint`      | Check formatting with Oxfmt, then lint with Oxlint              |
+| `npm run format`    | Format with Oxfmt                                               |
+| `npx vitest run`    | Run the available tests once                                    |
+| `mise run coverage` | Run the full suite with the local database and enforce coverage |
+| `mise run link`     | Use the sibling shared-package checkout                         |
+| `mise run unlink`   | Restore the published shared package                            |
 
 When linked, run `npm run watch` in the shared checkout to rebuild its
 compiled output. Commit messages follow

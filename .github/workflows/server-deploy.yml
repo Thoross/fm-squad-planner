@@ -23,37 +23,57 @@ name: Server deploy
 #   SWEEP_KINDE_CLIENT_SECRET, NEON_API_KEY  optional, for the sweep
 
 on:
+  # Every push to main runs, and `changes` decides whether it touches the
+  # server, by the same rules as CI (.github/scripts/changes.sh). Those count
+  # an edit to only this file as no change: redeploy by hand to try one.
   push:
     branches: [main]
     tags: ['server-v*']
-    # Ignored for tag pushes, so every server-v* tag deploys.
-    paths:
-      - apps/server/**
-      - packages/shared/**
-      - package.json
-      - package-lock.json
-      - .npmrc
-      - .github/workflows/server-deploy.yml
   # A redeploy by hand: on main for staging, or on a server-v* tag for prod.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  # One deploy per environment at a time, and never cancel one halfway.
-  group: server-deploy-${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
-  cancel-in-progress: false
-
 env:
   REGION: us-west1
   IMAGE: us-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/api/api
 
 jobs:
-  deploy:
-    name: Deploy ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+  # Whether this push touches the server. A tag push's `before` is all zeros
+  # and a manual run has none, so changes.sh finds no base commit and reports
+  # every package changed: those always deploy.
+  changes:
+    name: Server changed
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/server-v')
     runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.changes.outputs.server }}
+    steps:
+      # The base commit must be fetched, or changes.sh runs everything and
+      # staging would deploy on every push.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # `shell: bash` sets pipefail, so a failing changes.sh fails the run
+      # instead of quietly skipping the deploy.
+      - id: changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.before }}
+        run: .github/scripts/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    # One deploy per environment at a time, and never cancel one halfway. On
+    # the job, not the workflow: a push that skips the deploy must not take
+    # the pending slot from one that would have deployed.
+    concurrency:
+      group: server-deploy-${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
+      cancel-in-progress: false
     environment: ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
     permissions:
       contents: read
