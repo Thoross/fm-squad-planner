@@ -390,7 +390,7 @@ jobs:
           npx vp test run --coverage
 
   # The API proxy Worker (server ADR 0013). It imports no workspace, so only
-  # its own files run it. Its deploy belongs to server-deploy.yml.
+  # its own files run it. Nothing here deploys it yet (server tickets 19, 21).
   api-proxy:
     name: 'api-proxy: format, lint, types, test'
     needs: changes

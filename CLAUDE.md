@@ -6,7 +6,7 @@ FM Squad Planner in one repo: npm workspaces, each with its own `CLAUDE.md`.
 | ------------------------- | ----------------------------------------- |
 | `apps/client`             | the SvelteKit app, on Cloudflare          |
 | `apps/server`             | the Hono API, on Cloud Run                |
-| `apps/api-proxy`          | the Worker in front of the API (ADR 0013) |
+| `apps/api-proxy`          | the Worker in front of the API            |
 | `packages/shared`         | `@thoross/fm-squad-planner-shared`        |
 | `packages/design-system`  | `@thoross/fm-squad-planner-design-system` |
 
