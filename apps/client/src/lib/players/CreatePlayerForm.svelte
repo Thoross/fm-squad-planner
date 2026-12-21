@@ -434,7 +434,9 @@
 
       <section class="grid gap-3">
         {@render heading('Positions', 'Pick every position FM rates them natural or accomplished')}
-        <div class="grid items-start gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <!-- The selects sit under the grid, not beside it: beside it they were
+             too narrow for FM's longer role names (FE 18). -->
+        <div class="grid gap-4">
           <FormField field="positions" errors={errorsFor('positions')} class="w-auto">
             {#snippet children(errorState)}
               <PositionsGrid
@@ -447,7 +449,7 @@
               />
             {/snippet}
           </FormField>
-          <div class="grid gap-4">
+          <div class="grid items-start gap-4 sm:grid-cols-2">
             <!-- The bases the grid covers, so it is cleared when the set stops
                  covering it (ADR 0015 §5). With one base there is nothing to
                  choose: the draft takes it, and the select stays hidden (FE 01)

@@ -126,6 +126,14 @@ describe('its label', () => {
   })
 })
 
+describe('a picked label too long to fit', () => {
+  it('ends in an ellipsis, not a hard cut (FE18)', async () => {
+    await render(Harness, { props: { options: squad, events } })
+
+    expect(getComputedStyle(document.querySelector('#player')!).textOverflow).toBe('ellipsis')
+  })
+})
+
 describe('typing', () => {
   it('filters, folding diacritics, and highlights the first match', async () => {
     await focused()
