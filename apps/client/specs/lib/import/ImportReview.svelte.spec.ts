@@ -1316,6 +1316,19 @@ describe('Resolve all…', () => {
     expect(document.documentElement.scrollWidth).toBe(390)
   })
 
+  it('fits its menu on the narrowest phone, counts and all', async () => {
+    const { innerWidth, innerHeight } = window
+    onTestFinished(() => page.viewport(innerWidth, innerHeight))
+    await page.viewport(320, 800)
+    await review()
+
+    await trigger().click()
+
+    const menu = page.getByRole('menu').element().getBoundingClientRect()
+    expect(menu.left).toBeGreaterThanOrEqual(0)
+    expect(menu.right).toBeLessThanOrEqual(320)
+  })
+
   it('adds no row to a tab it wasn’t on', async () => {
     await review()
     await page.getByRole('tab', { name: /Updates/ }).click()

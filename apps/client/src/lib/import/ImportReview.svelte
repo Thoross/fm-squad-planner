@@ -520,7 +520,7 @@
         <DropdownMenu.Trigger class={buttonVariants({ variant: 'outline', size: 'sm' })}>
           Resolve all… <Icon name="chevron-down" size="sm" />
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end" class="w-85">
+        <DropdownMenu.Content align="end" class="w-85 max-w-[calc(100vw-1rem)]">
           <DropdownMenu.Label>
             {`Needs you · ${tabs.find((t) => t.key === 'needs')!.rows.length}`}
           </DropdownMenu.Label>
