@@ -147,3 +147,8 @@ which would break the upsert identity the whole sync model rests on.
   functions would be executable by `PUBLIC` and fail ADR 0016 §6.1's lint.
   The exclusion constraint finds the default operator class by type, so
   nothing else changes.
+- **Client ADR 0031 (the saves page), 2026-12-21**: `saves` gains
+  `name text not null`, never blank, backfilled from `manager_name`, and
+  `save_revisions` gains `edited_at timestamptz not null`, set whenever
+  `revision` moves and backfilled from the newest `updated_at` among the save's
+  rows. Names are not unique.

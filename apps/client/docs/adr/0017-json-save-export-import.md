@@ -91,6 +91,9 @@ chain, or a translation layer, for no gain.
    worded by its `reason` (`save_count` at 3 saves, or `bytes`).
 6. `createSave`.
 
+> **Amended by ADR 0031 (2026-12-21):** in account mode, an imported save whose
+> name is already in use takes the next free number, "Sam Okafor (2)".
+
 > **Amended 2026-11-18 (client ticket 29):** the import is also offered above
 > the setup form (`/new`, ADR 0009 §7), not only in `/settings`. A browser with no save lands on setup, and `/settings` needs a loaded save.
 > That browser may be a fresh one, or one where a replace deleted the old save
@@ -107,7 +110,8 @@ chain, or a translation layer, for no gain.
   through the one import path. Downloads are spaced slightly apart, and the
   dialog warns that the browser may ask to allow multiple downloads.
 - **File name:** `<manager_name> — <game_label> — <YYYY-MM-DD>.fmsp.json`, with
-  characters unsafe in file names removed.
+  characters unsafe in file names removed. *Amended by ADR 0031 (2026-12-21):*
+  `<save name>` replaces `<manager_name>`.
 
 Rejected: one bundle holding several saves — a second format and a picker,
 which in local mode leads straight to "this replaces your one save". A zip —
