@@ -21,6 +21,11 @@ export type AuthConfig = {
 
 export const CLOCK_TOLERANCE_S = 60
 
+// The access-token lifetime every Kinde environment is set to (ADR 0015 §2).
+// Kinde enforces it through exp. The sweep's outbox purge waits on it (ADR
+// 0018 §4), so a change to Kinde's setting is a change to this value.
+export const ACCESS_TOKEN_LIFETIME_S = 900
+
 export interface TokenVerifier {
   // The token's subject, or undefined for any token that fails a check. Every
   // failure looks the same to the caller (ADR 0015 §4). Throws

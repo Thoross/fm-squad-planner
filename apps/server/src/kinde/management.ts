@@ -27,6 +27,13 @@ export interface KindeManagement {
   // PATCH /api/v1/user?id=<subject> setting is_password_reset_requested, so
   // Kinde asks for a new password at the next sign-in (ADR 0019 §2).
   requestPasswordReset(subject: string): Promise<boolean>
+  // GET /api/v1/users, every page: the id of every user Kinde holds, or
+  // undefined if any page failed, so a partial list is never mistaken for a
+  // whole one. Each page has the timeout to itself.
+  listUserIds(): Promise<Set<string> | undefined>
+  // GET /api/v1/user?id=<subject>: true if Kinde holds the user, false only on
+  // Kinde's 404, and undefined for any other answer.
+  userExists(subject: string): Promise<boolean | undefined>
 }
 
 export const KINDE_TIMEOUT_MS = 5000
@@ -34,6 +41,9 @@ export const KINDE_TIMEOUT_MS = 5000
 // A cached token is replaced this long before Kinde says it expires, so a
 // token never runs out between the check and the call.
 const EXPIRY_MARGIN_MS = 60_000
+
+// Kinde's largest page on a GET that takes page_size.
+const USERS_PAGE_SIZE = 500
 
 type CachedToken = { value: string; expiresAt: number }
 
@@ -69,11 +79,20 @@ export function createKindeManagement(
     return cached.value
   }
 
-  const call = async (method: string, path: string, body?: unknown): Promise<boolean> => {
+  // One call, mint included, under one timeout. `read` gets the response and
+  // answers the call's result. Any throw, such as a timeout, a refused
+  // connection or a body that is not JSON, answers `failed`.
+  const request = async <T>(
+    method: string,
+    path: string,
+    body: unknown,
+    read: (res: Response) => Promise<T>,
+    failed: T,
+  ): Promise<T> => {
     const signal = AbortSignal.timeout(timeoutMs)
     try {
       const token = await mint(signal)
-      if (token === undefined) return false
+      if (token === undefined) return failed
       const res = await fetch(`${base}${path}`, {
         method,
         headers: {
@@ -83,13 +102,61 @@ export function createKindeManagement(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal,
       })
-      // Drain the body so the connection can be reused.
-      await res.arrayBuffer()
-      return res.ok
+      return await read(res)
     } catch {
-      // A timeout, a refused connection or a body that is not JSON.
-      return false
+      return failed
     }
+  }
+
+  const call = (method: string, path: string, body?: unknown): Promise<boolean> =>
+    request(
+      method,
+      path,
+      body,
+      async (res) => {
+        // Drain the body so the connection can be reused.
+        await res.arrayBuffer()
+        return res.ok
+      },
+      false,
+    )
+
+  type UsersPage = { ids: string[]; next: string | undefined }
+
+  const usersPage = (nextToken: string | undefined) =>
+    request<UsersPage | undefined>(
+      'GET',
+      `/api/v1/users?${new URLSearchParams({
+        page_size: String(USERS_PAGE_SIZE),
+        ...(nextToken === undefined ? {} : { next_token: nextToken }),
+      }).toString()}`,
+      undefined,
+      async (res) => {
+        if (!res.ok) {
+          await res.arrayBuffer()
+          return undefined
+        }
+        const page = (await res.json()) as { users?: unknown; next_token?: unknown }
+        // Only an array of users counts: a body without one is not an empty list.
+        if (!Array.isArray(page.users)) return undefined
+        const ids = (page.users as { id?: unknown }[]).map((user) => user.id)
+        if (!ids.every((id): id is string => typeof id === 'string')) return undefined
+        return { ids, next: typeof page.next_token === 'string' ? page.next_token : undefined }
+      },
+      undefined,
+    )
+
+  const listUserIds = async (): Promise<Set<string> | undefined> => {
+    const ids = new Set<string>()
+    let next: string | undefined
+    do {
+      const page = await usersPage(next)
+      if (page === undefined) return undefined
+      for (const id of page.ids) ids.add(id)
+      // An empty page, or an empty token, ends the walk.
+      next = page.ids.length > 0 ? page.next : undefined
+    } while (next)
+    return ids
   }
 
   const userPath = (subject: string) =>
@@ -99,5 +166,18 @@ export function createKindeManagement(
     deleteUser: (subject) => call('DELETE', userPath(subject)),
     requestPasswordReset: (subject) =>
       call('PATCH', userPath(subject), { is_password_reset_requested: true }),
+    listUserIds,
+    userExists: (subject) =>
+      request<boolean | undefined>(
+        'GET',
+        userPath(subject),
+        undefined,
+        async (res) => {
+          await res.arrayBuffer()
+          if (res.ok) return true
+          return res.status === 404 ? false : undefined
+        },
+        undefined,
+      ),
   }
 }
