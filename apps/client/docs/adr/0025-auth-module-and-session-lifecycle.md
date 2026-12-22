@@ -101,7 +101,9 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
   `goto(returnTo, { replaceState: true })`, which drops `code` from history.
 - If the exchange fails (the user cancelled, an `invalid_grant`, or a `state`
   mismatch), the route goes to `returnTo` signed out, with a toast saying
-  "Sign-in didn't complete."
+  "Sign-in didn't complete." *Amended 2026-12-21 (ADR 0026 §1):* if `returnTo` is
+  an account route, it goes to `/` with the same toast, because an account
+  route opened signed out redirects to sign-in and would loop.
 - **Only `app_state: { returnTo }` survives the trip.** `returnTo` must be a
   same-origin path, and is checked on the way back. Everything else that matters
   is already durable: a local save in IndexedDB, and `pending-upload` and
