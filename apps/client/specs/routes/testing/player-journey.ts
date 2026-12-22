@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test'
 
 /** Select Create in the Add a player dialog by typing a new name. */
 export async function createPlayerFromSearch(page: Page, name: string) {
+  // Keys typed before the dialog takes focus land on the button that opened it.
+  await expect(page.getByRole('combobox', { name: 'Find or add a player' })).toBeFocused()
   await page.keyboard.type(name)
   await page.keyboard.press('Enter')
 }
