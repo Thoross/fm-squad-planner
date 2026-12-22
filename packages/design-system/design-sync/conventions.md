@@ -16,7 +16,7 @@ This is the brand book for the design system in `packages/design-system`: shadcn
 - **Write as FM writes data.** Dates `31/5/2027`, seasons `2027/28`, ratings `3.5 FT` / `3.5 Y` / `2–4.5`, positions in FM notation (`M/AM RC`), slot codes as FM spells them (`DM`, `ST`, never `DMC`, `STC`).
 - **Address the user as you, plainly.** "This save exists only in this browser." No exclamation marks, no emoji, no apologies.
 - **Errors say what's wrong and how to fix it**, in one sentence: _A player needs at least one position_. _Current ability can't be higher than potential_.
-- **Buttons say what happens**, and what is happening while it happens: _Download and delete_, then _Downloading 2 of 3…_. A label ending in `…` opens something first: a dialog, or a picker such as _Clubs…_.
+- **Buttons say what happens**, and what is happening while it happens: _Download copies_, then _Downloading 2 of 3…_. A label ending in `…` opens something first: a dialog, or a picker such as _Clubs…_.
 - **Name real things.** _No successor: Marcus Hale is 33_.
 
 ## Visual foundations
