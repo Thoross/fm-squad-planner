@@ -83,7 +83,8 @@ Rules for every one:
 | `delete_own_account()` | deletes the user named by `app_user_id()` and writes the outbox row; full semantics are ticket 11's | ✓ | |
 | `record_identity_deleted(subject text)` | sets `identity_deleted_at` on that subject's outbox row if it has none; creates no row (ADR 0018 §3, server v1 ticket 14) | ✓ | |
 | `delete_user_by_subject(subject text)` | idempotent local delete. It also writes the subject's outbox row, or confirms the one there, by setting `identity_deleted_at`, with or without a `users` row, so a token that outlives the identity gets `401` (ADR 0018 §4, server v1 ticket 16) | ✓ (webhook, after JWT verification) | ✓ |
-| `list_subjects()` and the outbox retry helpers | enumeration for the sweep | | ✓ |
+| `list_subjects()` | every local subject, for the sweep (server v1 ticket 17) | | ✓ |
+| `list_unconfirmed_identity_deletions()`, `confirm_identity_deletion(subject text)`, `purge_identity_deletions(older_than interval)` | the sweep's outbox helpers: list the rows to retry, confirm one, purge the old ones (ADR 0018 §4, server v1 ticket 17) | | ✓ |
 
 **Enumeration stays out of the request-serving process.** A compromised `app`
 can delete a user only by naming a Kinde subject it already knows. Subjects are
@@ -95,8 +96,10 @@ ADR 0014's daily sweep runs as a **Cloud Run Job**, triggered by Cloud
 Scheduler, connecting as `sweeper`. It holds its own Kinde Management API
 credential. The API holds one too, for the outbox call after a self-delete
 and for starting a password change (ADR 0019 §2), so it carries the
-`delete:users` and `update:users` scopes. The sweep's needs only
-`delete:users`.
+`delete:users` and `update:users` scopes. The sweep's carries `delete:users`
+and `read:users`: it finds the users Kinde no longer has by listing Kinde's
+users, then looks up each missing one before deleting anything (server v1
+ticket 17).
 
 Rejected: the sweep as an API endpoint that Cloud Scheduler calls with OIDC.
 That puts enumeration inside the process this ADR keeps it out of.

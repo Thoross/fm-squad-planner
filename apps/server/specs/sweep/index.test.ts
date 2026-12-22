@@ -119,7 +119,7 @@ describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
     expect(await runSweep(env(), log)).toBe(true)
 
     // The retried delete reached Kinde and was confirmed. A subject Kinde
-    // no longer has was confirmed without a call.
+    // no longer has was confirmed without a delete.
     expect(deletesOf(unconfirmed)).toHaveLength(1)
     expect((await outboxOf(unconfirmed))[0]!.identity_deleted_at).toBeInstanceOf(Date)
     expect(deletesOf(unconfirmedGone)).toHaveLength(0)
@@ -249,6 +249,8 @@ describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
   })
 
   it('deletes no user that the listing missed but Kinde still holds, or cannot confirm', async () => {
+    // Listed, so the listing is this environment's.
+    await newUser()
     const missed = await newUser()
     const unchecked = await newUser()
     // The walk leaves both out. Checked one by one, Kinde answers 200 for the
@@ -276,14 +278,45 @@ describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
     )
   })
 
-  it('deletes no user, and fails the job, when Kinde lists no users at all', async () => {
+  it('confirms no outbox row that the listing missed until Kinde answers for it', async () => {
+    await newUser()
+    const missed = await outboxRow(null)
+    const unchecked = await outboxRow(null)
+    goneFromKinde.add(missed)
+    goneFromKinde.add(unchecked)
+    // Checked one by one, Kinde still holds the first and fails on the second.
+    // It then deletes the first and refuses the second.
+    kinde.onCall(async (call) => {
+      if (call.path !== '/api/v1/user') return undefined
+      if (call.method === 'GET' && call.query.id === missed) return 'garbage'
+      return call.query.id === missed ? undefined : 'fail'
+    })
+
+    expect(await runSweep(env(), captureLog().log)).toBe(true)
+
+    expect(deletesOf(missed)).toHaveLength(1)
+    expect((await outboxOf(missed))[0]!.identity_deleted_at).toBeInstanceOf(Date)
+    expect(deletesOf(unchecked)).toHaveLength(1)
+    expect(await outboxOf(unchecked)).toEqual([{ identity_deleted_at: null }])
+  })
+
+  it.each([
+    ['no users at all', []],
+    ["only another environment's users", ['kp_other_1', 'kp_other_2', 'kp_other_3']],
+  ])('changes nothing, and fails the job, when Kinde lists %s', async (_, listed) => {
     const user = await newUser()
-    kinde.setUsers(async () => [])
+    const unconfirmed = await outboxRow(null)
+    kinde.setUsers(async () => listed)
+    // No lookup answers 404, so a broken guard fails this spec without
+    // deleting the users other specs share the database with.
+    kinde.onCall(async (call) => (call.path === '/api/v1/user' ? 'fail' : undefined))
     const { log, lines } = captureLog()
 
     expect(await runSweep(env(), log)).toBe(false)
 
+    expect(kinde.calls.filter((call) => call.path === '/api/v1/user')).toEqual([])
     expect(await subjectOf(user.userId)).toBe(user.subject)
+    expect(await outboxOf(unconfirmed)).toEqual([{ identity_deleted_at: null }])
     expect(lines).toContainEqual(
       expect.objectContaining({ severity: 'ERROR', message: 'kinde users unreadable' }),
     )
