@@ -388,3 +388,8 @@ in practice, this is the lever.
   and the tag is `server-v*`. Before prod migrations, the tag's step checks that
   the `CI` run on the tagged commit passed, waiting up to 20 minutes, and honours
   ADR 0029's `Conformance-Override:` trailer.
+- **Server v1 ticket 19 (2026-12-21, the deploy sets the Worker's secret)**:
+  staging's deploy uploads the Worker's copy of the origin secret with its code
+  (`wrangler deploy --secrets-file`), so §1's and ADR 0028 §5's
+  `wrangler secret put` applies only to prod, until ticket 21. §1's rotation
+  order holds: the API deploys first, and step 2 is part of that same run.

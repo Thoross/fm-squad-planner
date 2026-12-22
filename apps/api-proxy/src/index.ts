@@ -5,7 +5,7 @@
 export interface Env {
   // The Cloud Run service's run.app origin, from wrangler.jsonc.
   UPSTREAM: string
-  // Matches the API's origin secret. Set with `wrangler secret put`.
+  // Matches the API's origin secret. A Worker secret, see wrangler.jsonc.
   ORIGIN_SECRET: string
 }
 

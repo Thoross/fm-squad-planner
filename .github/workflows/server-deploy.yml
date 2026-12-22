@@ -173,25 +173,32 @@ jobs:
       # One bundle per process (ADR 0024 §1), read from /secrets/bundle.json.
       # deployer can add versions but not read them, so every deploy adds one
       # and destroys the rest once the deploy has succeeded.
+      # `shell: bash` sets pipefail, and each version is assigned before it is
+      # echoed, so a failed add stops here. An empty version would have the last
+      # step destroy the live bundle.
       - name: Write the secret bundles
         id: bundles
+        shell: bash
         run: |
+          : "${ORIGIN_SECRET:?is not set in the $ENVIRONMENT Environment}"
           add() {
             jq -n "$2 | with_entries(select(.value != null and .value != \"\"))" \
               | gcloud secrets versions add "$1-$ENVIRONMENT" --data-file=- --format='value(name)' \
               | awk -F/ '{print $NF}'
           }
-          echo "api=$(add api '{
+          api=$(add api '{
             DATABASE_URL: env.APP_DATABASE_URL,
             ORIGIN_SECRET: env.ORIGIN_SECRET,
             ORIGIN_SECRET_PREVIOUS: env.ORIGIN_SECRET_PREVIOUS,
             KINDE_CLIENT_SECRET: env.KINDE_CLIENT_SECRET
-          }')" >> "$GITHUB_OUTPUT"
-          echo "sweep=$(add sweep '{
+          }')
+          echo "api=${api:?no version}" >> "$GITHUB_OUTPUT"
+          sweep=$(add sweep '{
             DATABASE_URL: env.SWEEPER_DATABASE_URL,
             KINDE_CLIENT_SECRET: env.SWEEP_KINDE_CLIENT_SECRET,
             NEON_API_KEY: env.NEON_API_KEY
-          }')" >> "$GITHUB_OUTPUT"
+          }')
+          echo "sweep=${sweep:?no version}" >> "$GITHUB_OUTPUT"
         env:
           APP_DATABASE_URL: ${{ secrets.APP_DATABASE_URL }}
           ORIGIN_SECRET: ${{ secrets.ORIGIN_SECRET }}
