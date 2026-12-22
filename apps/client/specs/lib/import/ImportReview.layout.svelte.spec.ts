@@ -94,7 +94,6 @@ it('keeps the headings over their columns when a scrollbar narrows the rows', as
 it('leaves the names their room when the browser’s text is enlarged', async () => {
   await page.viewport(320, 900)
   document.body.style.padding = '16px'
-  document.documentElement.style.fontSize = '24px'
   onTestFinished(() => {
     document.documentElement.style.fontSize = ''
   })
@@ -106,7 +105,10 @@ it('leaves the names their room when the browser’s text is enlarged', async ()
   })
 
   const list = document.querySelector('.list')!
+  const name = document.querySelector('.name')!
+  // Its width in px depends on the platform's scrollbar, so compare it with itself.
+  const usual = name.clientWidth
+  document.documentElement.style.fontSize = '24px'
+  expect(name.clientWidth).toBe(usual)
   expect(list.scrollWidth).toBe(list.clientWidth)
-  // Enough for a short name to break only between its words.
-  expect(document.querySelector('.name')!.clientWidth).toBeGreaterThanOrEqual(40)
 })
