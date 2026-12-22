@@ -8,6 +8,7 @@ import Page from '../../../../src/routes/(app)/squad/+page.svelte'
 import { loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
 import type { Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { fullSave } from '../../../lib/storage/testing/fixtures'
+import { expectMenuFitsPhone } from '#specs/utils/menu.ts'
 import { named } from '../../../lib/players/testing/named.ts'
 import { submitWithRatings } from '#specs/lib/transfers/testing/sign-form.ts'
 import { player } from '#specs/fixtures/utils.ts'
@@ -1149,6 +1150,16 @@ describe('on a phone', () => {
     await expect.element(page.getByRole('menuitem', { name: 'Edit player…' })).toBeVisible()
     expect(page.getByRole('menuitem', { name: 'Sell' }).query()).toBeNull()
     expect(page.getByRole('img', { name: /^Registered/ }).query()).toBeNull()
+    await userEvent.keyboard('{Escape}')
+  })
+
+  it('fits a card’s menu on a 320px screen', async () => {
+    await page.viewport(320, 844)
+    stored('Menu Keeper')
+    await render(Page)
+    await userEvent.click(named('button', 'Actions for Menu Keeper'))
+
+    expectMenuFitsPhone()
     await userEvent.keyboard('{Escape}')
   })
 

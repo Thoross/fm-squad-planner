@@ -129,7 +129,9 @@ the edit is listed here so an `update` doesn't silently revert it:
   `button/button.svelte` has `max-sm:min-h-11` in its base and
   `max-sm:min-w-11` on the four icon sizes; `input/input.svelte` has
   `max-sm:h-11` on both branches; `calendar/calendar.svelte` sets
-  `max-sm:[--cell-size:--spacing(11)]`.
+  `max-sm:[--cell-size:--spacing(11)]`. In `dropdown-menu/`, the `-item`,
+  `-checkbox-item`, `-radio-item` and `-sub-trigger` files have
+  `max-sm:min-h-11` (fe gaps ticket 19).
 
 `shadcn-svelte update` (or `add --overwrite` on a dependent component) can
 overwrite these files. Re-apply this list afterwards.

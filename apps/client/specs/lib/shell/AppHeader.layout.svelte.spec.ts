@@ -8,6 +8,8 @@ import '../../../src/routes/layout.css'
 import AppHeader from '#lib/shell/AppHeader.svelte'
 import { loaded } from '#specs/fixtures/loaded.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
+import { withClub } from '#specs/fixtures/withClub.ts'
+import { expectMenuFitsPhone } from '#specs/utils/menu.ts'
 
 const box = (el: Element) => el.getBoundingClientRect()
 const button = (name: string | RegExp) => box(page.getByRole('button', { name }).element())
@@ -74,5 +76,33 @@ describe('the shell header’s save actions', () => {
     expect(status.top).toBeGreaterThan(at.club.bottom)
     expect(at.nav.top).toBeGreaterThan(Math.max(status.bottom, at.menu.bottom))
     expect(document.documentElement.scrollWidth).toBe(390)
+  })
+})
+
+describe('the shell header’s menus on a 320px screen', () => {
+  it('fit the save menu', async () => {
+    await header(320)
+    await page.getByRole('button', { name: 'Save menu' }).click()
+
+    expectMenuFitsPhone()
+  })
+
+  it('scroll a journeyman’s clubs when they are taller than the screen', async () => {
+    await page.viewport(320, 480)
+    const bundle = newSave()
+    bundle.save.save_type = 'journeyman'
+    for (let i = 1; i <= 12; i++) {
+      withClub(bundle, `Borussia Mönchengladbach ${i}`, { start: '2020-07-01', end: '2021-06-30' })
+    }
+    await render(AppHeader, { save: loaded(bundle), pathname: '/' })
+    await page.getByRole('button', { name: 'Clubs…' }).click()
+
+    const menu = expectMenuFitsPhone()
+    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight)
+    menu.scrollTop = menu.scrollHeight
+    const last = page.getByRole('menuitem', { name: 'Take over a new club…' }).element()
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      menu.getBoundingClientRect().bottom,
+    )
   })
 })
