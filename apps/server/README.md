@@ -33,7 +33,7 @@ npm run dev
 ```
 
 The server listens on `PORT`, which defaults to `8080`. Check the local
-health endpoint at `http://localhost:8080/healthz`.
+health endpoint at `http://localhost:8080/health`.
 
 ## Development commands
 
@@ -67,8 +67,9 @@ compiled output. Commit messages follow
 
 `.github/workflows/server-deploy.yml` at the repo root follows
 [ADR 0024 §3](docs/adr/0024-deploy-path-secrets-and-spend-cap.md). A merge to
-main that touches the server builds the image, migrates staging and deploys
-`api-staging` and `sweep-staging`. To release, push a `server-v<version>` tag on
+main that touches the server or `apps/api-proxy` builds the image, migrates
+staging and deploys `api-staging`, `sweep-staging` and the proxy Worker
+`fmsp-api-staging`. To release, push a `server-v<version>` tag on
 a commit staging has run: prod gets that same digest, after its own
 migrations.
 

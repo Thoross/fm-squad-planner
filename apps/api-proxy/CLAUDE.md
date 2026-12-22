@@ -12,7 +12,14 @@ that way: CORS, auth, caching and limits belong to the API.
 `fmsp-api`. Each sets its own `UPSTREAM`. It declares no routes or custom
 domains, because OpenTofu in `fm-squad-planner-infra` owns them (server ADR
 0028 §5). `ORIGIN_SECRET` is a Worker secret per environment, matching the
-API's origin secret: `wrangler secret put ORIGIN_SECRET [--env prod]`.
+API's origin secret.
+
+## Deploying
+
+`.github/workflows/server-deploy.yml` deploys staging on a merge to main that
+touches this package or the server, after the API, and uploads `ORIGIN_SECRET`
+from the `staging` GitHub Environment with the code. Nothing deploys prod yet
+(server ticket 21).
 
 ## Tests
 

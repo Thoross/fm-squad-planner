@@ -70,7 +70,7 @@ describe('startServer', () => {
         'KINDE_CLIENT_SECRET is not set; identity deletes are left to the sweep',
       ],
     )
-    const res = await fetch(`http://127.0.0.1:${running.port}/healthz`)
+    const res = await fetch(`http://127.0.0.1:${running.port}/health`)
     expect(res.status).toBe(200)
   })
 
@@ -103,7 +103,7 @@ describe('startServer', () => {
     const { port } = running
     await running.close()
     running = undefined
-    await expect(fetch(`http://127.0.0.1:${port}/healthz`)).rejects.toThrow()
+    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow()
   })
 })
 
