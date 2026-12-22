@@ -2,8 +2,9 @@ name: Server deploy
 
 # The API's deploy path (server ADR 0024 §3): build once, promote the digest.
 #
-# - A merge to main that touches the server builds the image, tags it with the
-#   commit SHA, runs staging's migrations and deploys staging.
+# - A merge to main that touches the server or the API proxy builds the image,
+#   tags it with the commit SHA, runs staging's migrations and deploys staging:
+#   the API, the sweep job and the proxy Worker.
 # - A `server-v*` tag on a commit already on main deploys prod without a
 #   rebuild: it finds the digest staging got for that SHA, tags it, runs prod's
 #   migrations and deploys that digest. Prod only runs bytes staging ran first.
@@ -17,15 +18,18 @@ name: Server deploy
 #   OWNER_DATABASE_URL     neondb_owner's direct URL: migrations and passwords
 #   APP_DATABASE_URL       the app role's URL, the API's DATABASE_URL
 #   SWEEPER_DATABASE_URL   the sweeper role's URL, the sweep's DATABASE_URL
-#   ORIGIN_SECRET          the Worker's origin secret (ADR 0013)
+#   ORIGIN_SECRET          the Worker's origin secret (ADR 0013), written to
+#                          the API's bundle and to the Worker
 #   ORIGIN_SECRET_PREVIOUS optional, only while rotating
 #   KINDE_CLIENT_SECRET    optional, the API's Kinde Management API secret
 #   SWEEP_KINDE_CLIENT_SECRET, NEON_API_KEY  optional, for the sweep
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID  staging only for now, for wrangler
 
 on:
   # Every push to main runs, and `changes` decides whether it touches the
-  # server, by the same rules as CI (.github/scripts/changes.sh). Those count
-  # an edit to only this file as no change: redeploy by hand to try one.
+  # server or the proxy, by the same rules as CI (.github/scripts/changes.sh).
+  # Those count an edit to only this file as no change: redeploy by hand to
+  # try one.
   push:
     branches: [main]
     tags: ['server-v*']
@@ -40,15 +44,16 @@ env:
   IMAGE: us-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/api/api
 
 jobs:
-  # Whether this push touches the server. A tag push's `before` is all zeros
-  # and a manual run has none, so changes.sh finds no base commit and reports
-  # every package changed: those always deploy.
+  # Whether this push touches the server or the API proxy. A tag push's
+  # `before` is all zeros and a manual run has none, so changes.sh finds no
+  # base commit and reports every package changed: those always deploy.
   changes:
-    name: Server changed
+    name: Server or proxy changed
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/server-v')
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.changes.outputs.server }}
+      api_proxy: ${{ steps.changes.outputs.api_proxy }}
     steps:
       # The base commit must be fetched, or changes.sh runs everything and
       # staging would deploy on every push.
@@ -66,7 +71,9 @@ jobs:
   deploy:
     name: Deploy ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
     needs: changes
-    if: needs.changes.outputs.server == 'true'
+    # A proxy-only merge deploys everything too, so a server-v* tag on it finds
+    # an image for its SHA.
+    if: needs.changes.outputs.server == 'true' || needs.changes.outputs.api_proxy == 'true'
     runs-on: ubuntu-latest
     # One deploy per environment at a time, and never cancel one halfway. On
     # the job, not the workflow: a push that skips the deploy must not take
@@ -210,6 +217,20 @@ jobs:
             --env-vars-file "apps/server/deploy/$ENVIRONMENT.env.yaml"
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+
+      # After the API, so a rotated origin secret reaches the Worker once the API
+      # accepts it (ADR 0024 §1). The secret goes up with the code: the Worker
+      # never runs without it. Prod's Worker is server ticket 21.
+      - name: Deploy the proxy Worker
+        if: github.ref_type != 'tag'
+        working-directory: apps/api-proxy
+        run: |
+          jq -n '{ORIGIN_SECRET: env.ORIGIN_SECRET}' > "$RUNNER_TEMP/worker-secrets.json"
+          npx wrangler deploy --env="" --secrets-file "$RUNNER_TEMP/worker-secrets.json"
+        env:
+          ORIGIN_SECRET: ${{ secrets.ORIGIN_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # Superseded versions still count against the six free ones, so they
       # are destroyed, not disabled (ADR 0024 §1).
