@@ -76,7 +76,8 @@ another save; nothing merges.
 - **Writes are refused while it runs**, enforced in `storage/upload.ts`, not
   only by the modal covering the screen.
 - **The document is captured after the queue drains**, so what is sent is
-  exactly what IndexedDB holds.
+  exactly what IndexedDB holds. *Amended by ADR 0031 (2026-12-21):* except the
+  save's name, which takes a number when the account already has one like it.
 - **On `applied`**: `local.deleteSave(id)`, reassign `activeSave.current` to the
   remote save, close the modal, toast "*Save name* is now on your account".
 - **On any other outcome**: unfreeze; the modal says what happened and every
@@ -108,7 +109,8 @@ duplicates the save or deletes the only copy.
 
 - **Written** to `meta` under the key `pending-upload`, just before `createSave`
   is sent: `{user_id, save_id, batch_id, revision}`, where `revision` is the
-  local revision of the captured document.
+  local revision of the captured document. *Amended by ADR 0031 (2026-12-21):* it
+  also holds the name being sent, so that a replay sends the same document.
 - **Cleared** in the same transaction as `local.deleteSave(id)` after
   `applied`, and on a definite refusal (`full`, `invalid`, `outdated`). It
   **stays** whenever the outcome is unknown: `unavailable` after retries, or a
@@ -169,7 +171,8 @@ machinery.
   and player count — and ADR 0004's undo line when a snapshot exists.
 - **Two buttons: Upload, and Keep in this browser.** No discard. Deleting a
   save belongs in the saves list behind its own confirm; beside Upload it
-  invites the loss the anti-goal names.
+  invites the loss the anti-goal names. *ADR 0031 (2026-12-21) gives the browser
+  save that Delete… on `/saves`; the prompt still has two buttons.*
 
 Rejected: an "untouched" test (no players, no edits since `/new`). Any such
 test eventually misjudges a real save, and a wrong discard cannot be undone,
