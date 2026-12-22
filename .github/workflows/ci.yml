@@ -139,6 +139,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm run build
+      # The token seam signs a test in without Kinde (client ADR 0020 §7), so it
+      # must never be in the build that ships.
+      - run: npm run check:seam
       - uses: actions/upload-artifact@v4
         with:
           name: client-build

@@ -7,6 +7,7 @@ import { goto } from '$app/navigation'
 import { downloadFile } from '#lib/save/download.ts'
 import { takeGridOnArrival } from '#lib/shell/arrival.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
+import { session } from '#lib/auth/session.svelte.ts'
 import Page from '../../../src/routes/new/+page.svelte'
 import { newSave } from '#specs/fixtures/newSave.ts'
 
@@ -416,5 +417,32 @@ describe('the setup form', () => {
     await render(Page)
 
     await expect.element(page.getByRole('button', { name: 'Restore from a file…' })).toBeVisible()
+  })
+})
+
+describe('the way in for an account user', () => {
+  const offer = () => page.getByRole('button', { name: 'Sign in to open a save from your account' })
+
+  afterEach(() => {
+    session.status = { kind: 'signed-out' }
+  })
+
+  it('signs in and opens the depth chart, when there is no save here', async () => {
+    const signIn = vi.spyOn(session, 'signIn').mockResolvedValue()
+    activeSave.status = 'empty'
+    await render(Page)
+    await offer().click()
+
+    expect(signIn).toHaveBeenCalledExactlyOnceWith('/')
+  })
+
+  it('is not offered beside a save, or where there are no accounts', async () => {
+    await render(Page)
+    expect(offer().query()).toBeNull()
+
+    activeSave.status = 'empty'
+    session.status = { kind: 'unavailable' }
+    await expect.element(page.getByRole('heading', { name: 'Set up your save' })).toBeVisible()
+    expect(offer().query()).toBeNull()
   })
 })

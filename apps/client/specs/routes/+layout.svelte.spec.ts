@@ -2,6 +2,7 @@ import { page } from 'vite-plus/test/browser'
 import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
+import { session } from '#lib/auth/session.svelte.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import Layout from '../../src/routes/+layout.svelte'
 
@@ -60,5 +61,20 @@ describe('the root layout', () => {
     await expect
       .element(page.getByRole('alertdialog', { name: 'A newer version is open' }))
       .toBeVisible()
+  })
+})
+
+describe('the session in the root layout', () => {
+  it('starts, and is watched until unmounted', async () => {
+    const start = vi.spyOn(session, 'start')
+    const stop = vi.fn()
+    vi.spyOn(session, 'watch').mockReturnValue(stop)
+
+    const { unmount } = await render(Layout, { children, params: {}, data: {} })
+    expect(start).toHaveBeenCalled()
+
+    await unmount()
+    expect(stop).toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
 })

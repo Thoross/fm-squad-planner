@@ -66,6 +66,16 @@ the whole environment instead:
   token.
 - ADR 0020's build-time constant picks between them, so a deployed bundle only
   ever contains the Kinde adapter. Nothing outside `auth/` imports either one.
+- *Amended 2026-12-21 (client ticket 30):* the Kinde adapter uses the SDK for the
+  redirect, the code exchange and the logout, but **sends the refresh itself**:
+  one `POST /oauth2/token` with `credentials: "include"`, under a Web Lock
+  shared by every tab. SDK 4.5.3 reports a refused refresh and an unreachable
+  host alike, and at boot it looks for the httpOnly cookie in `document.cookie`,
+  so on a custom domain it never refreshes. The SDK's own timers and tab sync
+  are stopped, because two refreshers would replay a rotated token.
+- *Amended 2026-12-21:* a refused refresh is any `400` or `401` from the token
+  endpoint, not only `invalid_grant`. Kinde answers a missing cookie with
+  `invalid_request`.
 - The interface is `restore()`, `token({ force })`,
   `redirectToSignIn(appState)`, `redirectToSignUp(appState)` and
   `redirectToSignOut()`.
