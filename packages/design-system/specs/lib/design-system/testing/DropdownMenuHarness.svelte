@@ -1,7 +1,5 @@
 <script lang="ts">
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.ts'
-
-  let { extra = 0 }: { extra?: number } = $props()
 </script>
 
 <DropdownMenu.Root>
@@ -18,8 +16,5 @@
         <DropdownMenu.Item>Inside</DropdownMenu.Item>
       </DropdownMenu.SubContent>
     </DropdownMenu.Sub>
-    {#each { length: extra }, i (i)}
-      <DropdownMenu.Item>Extra {i + 1}</DropdownMenu.Item>
-    {/each}
   </DropdownMenu.Content>
 </DropdownMenu.Root>

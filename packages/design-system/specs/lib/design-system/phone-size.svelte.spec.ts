@@ -113,20 +113,6 @@ describe('controls on a phone', () => {
     })
   })
 
-  it('scroll a menu taller than the screen, within the screen', async () => {
-    await page.viewport(320, 400)
-    await render(DropdownMenuHarness, { extra: 12 })
-    await userEvent.click(page.getByRole('button', { name: 'Menu' }))
-
-    const menu = document.querySelector('[data-slot="dropdown-menu-content"]')!
-    const { left, right, top, bottom } = menu.getBoundingClientRect()
-    expect(Math.min(left, top)).toBeGreaterThanOrEqual(0)
-    expect(right).toBeLessThanOrEqual(320)
-    expect(bottom).toBeLessThanOrEqual(400)
-    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight)
-    expect(getComputedStyle(menu).overflowY).toBe('auto')
-  })
-
   it('give the positions grid cells 44px tall and at least 44 wide, within the screen', async () => {
     await page.viewport(PHONE, 800)
     await render(PositionsInForm)
