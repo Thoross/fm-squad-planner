@@ -307,7 +307,7 @@ describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
     const user = await newUser()
     const unconfirmed = await outboxRow(null)
     kinde.setUsers(async () => listed)
-    // No lookup answers 404, so a broken guard fails this spec without
+    // No lookup says a user is gone, so a broken guard fails this spec without
     // deleting the users other specs share the database with.
     kinde.onCall(async (call) => (call.path === '/api/v1/user' ? 'fail' : undefined))
     const { log, lines } = captureLog()

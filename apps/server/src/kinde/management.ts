@@ -32,7 +32,7 @@ export interface KindeManagement {
   // whole one. Each page has the timeout to itself.
   listUserIds(): Promise<Set<string> | undefined>
   // GET /api/v1/user?id=<subject>: true if Kinde holds the user, false only on
-  // Kinde's 404, and undefined for any other answer.
+  // Kinde's 400 USER_INVALID, and undefined for any other answer.
   userExists(subject: string): Promise<boolean | undefined>
 }
 
@@ -137,9 +137,11 @@ export function createKindeManagement(
           return undefined
         }
         const page = (await res.json()) as { users?: unknown; next_token?: unknown }
-        // Only an array of users counts: a body without one is not an empty list.
-        if (!Array.isArray(page.users)) return undefined
-        const ids = (page.users as { id?: unknown }[]).map((user) => user.id)
+        // Kinde sends null for no users. A body without the field is not an
+        // empty list.
+        const users = page.users === null ? [] : page.users
+        if (!Array.isArray(users)) return undefined
+        const ids = (users as { id?: unknown }[]).map((user) => user.id)
         if (!ids.every((id): id is string => typeof id === 'string')) return undefined
         return { ids, next: typeof page.next_token === 'string' ? page.next_token : undefined }
       },
@@ -173,9 +175,14 @@ export function createKindeManagement(
         userPath(subject),
         undefined,
         async (res) => {
-          await res.arrayBuffer()
-          if (res.ok) return true
-          return res.status === 404 ? false : undefined
+          if (res.status !== 400) {
+            await res.arrayBuffer()
+            return res.ok ? true : undefined
+          }
+          // Kinde's answer for a user it does not hold is a 400, not a 404, so
+          // the code tells it from any other refusal.
+          const { errors } = (await res.json()) as { errors?: { code?: unknown }[] }
+          return errors?.[0]?.code === 'USER_INVALID' ? false : undefined
         },
         undefined,
       ),

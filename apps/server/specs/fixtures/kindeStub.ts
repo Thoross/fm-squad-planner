@@ -6,8 +6,9 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-// `garbage` answers 200 with a body that is not what Kinde sends.
-export type StubMode = 'ok' | 'fail' | 'hang' | 'garbage'
+// `garbage` answers 200 with a body that is not what Kinde sends, and `refuse`
+// a 400 that is not about a missing user.
+export type StubMode = 'ok' | 'fail' | 'hang' | 'garbage' | 'refuse'
 
 export interface StubRequest {
   method: string
@@ -36,7 +37,8 @@ export interface KindeStub {
   onCall(hook: (call: StubRequest) => Promise<StubMode | void>): void
   // The user ids Kinde holds. GET /api/v1/users reads them once per walk and
   // pages them LIST_PAGE_SIZE at a time, whatever page_size asks, so paging is
-  // exercised. GET /api/v1/user answers 200 for one of them and 404 otherwise.
+  // exercised; an empty page is null, as Kinde sends it. GET /api/v1/user answers
+  // 200 for one of them and Kinde's 400 USER_INVALID otherwise.
   setUsers(source: () => Promise<string[]>): void
   close(): Promise<void>
 }
@@ -87,6 +89,12 @@ export async function startKindeStub(): Promise<KindeStub> {
           res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
           return
         }
+        if (mode === 'refuse') {
+          res
+            .writeHead(400, { 'Content-Type': 'application/json' })
+            .end('{"errors":[{"code":"OTHER","message":"Other"}]}')
+          return
+        }
         ok()
       }
 
@@ -110,7 +118,9 @@ export async function startKindeStub(): Promise<KindeStub> {
         if (request.method === 'GET' && request.path === '/api/v1/user') {
           const held = (await users()).includes(request.query.id!)
           answer(mode, () => {
-            res.writeHead(held ? 200 : 404, { 'Content-Type': 'application/json' }).end('{}')
+            res
+              .writeHead(held ? 200 : 400, { 'Content-Type': 'application/json' })
+              .end(held ? '{}' : '{"errors":[{"code":"USER_INVALID","message":"User invalid"}]}')
           })
           return
         }
@@ -125,7 +135,10 @@ export async function startKindeStub(): Promise<KindeStub> {
             res.writeHead(200, { 'Content-Type': 'application/json' }).end(
               JSON.stringify({
                 code: 'OK',
-                users: page.map((id) => ({ id, email: `${id}@example.test` })),
+                users:
+                  page.length === 0
+                    ? null
+                    : page.map((id) => ({ id, email: `${id}@example.test` })),
                 next_token: next,
               }),
             )
