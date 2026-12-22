@@ -10,6 +10,7 @@ import { Button } from '#lib/components/ui/button/index.ts'
 import { Input } from '#lib/components/ui/input/index.ts'
 import LimitField from '#lib/design-system/LimitField.svelte'
 import DatePickerHarness from './testing/DatePickerHarness.svelte'
+import DropdownMenuHarness from './testing/DropdownMenuHarness.svelte'
 import NationSelectHarness from './testing/NationSelectHarness.svelte'
 import PositionsInForm from './testing/PositionsInForm.svelte'
 import RatingsInForm from './testing/RatingsInForm.svelte'
@@ -49,6 +50,21 @@ const controls = () => [
   page.getByRole('spinbutton', { name: 'Squad maximum' }).element(),
 ]
 
+/** Open the menu, and return the height of each kind of item, by its text. */
+async function menuItemHeights(screen: number) {
+  await page.viewport(screen, 800)
+  await render(DropdownMenuHarness)
+  await userEvent.click(page.getByRole('button', { name: 'Menu' }))
+  await userEvent.click(page.getByRole('menuitem', { name: 'Submenu' }))
+  await expect.element(page.getByRole('menuitem', { name: 'Inside' })).toBeVisible()
+  return Object.fromEntries(
+    [...document.querySelectorAll('[role^="menuitem"]')].map((item) => [
+      item.textContent.trim(),
+      height(item),
+    ]),
+  )
+}
+
 describe('controls on a phone', () => {
   it('are 44px tall: buttons, inputs, selects, the date picker and limit fields', async () => {
     await renderAll(PHONE)
@@ -85,6 +101,16 @@ describe('controls on a phone', () => {
     const day = document.querySelector('[data-bits-day]')!
     expect([width(day), height(day)]).toEqual([44, 44])
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE)
+  })
+
+  it('give every kind of menu item a 44px height', async () => {
+    expect(await menuItemHeights(PHONE)).toEqual({
+      Item: 44,
+      Checkbox: 44,
+      Radio: 44,
+      Submenu: 44,
+      Inside: 44,
+    })
   })
 
   it('give the positions grid cells 44px tall and at least 44 wide, within the screen', async () => {
@@ -153,5 +179,15 @@ describe('controls from sm up', () => {
       .element()
       .querySelector('svg')!
     expect(width(star)).toBe(20)
+  })
+
+  it('keep menu items 26px tall', async () => {
+    expect(await menuItemHeights(DESKTOP)).toEqual({
+      Item: 26,
+      Checkbox: 26,
+      Radio: 26,
+      Submenu: 26,
+      Inside: 26,
+    })
   })
 })

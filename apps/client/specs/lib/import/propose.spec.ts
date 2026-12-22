@@ -416,7 +416,7 @@ describe('a row’s badge', () => {
       needsDecision: false,
     })
     expect(badge({ group: 'add', possible_match: 'p' })).toEqual({
-      text: 'add · could be same',
+      text: 'check match',
       needsDecision: true,
     })
     expect(badge({ group: 'ambiguous', reason: 'several', candidates: ['a', 'b'] })).toEqual({

@@ -6,8 +6,9 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
-// `garbage` answers 200 with a body that is not what Kinde sends.
-export type StubMode = 'ok' | 'fail' | 'hang' | 'garbage'
+// `garbage` answers 200 with a body that is not what Kinde sends, and `refuse`
+// a 400 that is not about a missing user.
+export type StubMode = 'ok' | 'fail' | 'hang' | 'garbage' | 'refuse'
 
 export interface StubRequest {
   method: string
@@ -31,8 +32,14 @@ export interface KindeStub {
   // The `expires_in` the next mint answers with, in seconds.
   setExpiresIn(seconds: number): void
   // Runs before an /api/v1 call is answered, so a spec can look at the
-  // database at the moment Kinde is called.
-  onCall(hook: (call: StubRequest) => Promise<void>): void
+  // database at the moment Kinde is called. A mode it returns answers that
+  // call in place of setApi's.
+  onCall(hook: (call: StubRequest) => Promise<StubMode | void>): void
+  // The user ids Kinde holds. GET /api/v1/users reads them once per walk and
+  // pages them LIST_PAGE_SIZE at a time, whatever page_size asks, so paging is
+  // exercised; an empty page is null, as Kinde sends it. GET /api/v1/user answers
+  // 200 for one of them and Kinde's 400 USER_INVALID otherwise.
+  setUsers(source: () => Promise<string[]>): void
   close(): Promise<void>
 }
 
@@ -42,6 +49,8 @@ const readBody = async (req: IncomingMessage): Promise<string> => {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+export const LIST_PAGE_SIZE = 2
+
 export async function startKindeStub(): Promise<KindeStub> {
   const clientId = 'stub-client-id'
   const clientSecret = 'stub-client-secret'
@@ -50,7 +59,9 @@ export async function startKindeStub(): Promise<KindeStub> {
   let apiMode: StubMode = 'ok'
   let tokenMode: StubMode = 'ok'
   let expiresIn = 86_400
-  let hook: ((call: StubRequest) => Promise<void>) | undefined
+  let hook: ((call: StubRequest) => Promise<StubMode | void>) | undefined
+  let users: () => Promise<string[]> = async () => []
+  let listing: string[] = []
   let tokens = 0
   const hanging = new Set<() => void>()
 
@@ -78,6 +89,12 @@ export async function startKindeStub(): Promise<KindeStub> {
           res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
           return
         }
+        if (mode === 'refuse') {
+          res
+            .writeHead(400, { 'Content-Type': 'application/json' })
+            .end('{"errors":[{"code":"OTHER","message":"Other"}]}')
+          return
+        }
         ok()
       }
 
@@ -97,8 +114,38 @@ export async function startKindeStub(): Promise<KindeStub> {
       }
       if (request.path.startsWith('/api/v1/')) {
         calls.push(request)
-        await hook?.(request)
-        answer(apiMode, () => {
+        const mode = (await hook?.(request)) ?? apiMode
+        if (request.method === 'GET' && request.path === '/api/v1/user') {
+          const held = (await users()).includes(request.query.id!)
+          answer(mode, () => {
+            res
+              .writeHead(held ? 200 : 400, { 'Content-Type': 'application/json' })
+              .end(held ? '{}' : '{"errors":[{"code":"USER_INVALID","message":"User invalid"}]}')
+          })
+          return
+        }
+        if (request.method === 'GET' && request.path === '/api/v1/users') {
+          // One read per walk, as a cursor would page a stable list.
+          if (request.query.next_token === undefined) listing = await users()
+          const all = listing
+          const from = Number(request.query.next_token ?? 0)
+          const page = all.slice(from, from + LIST_PAGE_SIZE)
+          const next = from + LIST_PAGE_SIZE < all.length ? String(from + LIST_PAGE_SIZE) : null
+          answer(mode, () => {
+            res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+              JSON.stringify({
+                code: 'OK',
+                users:
+                  page.length === 0
+                    ? null
+                    : page.map((id) => ({ id, email: `${id}@example.test` })),
+                next_token: next,
+              }),
+            )
+          })
+          return
+        }
+        answer(mode, () => {
           res.writeHead(200, { 'Content-Type': 'application/json' }).end('{"code":"OK"}')
         })
         return
@@ -125,6 +172,9 @@ export async function startKindeStub(): Promise<KindeStub> {
     },
     onCall(next) {
       hook = next
+    },
+    setUsers(source) {
+      users = source
     },
     close: () => {
       for (const drop of hanging) drop()

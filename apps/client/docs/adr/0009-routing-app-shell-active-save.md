@@ -149,6 +149,9 @@ One form creates the save, its first club and its first season with a single
 > ten presets and *Custom…*). A preset is written in the same `createSave` and
 > made active, and either choice lands on the depth chart.
 
+> **Amended by ADR 0031 (2026-12-21):** the form also asks for a **save name**,
+> prefilled from the manager name until it is edited.
+
 Account users reach the same form through "New save".
 
 ### 8. Shell states and the boot order
@@ -186,6 +189,10 @@ from `ready` (ADR 0003).
 
 ### 9. Switching saves (account mode)
 
+> **Amended by ADR 0031 (2026-12-21):** the load comes before the pointer:
+> drain, `loadSave`, reassign `current`, `setActiveSave`, then `/`. A failed
+> load leaves the old save open and active. The text below is the original.
+
 The list of saves lives at `/saves`. A switch goes in this order:
 
 1. Drain the old save's queue.
@@ -209,6 +216,10 @@ replace it. A confirm step:
 - points out that an account keeps both saves
 
 Confirming deletes the local save and its snapshot, then runs `createSave`.
+
+> **Amended by ADR 0031 (2026-12-21):** after an export, the confirm names the
+> file it sent, asks the user to check their downloads, and offers **Export
+> again**.
 
 Rejected: refusing and requiring sign-up. That would put a paywall on starting
 over.

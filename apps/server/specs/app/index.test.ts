@@ -16,20 +16,20 @@ const { createDb } = vi.hoisted(() => ({ createDb: vi.fn() }))
 vi.mock('@/db/client.ts', () => ({ createDb }))
 
 describe('app', () => {
-  it('answers GET /healthz with 200 and builds no database client', async () => {
+  it('answers GET /health with 200 and builds no database client', async () => {
     const app = createApp(
       db,
       config,
       createLogger(() => {}),
     )
 
-    const res = await app.request('/healthz')
+    const res = await app.request('/health')
 
     expect(res.status).toBe(200)
     expect(createDb).not.toHaveBeenCalled()
   })
 
-  it('does not log /healthz, which runs with an empty middleware stack', async () => {
+  it('does not log /health, which runs with an empty middleware stack', async () => {
     const lines: string[] = []
     const app = createApp(
       db,
@@ -37,7 +37,7 @@ describe('app', () => {
       createLogger((line) => lines.push(line)),
     )
 
-    await app.request('/healthz')
+    await app.request('/health')
 
     expect(lines).toHaveLength(0)
   })

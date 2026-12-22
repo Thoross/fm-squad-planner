@@ -22,6 +22,7 @@ import { page, userEvent } from 'vite-plus/test/browser'
 import { named } from '#specs/lib/players/testing/named.ts'
 import { fillRatings } from '#specs/lib/players/testing/player-form.ts'
 import { ENTITY_SCHEMAS } from '@thoross/fm-squad-planner-shared'
+import { expectMenuFitsPhone } from '#specs/utils/menu.ts'
 import { MAX_DEPTH } from '#lib/depth-chart/place.ts'
 import '../../../../src/routes/layout.css'
 
@@ -215,6 +216,14 @@ describe('the depth chart', () => {
 
     await panel().getByRole('button', { name: 'Back to the pitch' }).click()
     await expect.element(card('DL')).toHaveFocus()
+  })
+
+  it('fits the formation’s More menu on a 320px screen', async () => {
+    await page.viewport(320, 844)
+    await chart()
+    await named('button', 'More').click()
+
+    expectMenuFitsPhone()
   })
 
   it('adds, moves and removes players and ranks in the panel, announcing each', async () => {

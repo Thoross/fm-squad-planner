@@ -312,3 +312,9 @@ In order, each step answering before the next runs:
   `deleteSaveConflictSchema`, rather than an error envelope. `If-Match`
   compares tags weakly, like `If-None-Match`, and `*` or a tag not shaped like
   a revision is `428`.
+- **Client ADR 0031 (the saves page), 2026-12-21**: `SaveSummary` gains `name`,
+  `edited_at`, and the active club's name and active season's label, the season
+  null when the club has none. This and `saves.name` are a `WIRE_VERSION` bump,
+  and the API's minimum moves with it. `listSaves` keeps its order, oldest
+  first. The client now calls `PUT /v1/active-save` after a save has loaded, not
+  before.

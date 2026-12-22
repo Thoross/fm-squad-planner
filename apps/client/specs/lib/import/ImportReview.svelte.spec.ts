@@ -491,7 +491,7 @@ describe('resolving an exception in the comparison', () => {
   it('answers a possible match as the same player or a different one', async () => {
     await renderRows(raw('Alan Abel', { age: 24 }))
 
-    expect(activeOption().textContent).toContain('! add · could be same')
+    expect(activeOption().textContent).toContain('! check match')
     await expect
       .element(page.getByRole('table', { name: /the name is close to someone in your squad/ }))
       .toBeVisible()

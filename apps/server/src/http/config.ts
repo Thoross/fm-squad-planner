@@ -51,7 +51,7 @@ const readAuth = (env: NodeJS.ProcessEnv): AuthConfig | undefined => {
 // API reads its bundle from a mounted file (ADR 0024 §1).
 const KINDE_VARIABLES = ['KINDE_URL', 'KINDE_CLIENT_ID', 'KINDE_CLIENT_SECRET'] as const
 
-const readKinde = (env: NodeJS.ProcessEnv): KindeConfig | undefined => {
+export const readKinde = (env: NodeJS.ProcessEnv): KindeConfig | undefined => {
   const { KINDE_URL: url, KINDE_CLIENT_ID: clientId, KINDE_CLIENT_SECRET: clientSecret } = env
   if (!url || !clientId || !clientSecret) return undefined
   return { url, clientId, clientSecret }

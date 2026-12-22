@@ -47,7 +47,7 @@ describe('GET /v1/wake', () => {
         throw new Error('should not be called')
       },
     }
-    const res = await createApp(db, config, quietLogger).request('/healthz')
+    const res = await createApp(db, config, quietLogger).request('/health')
     expect(res.status).toBe(200)
     expect(queried).toBe(false)
   })

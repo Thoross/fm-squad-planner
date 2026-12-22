@@ -10,6 +10,11 @@ the permanent warning, sign-out), ADR 0017 §5 ("Export everything" is one file
 per save), ADR 0025 (the `session` export); server ADRs 0018 (the deletion
 contract) and 0019 (the account-management surface)
 
+> **Amended 2026-12-21:** §§1, 5, 6, 7 and 8 gained the cases they left open:
+> a signed-out visit, the password-change limit and return, unsent edits
+> before an export, the dialog's saves list, a stop after the downloads, and a
+> save that is only in this browser. The amendments are marked in place.
+
 ## Context
 
 Server ADR 0019 sent the account screens here. It fixed three actions (sign
@@ -34,6 +39,15 @@ dialog with export folded in. The author chose C.
 `/account` and `/saves` are **separate account routes**. `/account` is reached
 from the header's account button. `/saves` is reached from the save/account
 menu. Neither renders while the status isn't `signed-in`.
+
+*Amended 2026-12-21.* What a visit does instead follows `session.status`:
+
+- **`restoring`**: a neutral placeholder card, never "not signed in".
+- **`signed-out`**: straight to `session.signIn`, with `returnTo` set to the
+  route. The redirect replaces the history entry, so Back from the sign-in page
+  doesn't bounce the user forward again. If the return fails, the user goes to
+  `/`, not back here (ADR 0025 §3).
+- **`unavailable`**, and an unreachable auth host: as ADR 0025 §5.
 
 ### 2. The header's account button
 
@@ -76,6 +90,9 @@ One card: the email, then three rows:
 - **Sign out**: ADR 0025 §8, with ADR 0010's drain and confirm.
 - **Delete account**: styled as destructive.
 
+*Amended 2026-12-21:* under the email, one quiet line reads "Your email can't be
+changed." It doesn't say "yet", because no email change is planned.
+
 There is nothing else: no profile, display name or sessions list (server
 ADR 0019).
 
@@ -94,6 +111,20 @@ Cancel.
   change. You're still signed in — try again." Nothing about the session
   changes.
 
+*Amended 2026-12-21:*
+
+- **The dialog also warns about stopping partway**: "If you stop partway, you'll
+  be asked to choose a new password next time you sign in." The flag server
+  ADR 0019 sets outlives an abandoned change.
+- **On a `429`** (`reason: password_change`), the dialog stays open and says
+  "You've started too many password changes. Try again later." It gives no
+  time. Continue is disabled until the dialog is reopened.
+- **On a completed return**, `/account` shows "Password changed." once. It needs
+  a successful callback from a sign-in that Change password started, so a
+  refresh or Back never shows it. It rests on server ADR 0019's `prompt=login`
+  check: if Kinde doesn't ask for the new password during that sign-in, the
+  message is dropped.
+
 ### 7. The delete dialog: one dialog, everything at once
 
 Delete account opens **one modal dialog**, with no steps:
@@ -107,7 +138,10 @@ Delete account opens **one modal dialog**, with no steps:
 3. Below that: "Type **<email>** to confirm" and a text field.
 4. **One button.** It is disabled until the typed text matches. Its label
    follows the state:
-   - "Download and delete" when the box is ticked.
+   - "Download copies" when the box is ticked. *Amended 2026-12-21, from
+     "Download and delete":* that click only downloads (see the stop below), so
+     it is the default button, not the destructive one. So are "Saving your
+     changes…" and "Downloading k of N…".
    - "Delete account" when it isn't, or after the export has finished.
    - "Downloading k of N…" while the export runs.
    - "Deleting…" while the delete is in flight.
@@ -126,6 +160,48 @@ as each file downloads.
   checkbox locks after the first run.
 - **A failed export stops before anything is deleted.** The failed save is
   named, and the user can try again or untick the box.
+
+**The delete stops after the downloads** (*amended 2026-12-21; this replaces
+"the export, then the delete" running from one click*). A page can't detect a
+download the browser blocked, and the delete can't be undone. So when the export
+finishes, nothing is deleted yet:
+
+- The dialog lists the file names and says "Check your downloads folder. Make
+  sure all N files are there before you delete. Your browser can block one
+  without telling us."
+- **Download again** repeats the export. This is the one exception to "the export
+  runs once".
+- The button now reads "Delete account", in the destructive style, and a second
+  click deletes.
+
+With the box unticked, or with nothing to download, one click still deletes.
+
+**The saves list loads when the dialog opens** (*amended 2026-12-21*). The card
+itself needs only the email, so it never waits for it.
+
+- **Loading:** "Loading your saves…" stands in for the count and the checkbox,
+  with the "Waking up the server" line after 1.5 s. The button is disabled.
+- **Couldn't load:** "Couldn't load your saves. Nothing has been deleted.", with
+  Retry and Cancel. The delete stays blocked, because the dialog can't say what
+  would be lost.
+- **No saves:** the text is "**<email>** will be deleted for good." and there is
+  no download checkbox, unless the browser-only save below is ticked.
+
+**Unsent edits are sent before the export** (*amended 2026-12-21*). With the
+download box ticked, the queue drains first under "Saving your changes…"
+(ADR 0010 §6). If it can't drain, nothing is downloaded or deleted: "Not
+deleted. N changes haven't been saved, so your download would be missing them."
+The user can try again or untick the box. With the box unticked there is no
+drain.
+
+**A save that is only in this browser gets its own checkbox** (*amended
+2026-12-21*): "Also delete the save that's only in this browser", with its club
+and season. It shows only when there is one, and is **unticked by default**. The
+save count in the heading covers account saves only. When it is ticked:
+
+- the save joins the downloads and their file count
+- it is deleted only after the account delete is confirmed, so a failed or
+  unconfirmed account delete leaves it untouched
 
 **While busy, the dialog can't be dismissed**: Escape and Cancel are disabled.
 
@@ -148,6 +224,18 @@ On `204`, or on a `401` after a timeout, follow server ADR 0018's sequence:
 If files were exported, the screen lists their names and says any of them can
 be imported to keep planning in this browser. **Continue without an account**
 goes to local mode at `empty`.
+
+*Amended 2026-12-21:* when there was a save only in this browser, the screen says
+what became of it:
+
+- **Kept:** "Your account and its data have been deleted. The save in this
+  browser is still here." The button is **Back to your save**, not Continue
+  without an account.
+- **Deleted too:** "Your account, its data and the save in this browser have been
+  deleted.", then Continue without an account.
+- **Its delete failed:** "Your account and its data have been deleted. The save in
+  this browser couldn't be deleted.", with **Try again** and **Back to your
+  save**.
 
 ### 9. The session carries the email — amends ADR 0025 §2
 
@@ -172,12 +260,21 @@ This is a build-time check, the same kind of check as server ADR 0019's
   and makes it uncancellable while busy.
 - **A stepped delete (export, then confirm).** It is a step the user has to
   click through, while a ticked box gives the same "export first" default at
-  no cost.
+  no cost. *Amended 2026-12-21:* the stop after the downloads (§7) adds a second
+  click after all, for those who download, because this reasoning didn't weigh
+  a blocked download.
 - **Typing `delete-account` or `DELETE`.** A fixed word names the API, not the
   user's account. `DELETE` doesn't say what is being deleted.
 - **A banner nudging signed-out local users to sign up.** "No planning feature
   is account-only" (ADR 0001) argues against nagging, and §2's button is
   enough.
+- **A signed-out card on `/account`** (2026-12-21). The author chose going straight
+  to sign-in.
+- **Asking about the browser-only save on the final screen** (2026-12-21). The tab
+  is easily closed before answering, and the save would miss the downloads.
+- **Exporting the open save from memory when its edits can't be sent**
+  (2026-12-21). It is a second export path, and the delete needs the server
+  anyway.
 
 ## Consequences
 
@@ -186,9 +283,9 @@ This is a build-time check, the same kind of check as server ADR 0019's
 - **ADR 0009 §12** gains the account button beside the menu. The menu's
   contents are unchanged.
 - **Browsers may ask to allow multiple downloads** on the second file, and a
-  page can't detect a download the browser blocked. That is one reason §8's
-  screen lists the file names: the user can check them against their
-  downloads folder.
+  page can't detect a download the browser blocked. That is why §7 stops after
+  the downloads (*amended 2026-12-21*). §8's screen lists the file names again,
+  but by then the account is gone.
 - **The design note** already reads true: Change password sits in the account
   settings, and deletion and export are as it states. It needs no amendment.
 - The visual layout of the card, the panel and the dialog remains build work.
