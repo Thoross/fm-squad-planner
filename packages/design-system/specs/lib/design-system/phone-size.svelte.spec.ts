@@ -194,6 +194,7 @@ describe('controls from sm up', () => {
       .querySelector('svg')!
     expect(width(star)).toBe(20)
   })
+
   it('keep menu items 26px tall', async () => {
     expect(await menuItemHeights(DESKTOP)).toEqual({
       Item: 26,

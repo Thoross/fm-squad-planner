@@ -8,6 +8,7 @@ import '../../../src/routes/layout.css'
 import AppHeader from '#lib/shell/AppHeader.svelte'
 import { loaded } from '#specs/fixtures/loaded.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
+import { withClub } from '#specs/fixtures/withClub.ts'
 import { expectMenuFitsPhone } from '#specs/utils/menu.ts'
 
 const box = (el: Element) => el.getBoundingClientRect()
@@ -90,14 +91,8 @@ describe('the shell header’s menus on a 320px screen', () => {
     await page.viewport(320, 480)
     const bundle = newSave()
     bundle.save.save_type = 'journeyman'
-    const [first] = bundle.clubs
     for (let i = 1; i <= 12; i++) {
-      bundle.clubs.push({
-        ...first,
-        id: crypto.randomUUID(),
-        name: `Borussia Mönchengladbach ${i}`,
-        tenure_end: '2026-01-01',
-      })
+      withClub(bundle, `Borussia Mönchengladbach ${i}`, { start: '2020-07-01', end: '2021-06-30' })
     }
     await render(AppHeader, { save: loaded(bundle), pathname: '/' })
     await page.getByRole('button', { name: 'Clubs…' }).click()
