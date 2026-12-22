@@ -2,9 +2,11 @@
 -- required, never blank and not unique. edited_at sits beside revision and is
 -- set by the statement that moves it.
 
--- Taken in the order live requests take them, so none can deadlock with this:
--- a write claims its key in applied_batches first, and a load reads the
--- revision before the save.
+-- Taken in the order saving and loading take them, so neither can deadlock with
+-- this: a write claims its key in applied_batches first, and a load reads the
+-- revision before the save. An account delete cascades to saves first, so it can
+-- still deadlock. No order suits both: whichever Postgres cancels rolls back
+-- whole and is safe to run again.
 lock table applied_batches, save_revisions, saves in access exclusive mode;
 
 -- The name backfills from the manager's. set_row_version() is off for that

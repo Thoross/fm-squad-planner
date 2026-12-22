@@ -14,6 +14,7 @@ import {
   sha256,
   type MigrationFile,
 } from '@/db/migrate.ts'
+import { createScratchDatabase } from '../fixtures/scratchDatabase.ts'
 
 const file = (name: string, sql: string): MigrationFile => ({
   name,
@@ -118,35 +119,21 @@ const isLocal =
   adminUrl !== undefined && ['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname)
 
 describe.skipIf(!isLocal)('runMigrations against Postgres', () => {
-  const scratchName = `migrate_test_${Math.random().toString(36).slice(2, 10)}`
-  // Built in beforeAll, not here: this describe body also runs when the suite is skipped.
-  let scratchUrl = ''
-
+  let scratch: Awaited<ReturnType<typeof createScratchDatabase>>
   let dir: string
   let client: pg.Client
 
   beforeAll(async () => {
-    const scratch = new URL(adminUrl!)
-    scratch.pathname = `/${scratchName}`
-    scratchUrl = scratch.toString()
-
-    const admin = new pg.Client({ connectionString: adminUrl })
-    await admin.connect()
-    await admin.query(`create database ${scratchName}`)
-    await admin.end()
-
+    scratch = await createScratchDatabase(adminUrl!, 'migrate_test')
     dir = await mkdtemp(path.join(os.tmpdir(), 'migrate-int-'))
-    client = new pg.Client({ connectionString: scratchUrl })
+    client = new pg.Client({ connectionString: scratch.url })
     await client.connect()
   })
 
   afterAll(async () => {
     await client.end()
     await rm(dir, { recursive: true, force: true })
-    const admin = new pg.Client({ connectionString: adminUrl })
-    await admin.connect()
-    await admin.query(`drop database if exists ${scratchName} with (force)`)
-    await admin.end()
+    await scratch.drop()
   })
 
   beforeEach(async () => {
@@ -154,7 +141,7 @@ describe.skipIf(!isLocal)('runMigrations against Postgres', () => {
     for (const entry of await readdir(dir)) await rm(path.join(dir, entry))
   })
 
-  const run = () => runMigrations({ url: scratchUrl, dir })
+  const run = () => runMigrations({ url: scratch.url, dir })
 
   const tableExists = async (name: string) => {
     const { rows } = await client.query<{ exists: boolean }>(
@@ -226,29 +213,17 @@ describe('migrateFromEnv', () => {
 })
 
 describe.skipIf(!isLocal)('migrateFromEnv against Postgres', () => {
-  const scratchName = `migrate_env_${Math.random().toString(36).slice(2, 10)}`
-  let scratchUrl = ''
+  let scratch: Awaited<ReturnType<typeof createScratchDatabase>>
 
   beforeAll(async () => {
-    const scratch = new URL(adminUrl!)
-    scratch.pathname = `/${scratchName}`
-    scratchUrl = scratch.toString()
-    const admin = new pg.Client({ connectionString: adminUrl })
-    await admin.connect()
-    await admin.query(`create database ${scratchName}`)
-    await admin.end()
+    scratch = await createScratchDatabase(adminUrl!, 'migrate_env')
   })
 
-  afterAll(async () => {
-    const admin = new pg.Client({ connectionString: adminUrl })
-    await admin.connect()
-    await admin.query(`drop database if exists ${scratchName} with (force)`)
-    await admin.end()
-  })
+  afterAll(() => scratch.drop())
 
   it('applies the real migrations, then reports nothing pending', async () => {
     const lines: string[] = []
-    const env = { DATABASE_URL_UNPOOLED: scratchUrl }
+    const env = { DATABASE_URL_UNPOOLED: scratch.url }
 
     const applied = await migrateFromEnv(env, (line) => lines.push(line))
     expect(applied.length).toBeGreaterThan(0)

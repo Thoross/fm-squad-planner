@@ -5,6 +5,7 @@ import path from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeAll, expect, it, describe } from 'vite-plus/test'
 import { MIGRATIONS_DIR, runMigrations } from '@/db/migrate.ts'
+import { createScratchDatabase } from '../fixtures/scratchDatabase.ts'
 
 // Migration 0014 over a database that already holds saves: the backfills, and
 // that they move no save's version. It runs in its own scratch database, since
@@ -15,12 +16,11 @@ const isLocal =
 const MIGRATION = '0014_save_names.sql'
 
 describe.skipIf(!isLocal)('migration 0014, over existing saves', () => {
-  const scratchName = `save_names_${Math.random().toString(36).slice(2, 10)}`
   const userId = randomUUID()
   const saveId = randomUUID()
   const clubId = randomUUID()
   let dir: string
-  let admin: pg.Client
+  let scratch: Awaited<ReturnType<typeof createScratchDatabase>>
   let client: pg.Client
 
   const insertSave = (id: string) =>
@@ -31,12 +31,8 @@ describe.skipIf(!isLocal)('migration 0014, over existing saves', () => {
     )
 
   beforeAll(async () => {
-    admin = new pg.Client({ connectionString: adminUrl })
-    await admin.connect()
-    await admin.query(`create database ${scratchName}`)
-    const scratch = new URL(adminUrl!)
-    scratch.pathname = `/${scratchName}`
-    const url = scratch.toString()
+    scratch = await createScratchDatabase(adminUrl!, 'save_names')
+    const { url } = scratch
     client = new pg.Client({ connectionString: url })
     await client.connect()
 
@@ -78,8 +74,7 @@ describe.skipIf(!isLocal)('migration 0014, over existing saves', () => {
 
   afterAll(async () => {
     await client.end()
-    await admin.query(`drop database if exists ${scratchName} with (force)`)
-    await admin.end()
+    await scratch.drop()
     await rm(dir, { recursive: true, force: true })
   })
 

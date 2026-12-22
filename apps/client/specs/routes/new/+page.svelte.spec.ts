@@ -322,12 +322,14 @@ describe('the setup form', () => {
   })
 
   it('names the save this browser already holds, and keeps the form', async () => {
-    activeSave.current = { revision: 0, document: newSave() }
+    const document = newSave()
+    document.save.name = 'Road to Europe'
+    activeSave.current = { revision: 0, document }
     activeSave.status = 'ready'
     await render(Page)
 
     await expect
-      .element(page.getByText('This browser already has a save: Test United · 2026/27'))
+      .element(page.getByText('This browser already has a save: “Road to Europe”'))
       .toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Export it first' })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Continue to import' })).toBeVisible()

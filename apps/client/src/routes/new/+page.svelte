@@ -83,12 +83,6 @@
   let confirming = $state(false)
 
   const holding = $derived(activeSave.status === 'ready' && activeSave.current !== null)
-  // The save this browser already holds, named as the header names it.
-  const held = $derived(
-    [activeSave.activeClub?.name, activeSave.activeSeason?.label]
-      .filter((part) => part !== undefined)
-      .join(' · '),
-  )
 
   async function refuse(rejections: readonly Rejection[]): Promise<void> {
     const errors: Partial<Record<Checked, string>> = {}
@@ -246,7 +240,9 @@
   <main class="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 pt-6 pb-10">
     {#if holding}
       <Alert.Root>
-        <Alert.Title>{`This browser already has a save: ${held}`}</Alert.Title>
+        <Alert.Title>
+          {`This browser already has a save: “${activeSave.current?.document.save.name}”`}
+        </Alert.Title>
         <Alert.Description>
           <span class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>
