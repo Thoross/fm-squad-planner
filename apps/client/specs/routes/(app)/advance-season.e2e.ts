@@ -14,6 +14,8 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   await submitNewSave(page, { handBuilt: { formation: '4-2-3-1' } })
   await expect(page).toHaveURL(/\/$/)
   await page.getByRole('link', { name: 'Squad', exact: true }).click()
+  // The empty depth chart has an Add a player… button too; leaving closes its dialog.
+  await expect(page).toHaveURL(/\/squad$/)
 
   await page.getByRole('button', { name: 'Add a player…' }).click()
   await createPlayerFromSearch(page, 'Marc Guéhi')

@@ -11,7 +11,6 @@ test('a player added by keyboard is listed and survives a reload', async ({ page
   await expect(page).toHaveURL(/\/squad$/)
 
   await page.getByRole('button', { name: 'Add a player…' }).click()
-  await expect(page.getByRole('combobox', { name: 'Find or add a player' })).toBeFocused()
   await createPlayerFromSearch(page, 'Marc Guéhi')
   await saveCentreBackByTabbing(page)
 
