@@ -284,6 +284,25 @@ uncommitted review still asks to confirm.
 > - **The Starting XI bar** says when the import adds a formation, and the
 >   details end with how many rows arrive outside the eleven.
 
+> **Amended 2026-12-21 (FE 12).** Many exceptions can be answered at once.
+>
+> - **Resolve all…**, at the end of the tab row on every tab, answers every
+>   unanswered row of a kind: ambiguous rows as new players or left out,
+>   possible matches used or added as new, and rejected rows left out. Each
+>   writes the decision its single-row answer would, so §2's "the comparison is
+>   the only way to answer" now has this one exception. *This one* stays
+>   there: it needs the comparison.
+> - **Two rows close to one player** both land on them under *Use every
+>   possible match*, and so become a `collision` to resolve.
+> - **A row given a player** counts as answered even when another row lands on
+>   them too, so an action changes only the other row. Two rows both given one
+>   player are resolved in the comparison.
+> - **A line above the list** names the rows changed, with **Undo**, which puts
+>   back their answers and ↻ marks but keeps answers given and values
+>   corrected by hand since. A conflict's reload drops it.
+> - **Rows answered this way** stay in the list until you change tab, not only
+>   while active.
+
 ## Consequences
 
 - **The shared package releases the CA-not-above-PA rule** (§8): client ticket

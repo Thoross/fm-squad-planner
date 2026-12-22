@@ -2,7 +2,7 @@
 // keyboard contract, the tick, the diff and Keep, the CA/PA statement, and a
 // commit that waits and locks (ADR 0014 §8).
 import { page, userEvent } from 'vite-plus/test/browser'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
@@ -69,6 +69,15 @@ const changeRows = () =>
   ].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())
 /** Open *Correct this row*, where the row's fields are. */
 const correctThisRow = () => page.getByRole('button', { name: 'Correct this row' }).click()
+/** A Resolve all… action, whose name ends in its count. */
+const menuItem = (label: string) =>
+  page.getByRole('menuitem', { name: new RegExp(`^${label} \\d+$`) })
+const trigger = () => page.getByRole('button', { name: 'Resolve all…' })
+/** Apply a Resolve all… action. */
+const choose = async (label: string) => {
+  await trigger().click()
+  await menuItem(label).click()
+}
 const tabNames = () =>
   page
     .getByRole('tab')
@@ -965,6 +974,40 @@ describe('a conflict’s reload', () => {
     await expect.element(importButton()).toBeEnabled()
   })
 
+  it('brings back a changed row’s mark when a bulk answer to it is undone', async () => {
+    const save = loaded(squad())
+    const importBatch = vi.spyOn(save, 'importBatch')
+    await render(ImportReview, {
+      file: { name: 'f.csv', rows: fileRows(raw('Broken', { age: -3 }), raw('Alan Abel')) },
+      save,
+      oncommitted: vi.fn(),
+      onstartagain: vi.fn(),
+    })
+    await choose('Leave out every row that won’t import')
+    // Elsewhere, the near miss is renamed to another one.
+    importBatch.mockImplementationOnce(
+      elsewhere(save, (document) => ({
+        ...document,
+        players: document.players.map((p) =>
+          p.name === 'Alan Able' ? { ...p, name: 'Alan Abell', version: 2 } : p,
+        ),
+      })),
+    )
+    await importButton().click()
+    await shows('alert', 'elsewhere')
+    // The earlier action can't be undone across the reload.
+    expect(page.getByRole('button', { name: 'Undo' }).elements()).toHaveLength(0)
+    expect(optionTexts()[1]).toBe('☑ ↻ Alan Abel ! check')
+
+    await choose('Add every possible match as new')
+    expect(optionTexts()[1]).toBe('☑ Alan Abel add')
+    await expect.element(importButton()).toBeEnabled()
+    await page.getByRole('button', { name: 'Undo' }).click()
+
+    expect(optionTexts()[1]).toBe('☑ ↻ Alan Abel ! check')
+    await expect.element(importButton()).toBeDisabled()
+  })
+
   it('puts the rejections of a batch the save refused on their rows', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { importBatch } = await renderReview()
@@ -1174,7 +1217,222 @@ describe('the footer', () => {
     await userEvent.keyboard('{ArrowDown}{ }{ArrowDown}{ArrowDown}{ }')
 
     await expect.element(summary()).toMatchTextContent(/^1 optional review\s*1 updated, 1 added,/)
-    expect(page.getByRole('button', { name: /^Resolve/ }).elements()).toHaveLength(0)
+    expect(page.getByRole('button', { name: /^Resolve (?!all…)/ }).elements()).toHaveLength(0)
+  })
+})
+
+describe('Resolve all…', () => {
+  /** The fixture's five rows, and a near miss for Alan Able. */
+  const review = () =>
+    renderRows(
+      raw('Solo Guy'),
+      raw('Twin'),
+      raw('solo guy'),
+      raw('Broken', { age: -3 }),
+      raw('Alan Abel', { age: 24 }),
+    )
+  const undo = () => page.getByRole('button', { name: 'Undo' })
+
+  it('offers five actions on every tab, each with its count, 0 disabled', async () => {
+    await review()
+    const items = () =>
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map((e) => [e.textContent!.replace(/\s+/g, ' ').trim(), e.ariaDisabled])
+
+    await trigger().click()
+    await expect.element(page.getByRole('menu')).toMatchTextContent('Needs you · 5')
+    await expect
+      .element(page.getByRole('menu'))
+      .toMatchTextContent('Rows you’ve already answered stay as they are.')
+    expect(items().map(([text]) => text)).toEqual([
+      'Add every ambiguous row as a new player 3',
+      'Leave out every ambiguous row 3',
+      'Use every possible match 1',
+      'Add every possible match as new 1',
+      'Leave out every row that won’t import 1',
+    ])
+    await menuItem('Leave out every ambiguous row').click()
+
+    await page.getByRole('tab', { name: /Unchanged/ }).click()
+    await trigger().click()
+    expect(items().map(([, disabled]) => disabled)).toEqual([
+      'true',
+      'true',
+      expect.not.stringMatching('true'),
+      expect.not.stringMatching('true'),
+      expect.not.stringMatching('true'),
+    ])
+  })
+
+  it('answers the rows, updating the tabs, badges, footer and Import, and names them', async () => {
+    await review()
+    await page.getByRole('tab', { name: /Needs you/ }).click()
+    await expect.element(importButton()).toBeDisabled()
+
+    await choose('Add every ambiguous row as a new player')
+
+    await expect
+      .element(page.getByText('Added 3 ambiguous rows as new players: Solo Guy, Twin, solo guy.'))
+      .toBeVisible()
+    expect(tabNames()).toEqual([
+      'All · 5',
+      '! Needs you · 2',
+      'Updates · 0',
+      'Adds · 4',
+      'Unchanged · 0',
+      'Not imported · 1',
+    ])
+    // All still on Needs you, until the tab changes.
+    expect(optionTexts()).toEqual([
+      '☑ Solo Guy add',
+      '☑ Twin add',
+      '☑ solo guy add',
+      '☑ Broken ! won’t import',
+      '☑ Alan Abel ! check match',
+    ])
+    await expect
+      .element(page.getByTestId('review-summary'))
+      .toMatchTextContent('2 optional reviews')
+    await expect.element(importButton()).toBeEnabled()
+
+    // A second action leaves the first one's rows where they are.
+    await choose('Leave out every row that won’t import')
+    expect(optionTexts()).toHaveLength(5)
+    expect(optionTexts()[3]).toBe('☐ Broken not imported')
+    await page.getByRole('tab', { name: /^All/ }).click()
+    await page.getByRole('tab', { name: /Needs you/ }).click()
+    expect(optionTexts()).toEqual(['☑ Alan Abel ! check match'])
+  })
+
+  it('leaves the tabs scrolling on a phone, the page no wider than the screen', async () => {
+    const { innerWidth, innerHeight } = window
+    onTestFinished(() => page.viewport(innerWidth, innerHeight))
+    await page.viewport(390, 800)
+    await review()
+
+    await expect.element(trigger()).toBeInViewport()
+    expect(document.documentElement.scrollWidth).toBe(390)
+  })
+
+  it('fits its menu on the narrowest phone, counts and all', async () => {
+    const { innerWidth, innerHeight } = window
+    onTestFinished(() => page.viewport(innerWidth, innerHeight))
+    await page.viewport(320, 800)
+    await review()
+
+    await trigger().click()
+
+    const menu = page.getByRole('menu').element().getBoundingClientRect()
+    expect(menu.left).toBeGreaterThanOrEqual(0)
+    expect(menu.right).toBeLessThanOrEqual(320)
+  })
+
+  it('adds no row to a tab it wasn’t on', async () => {
+    await review()
+    await page.getByRole('tab', { name: /Updates/ }).click()
+
+    await choose('Leave out every ambiguous row')
+
+    expect(optionTexts()).toEqual([])
+  })
+
+  it('undoes only what it did, keeping rows answered before and values changed since', async () => {
+    await review()
+    // Twin is answered by hand first, and Solo Guy's age corrected after.
+    await userEvent.keyboard('{ArrowDown}')
+    await page.getByRole('button', { name: 'Neither: add as a new player' }).click()
+    await choose('Add every ambiguous row as a new player')
+    await expect.element(page.getByText(/^Added 2 ambiguous rows/)).toBeVisible()
+    list().element().focus()
+    await userEvent.keyboard('{Home}')
+    await correctThisRow()
+    await page.getByRole('spinbutton', { name: 'Age' }).fill('31')
+    await userEvent.keyboard('{Tab}')
+
+    await undo().click()
+
+    expect(optionTexts().slice(0, 3)).toEqual([
+      '☑ Solo Guy ! ambiguous',
+      '☑ Twin add',
+      '☑ solo guy ! ambiguous',
+    ])
+    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveValue(31)
+    expect(page.getByText(/^Added 2 ambiguous rows/).elements()).toHaveLength(0)
+    expect(undo().elements()).toHaveLength(0)
+    await expect.element(importButton()).toBeDisabled()
+  })
+
+  it('keeps an answer given by hand since, and goes once there’s nothing to undo', async () => {
+    await renderRows(raw('Twin', { age: 30 }), raw('Twin', { age: 31 }))
+    await choose('Add every ambiguous row as a new player')
+    const chooseTwin = async () => {
+      await page.getByRole('button', { name: 'Change who Twin imports as' }).click()
+      await page.getByRole('option', { name: /^Twin/ }).first().click()
+    }
+    await chooseTwin()
+
+    await undo().click()
+
+    expect(optionTexts()).toEqual(['☑ Twin update · 1', '☑ Twin ! ambiguous'])
+
+    await choose('Leave out every ambiguous row')
+    await userEvent.keyboard('{Escape}')
+    list().element().focus()
+    await userEvent.keyboard('{End}{ }')
+    expect(optionTexts()[1]).toBe('☑ Twin ! ambiguous')
+    expect(undo().elements()).toHaveLength(0)
+  })
+
+  it('moves to a row the tab shows when Undo takes the active one off it', async () => {
+    await review()
+    await choose('Add every ambiguous row as a new player')
+    await page.getByRole('tab', { name: /Adds/ }).click()
+    expect(activeName()).toBe('Solo Guy')
+
+    await undo().click()
+
+    expect(optionTexts()).toEqual(['☑ Alan Abel ! check match'])
+    expect(activeName()).toBe('Alan Abel')
+  })
+
+  it('leaves the row in the details when Undo empties the tab', async () => {
+    await renderRows(raw('Twin'))
+    await choose('Add every ambiguous row as a new player')
+    await page.getByRole('tab', { name: /Adds/ }).click()
+
+    await undo().click()
+
+    expect(optionTexts()).toEqual([])
+    await expect.element(page.getByRole('region', { name: 'Twin Row 1 of 1' })).toBeVisible()
+  })
+
+  it('works from the keyboard, focus going back to the button and then the list', async () => {
+    await review()
+    trigger().element().focus()
+
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('menu')).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(page.getByText(/^Left out 3 ambiguous rows/)).toBeVisible()
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger().element()))
+
+    undo().element().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(optionTexts()[0]).toBe('☑ Solo Guy ! ambiguous')
+    expect(document.activeElement).toBe(list().element())
+  })
+
+  it('counts its answers in what Start again drops', async () => {
+    await review()
+    await choose('Leave out every ambiguous row')
+
+    await page.getByRole('button', { name: 'Start again…' }).click()
+
+    await expect
+      .element(page.getByRole('alertdialog'))
+      .toMatchTextContent('including the 3 rows you’ve answered')
   })
 })
 

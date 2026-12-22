@@ -9,15 +9,16 @@
      checked (ADR 0016 §6). -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import { SvelteMap } from 'svelte/reactivity'
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity'
   import type { Rejection } from '@thoross/fm-squad-planner-shared'
   import * as Accordion from '@thoross/fm-squad-planner-design-system/ui/accordion'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import { Icon, Nation, StarRow } from '@thoross/fm-squad-planner-design-system'
   import { ratingDisplay } from '@thoross/fm-squad-planner-design-system/values'
-  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import { Button, buttonVariants } from '@thoross/fm-squad-planner-design-system/ui/button'
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
+  import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
@@ -31,6 +32,7 @@
     refusedRows,
     type Commit,
   } from './batch.ts'
+  import { bulkActions, type BulkAction } from './bulk.ts'
   import Changes from './Changes.svelte'
   import Comparison from './Comparison.svelte'
   import Panel from './Panel.svelte'
@@ -189,15 +191,25 @@
   const onTab = $derived(tabs.find((t) => t.key === tab)!.rows)
   /** The row last answered: it stays in the list while it is active. */
   let held: number | null = $state(null)
+  /** Rows on this tab that Resolve all… answered: they stay in the list until it changes. */
+  const bulkHeld = new SvelteSet<number>()
   /**
    * What the list shows: the tab's rows, and a row you answer until you move
    * off it or change tab, so answering a row never hides it from under you
-   * (ADR 0016 §1).
+   * (ADR 0016 §1). Rows answered together stay until you change tab.
    */
   const visible = $derived(
-    proposal.rows.filter((r) => onTab.includes(r) || (r.index === held && held === active)),
+    proposal.rows.filter(
+      (r) => onTab.includes(r) || bulkHeld.has(r.index) || (r.index === held && held === active),
+    ),
   )
   const activeShown = $derived(visible.some((r) => r.index === active))
+  const bulk = $derived(bulkActions(proposal.rows, decisions))
+  /** The last Resolve all… action, and what Undo puts back: each row's answer and ↻ mark. */
+  let applied: {
+    done: string
+    before: { index: number; answer: Partial<RowDecision>; mark: string | undefined }[]
+  } | null = $state(null)
   let statementShown = $state(true)
   /** Waiting on the commit: the review is locked. */
   let committing = $state(false)
@@ -215,9 +227,17 @@
   let detail: HTMLElement | null = $state(null)
 
   function decide(index: number, change: Partial<RowDecision>): void {
-    const decision = decisions[index] ?? UNDECIDED
-    decisions[index] = { ...decision, ...change }
+    setDecision(index, change)
     held = index
+    // An answer given by hand since the last Resolve all… is no longer its to undo.
+    if (applied !== null && (change.target !== undefined || change.included !== undefined)) {
+      const before = applied.before.filter((b) => b.index !== index)
+      applied = before.length === 0 ? null : { ...applied, before }
+    }
+  }
+
+  function setDecision(index: number, change: Partial<RowDecision>): void {
+    decisions[index] = { ...(decisions[index] ?? UNDECIDED), ...change }
     // Choosing a target or leaving the row out is a decision about it, so it
     // checks a ↻ row too.
     if (change.target !== undefined || change.included === false) {
@@ -257,9 +277,49 @@
     }
   }
 
+  function applyBulk(action: BulkAction): void {
+    const shown = new Set(visible.map((r) => r.index))
+    applied = {
+      done: action.done,
+      before: action.decisions.map(({ index }) => {
+        const { included, target } = decisions[index] ?? UNDECIDED
+        return { index, answer: { included, target }, mark: marks.get(index) }
+      }),
+    }
+    for (const { index, change } of action.decisions) {
+      setDecision(index, change)
+      if (shown.has(index)) {
+        bulkHeld.add(index)
+      }
+    }
+  }
+
+  /** Put back the answers from before the last action. Answers and values given since stay. */
+  function undoBulk(): void {
+    for (const { index, answer, mark } of applied!.before) {
+      setDecision(index, answer)
+      if (mark !== undefined) {
+        marks.set(index, mark)
+      }
+    }
+    applied = null
+    if (!activeShown) {
+      active = visible[0]?.index ?? active
+    }
+    // Undo goes with its line, so focus moves to the rows it put back.
+    list!.focus()
+  }
+
+  function showTab(key: ReviewTabKey): void {
+    if (key !== tab) {
+      tab = key
+      bulkHeld.clear()
+    }
+  }
+
   /** Show `key`'s rows, moving to its first row if the active one isn't among them. */
   function chooseTab(key: ReviewTabKey): void {
-    tab = key
+    showTab(key)
     held = null
     if (!onTab.some((r) => r.index === active)) {
       active = onTab[0]?.index ?? active
@@ -286,7 +346,7 @@
   /** Go to `r`, on a tab that shows it, and into its details. */
   async function resolve(r: (typeof proposal.rows)[number]): Promise<void> {
     if (!onTab.includes(r)) {
-      tab = 'needs'
+      showTab('needs')
     }
     active = r.index
     await tick()
@@ -320,7 +380,7 @@
         const next = after.find((r) => rowBadge(r).needsDecision)
         if (next !== undefined) {
           active = next.index
-          tab = onTab.includes(next) ? tab : 'needs'
+          showTab(onTab.includes(next) ? tab : 'needs')
         }
         break
       }
@@ -382,6 +442,8 @@
         marks.set(index, was)
       }
       reload = { elsewhere: changedElsewhere(result.rows, before.slice) }
+      // What it would put back was read against the save before the reload.
+      applied = null
       const first = proposal.rows.find((r) => marks.has(r.index))
       active = first?.index ?? active
       return
@@ -435,23 +497,49 @@
       </Accordion.Item>
     </Accordion.Root>
 
-    <!-- One Tab stop; ←/→/Home/End move between the tabs and choose them. -->
-    <div role="tablist" aria-label="Show rows" class="tabs" tabindex="-1" onkeydown={onTabKey}>
-      {#each tabs as t (t.key)}
-        <button
-          type="button"
-          role="tab"
-          id={`import-tab-${t.key}`}
-          aria-selected={t.key === tab}
-          aria-controls="import-rows"
-          tabindex={t.key === tab ? 0 : -1}
-          class="tab"
-          onclick={() => chooseTab(t.key)}
-        >
-          {#if t.key === 'needs'}<span class="needs-mark" aria-hidden="true">!</span>{/if}
-          {`${t.label} · ${t.rows.length}`}
-        </button>
-      {/each}
+    <div class="tab-row">
+      <!-- One Tab stop; ←/→/Home/End move between the tabs and choose them. -->
+      <div role="tablist" aria-label="Show rows" class="tabs" tabindex="-1" onkeydown={onTabKey}>
+        {#each tabs as t (t.key)}
+          <button
+            type="button"
+            role="tab"
+            id={`import-tab-${t.key}`}
+            aria-selected={t.key === tab}
+            aria-controls="import-rows"
+            tabindex={t.key === tab ? 0 : -1}
+            class="tab"
+            onclick={() => chooseTab(t.key)}
+          >
+            {#if t.key === 'needs'}<span class="needs-mark" aria-hidden="true">!</span>{/if}
+            {`${t.label} · ${t.rows.length}`}
+          </button>
+        {/each}
+      </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger class={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          Resolve all… <Icon name="chevron-down" size="sm" />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-85 max-w-[calc(100vw-1rem)]">
+          <DropdownMenu.Label>
+            {`Needs you · ${tabs.find((t) => t.key === 'needs')!.rows.length}`}
+          </DropdownMenu.Label>
+          {#each bulk as group, i (i)}
+            {#if i > 0}<DropdownMenu.Separator />{/if}
+            {#each group as action (action.label)}
+              <DropdownMenu.Item
+                disabled={action.decisions.length === 0}
+                onSelect={() => applyBulk(action)}
+              >
+                <span>{action.label}</span>
+                <span class="ml-auto tabular-nums">{action.decisions.length}</span>
+              </DropdownMenu.Item>
+            {/each}
+          {/each}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Label>Rows you’ve already answered stay as they are.</DropdownMenu.Label>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     </div>
 
     <div class="split">
@@ -461,6 +549,13 @@
         role="tabpanel"
         aria-labelledby={`import-tab-${tab}`}
       >
+        <!-- Always there, so the result is announced; out of the grid while empty. -->
+        <div class={applied === null ? 'absolute' : 'flex items-start gap-2'}>
+          <p role="status" class="grow py-1 text-sm">{applied?.done}</p>
+          {#if applied !== null}
+            <Button variant="ghost" size="sm" onclick={undoBulk}>Undo</Button>
+          {/if}
+        </div>
         <div class="list-head" aria-hidden="true">
           <span></span><span>Row</span><span>Player</span><span>Ability</span><span>Status</span>
         </div>
@@ -793,11 +888,19 @@
     padding: var(--space-2);
     color: var(--text-muted);
   }
+  .tab-row {
+    display: flex;
+    min-width: 0;
+    gap: var(--space-2);
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
   .tabs {
     display: flex;
+    flex: 1;
+    min-width: 0;
     overflow-x: auto;
     gap: var(--space-1);
-    border-bottom: 1px solid var(--border);
     scrollbar-width: none;
   }
   .tab {
