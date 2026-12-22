@@ -739,6 +739,7 @@
   .list {
     max-height: 70vh;
     overflow: auto;
+    scrollbar-gutter: stable;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     font-size: var(--text-sm);
@@ -747,20 +748,33 @@
       outline: 2px solid var(--accent);
     }
   }
-  /* ✓ · row number · name · stars · status pill, as Figma's Review Row. */
+  /* ✓ · row number · name · stars · status pill, as Figma's Review Row. No track
+     depends on a row's font or contents, so every row lines up with the heading.
+     In px like the text they hold: in rem, enlarged browser text squeezes the name out. */
   .option,
   .list-head {
     display: grid;
-    grid-template-columns: 1.2em 2em 1fr auto 6.5em;
+    grid-template-columns:
+      16px 26px minmax(0, 1fr) calc(5 * var(--star-sm) + 4 * var(--space-0))
+      96px;
     gap: var(--space-2);
     align-items: center;
     padding: 4px 8px;
+
+    @media (width < 24rem) {
+      column-gap: var(--space-1);
+    }
   }
   .option {
     border-top: 1px solid var(--border);
     cursor: pointer;
   }
   .list-head {
+    /* The list's border, which the heading sits outside. */
+    padding-inline: 9px;
+    /* Keeps the same room for a scrollbar as the list; the gutter needs the overflow. */
+    overflow: hidden;
+    scrollbar-gutter: stable;
     font-size: var(--text-xs);
     font-weight: 600;
   }
@@ -814,6 +828,9 @@
   }
   .list:focus .active {
     box-shadow: inset 3px 0 var(--accent);
+  }
+  .name {
+    overflow-wrap: anywhere;
   }
   .off .name {
     text-decoration: line-through;

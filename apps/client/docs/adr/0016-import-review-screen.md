@@ -47,7 +47,7 @@ reload is acknowledged, and three changes to the create form's star sliders
 The list shows **every row of the file, in file order**. Rows don't move when
 their group changes, so fixing a row never moves it away from the cursor. Each
 list row shows its tick, the name and a badge for where it stands: `update · 2`,
-`unchanged`, `add`, `add · could be same`, `2 in squad`, `same player twice`,
+`unchanged`, `add`, `check match`, `2 in squad`, `same player twice`,
 `player deleted`, `won't import`, `not imported`, and `check` while it carries a
 reload mark (§6). A row that needs a decision has its badge prefixed with `!`.
 
