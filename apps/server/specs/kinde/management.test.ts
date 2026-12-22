@@ -201,7 +201,7 @@ describe('createKindeManagement', () => {
   })
 
   describe('userExists', () => {
-    it('answers true for a user Kinde holds, and false on its 404', async () => {
+    it('answers true for a user Kinde holds, and false on its USER_INVALID', async () => {
       const kinde = createKindeManagement(stubConfig(stub))
       stub.setUsers(async () => ['kp_1'])
 
@@ -213,10 +213,13 @@ describe('createKindeManagement', () => {
       ])
     })
 
-    it.each(['fail', 'hang'] as const)('answers undefined when the call is %s', async (mode) => {
-      const kinde = createKindeManagement(stubConfig(stub, 100))
-      stub.setApi(mode)
-      expect(await kinde.userExists('kp_1')).toBeUndefined()
-    })
+    it.each(['fail', 'hang', 'refuse'] as const)(
+      'answers undefined when the call is %s',
+      async (mode) => {
+        const kinde = createKindeManagement(stubConfig(stub, 100))
+        stub.setApi(mode)
+        expect(await kinde.userExists('kp_1')).toBeUndefined()
+      },
+    )
   })
 })
