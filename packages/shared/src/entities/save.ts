@@ -9,6 +9,8 @@ import { stamps } from './utils.js'
  */
 export const saveSchema = z.object({
   id: uuidSchema,
+  /** What the user calls the save. Not unique (client ADR 0031 section 3). */
+  name: nonEmptyTextSchema,
   manager_name: nonEmptyTextSchema,
   save_type: saveTypeSchema,
   game_label: gameLabelSchema,

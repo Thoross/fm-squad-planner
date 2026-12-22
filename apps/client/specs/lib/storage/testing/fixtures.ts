@@ -11,7 +11,7 @@ import {
   type Season,
   type Snapshot,
 } from '@thoross/fm-squad-planner-shared'
-import schemaV1 from '../local/fixtures/schema-v1.json'
+import schemaV3 from '../local/fixtures/schema-v3.json'
 import { id } from '#specs/fixtures/utils.ts'
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
@@ -19,11 +19,11 @@ const SET_BY_THE_STORE = new Set(['version', 'created_at', 'updated_at'])
 
 /**
  * A valid save with a row in every collection: 23 rows, from the save to a
- * transfer target, and five player positions. It is the frozen v1 fixture's
+ * transfer target, and five player positions. It is the frozen v3 fixture's
  * document with fresh ids and without the columns the store sets.
  */
 export function fullSave(): SaveBundle {
-  let text = JSON.stringify(schemaV1.document)
+  let text = JSON.stringify(schemaV3.document)
   for (const old of new Set(text.match(UUID))) {
     text = text.replaceAll(old, id())
   }

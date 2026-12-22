@@ -141,12 +141,56 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         expect(await store.listSaves()).toEqual([
           {
             id: loaded.document.save.id,
+            name: 'Test Manager',
             manager_name: 'Test Manager',
             save_type: 'single_club',
             game_label: 'FM26',
+            edited_at: expect.any(String),
+            club_name: 'Test United',
+            season_label: '2026/27',
             is_active: true,
           },
         ])
+      })
+
+      it('lists no club or season for a save with no active club, and no season for a club without', async () => {
+        const store = await makeStore()
+        const doc = newSave()
+        doc.clubs[0].active_season_id = null
+        await store.createSave(doc, id())
+        expect(await store.listSaves()).toMatchObject([
+          { club_name: 'Test United', season_label: null },
+        ])
+
+        const { document } = await store.loadSave(doc.save.id)
+        await store.applyBatch(
+          doc.save.id,
+          batch([
+            {
+              op: 'update',
+              entity: 'save',
+              row: { ...document.save, active_club_id: null, version: 1 },
+            },
+          ]),
+        )
+        expect(await store.listSaves()).toMatchObject([{ club_name: null, season_label: null }])
+      })
+
+      it('moves the edit time with every applied batch, one that only deletes included', async () => {
+        const { store, loaded, saveId } = await withSave(makeStore)
+        const [before] = await store.listSaves()
+        await new Promise((resolve) => setTimeout(resolve, 5))
+
+        const result = await store.applyBatch(
+          saveId,
+          batch([
+            { op: 'delete', entity: 'player', id: loaded.document.players[0].id, version: 1 },
+          ]),
+        )
+
+        expect(result.outcome).toBe('applied')
+        const [after] = await store.listSaves()
+        expect(Date.parse(after.edited_at)).toBeGreaterThan(Date.parse(before.edited_at))
       })
     })
 

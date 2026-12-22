@@ -13,7 +13,7 @@
 //    created season consumes it (ADR 0021 §3);
 // 6. the writes, measured before and after against the storage cap unless every
 //    write is a delete (ADR 0022 §2), then 507; the snapshot taken or consumed;
-//    the revision bump; the key stores the response.
+//    the revision bump and edit time; the key stores the response.
 //
 // Steps 4 and 5 run the shared package's own rules on the stored save, as the
 // client's local store does, so the two implementations give the conformance
@@ -87,7 +87,8 @@ export const applyBatch = (
       // The snapshot is not measured against the cap (ADR 0021 §4).
       await storeSnapshot(tx, userId, saveId, batch)
       const bumped = await tx.query<{ revision: string }>(
-        'update save_revisions set revision = revision + 1 where save_id = $1 returning revision',
+        `update save_revisions set revision = revision + 1, edited_at = now()
+          where save_id = $1 returning revision`,
         [saveId],
       )
       return {

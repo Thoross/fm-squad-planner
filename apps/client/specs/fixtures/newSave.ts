@@ -9,6 +9,7 @@ export const newSave = (): SaveBundle => {
   const result = validateSave({
     save: {
       id: saveId,
+      name: 'Test Manager',
       manager_name: 'Test Manager',
       save_type: 'single_club',
       game_label: 'FM26',

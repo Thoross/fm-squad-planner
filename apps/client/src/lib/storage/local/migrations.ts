@@ -9,7 +9,7 @@ import type { StoredSave } from './stored'
  * The stored shape this code reads and writes. Bumped only when that shape
  * changes, independent of the shared package's semver. It starts at 1.
  */
-export const CURRENT_SCHEMA_VERSION = 2
+export const CURRENT_SCHEMA_VERSION = 3
 
 /** `steps[n]` takes a document at `schema_version` n to n + 1. */
 export interface MigrationChain {
@@ -19,6 +19,18 @@ export interface MigrationChain {
 
 /** The schema_version 1 shape, as far as its step to 2 reads it. */
 type StoredV1 = { schema_version: number; document: { transfer_plan_targets?: object[] } }
+
+/** The schema_version 2 shape, as far as its step to 3 reads it. */
+type StoredV2 = { document: { save?: { manager_name?: unknown } } }
+
+/** The newest `updated_at` among a document's rows, all written by this store's clock. */
+const newestUpdate = (document: object): string | undefined =>
+  Object.values(document)
+    .flat()
+    .map((row: { updated_at?: unknown } | null) => row?.updated_at)
+    .filter((at) => typeof at === 'string')
+    .sort()
+    .at(-1)
 
 /** The chain this build ships. */
 export const MIGRATIONS: MigrationChain = {
@@ -40,6 +52,18 @@ export const MIGRATIONS: MigrationChain = {
             expected_wage_period: null,
           })),
         },
+      }
+    },
+    // A save gains a name, its manager's until renamed, and its edit time
+    // (client ADR 0031 §§3, 4). A file's rows carry no times, so an import has
+    // none here: `createSave` sets it.
+    2: (doc) => {
+      const { document, ...rest } = doc as StoredV2
+      return {
+        ...rest,
+        schema_version: 3,
+        edited_at: newestUpdate(document),
+        document: { ...document, save: { ...document.save, name: document.save?.manager_name } },
       }
     },
   },

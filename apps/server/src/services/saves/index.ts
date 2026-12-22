@@ -103,13 +103,18 @@ export const createSaves = (db: Db, limiting: RateLimiting) => {
     return { kind: 'read', body, globalBytes }
   }
 
-  // listSaves: every save the caller holds, with is_active from active_saves.
+  // listSaves: every save the caller holds, oldest first, with is_active from
+  // active_saves, and the active club and its active season where there is one.
   saves.get('/', async (c) => {
     const { rows } = await db.withUser(c.get('userId'), (tx) =>
-      tx.query<SaveSummary>(
-        `select s.id, s.manager_name, s.save_type, s.game_label,
+      tx.query<Omit<SaveSummary, 'edited_at'> & { edited_at: Date }>(
+        `select s.id, s.name, s.manager_name, s.save_type, s.game_label,
+                r.edited_at, c.name as club_name, n.label as season_label,
                 (a.save_id is not null) as is_active
            from saves s
+           join save_revisions r on r.save_id = s.id
+           left join clubs c on c.id = s.active_club_id
+           left join seasons n on n.id = c.active_season_id
            left join active_saves a on a.save_id = s.id
           order by s.created_at, s.id`,
       ),

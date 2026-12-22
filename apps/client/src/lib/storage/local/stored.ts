@@ -1,5 +1,5 @@
 // What the `saves` store holds for one save (ADR 0003 §2): the whole graph
-// with every row's `version`, the save's `revision`, the `schema_version`,
+// with every row's `version`, the save's `revision` and edit time, the `schema_version`,
 // and the recent batch keys it has applied.
 import type { BatchResult, Revision, SaveBundle } from '@thoross/fm-squad-planner-shared'
 
@@ -12,6 +12,8 @@ export interface AppliedBatch {
 export interface StoredSave {
   readonly schema_version: number
   readonly revision: Revision
+  /** When a batch last moved the revision, or the save was created (ADR 0031 §4). */
+  readonly edited_at: string
   readonly document: SaveBundle
   /**
    * The most recent applied batches, newest last, so a retry of one replays

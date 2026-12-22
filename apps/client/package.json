@@ -28,7 +28,7 @@
     "@fontsource-variable/national-park": "^5.3.0",
     "@fontsource/nova-mono": "^5.3.0",
     "@thoross/fm-squad-planner-design-system": "0.6.0",
-    "@thoross/fm-squad-planner-shared": "0.7.0"
+    "@thoross/fm-squad-planner-shared": "0.8.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -51,6 +51,7 @@ export const prepareBatch = (
   const next: StoredSave = {
     ...stored,
     revision: result.revision,
+    edited_at: now,
     document,
     applied_batches: [...stored.applied_batches, { batch_id: batch.batch_id, result }].slice(
       -APPLIED_BATCH_WINDOW,

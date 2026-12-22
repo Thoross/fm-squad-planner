@@ -31,6 +31,6 @@ export const appWithIssuer = (
 
 export const apiHeaders = (token?: string): Record<string, string> => ({
   'X-Origin-Auth': defaultConfig.originSecrets.current,
-  'FMSP-Wire': '4',
+  'FMSP-Wire': '5',
   ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
 })

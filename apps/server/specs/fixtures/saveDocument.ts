@@ -34,6 +34,7 @@ export const newSave = (): SaveBundle => {
   return parse({
     save: {
       id: saveId,
+      name: 'Test Save',
       manager_name: 'Test Manager',
       save_type: 'single_club',
       game_label: 'FM26',

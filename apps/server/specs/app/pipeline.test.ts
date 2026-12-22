@@ -77,7 +77,7 @@ const held = (() => {
 const app = () => createApp(fakeDb, config, quiet, stubRoutes)
 
 const originHeaders = (secret: string = CURRENT) => ({ 'X-Origin-Auth': secret })
-const wire = (n: string | number = 4) => ({ 'FMSP-Wire': String(n) })
+const wire = (n: string | number = 5) => ({ 'FMSP-Wire': String(n) })
 
 const corsHeaders = (res: Response) =>
   [...res.headers.keys()].filter((name) => name.startsWith('access-control-'))
@@ -199,7 +199,7 @@ describe('FMSP-Wire check', () => {
 
   it('answers 426 outdated for a wire older than min_supported', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders(), ...bearer, ...wire(3) },
+      headers: { ...originHeaders(), ...bearer, ...wire(4) },
     })
     expect(res.status).toBe(426)
     expect(await res.json()).toMatchObject({ error: { kind: 'outdated' } })
@@ -214,14 +214,14 @@ describe('FMSP-Wire check', () => {
 
   it('lets through the current wire version', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders(), ...bearer, ...wire(4) },
+      headers: { ...originHeaders(), ...bearer, ...wire(5) },
     })
     expect(res.status).toBe(200)
   })
 
   it('answers 503 unavailable for a wire newer than the API', async () => {
     const res = await app().request('/v1/stub', {
-      headers: { ...originHeaders(), ...bearer, ...wire(5) },
+      headers: { ...originHeaders(), ...bearer, ...wire(6) },
     })
     expect(res.status).toBe(503)
     expect(await res.json()).toMatchObject({ error: { kind: 'unavailable' } })

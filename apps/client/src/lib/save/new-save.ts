@@ -46,6 +46,7 @@ export const FORMATION_OPTIONS = [
 
 export interface NewSaveFields extends SeasonFields {
   manager_name: string
+  save_name: string
   save_type: SaveType
   game_label: GameLabel
   club_name: string
@@ -92,6 +93,7 @@ export function defaultFields(): NewSaveFields {
   const season = defaultSeason('FM26')
   return {
     manager_name: '',
+    save_name: '',
     save_type: 'single_club',
     game_label: 'FM26',
     club_name: '',
@@ -122,6 +124,7 @@ export function buildNewSave(
   return validateSave({
     save: {
       id: saveId,
+      name: fields.save_name.trim(),
       manager_name: fields.manager_name.trim(),
       save_type: fields.save_type,
       game_label: fields.game_label,

@@ -11,6 +11,15 @@ describe('whatWillBeLost', () => {
     )
   })
 
+  it('leads with a save name that is not the manager’s (ADR 0031 §3)', () => {
+    const save = newSave()
+    save.save.name = 'Road to Europe'
+
+    expect(whatWillBeLost(save)).toBe(
+      '“Road to Europe”, Test Manager’s save at Test United, with 2 players and no formations',
+    )
+  })
+
   it('counts one of a kind in the singular', () => {
     const save = fullSave()
     save.players = save.players.slice(0, 1)

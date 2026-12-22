@@ -6,6 +6,7 @@ import { isStorageError, type StorageErrorKind } from '@thoross/fm-squad-planner
 import { LOCAL_DB_NAME, META_KEYS, openLocalStore } from '#lib/storage/local.ts'
 import { MIGRATIONS, type MigrationChain } from '#lib/storage/local/migrations.ts'
 import { peek, poke } from './local/testing/peek'
+import schemaV2 from './local/fixtures/schema-v2.json'
 import { quotaFault } from './local/testing/quota-fault'
 import { describeSaveStore } from './save-store.conformance'
 import { batch, takeSeasonSnapshot } from './testing/fixtures'
@@ -83,6 +84,19 @@ describe('the local store: schema migration', () => {
     expect(await peek(name, 'saves', saveId)).toMatchObject({ schema_version: NEXT })
     expect(await peek(name, 'backups', saveId)).toEqual(before)
     newer.close()
+  })
+
+  it('lists a version 2 save by its manager’s name and its newest row’s time', async () => {
+    const { name, saveId } = await savedByCurrentBuild()
+    const old = structuredClone(schemaV2)
+    old.document.players[0].updated_at = '2026-12-01T09:00:00.000Z'
+    await poke(name, 'saves', saveId, old)
+
+    const store = await openLocalStore({ name })
+    expect(await store.listSaves()).toMatchObject([
+      { name: 'Frozen Fixture', edited_at: '2026-12-01T09:00:00.000Z' },
+    ])
+    store.close()
   })
 
   it('keeps only the most recent pre-migration copy', async () => {

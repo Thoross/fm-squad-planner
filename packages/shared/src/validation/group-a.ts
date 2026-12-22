@@ -35,7 +35,7 @@ import {
 
 /** How a record of each entity labels itself in a rejection. */
 const LABEL_FIELD: Partial<Record<EntityName, string>> = {
-  save: 'manager_name',
+  save: 'name',
   club: 'name',
   season: 'label',
   player: 'name',

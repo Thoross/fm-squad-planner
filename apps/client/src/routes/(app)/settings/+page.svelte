@@ -1,13 +1,16 @@
-<!-- Save settings: the save type, editable both ways (ADR 0009 §6), the game
-     label and the display currency, each through the one select (ADR 0005). A
-     change is one edit to the save row. Season settings (league and wage
-     budget) follow (ADR 0024 §1), then the save as a file (ADR 0017).
+<!-- Save settings: the save's name (ADR 0031 §3), then the save type, editable
+     both ways (ADR 0009 §6), the game label and the display currency, each
+     through the one select (ADR 0005). A change is one edit to the save row.
+     Season settings (league and wage budget) follow (ADR 0024 §1), then the
+     save as a file (ADR 0017).
      Registration has its own screen. -->
 <script lang="ts">
   import { GAME_LABELS, type GameLabel, type SaveType } from '@thoross/fm-squad-planner-shared'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { Input } from '@thoross/fm-squad-planner-design-system/ui/input'
   import { Select, SettingsSection } from '@thoross/fm-squad-planner-design-system'
+  import FormField from '#lib/players/FormField.svelte'
   import SeasonSettings from '#lib/registration/SeasonSettings.svelte'
   import SaveFileSettings from '#lib/save/SaveFileSettings.svelte'
   import { SAVE_TYPE_CHOICES, SAVE_TYPE_HINTS } from '#lib/save/new-save.ts'
@@ -19,9 +22,29 @@
 
   // The selects are required, so they only ever hand back one of their keys.
   function update(
-    change: { save_type: SaveType } | { game_label: GameLabel } | { display_currency: string },
+    change:
+      | { name: string }
+      | { save_type: SaveType }
+      | { game_label: GameLabel }
+      | { display_currency: string },
   ): void {
     activeSave.edit([{ op: 'update', entity: 'save', row: { ...save!, ...change } }])
+  }
+
+  let nameErrors: readonly string[] = $state([])
+
+  // On leaving the field, not per key: a name being retyped passes through blank.
+  function rename(input: HTMLInputElement): void {
+    const name = input.value.trim()
+    nameErrors = name === '' ? ['A save needs a name.'] : []
+    if (name !== '') {
+      // An unchanged name is no edit, so it leaves the edit time alone.
+      if (name !== save!.name) {
+        update({ name })
+      }
+      // The stored name: trimmed, or the old one if a reload refused the edit.
+      input.value = save!.name
+    }
   }
 </script>
 
@@ -40,6 +63,18 @@
       description="Applies to every club and season in this save."
     >
       <Field.Group class="max-w-md">
+        <FormField field="name" errors={nameErrors}>
+          {#snippet children(errorState)}
+            <Field.Label for="save_name">Save name</Field.Label>
+            <Input
+              id="save_name"
+              autocomplete="off"
+              value={save.name}
+              onchange={(event) => rename(event.currentTarget)}
+              {...errorState}
+            />
+          {/snippet}
+        </FormField>
         <Field.Field>
           <Select
             id="save_type"

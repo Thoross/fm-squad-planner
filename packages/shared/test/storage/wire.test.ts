@@ -7,8 +7,8 @@ import {
 } from '../../src/storage.js'
 
 describe('the wire', () => {
-  it('is at WIRE_VERSION 4, since a target gained an expected wage', () => {
-    expect(WIRE_VERSION).toBe(4)
+  it('is at WIRE_VERSION 5, since a save gained a name', () => {
+    expect(WIRE_VERSION).toBe(5)
   })
 
   it('has four failure kinds, outdated among them', () => {

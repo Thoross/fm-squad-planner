@@ -2,9 +2,9 @@
      `createSave`. It asks how the squad will start: *Import from FM* creates no
      formation and goes to `/import`; *Build it by hand* writes the picked
      preset with the save and lands on the depth chart, where *Custom…* opens
-     the grid dialog. Public: it renders whatever the shell's state. The season follows
-     the game label, and the tenure the season start, until edited. The look is
-     the Screens canvas's *New save* page: one card of settings sections under
+     the grid dialog. Public: it renders whatever the shell's state. The season
+     follows the game label, the tenure the season start, and the save name the
+     manager name (ADR 0031 §3), until edited. The look is the Screens canvas's *New save* page: one card of settings sections under
      the navy band, one primary action. Restoring a JSON save (ADR 0017) is the
      other way in, so it sits beside the heading. A save already in this
      browser is named above, and the primary action confirms its replace (§10).
@@ -50,21 +50,24 @@
   // The fields the shared checks can refuse, by the path they name, in the
   // form's order so the first refused takes focus, each in the form's words.
   // The date pickers only ever hold a date, so only the end's order is checked.
-  type Checked = 'manager_name' | 'club_name' | 'season_label' | 'season_end'
+  type Checked = 'manager_name' | 'save_name' | 'club_name' | 'season_label' | 'season_end'
   const FIELD_AT: Record<string, Checked> = {
     'save.manager_name': 'manager_name',
+    'save.name': 'save_name',
     'clubs.0.name': 'club_name',
     'seasons.0.label': 'season_label',
     'seasons.0.end_date': 'season_end',
   }
   const WORDS: Record<Checked, string> = {
     manager_name: 'A save needs a manager name.',
+    save_name: 'A save needs a name.',
     club_name: 'A save needs a club name.',
     season_label: 'A season needs a name.',
     season_end: 'A season ends after it starts.',
   }
 
   const fields = $state(defaultFields())
+  let saveNameEdited = false
   let seasonEdited = false
   let tenureEdited = false
   /** Each field's refusal, shown under it. */
@@ -94,7 +97,8 @@
       const name = FIELD_AT[r.path.join('.')]
       if (name === undefined) {
         rest.push(r.message)
-      } else {
+      } else if (name !== 'save_name' || saveNameEdited) {
+        // A save name still following a blank manager name is that field's error.
         errors[name] = WORDS[name]
       }
     }
@@ -111,6 +115,20 @@
     if (fieldErrors[name] !== undefined) {
       fieldErrors = { ...fieldErrors, [name]: undefined }
     }
+  }
+
+  function editManager(name: string): void {
+    fields.manager_name = name
+    clear('manager_name')
+    if (!saveNameEdited) {
+      fields.save_name = name
+    }
+  }
+
+  function editSaveName(name: string): void {
+    fields.save_name = name
+    saveNameEdited = true
+    clear('save_name')
   }
 
   // A single toggle group lets its pressed item be pressed off, which
@@ -278,7 +296,7 @@
           <SettingsSection
             id="you"
             title="You"
-            description="You can change the save type later in save settings."
+            description="You can change the save’s name and type later in save settings."
           >
             <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
               <Field.Field>
@@ -290,8 +308,7 @@
                   autocomplete="off"
                   aria-invalid={fieldErrors.manager_name !== undefined || undefined}
                   aria-describedby={describedBy('manager_name')}
-                  bind:value={fields.manager_name}
-                  oninput={() => clear('manager_name')}
+                  bind:value={() => fields.manager_name, editManager}
                 />
                 {@render fieldError('manager_name')}
               </Field.Field>
@@ -313,6 +330,22 @@
                 </ToggleGroup.Root>
               </Field.Set>
             </div>
+            <Field.Field>
+              <Field.Label for="save_name">Save name</Field.Label>
+              <Input
+                id="save_name"
+                name="save_name"
+                required
+                autocomplete="off"
+                aria-invalid={fieldErrors.save_name !== undefined || undefined}
+                aria-describedby={describedBy('save_name') ?? 'save-name-hint'}
+                bind:value={() => fields.save_name, editSaveName}
+              />
+              {@render fieldError('save_name')}
+              <Field.Description id="save-name-hint">
+                Save name follows Manager name until you change it.
+              </Field.Description>
+            </Field.Field>
             <ChoiceCardField
               legend="Save type"
               name="save_type"

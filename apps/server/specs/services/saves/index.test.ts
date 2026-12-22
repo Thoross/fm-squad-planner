@@ -3,8 +3,10 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import {
   loadedSaveSchema,
+  saveSummarySchema,
   type LoadedSave,
   type SaveBundle,
+  type SaveSummary,
 } from '@thoross/fm-squad-planner-shared'
 import { createDb, type Db } from '@/db/client.ts'
 import { fullSave, newSave, SET_BY_THE_STORE } from '../../fixtures/saveDocument.ts'
@@ -220,7 +222,10 @@ describe.skipIf(!appUrl || !ownerUrl)('the save routes: listSaves, loadSave and 
 
   it('lists every save the caller holds, with is_active from the active-save pointer', async () => {
     const caller = await user()
-    const first = await created(caller)
+    const seasonless = newSave()
+    seasonless.clubs[0]!.active_season_id = null
+    const first = await created(caller, seasonless)
+    // No active season on the first, and the same name on both (client ADR 0031 §3).
     const second = await created(caller)
     const put = await caller.call('/v1/active-save', {
       method: 'PUT',
@@ -231,15 +236,62 @@ describe.skipIf(!appUrl || !ownerUrl)('the save routes: listSaves, loadSave and 
     const res = await caller.call('/v1/saves')
 
     expect(res.status).toBe(200)
-    const list = (await res.json()) as { id: string; is_active: boolean }[]
+    const list = (await res.json()) as SaveSummary[]
     expect(list).toHaveLength(2)
+    expect(list).toEqual(list.map((row) => saveSummarySchema.parse(row)))
     expect(list).toContainEqual({
       id: first.save.id,
+      name: 'Test Save',
       manager_name: 'Test Manager',
       save_type: 'single_club',
       game_label: 'FM26',
+      edited_at: expect.any(String),
+      club_name: 'Test United',
+      season_label: null,
       is_active: false,
     })
-    expect(list).toContainEqual(expect.objectContaining({ id: second.save.id, is_active: true }))
+    expect(list).toContainEqual(
+      expect.objectContaining({
+        id: second.save.id,
+        name: 'Test Save',
+        season_label: '2026/27',
+        is_active: true,
+      }),
+    )
+  })
+
+  it('lists a save with no active club, naming neither club nor season', async () => {
+    const caller = await user()
+    const doc = newSave()
+    doc.save.active_club_id = null
+    await created(caller, doc)
+
+    const list = (await (await caller.call('/v1/saves')).json()) as SaveSummary[]
+
+    expect(list).toMatchObject([{ id: doc.save.id, club_name: null, season_label: null }])
+  })
+
+  it('lists the oldest save first, however recently each was edited', async () => {
+    const caller = await user()
+    const first = await created(caller)
+    const second = await created(caller)
+    const res = await caller.call(`/v1/saves/${first.save.id}/batches`, {
+      method: 'POST',
+      body: {
+        batch_id: randomUUID(),
+        writes: [
+          { op: 'update', entity: 'save', row: { ...first.save, name: 'Renamed', version: 1 } },
+        ],
+      },
+    })
+    expect(res.status).toBe(200)
+
+    const list = (await (await caller.call('/v1/saves')).json()) as SaveSummary[]
+
+    expect(list.map((row) => [row.id, row.name])).toEqual([
+      [first.save.id, 'Renamed'],
+      [second.save.id, 'Test Save'],
+    ])
+    expect(list[0]!.edited_at > list[1]!.edited_at).toBe(true)
   })
 })

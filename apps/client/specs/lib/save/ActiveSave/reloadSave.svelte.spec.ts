@@ -8,9 +8,13 @@ import { newSave } from '#specs/fixtures/newSave.ts'
 describe('a reload', () => {
   const summary = (saveId: string): SaveSummary => ({
     id: saveId,
+    name: 'M',
     manager_name: 'M',
     save_type: 'single_club',
     game_label: 'FM26',
+    edited_at: '2026-12-21T12:00:00.000Z',
+    club_name: null,
+    season_label: null,
     is_active: true,
   })
 

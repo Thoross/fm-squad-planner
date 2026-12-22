@@ -14,7 +14,7 @@ import {
   validateRecord,
   validateRecords,
 } from '../src/validation/index.js'
-import { ids } from './fixtures/save.js'
+import { ids, soundSave } from './fixtures/save.js'
 
 const soundPlayer = {
   id: ids.keeper,
@@ -43,11 +43,23 @@ describe('a sound record passes and comes back with the DDL defaults applied', (
   it('defaults a save to GBP, which labels figures and converts nothing', () => {
     const result = validateRecord('save', {
       id: ids.save,
+      name: 'Road to Europe',
       manager_name: 'A. Manager',
       save_type: 'single_club',
       game_label: 'FM26',
     })
     expect(result.ok && result.value.display_currency).toBe('GBP')
+  })
+
+  it('needs a save to have a name, and labels its rejections with it (client ADR 0031 §3)', () => {
+    const { name, ...unnamed } = soundSave().save
+    expect(validateRecord('save', unnamed).ok).toBe(false)
+    expect(validateRecord('save', { ...unnamed, name: '  ' }).ok).toBe(false)
+
+    const result = validateRecord('save', { ...unnamed, name, manager_name: '' })
+    expect(result.ok ? [] : result.rejections).toMatchObject([
+      { label: 'Road to Europe', path: ['manager_name'] },
+    ])
   })
 })
 
