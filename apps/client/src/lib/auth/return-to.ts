@@ -1,6 +1,6 @@
 // Where a sign-in goes back to. It has been out of the app and back, so only a
 // path on this origin is followed (ADR 0025 §3).
-import { CALLBACK_PATH } from './token-source'
+import { CALLBACK_PATH } from './token-source.ts'
 
 /** Opened signed out, these go to sign-in, so a failed return would loop. */
 const ACCOUNT_ROUTES = ['/account', '/saves']

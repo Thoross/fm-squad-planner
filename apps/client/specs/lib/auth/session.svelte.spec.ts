@@ -130,6 +130,16 @@ describe('the boot restore', () => {
     expect(source.restore).toHaveBeenCalledTimes(2)
   })
 
+  it('holds a fetch made during a retry until the retry settles', async () => {
+    localStorage.setItem(HINT, '1')
+    source.restore.mockRejectedValueOnce(new SessionError('unreachable'))
+    const session = make()
+    await session.start()
+
+    void session.retry()
+    expect((await session.fetch('/v1/saves')).status).toBe(204)
+  })
+
   it('retries when the browser is back online, until it stops watching', async () => {
     localStorage.setItem(HINT, '1')
     open.mockRejectedValueOnce(new TypeError('the chunk did not load'))

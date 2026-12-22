@@ -22,7 +22,7 @@ export interface Restored {
   readonly appState: AppState
 }
 
-/** Every method throws `SessionError` alone. */
+/** `restore` and `token` throw `SessionError`. */
 export interface TokenSource {
   /** Pick up the session at boot. On the callback route, finish the sign-in. */
   restore(): Promise<Restored>
@@ -43,3 +43,6 @@ export class SessionError extends Error {
     super(kind)
   }
 }
+
+export const isUnauthenticated = (error: unknown): boolean =>
+  error instanceof SessionError && error.kind === 'unauthenticated'

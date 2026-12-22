@@ -21,7 +21,7 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
-  import { session } from '#lib/auth/session.svelte.ts'
+  import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
   import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
   import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
   import { leftText } from '#lib/clubs/take-over.ts'
@@ -49,7 +49,7 @@
   // is nothing to press. Signed in, sign-out takes its place (ticket 34).
   const accountNote = $derived.by((): string | null => {
     if (session.status.kind === 'unavailable') {
-      return "Accounts aren't available on this site"
+      return NO_ACCOUNTS
     }
     if (session.status.kind === 'restoring') {
       return session.unreachable ? "Can't reach your account right now" : 'Checking your account…'

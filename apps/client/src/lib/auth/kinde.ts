@@ -11,14 +11,15 @@ import createKindeClient, {
   isTokenExpired,
   storageSettings,
 } from '@kinde-oss/kinde-auth-pkce-js'
-import type { KindeConfig } from './environment'
+import type { KindeConfig } from './environment.ts'
 import {
   CALLBACK_PATH,
   SessionError,
+  isUnauthenticated,
   type AppState,
   type Restored,
   type TokenSource,
-} from './token-source'
+} from './token-source.ts'
 
 /** Refresh with less than this left, so a cold start can't outlast the token. */
 const REFRESH_UNDER_SECONDS = 120
@@ -56,21 +57,27 @@ export async function openKinde(config: KindeConfig): Promise<TokenSource> {
   clearRefreshTimer()
 
   const tokens = getActiveStorage()!
-  // The SDK keeps the refresh token in localStorage on localhost, where the
-  // cookie is third-party.
-  const kept = storageSettings.useInsecureForRefreshToken ? getInsecureStorage()! : null
+  // `null` where the refresh token is in Kinde's cookie. On localhost that cookie
+  // is third-party, so the SDK keeps the token in localStorage instead.
+  const refreshTokens = storageSettings.useInsecureForRefreshToken ? getInsecureStorage()! : null
+
+  /** Who `restore` signed in. */
+  let userId: string | null = null
 
   async function requestTokens(): Promise<void> {
     const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: clientId })
-    if (kept !== null) {
-      body.set('refresh_token', String(await kept.getSessionItem(StorageKeys.refreshToken)))
+    if (refreshTokens !== null) {
+      body.set(
+        'refresh_token',
+        String(await refreshTokens.getSessionItem(StorageKeys.refreshToken)),
+      )
     }
     let status: number
     let issued: { access_token: string; id_token: string; refresh_token: string }
     try {
       const response = await fetch(`${domain}/oauth2/token`, {
         method: 'POST',
-        credentials: kept === null ? 'include' : 'omit',
+        credentials: refreshTokens === null ? 'include' : 'omit',
         body,
         signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
       })
@@ -91,7 +98,12 @@ export async function openKinde(config: KindeConfig): Promise<TokenSource> {
       [StorageKeys.accessToken]: issued.access_token,
       [StorageKeys.idToken]: issued.id_token,
     })
-    await kept?.setSessionItem(StorageKeys.refreshToken, issued.refresh_token)
+    await refreshTokens?.setSessionItem(StorageKeys.refreshToken, issued.refresh_token)
+    // Tabs share the cookie, so another may have signed in as someone else.
+    if (userId !== null && (await getDecodedToken())!.sub !== userId) {
+      await tokens.removeItems(StorageKeys.accessToken, StorageKeys.idToken)
+      throw new SessionError('unauthenticated')
+    }
   }
 
   let refreshing: Promise<void> | null = null
@@ -117,15 +129,15 @@ export async function openKinde(config: KindeConfig): Promise<TokenSource> {
     try {
       await token({ force: false })
     } catch (error) {
-      if ((error as SessionError).kind === 'unauthenticated') {
+      if (isUnauthenticated(error)) {
         return { identity: null, appState }
       }
       throw error
     }
-    const claims = await getDecodedToken()
+    userId = (await getDecodedToken())!.sub
     const user = await client.getUserProfile()
     return {
-      identity: { userId: claims!.sub, email: user?.email ?? null },
+      identity: { userId, email: user?.email ?? null },
       appState,
     }
   }

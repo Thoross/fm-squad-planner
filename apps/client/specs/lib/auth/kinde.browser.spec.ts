@@ -219,6 +219,18 @@ describe('the refresh on our auth domain', () => {
     expect(network).toHaveBeenCalledTimes(3)
   })
 
+  it('ends the session when another tab has signed in as someone else', async () => {
+    const source = await openKinde(kinde)
+    await source.restore()
+    network.mockImplementation(async () =>
+      Response.json({ ...issue(), access_token: jwt({ sub: 'kp_alex' }) }),
+    )
+
+    await expect(source.token({ force: true })).rejects.toMatchObject({ kind: 'unauthenticated' })
+    // Nor is their token held for the next call.
+    await expect(source.token({ force: false })).rejects.toMatchObject({ kind: 'unauthenticated' })
+  })
+
   it('refreshes once for calls made together', async () => {
     const source = await openKinde(kinde)
     await Promise.all([source.token({ force: false }), source.token({ force: false })])

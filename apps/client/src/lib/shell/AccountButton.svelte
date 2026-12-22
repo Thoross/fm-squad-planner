@@ -7,12 +7,11 @@
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Popover from '@thoross/fm-squad-planner-design-system/ui/popover'
   import UserIcon from '@lucide/svelte/icons/user'
-  import { session } from '#lib/auth/session.svelte.ts'
+  import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
 
   let { returnTo }: { returnTo: string } = $props()
 
   const status = $derived(session.status)
-  const unavailable = "Accounts aren't available on this site"
 </script>
 
 {#if status.kind === 'signed-out'}
@@ -53,7 +52,7 @@
 {:else if status.kind === 'unavailable'}
   <!-- aria-disabled, not disabled: it can still be hovered and focused, so its
        name can be read. -->
-  <ShellHeaderAccount initials="" label={unavailable} title={unavailable} aria-disabled="true" />
+  <ShellHeaderAccount initials="" label={NO_ACCOUNTS} title={NO_ACCOUNTS} aria-disabled="true" />
 {:else}
   <ShellHeaderAccount initials="" label="Checking your account" disabled />
 {/if}

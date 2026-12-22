@@ -2,7 +2,7 @@
 // place of Kinde. It is an auth bypass, so only a build made with
 // VITE_AUTH_SEAM=true holds it, and `npm run check:seam` fails CI if the
 // deployed build does.
-import { CALLBACK_PATH, SessionError, type AppState, type TokenSource } from './token-source'
+import { CALLBACK_PATH, SessionError, type AppState, type TokenSource } from './token-source.ts'
 
 /**
  * The localStorage key a test puts its token under, and the string

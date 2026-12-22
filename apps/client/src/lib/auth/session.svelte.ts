@@ -1,9 +1,18 @@
 // The session (ADR 0025 §2): the one thing the app knows about accounts. It
 // owns the status, the signed-in hint, the wake calls and `fetch`, the only way
 // to make an authenticated API call. Nothing outside `auth/` sees a token.
-import { environmentFor, type Environment } from './environment'
-import { returnUrl } from './return-to'
-import { CALLBACK_PATH, SessionError, type Restored, type TokenSource } from './token-source'
+import { environmentFor, type Environment } from './environment.ts'
+import { returnUrl } from './return-to.ts'
+import {
+  CALLBACK_PATH,
+  SessionError,
+  isUnauthenticated,
+  type Restored,
+  type TokenSource,
+} from './token-source.ts'
+
+/** What the app says where the status is `unavailable`. */
+export const NO_ACCOUNTS = "Accounts aren't available on this site"
 
 export type SessionStatus =
   /** This host has no API. */
@@ -44,9 +53,9 @@ function keepHint(signedIn: boolean): void {
  */
 async function openSource(environment: Environment): Promise<TokenSource> {
   if (import.meta.env.VITE_AUTH_SEAM === 'true') {
-    return (await import('./seam')).openSeam()
+    return (await import('./seam.ts')).openSeam()
   }
-  return (await import('./kinde')).openKinde(environment.kinde)
+  return (await import('./kinde.ts')).openKinde(environment.kinde)
 }
 
 export interface SessionOptions {
@@ -129,7 +138,9 @@ export class Session {
   /** Try an unreachable auth host again. Does nothing otherwise. */
   async retry(): Promise<void> {
     if (this.unreachable) {
-      await this.#restore()
+      // `fetch` waits on `start`, so it waits on this too.
+      this.#started = this.#restore().then(() => null)
+      await this.#started
     }
   }
 
@@ -201,7 +212,7 @@ export class Session {
     try {
       token = await (await this.#tokens()).token({ force })
     } catch (error) {
-      if ((error as SessionError).kind === 'unauthenticated') {
+      if (isUnauthenticated(error)) {
         this.#expire()
       }
       throw error
