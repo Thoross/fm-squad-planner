@@ -53,8 +53,9 @@ connection state is held across requests.
   Kinde's 24-hour default. Deletion doesn't depend on this figure, because ADR
   0014's outbox check gives a deleted subject an immediate `401`. What it bounds
   is how long a stolen or revoked-session token stays useful.
-- **Refresh token: Kinde's default, 30 days, sliding as it's used.** This is how
-  long "stay signed in" lasts.
+- **Refresh token: 30 days (2,592,000 s), in every Kinde environment, sliding as
+  it's used**, up from Kinde's 15-day default. This is how long "stay signed in"
+  lasts.
 - **Rejected: 5 minutes.** Three times the refreshes for little gain, since the
   outbox already covers deletion.
 
@@ -160,5 +161,5 @@ staging with a token it had stolen.
   JWKS URL and the expected `aud`. None of these is a secret.
 - **Kinde setup, when a business is provisioned:** an API resource per
   environment with the `aud` above, and the access-token lifetime set to 900 s
-  in both environments.
+  and the refresh-token lifetime to 2,592,000 s in both environments.
 - **Nothing was provisioned.**
