@@ -107,7 +107,7 @@ export function badgeOf(row: ProposedRow): Badge {
     case 'add':
       return row.possible_match === null
         ? { text: 'add', needsDecision: false }
-        : { text: 'add · could be same', needsDecision: true }
+        : { text: 'check match', needsDecision: true }
     // Figma 93-2: the pill says only that it is; the detail pane says why.
     case 'ambiguous':
       return { text: 'ambiguous', needsDecision: true }
