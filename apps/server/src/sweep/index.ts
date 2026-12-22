@@ -79,17 +79,22 @@ export async function runSweep(
       // The client mints its token on this first call, not before.
       const kinde = createKindeManagement(kindeConfig, now)
       const held = await kinde.listUserIds()
-      if (held === undefined || (held.size === 0 && local.length > 0)) {
-        // Without the whole list, no subject can be judged gone. An empty list
-        // beside local users is a wrong environment or a broken answer, not
-        // every user deleting themselves: it would wipe every account.
+      if (held === undefined || (local.length > 0 && !local.some((subject) => held.has(subject)))) {
+        // Without the whole list, no subject can be judged gone. A list that
+        // holds none of the local users is a wrong environment or a broken
+        // answer, not every user deleting themselves: it would wipe every
+        // account.
         log.error('kinde users unreadable', { kind: 'kinde' })
         ok = false
       } else {
+        // The listing can miss a user who moves between pages while it is
+        // walked, so each absence is checked on its own before it counts.
+        const stillHeld = async (subject: string) =>
+          held.has(subject) || (await kinde.userExists(subject))
         let failed = 0
         for (const subject of unconfirmed) {
           // A subject Kinde no longer holds needs no delete, only the record.
-          if (!held.has(subject) || (await kinde.deleteUser(subject))) {
+          if ((await stillHeld(subject)) === false || (await kinde.deleteUser(subject))) {
             await runAsSweeper(db, 'select confirm_identity_deletion($1)', [subject])
           } else {
             failed += 1
@@ -99,12 +104,9 @@ export async function runSweep(
         if (failed > 0) {
           log.warning('identity delete retry failed', { kind: 'kinde', total: failed })
         }
-        // The listing can miss a user who moves between pages while it is
-        // walked, so each absence is checked on its own before any data goes.
         let unchecked = 0
         for (const subject of local) {
-          if (held.has(subject)) continue
-          const exists = await kinde.userExists(subject)
+          const exists = await stillHeld(subject)
           if (exists === false) {
             await runAsSweeper(db, 'select delete_user_by_subject($1)', [subject])
           } else if (exists === undefined) {
