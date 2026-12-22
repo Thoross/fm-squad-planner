@@ -436,6 +436,20 @@ describe('the way in for an account user', () => {
     expect(signIn).toHaveBeenCalledExactlyOnceWith('/')
   })
 
+  it.each([
+    ['sam@example.com', "You're signed in as sam@example.com."],
+    [null, "You're signed in."],
+  ])('says who is signed in (%s), and that account saves do not open yet', async (email, text) => {
+    activeSave.status = 'empty'
+    session.status = { kind: 'signed-in', userId: 'kp_sam', email }
+    await render(Page)
+
+    await expect
+      .element(page.getByText(`${text} Saves in your account can't be opened here yet.`))
+      .toBeVisible()
+    expect(offer().query()).toBeNull()
+  })
+
   it('is not offered beside a save, or where there are no accounts', async () => {
     await render(Page)
     expect(offer().query()).toBeNull()

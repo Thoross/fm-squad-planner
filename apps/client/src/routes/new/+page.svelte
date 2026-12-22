@@ -279,6 +279,11 @@
       >
         Sign in to open a save from your account
       </Button>
+    {:else if activeSave.status === 'empty' && session.status.kind === 'signed-in'}
+      <!-- Until account saves open (ticket 32), a sign-in comes back here. -->
+      <p class="text-muted-foreground">
+        {`You're signed in${session.status.email === null ? '' : ` as ${session.status.email}`}. Saves in your account can't be opened here yet.`}
+      </p>
     {/if}
 
     <!-- Visible overflow: the Formation list opens inside the card and would be clipped. -->

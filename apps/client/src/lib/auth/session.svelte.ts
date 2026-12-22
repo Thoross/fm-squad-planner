@@ -144,11 +144,23 @@ export class Session {
     }
   }
 
-  /** Retry when the browser is back online. Returns the cleanup. */
+  /**
+   * Retry when the browser is back online, and end this session when another tab
+   * ends its own, which removes the hint. Returns the cleanup.
+   */
   watch(win: Window = window): () => void {
     const retry = () => void this.retry()
+    const follow = (event: StorageEvent) => {
+      if (event.key === HINT_KEY && event.newValue === null) {
+        this.#expire()
+      }
+    }
     win.addEventListener('online', retry)
-    return () => win.removeEventListener('online', retry)
+    win.addEventListener('storage', follow)
+    return () => {
+      win.removeEventListener('online', retry)
+      win.removeEventListener('storage', follow)
+    }
   }
 
   /** Leave for Kinde's sign-in page, coming back to `returnTo`. */
@@ -213,7 +225,7 @@ export class Session {
       token = await (await this.#tokens()).token({ force })
     } catch (error) {
       if (isUnauthenticated(error)) {
-        this.#expire()
+        this.#expire(error.userChanged)
       }
       throw error
     }
@@ -222,16 +234,19 @@ export class Session {
     return fetch(url, { ...init, headers })
   }
 
-  /** Not after a sign-out: an answer still in flight then is no expiry. */
-  #expire(): void {
+  /**
+   * Not after a sign-out: an answer still in flight then is no expiry. When
+   * another tab changed the user, the hint is theirs, and stays.
+   */
+  #expire(userChanged = false): void {
     if (this.status.kind === 'signed-in') {
       this.expired = true
-      this.#signedOut()
+      this.#signedOut(userChanged)
     }
   }
 
-  #signedOut(): void {
-    keepHint(false)
+  #signedOut(hint = false): void {
+    keepHint(hint)
     this.status = { kind: 'signed-out' }
   }
 

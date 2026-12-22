@@ -345,6 +345,37 @@ describe('session.fetch', () => {
   })
 })
 
+describe('other tabs', () => {
+  const hintRemoved = () =>
+    window.dispatchEvent(new StorageEvent('storage', { key: HINT, newValue: null }))
+
+  it('ends this session when another tab signs out, until it stops watching', async () => {
+    const [watching, stopped] = [await signedIn(), await signedIn()]
+    const stop = watching.watch()
+    stopped.watch()()
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'theme', newValue: null }))
+    expect(watching.status.kind).toBe('signed-in')
+
+    hintRemoved()
+    expect(watching.status).toEqual({ kind: 'signed-out' })
+    expect(watching.expired).toBe(true)
+    await expect(watching.fetch('/v1/saves')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    expect(stopped.status.kind).toBe('signed-in')
+    stop()
+  })
+
+  it('keeps the hint when another tab changed the user, whose session it now is', async () => {
+    const session = await signedIn()
+    source.token.mockRejectedValue(new SessionError('unauthenticated', true))
+
+    await expect(session.fetch('/v1/saves')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    expect(session.status).toEqual({ kind: 'signed-out' })
+    expect(session.expired).toBe(true)
+    expect(localStorage.getItem(HINT)).toBe('1')
+  })
+})
+
 describe('the source the build picks', () => {
   afterEach(() => vi.unstubAllEnvs())
 

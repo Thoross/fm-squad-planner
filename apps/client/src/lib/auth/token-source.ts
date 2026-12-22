@@ -39,10 +39,14 @@ export interface TokenSource {
  */
 export class SessionError extends Error {
   override readonly name = 'SessionError'
-  constructor(readonly kind: 'unauthenticated' | 'unreachable') {
+  constructor(
+    readonly kind: 'unauthenticated' | 'unreachable',
+    /** Another tab signed in as someone else, so a session exists, but not this one. */
+    readonly userChanged = false,
+  ) {
     super(kind)
   }
 }
 
-export const isUnauthenticated = (error: unknown): boolean =>
+export const isUnauthenticated = (error: unknown): error is SessionError =>
   error instanceof SessionError && error.kind === 'unauthenticated'

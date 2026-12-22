@@ -226,9 +226,29 @@ describe('the refresh on our auth domain', () => {
       Response.json({ ...issue(), access_token: jwt({ sub: 'kp_alex' }) }),
     )
 
-    await expect(source.token({ force: true })).rejects.toMatchObject({ kind: 'unauthenticated' })
+    await expect(source.token({ force: true })).rejects.toMatchObject({
+      kind: 'unauthenticated',
+      userChanged: true,
+    })
     // Nor is their token held for the next call.
     await expect(source.token({ force: false })).rejects.toMatchObject({ kind: 'unauthenticated' })
+  })
+
+  it('waits for another tab’s refresh, which replaces the cookie', async () => {
+    const [tab, other] = [await openKinde(kinde), await openKinde(kinde)]
+    let answer!: (response: Response) => void
+    network.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+
+    const first = tab.token({ force: true })
+    const second = other.token({ force: true })
+    await vi.waitFor(() => expect(network).toHaveBeenCalled())
+    // Long enough for the second to have been sent, were it not waiting.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(network).toHaveBeenCalledTimes(1)
+
+    answer(Response.json(issue()))
+    await Promise.all([first, second])
+    expect(network).toHaveBeenCalledTimes(2)
   })
 
   it('refreshes once for calls made together', async () => {

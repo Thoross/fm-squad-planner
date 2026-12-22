@@ -76,7 +76,10 @@ the whole environment instead:
   token. On localhost the SDK still refreshes once as it loads, from a refresh
   token it keeps in `localStorage`.
 - *Amended 2026-12-21:* a refresh that answers with another user's `sub` ends the
-  session. Tabs share the cookie, so another tab may have changed the account.
+  session but keeps the hint, which is now the other user's. Tabs share the
+  cookie, so another tab may have changed the account.
+- *Amended 2026-12-22:* a tab whose hint is removed by another tab treats it as
+  expiry (§7), so signing out in one tab signs out all of them.
 - *Amended 2026-12-21:* a refused refresh is any `400` or `401` from the token
   endpoint, not only `invalid_grant`. Kinde answers a missing cookie with
   `invalid_request`.

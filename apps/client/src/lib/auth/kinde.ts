@@ -102,7 +102,7 @@ export async function openKinde(config: KindeConfig): Promise<TokenSource> {
     // Tabs share the cookie, so another may have signed in as someone else.
     if (userId !== null && (await getDecodedToken())!.sub !== userId) {
       await tokens.removeItems(StorageKeys.accessToken, StorageKeys.idToken)
-      throw new SessionError('unauthenticated')
+      throw new SessionError('unauthenticated', true)
     }
   }
 
