@@ -113,7 +113,7 @@ describe('origin check', () => {
   })
 
   it('leaves the health probe exempt', async () => {
-    const res = await app().request('/healthz')
+    const res = await app().request('/health')
     expect(res.status).toBe(200)
   })
 
@@ -248,7 +248,7 @@ describe('error envelope and caching', () => {
 
   it('sends Cache-Control: no-store on every response', async () => {
     const responses = [
-      await app().request('/healthz'),
+      await app().request('/health'),
       await app().request('/v1/wake'),
       await app().request('/v1/wake', { headers: originHeaders() }),
       await app().request('/v1/stub', { headers: { ...originHeaders(), ...bearer, ...wire(2) } }),
@@ -394,7 +394,7 @@ describe('body limits', () => {
 
   it('puts no limit on wake or the probe', async () => {
     const bytes = BODY_LIMIT.api + 1
-    for (const path of ['/v1/wake', '/healthz']) {
+    for (const path of ['/v1/wake', '/health']) {
       const res = await app().request(path, {
         method: 'POST',
         headers: { ...originHeaders(), ...sized(bytes) },

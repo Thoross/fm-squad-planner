@@ -21,9 +21,9 @@ describe('probe', () => {
     createDb.mockClear()
   })
 
-  describe('healthz', () => {
+  describe('health', () => {
     it('returns a 200 with a date in the json response', async () => {
-      const res = await client.healthz.$get()
+      const res = await client.health.$get()
 
       expect(res.status).toBe(200)
       expect(await res.json()).toEqual({
@@ -32,7 +32,7 @@ describe('probe', () => {
     })
 
     it('returns a 200 without constructing a database client', async () => {
-      const res = await client.healthz.$get()
+      const res = await client.health.$get()
 
       expect(res.status).toBe(200)
       expect(createDb).not.toHaveBeenCalled()

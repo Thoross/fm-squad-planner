@@ -55,7 +55,7 @@ export function createApp(
   app.onError(errorHandler(log, reportNeonQuota))
   app.notFound((c) => bareNotFound(c, true))
 
-  // The probe is mounted before the request logger, so /healthz runs with an
+  // The probe is mounted before the request logger, so /health runs with an
   // empty middleware stack (ticket 01). Every route mounted after this is logged.
   app.route('/', probe)
 

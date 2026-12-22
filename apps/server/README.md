@@ -33,7 +33,7 @@ npm run dev
 ```
 
 The server listens on `PORT`, which defaults to `8080`. Check the local
-health endpoint at `http://localhost:8080/healthz`.
+health endpoint at `http://localhost:8080/health`.
 
 ## Development commands
 
