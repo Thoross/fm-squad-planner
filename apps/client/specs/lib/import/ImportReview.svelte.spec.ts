@@ -1290,7 +1290,7 @@ describe('Resolve all…', () => {
       '☑ Twin add',
       '☑ solo guy add',
       '☑ Broken ! won’t import',
-      '☑ Alan Abel ! add · could be same',
+      '☑ Alan Abel ! check match',
     ])
     await expect
       .element(page.getByTestId('review-summary'))
@@ -1303,7 +1303,7 @@ describe('Resolve all…', () => {
     expect(optionTexts()[3]).toBe('☐ Broken not imported')
     await page.getByRole('tab', { name: /^All/ }).click()
     await page.getByRole('tab', { name: /Needs you/ }).click()
-    expect(optionTexts()).toEqual(['☑ Alan Abel ! add · could be same'])
+    expect(optionTexts()).toEqual(['☑ Alan Abel ! check match'])
   })
 
   it('leaves the tabs scrolling on a phone, the page no wider than the screen', async () => {
@@ -1393,7 +1393,7 @@ describe('Resolve all…', () => {
 
     await undo().click()
 
-    expect(optionTexts()).toEqual(['☑ Alan Abel ! add · could be same'])
+    expect(optionTexts()).toEqual(['☑ Alan Abel ! check match'])
     expect(activeName()).toBe('Alan Abel')
   })
 
