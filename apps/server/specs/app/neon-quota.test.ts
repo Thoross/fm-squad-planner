@@ -41,7 +41,7 @@ const stubRoutes = (db: Db) => (api: Hono<AuthedEnv>) => {
 
 const api = {
   'X-Origin-Auth': 'current-origin-secret',
-  'FMSP-Wire': '4',
+  'FMSP-Wire': '5',
   Authorization: `Bearer ${token}`,
 }
 

@@ -15,12 +15,19 @@ describe('version marks persistence', () => {
   it('is not on the save as is_active; SaveSummary carries is_active', () => {
     const save = soundSave().save
     expect(saveSchema.parse({ ...save, is_active: true })).not.toHaveProperty('is_active')
-    expect(saveSummarySchema.parse({ ...save, is_active: true, display_currency: 'GBP' })).toEqual({
+    const listed = {
+      edited_at: '2026-12-21T10:00:00.000Z',
+      club_name: 'Test United',
+      season_label: null,
+      is_active: true,
+    }
+    expect(saveSummarySchema.parse({ ...save, ...listed, display_currency: 'GBP' })).toEqual({
       id: save.id,
+      name: save.name,
       manager_name: save.manager_name,
       save_type: save.save_type,
       game_label: save.game_label,
-      is_active: true,
+      ...listed,
     })
   })
 

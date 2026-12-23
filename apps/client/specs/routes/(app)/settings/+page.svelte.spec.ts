@@ -55,6 +55,69 @@ it('shows only the heading while no save is loaded', async () => {
   activeSave.current = loaded
 })
 
+describe('the save name', () => {
+  const name = () => page.getByRole('textbox', { name: 'Save name' })
+
+  it('is renamed in one ordinary batch, trimmed, once the field is left', async () => {
+    await render(Page)
+    await expect.element(name()).toHaveValue('Test Manager')
+
+    await name().fill(' Road to Europe ')
+    await userEvent.tab()
+
+    await expect.element(name()).toHaveValue('Road to Europe')
+    expect(saved()).toMatchObject({ name: 'Road to Europe', manager_name: 'Test Manager' })
+    await vi.waitFor(() => expect(store.sent).toHaveLength(1))
+    expect(store.sent[0].batch.writes).toEqual([
+      expect.objectContaining({
+        op: 'update',
+        entity: 'save',
+        row: expect.objectContaining({ name: 'Road to Europe' }),
+      }),
+    ])
+  })
+
+  it('sends nothing when the name is the same once trimmed', async () => {
+    await render(Page)
+    const before = saved()!.name
+
+    await name().fill(`${before} `)
+    await userEvent.tab()
+
+    await expect.element(name()).toHaveValue(before)
+    expect(store.sent).toHaveLength(0)
+  })
+
+  it('goes back to the stored name when a reload refuses the rename', async () => {
+    await render(Page)
+    const before = saved()!.name
+    activeSave.reloading = true
+
+    await name().fill('Lost')
+    await userEvent.tab()
+
+    await expect.element(name()).toHaveValue(before)
+    activeSave.reloading = false
+  })
+
+  it('refuses a blank name and keeps the old one', async () => {
+    await render(Page)
+    const before = saved()?.name
+
+    await name().fill('  ')
+    await userEvent.tab()
+
+    await expect.element(name()).toHaveAccessibleDescription('A save needs a name.')
+    expect(saved()?.name).toBe(before)
+    expect(store.sent).toHaveLength(0)
+
+    await name().fill('First career')
+    await userEvent.tab()
+    expect(page.getByText('A save needs a name.').query()).toBeNull()
+    expect(saved()?.name).toBe('First career')
+  })
+})
+
 describe('the save type', () => {
   it('shows the save’s type through the one select, which cannot be cleared', async () => {
     await render(Page)

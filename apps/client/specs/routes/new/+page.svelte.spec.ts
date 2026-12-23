@@ -162,6 +162,8 @@ describe('the setup form', () => {
       .element(field('Manager name'))
       .toHaveAccessibleDescription('A save needs a manager name.')
     await expect.element(field('Manager name')).toHaveFocus()
+    // The save name still follows the blank manager name, so only that one is named.
+    expect(page.getByText('A save needs a name.').query()).toBeNull()
     await expect.element(field('Club name')).toHaveAttribute('aria-invalid', 'true')
     await expect.element(page.getByText('A save needs a club name.')).toBeVisible()
     // Each error carries the ✕ marker, so colour isn't its only cue.
@@ -172,6 +174,40 @@ describe('the setup form', () => {
 
     await field('Manager name').fill('Pep Ferguson')
     expect(page.getByText('A save needs a manager name.').query()).toBeNull()
+  })
+
+  it('takes the save name from the manager’s until it is edited (ADR 0031 §3)', async () => {
+    const create = vi.spyOn(activeSave, 'createSave').mockResolvedValue({ ok: true })
+    await render(Page)
+    await fillRequired()
+    await expect.element(field('Save name')).toHaveValue('Pep Ferguson')
+
+    await field('Save name').fill('Road to Europe')
+    await field('Manager name').fill('Pep')
+    await expect.element(field('Save name')).toHaveValue('Road to Europe')
+
+    await page.getByRole('button', { name: 'Continue to import' }).click()
+    await vi.waitFor(() => expect(create).toHaveBeenCalled())
+    expect(create.mock.calls[0][0].save).toMatchObject({
+      name: 'Road to Europe',
+      manager_name: 'Pep',
+    })
+  })
+
+  it('refuses a save name the user blanked, and focuses it', async () => {
+    const create = vi.spyOn(activeSave, 'createSave')
+    await render(Page)
+    await fillRequired()
+    await field('Save name').fill('')
+
+    await page.getByRole('button', { name: 'Continue to import' }).click()
+
+    await expect.element(field('Save name')).toHaveAccessibleDescription('A save needs a name.')
+    await expect.element(field('Save name')).toHaveFocus()
+    expect(create).not.toHaveBeenCalled()
+
+    await field('Save name').fill('Road to Europe')
+    expect(page.getByText('A save needs a name.').query()).toBeNull()
   })
 
   it('refuses a season that ends before it starts', async () => {
@@ -287,12 +323,14 @@ describe('the setup form', () => {
   })
 
   it('names the save this browser already holds, and keeps the form', async () => {
-    activeSave.current = { revision: 0, document: newSave() }
+    const document = newSave()
+    document.save.name = 'Road to Europe'
+    activeSave.current = { revision: 0, document }
     activeSave.status = 'ready'
     await render(Page)
 
     await expect
-      .element(page.getByText('This browser already has a save: Test United · 2026/27'))
+      .element(page.getByText('This browser already has a save: “Road to Europe”'))
       .toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Export it first' })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Continue to import' })).toBeVisible()

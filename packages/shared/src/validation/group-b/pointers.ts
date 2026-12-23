@@ -13,7 +13,7 @@ export const hasValidPointers =
     if (bundle.save.active_club_id !== null && !clubIds.has(bundle.save.active_club_id)) {
       found.push(
         rejection(
-          { entity: 'save', id: bundle.save.id, label: bundle.save.manager_name, index: null },
+          { entity: 'save', id: bundle.save.id, label: bundle.save.name, index: null },
           'dangling_pointer',
           'The active club is not a club in this save.',
           ['active_club_id'],

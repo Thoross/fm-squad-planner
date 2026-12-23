@@ -30,8 +30,12 @@ import { z } from 'zod'
  * - `4` — a target's expected wage (shared `0.6.0`, client ADR 0030). An API at
  *   4 sets `min_supported` to 4: a client at 3 strips the two fields, and its
  *   next update to the target, or Undo's re-create of it, would clear them.
+ * - `5` — a save's `name`, and the saves list's `name`, `edited_at`, `club_name`
+ *   and `season_label` (shared `0.8.0`, client ADR 0031 §§3, 4). An API at 5
+ *   sets `min_supported` to 5: a client at 4 strips the name, so its next
+ *   update to the save and its `createSave` would both be refused.
  */
-export const WIRE_VERSION = 4
+export const WIRE_VERSION = 5
 
 /** The request header carrying `WIRE_VERSION`. */
 export const WIRE_HEADER = 'FMSP-Wire'

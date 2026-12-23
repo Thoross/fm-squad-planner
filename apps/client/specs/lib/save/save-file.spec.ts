@@ -12,6 +12,8 @@ import {
 } from '#lib/save/save-file.ts'
 import { CURRENT_SCHEMA_VERSION, type MigrationChain } from '#lib/storage/local/migrations.ts'
 import { fullSave } from '../storage/testing/fixtures'
+import schemaV1 from '../storage/local/fixtures/schema-v1.json'
+import schemaV2 from '../storage/local/fixtures/schema-v2.json'
 import { newSave } from '#specs/fixtures/newSave.ts'
 
 const NOW = new Date(2026, 10, 18, 16, 30)
@@ -61,8 +63,10 @@ describe('exportSave', () => {
     expect(file.contents).not.toMatch(/"(version|created_at|updated_at)"/)
   })
 
-  it('names the file for the manager, the game and the day', () => {
-    expect(exportSave(newSave(), NOW).name).toBe('Test Manager — FM26 — 2026-11-18.fmsp.json')
+  it('names the file for the save, the game and the day', () => {
+    const save = newSave()
+    save.save.name = 'Road to Europe'
+    expect(exportSave(save, NOW).name).toBe('Road to Europe — FM26 — 2026-11-18.fmsp.json')
   })
 })
 
@@ -70,7 +74,7 @@ describe('saveFileName', () => {
   it('removes characters unsafe in file names', () => {
     const { save } = newSave()
 
-    const name = saveFileName({ ...save, manager_name: 'A/B\\C:D*E?F"G<H>I|J\u0007K' }, NOW)
+    const name = saveFileName({ ...save, name: 'A/B\\C:D*E?F"G<H>I|J\u0007K' }, NOW)
 
     expect(name).toBe('ABCDEFGHIJK — FM26 — 2026-11-18.fmsp.json')
   })
@@ -142,6 +146,18 @@ describe('readSaveFile', () => {
     const read = readSaveFile(envelope(newSave(), 1), { chain })
 
     expect(read).toMatchObject({ ok: true, bundle: { save: { manager_name: 'Migrated' } } })
+  })
+
+  it.each([
+    [1, schemaV1],
+    [2, schemaV2],
+  ])('names a save from a version %s file after its manager (ADR 0031 §3)', (version, frozen) => {
+    const read = readSaveFile(envelope(frozen.document, version))
+
+    expect(read).toMatchObject({
+      ok: true,
+      bundle: { save: { name: 'Frozen Fixture', manager_name: 'Frozen Fixture' } },
+    })
   })
 
   it('refuses an invalid save whole, naming rows by their fresh ids', () => {

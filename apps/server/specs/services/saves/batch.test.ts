@@ -174,15 +174,41 @@ describe.skipIf(!appUrl || !ownerUrl)('POST /v1/saves/{id}/batches', () => {
       ).toBeUndefined()
     })
 
+    it('sets the edit time with the revision, for a batch that only deletes too', async () => {
+      const { caller, doc } = await seeded()
+      const old = '2020-01-01T00:00:00.000Z'
+      await owner.query('update save_revisions set edited_at = $2 where save_id = $1', [
+        doc.save.id,
+        old,
+      ])
+      const sale = doc.transfer_plan_sales[0]!
+
+      const res = await send(caller, doc.save.id, [
+        { op: 'delete', entity: 'transfer_plan_sale', id: sale.id, version: 1 },
+      ])
+
+      expect(res.status).toBe(200)
+      expect(
+        await one(
+          `select revision, edited_at > now() - interval '1 minute' as recent
+             from save_revisions where save_id = $1`,
+          [doc.save.id],
+        ),
+      ).toEqual({ revision: '1', recent: true })
+    })
+
     it("updates the save's own row", async () => {
       const { caller, doc } = await seeded()
 
       const res = await send(caller, doc.save.id, [
-        update('save', { ...doc.save, manager_name: 'Renamed' }),
+        update('save', { ...doc.save, name: 'Road to Europe', manager_name: 'Renamed' }),
       ])
 
       expect(res.status).toBe(200)
-      expect(await one('select manager_name from saves where id = $1', [doc.save.id])).toEqual({
+      expect(
+        await one('select name, manager_name from saves where id = $1', [doc.save.id]),
+      ).toEqual({
+        name: 'Road to Europe',
         manager_name: 'Renamed',
       })
     })

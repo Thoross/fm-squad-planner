@@ -78,8 +78,8 @@ export const seedSaveGraph = async (client: pg.Client, userId: string): Promise<
   const q = (sql: string, params: unknown[]) => client.query(sql, params)
 
   await q(
-    `insert into saves (id, user_id, manager_name, save_type, game_label)
-     values ($1, $2, 'Manager', 'single_club', 'FM26')`,
+    `insert into saves (id, user_id, name, manager_name, save_type, game_label)
+     values ($1, $2, 'Save', 'Manager', 'single_club', 'FM26')`,
     [g.saveId, userId],
   )
   await q(

@@ -50,6 +50,7 @@ export function soundSave(): SaveBundle {
   return saveBundleSchema.parse({
     save: {
       id: ids.save,
+      name: 'Road to Europe',
       manager_name: 'A. Manager',
       save_type: 'journeyman',
       game_label: 'FM26',

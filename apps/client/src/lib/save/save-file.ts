@@ -47,12 +47,12 @@ export function exportSave(bundle: SaveBundle, now: Date): SaveFile {
 // eslint-disable-next-line no-control-regex
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001f]/g
 
-/** `<manager_name> — <game_label> — <YYYY-MM-DD>.fmsp.json`, on the local date (ADR 0017 §5). */
+/** `<save name> — <game_label> — <YYYY-MM-DD>.fmsp.json`, on the local date (ADR 0017 §5, ADR 0031 §3). */
 export function saveFileName(save: Save, on: Date): string {
   const day = [on.getFullYear(), on.getMonth() + 1, on.getDate()]
     .map((part) => String(part).padStart(2, '0'))
     .join('-')
-  return `${save.manager_name} — ${save.game_label} — ${day}`.replace(UNSAFE, '') + '.fmsp.json'
+  return `${save.name} — ${save.game_label} — ${day}`.replace(UNSAFE, '') + '.fmsp.json'
 }
 
 export type ReadSaveFile =

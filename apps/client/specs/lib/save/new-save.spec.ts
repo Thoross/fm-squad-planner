@@ -15,6 +15,7 @@ describe('the setup defaults', () => {
   it("are an English season, the game's first, with tenure from its start", () => {
     expect(defaultFields()).toEqual({
       manager_name: '',
+      save_name: '',
       save_type: 'single_club',
       game_label: 'FM26',
       club_name: '',
@@ -77,7 +78,13 @@ describe('buildNewSave', () => {
 
   it('builds the save, its club and its season with the pointers set', () => {
     const result = buildNewSave(
-      { ...defaultFields(), manager_name: ' Pep ', club_name: ' Orient ', save_type: 'journeyman' },
+      {
+        ...defaultFields(),
+        manager_name: ' Pep ',
+        save_name: ' Road to Europe ',
+        club_name: ' Orient ',
+        save_type: 'journeyman',
+      },
       ids(),
     )
 
@@ -85,6 +92,7 @@ describe('buildNewSave', () => {
     const bundle = result.ok ? result.value : undefined
     expect(bundle?.save).toMatchObject({
       id: '00000000-0000-4000-8000-000000000001',
+      name: 'Road to Europe',
       manager_name: 'Pep',
       save_type: 'journeyman',
       game_label: 'FM26',
@@ -107,7 +115,13 @@ describe('buildNewSave', () => {
 
   it('writes no formation for a squad imported from FM, whatever the formation field says', () => {
     const result = buildNewSave(
-      { ...defaultFields(), manager_name: 'A', club_name: 'B', formation: '4-2-3-1' },
+      {
+        ...defaultFields(),
+        manager_name: 'A',
+        save_name: 'A',
+        club_name: 'B',
+        formation: '4-2-3-1',
+      },
       ids(),
     )
 
@@ -119,6 +133,7 @@ describe('buildNewSave', () => {
       {
         ...defaultFields(),
         manager_name: 'A',
+        save_name: 'A',
         club_name: 'B',
         squad_start: 'by_hand',
         formation: '4-2-3-1',
@@ -147,6 +162,7 @@ describe('buildNewSave', () => {
       {
         ...defaultFields(),
         manager_name: 'A',
+        save_name: 'A',
         club_name: 'B',
         squad_start: 'by_hand',
         formation: CUSTOM_FORMATION,
@@ -159,7 +175,12 @@ describe('buildNewSave', () => {
   })
 
   it('mints fresh ids by default', () => {
-    const result = buildNewSave({ ...defaultFields(), manager_name: 'A', club_name: 'B' })
+    const result = buildNewSave({
+      ...defaultFields(),
+      manager_name: 'A',
+      save_name: 'A',
+      club_name: 'B',
+    })
 
     expect(result.ok && result.value.save.id).toMatch(/^[0-9a-f-]{36}$/)
   })
@@ -168,13 +189,14 @@ describe('buildNewSave', () => {
     const result = buildNewSave({
       ...defaultFields(),
       manager_name: '  ',
+      save_name: '  ',
       club_name: 'B',
       season_end: '2025-01-01',
     })
 
     expect(result.ok).toBe(false)
     expect(result.ok ? [] : result.rejections.map((r) => r.path.at(-1))).toEqual(
-      expect.arrayContaining(['manager_name', 'end_date']),
+      expect.arrayContaining(['name', 'manager_name', 'end_date']),
     )
   })
 })

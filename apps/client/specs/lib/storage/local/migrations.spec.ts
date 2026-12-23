@@ -10,6 +10,7 @@ import {
   SAVE_TYPES,
   isStorageError,
   validateSave,
+  type Save,
 } from '@thoross/fm-squad-planner-shared'
 import {
   CURRENT_SCHEMA_VERSION,
@@ -20,12 +21,13 @@ import {
 } from '#lib/storage/local/migrations.ts'
 import schemaV1 from './fixtures/schema-v1.json'
 import schemaV2 from './fixtures/schema-v2.json'
+import schemaV3 from './fixtures/schema-v3.json'
 
 /**
  * One frozen document per stored version. A fixture is never edited: a later
  * change that breaks an earlier step fails here. Add one with every bump.
  */
-const FROZEN: Record<number, unknown> = { 1: schemaV1, 2: schemaV2 }
+const FROZEN: Record<number, unknown> = { 1: schemaV1, 2: schemaV2, 3: schemaV3 }
 
 describe('the frozen fixtures', () => {
   it('has a fixture for every schema version up to the current one', () => {
@@ -65,12 +67,40 @@ describe('the step from schema_version 1 to 2', () => {
   })
 })
 
+describe('the step from schema_version 2 to 3 (client ADR 0031 §§3, 4)', () => {
+  it('names the save after its manager, and keeps the rest', () => {
+    const { stored } = migrate(structuredClone(schemaV2))
+    const { document } = schemaV2
+    expect(stored.document).toEqual({
+      ...document,
+      save: { ...document.save, name: 'Frozen Fixture' },
+    })
+  })
+
+  it('takes the edit time from the newest row', () => {
+    const doc = structuredClone(schemaV2)
+    doc.document.players[1].updated_at = '2026-12-01T09:00:00.000Z'
+    expect(migrate(doc).stored.edited_at).toBe('2026-12-01T09:00:00.000Z')
+  })
+
+  it('gives no edit time to rows without one, as in an imported file', () => {
+    const doc = { schema_version: 2, document: { save: { manager_name: 'Sam' }, clubs: [{}] } }
+    expect(runSteps(doc, 2)).toEqual({
+      schema_version: 3,
+      document: { save: { name: 'Sam', manager_name: 'Sam' }, clubs: [{}] },
+    })
+  })
+})
+
+/** Valid today, but stored at version 1, for test chains without the shipped steps. */
+const AT_1 = { ...schemaV3, schema_version: 1 }
+
 describe('migrate', () => {
   it('returns a current document unchanged and unmigrated', () => {
-    const outcome = migrate(schemaV2)
+    const outcome = migrate(schemaV3)
 
     expect(outcome.migrated).toBe(false)
-    expect(outcome.stored).toEqual(schemaV2)
+    expect(outcome.stored).toEqual(schemaV3)
   })
 
   it('runs every step from the stored version to the current one, in order', () => {
@@ -85,14 +115,14 @@ describe('migrate', () => {
       },
     }
 
-    const outcome = migrate(schemaV1, chain)
+    const outcome = migrate(AT_1, chain)
 
     expect(outcome.migrated).toBe(true)
     expect(outcome.stored).toMatchObject({ schema_version: 3, trail: ['1→2', '2→3'] })
   })
 
   it('never mutates the document it is given', () => {
-    const original = structuredClone(schemaV1)
+    const original = structuredClone(AT_1)
     const chain: MigrationChain = {
       current: 2,
       steps: {
@@ -107,7 +137,7 @@ describe('migrate', () => {
 
     migrate(original, chain)
 
-    expect(original).toEqual(schemaV1)
+    expect(original).toEqual(AT_1)
   })
 
   it('refuses a document newer than the code as outdated', () => {
@@ -135,7 +165,7 @@ describe('migrate', () => {
 
     let thrown: unknown
     try {
-      migrate(schemaV1, chain)
+      migrate(AT_1, chain)
     } catch (error) {
       thrown = error
     }
@@ -149,7 +179,7 @@ describe('migrate', () => {
       steps: { 1: (doc) => ({ ...(doc as object), schema_version: 2 }) },
     }
 
-    expect(() => migrate(schemaV1, chain)).toThrowError(/no migration from schema_version 2/)
+    expect(() => migrate(AT_1, chain)).toThrowError(/no migration from schema_version 2/)
   })
 
   it.each([
@@ -165,7 +195,7 @@ describe('migrate', () => {
   it('refuses a step that does not produce the next version', () => {
     const chain: MigrationChain = { current: 2, steps: { 1: (doc) => doc } }
 
-    expect(() => migrate(schemaV1, chain)).toThrowError(/did not produce 2/)
+    expect(() => migrate(AT_1, chain)).toThrowError(/did not produce 2/)
   })
 })
 
@@ -263,6 +293,7 @@ const arbitraryStoredV1 = fc
         const checked = validateSave({
           save: {
             id: save.saveId,
+            name: save.manager,
             manager_name: save.manager,
             save_type: save.saveType,
             game_label: save.game,
@@ -276,10 +307,12 @@ const arbitraryStoredV1 = fc
         if (!checked.ok) {
           throw new Error(`generator made an invalid save: ${JSON.stringify(checked.rejections)}`)
         }
+        const unnamed: Partial<Save> = { ...checked.value.save }
+        delete unnamed.name
         return {
           schema_version: 1,
           revision: save.revision,
-          document: checked.value,
+          document: { ...checked.value, save: unnamed },
           applied_batches: [],
         }
       }),
@@ -290,6 +323,12 @@ const ARBITRARY: Record<number, fc.Arbitrary<unknown>> = {
   1: arbitraryStoredV1,
   // shortcut: the generator makes no transfer plans, so a v1 document is a v2 one; give it targets when a step reads them.
   2: arbitraryStoredV1.map((doc) => ({ ...doc, schema_version: 2 })),
+  3: arbitraryStoredV1.map((doc) => ({
+    ...doc,
+    schema_version: 3,
+    edited_at: '2026-12-21T12:00:00.000Z',
+    document: { ...doc.document, save: { ...doc.document.save, name: 'Road to Europe' } },
+  })),
 }
 
 describe('property: every valid document migrates', () => {

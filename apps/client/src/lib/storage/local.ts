@@ -95,12 +95,19 @@ class Local implements LocalStore {
         const records = (await request(tx.objectStore('saves').getAll())) as unknown[]
         const active = await request(tx.objectStore('meta').get(META_KEYS.activeSave))
         return records.map((record) => {
-          const { save } = this.readStored(record).document
+          const { edited_at, document } = this.readStored(record)
+          const { save } = document
+          const club = document.clubs.find((c) => c.id === save.active_club_id)
+          const season = document.seasons.find((s) => s.id === club?.active_season_id)
           return {
             id: save.id,
+            name: save.name,
             manager_name: save.manager_name,
             save_type: save.save_type,
             game_label: save.game_label,
+            edited_at,
+            club_name: club?.name ?? null,
+            season_label: season?.label ?? null,
             is_active: save.id === active,
           }
         })
@@ -158,6 +165,7 @@ class Local implements LocalStore {
         const stored: StoredSave = {
           schema_version: CURRENT_SCHEMA_VERSION,
           revision: 0,
+          edited_at: now,
           document: bundle,
           applied_batches: [{ batch_id: batchId, result }],
         }
