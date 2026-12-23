@@ -109,6 +109,8 @@ export default defineConfig({
           exclude: [
             'specs/**/*.svelte.{test,spec}.{js,ts}',
             'specs/**/*.browser.{test,spec}.{js,ts}',
+            // Needs the API stack: vite.conformance.config.ts.
+            'specs/**/*.conformance.spec.ts',
           ],
         },
       },

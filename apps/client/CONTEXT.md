@@ -33,8 +33,9 @@ it does not restate them, and a second spelling of a vocabulary value in this
 repo is a bug.
 
 Group C — ownership, the per-user storage cap, uniqueness across saves, rate
-limits — is **not** in the package and never reaches the client: it is the
-API's authorisation layer. Local mode is still fully validated, which is the
+limits — is the API's authorisation layer. Its rules are **not** in the package
+and never reach the client, which only learns the kind and reason of a refusal
+(`StorageError`). Local mode is still fully validated, which is the
 point of the split (`docs/adr/0001-shared-seam.md`).
 
 ## Client-side notes on shared terms

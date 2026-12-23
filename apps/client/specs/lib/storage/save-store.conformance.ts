@@ -135,8 +135,10 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         ])
       })
 
-      it('lists the save as active once created', async () => {
-        const { store, loaded } = await withSave(makeStore)
+      it('lists the save, active once set', async () => {
+        const { store, loaded, saveId } = await withSave(makeStore)
+        // The API leaves this to the caller (server ADR 0010).
+        await store.setActiveSave(saveId)
 
         expect(await store.listSaves()).toEqual([
           {
@@ -704,6 +706,29 @@ export function describeSaveStore(name: string, makeStore: MakeStore): void {
         await store.deleteSave(saveId, loaded.revision)
 
         expect(await store.deleteSave(saveId, loaded.revision)).toEqual({ outcome: 'deleted' })
+      })
+    })
+
+    describe('a save that is not there', () => {
+      it('rejects loadSave with unavailable', async () => {
+        const store = await makeStore()
+
+        await expect(store.loadSave(id())).rejects.toMatchObject({ kind: 'unavailable' })
+      })
+
+      it('answers applyBatch with a conflict naming the save as gone', async () => {
+        const store = await makeStore()
+        const saveId = id()
+        const write = batch([
+          { op: 'update', entity: 'player', row: { ...player(id()), version: 1 } },
+        ])
+
+        expect(await store.applyBatch(saveId, write)).toEqual({
+          outcome: 'conflict',
+          batch_id: write.batch_id,
+          revision: 0,
+          rows: [{ reason: 'gone', entity: 'save', id: saveId }],
+        })
       })
     })
 

@@ -434,9 +434,9 @@ export class ActiveSave {
    * An import's commit (ADR 0014 §8), which is never optimistic: queued
    * writes land first, then `batch` is sent and waited on, with edits refused
    * meanwhile. An applied or conflicting batch reloads the save, so the review
-   * recomputes against what the store holds. Retrying after `unavailable`
-   * means calling this again with the same `batch`, so its `batch_id` is the
-   * same (server ADR 0006).
+   * recomputes against what the store holds. Retrying a batch that was not
+   * judged, as after `unavailable`, means calling this again with the same
+   * `batch`, so its `batch_id` is the same (server ADR 0006).
    */
   async importBatch(batch: Batch): Promise<ImportOutcome> {
     this.#requireQueue()

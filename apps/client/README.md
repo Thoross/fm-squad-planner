@@ -33,6 +33,9 @@ Export your save as JSON to back it up or move it to another browser.
 | `npm run format`             | Format the repo with Prettier                             |
 | `npm run test:unit -- --run` | Run the Node and Chromium Vitest projects once            |
 | `npm run test:e2e`           | Install Playwright browsers and test the production build |
+| `npm run stack`              | Build and start the real API in Docker, for the next one  |
+| `npm run test:conformance`   | Run the storage spec against that API                     |
+| `npm run stack:down`         | Remove the API and its data                               |
 | `npm test`                   | Run Vitest and Playwright                                 |
 | `npm run check:dead-code`    | Generate the jscpd dashboard                              |
 
@@ -40,7 +43,9 @@ Tests live under [specs/](specs/) and mirror the code they cover. Vitest's
 `server` project runs `*.test.ts` and `*.spec.ts` in Node. The `client` project
 runs `*.svelte.spec.ts` and `*.browser.spec.ts` in Chromium. Run
 `npx playwright install chromium` before running the browser project for the
-first time. Playwright end-to-end journeys match `specs/**/*.e2e.ts`.
+first time. Playwright end-to-end journeys match `specs/**/*.e2e.ts`. The remote
+store's `*.conformance.spec.ts` needs the API from `npm run stack`, so
+`npm test` leaves it out.
 
 The dashboard command requires jscpd 5.4.3 on `PATH` and writes
 `report/jscpd/jscpd-dashboard.html`. It scans a temporary copy of `src` with
@@ -68,7 +73,8 @@ system ships source.
 
 Pull requests run lint, type checks, Node unit tests, both Vitest projects with
 coverage, and Playwright journeys. The browser job serves the same static
-`build/` artifact used for deployment through `wrangler dev`. A separate
+`build/` artifact used for deployment through `wrangler dev`. A conformance job
+builds the server image and runs the storage spec against it. A separate
 workflow checks commit messages and the PR title against Conventional Commits.
 
 Pull requests from branches in this repository get a Cloudflare Worker preview.

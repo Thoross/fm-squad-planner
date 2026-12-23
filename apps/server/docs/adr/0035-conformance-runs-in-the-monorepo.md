@@ -117,7 +117,8 @@ Two things follow:
   never built.
 - **Every client, server or shared PR builds the server image**, which adds a
   few minutes. `server-image` already does this for server PRs, so the two jobs
-  can share one build.
+  can share one build. *Built 2026-12-23 (client v1 ticket 31):* the
+  `conformance` job replaces `server-image`, since it runs whenever that did.
 - **The guarantee is weaker by one step.** A difference between two builds of
   the same commit would not be caught. Prod still ships only a digest staging
   has run (ADR 0024 §3).

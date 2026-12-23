@@ -1,0 +1,89 @@
+# The real API for the client's conformance run (ADR 0020 §2, server ADR 0035):
+# the server image built from this commit, on Postgres 18, behind `edge`, which
+# is the test issuer and stands in for the Cloudflare Worker. CI and a local
+# run start it the same way, from apps/client:
+#
+#   npm run stack               build, migrate and start it
+#   npm run test:conformance    the SaveStore conformance spec against it
+#   npm run stack:down          remove it, data included
+#
+# Throwaway and local only: one port, bound to 127.0.0.1, and fixed credentials.
+name: fmsp-conformance
+
+x-server: &server
+  image: fm-api:ci
+  build:
+    context: ../../../..
+    dockerfile: apps/server/Dockerfile
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fmsp
+    volumes:
+      # Gives the app role the password in DATABASE_URL below.
+      - ../../../server/local-db/initdb:/docker-entrypoint-initdb.d:ro
+    # Over TCP on purpose: the image's init server listens on the socket only.
+    healthcheck:
+      test: ['CMD', 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'fmsp', '-tAc', 'select 1']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    tmpfs:
+      - /var/lib/postgresql
+
+  # The image holds the runner but not the SQL, which the deploy runs from a checkout.
+  migrate:
+    <<: *server
+    command: ['node', 'dist/db/migrate-cli.js']
+    environment:
+      DATABASE_URL_UNPOOLED: postgres://postgres:postgres@postgres:5432/fmsp
+    volumes:
+      - ../../../server/migrations:/app/apps/server/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *server
+    environment:
+      DATABASE_URL: postgres://app:app-test-password@postgres:5432/fmsp
+      ORIGIN_SECRET: conformance
+      # The conformance project's page (vite.conformance.config.ts).
+      ALLOWED_ORIGINS: http://localhost:63416
+      AUTH_ISSUER: http://edge:8080
+      AUTH_AUDIENCE: conformance
+      AUTH_JWKS_URL: http://edge:8080/.well-known/jwks
+      # Every test signs in as a new user, so only these limits are lifted.
+      NEW_ACCOUNTS_PER_IP_PER_DAY: '1000000'
+      NEW_ACCOUNTS_PER_DAY: '1000000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      edge:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health']
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+  edge:
+    image: node:26.15.1-alpine
+    command: ['node', '/edge.ts']
+    environment:
+      API: http://api:8080
+      ISSUER: http://edge:8080
+      AUDIENCE: conformance
+      ORIGIN_SECRET: conformance
+    ports:
+      - 127.0.0.1:58080:8080
+    volumes:
+      - ./edge.ts:/edge.ts:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/.well-known/jwks']
+      interval: 1s
+      timeout: 5s
+      retries: 30

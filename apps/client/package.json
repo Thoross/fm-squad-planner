@@ -22,6 +22,9 @@
     "test:unit": "vp test",
     "test:unit:coverage": "vp test run --coverage --watch",
     "test": "npm run test:unit -- --run && npm run test:e2e",
+    "test:conformance": "vp test run --config vite.conformance.config.ts",
+    "stack": "docker compose -f specs/api-stack/compose.yaml up -d --build --wait api edge",
+    "stack:down": "docker compose -f specs/api-stack/compose.yaml down",
     "test:e2e": "playwright install && playwright test"
   },
   "dependencies": {
