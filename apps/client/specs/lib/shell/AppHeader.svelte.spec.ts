@@ -1,9 +1,10 @@
 import { page } from 'vite-plus/test/browser'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { ENTITY_SCHEMAS, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
 import AppHeader from '#lib/shell/AppHeader.svelte'
+import { session } from '#lib/auth/session.svelte.ts'
 import { season, snapshotFor } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
@@ -334,5 +335,47 @@ describe('the shell header', () => {
       await expect.element(page.getByText('Test United · 2026/27')).toBeVisible()
       expect(page.getByText(/You left/).query()).toBeNull()
     })
+  })
+})
+
+describe('the account entries', () => {
+  afterEach(() => {
+    session.status = { kind: 'signed-out' }
+    session.unreachable = false
+    vi.restoreAllMocks()
+  })
+
+  it('offers sign-in from the menu, coming back to this screen', async () => {
+    const signIn = vi.spyOn(session, 'signIn').mockResolvedValue()
+    await renderHeader(loaded(), '/squad')
+    await openMenu('Save menu')
+    await page.getByRole('menuitem', { name: 'Sign in / sign up' }).click()
+
+    expect(signIn).toHaveBeenCalledExactlyOnceWith('/squad')
+  })
+
+  it.each([
+    ['unavailable', false, "Accounts aren't available on this site"],
+    ['restoring', false, 'Checking your account…'],
+    ['restoring', true, "Can't reach your account right now"],
+  ] as const)('says why not when %s (unreachable: %s)', async (kind, unreachable, text) => {
+    session.status = { kind }
+    session.unreachable = unreachable
+    const retry = vi.spyOn(session, 'retry').mockResolvedValue()
+    await renderHeader()
+    await openMenu('Save menu')
+
+    await expect.element(page.getByText(text, { exact: true })).toBeVisible()
+    expect(page.getByRole('menuitem', { name: 'Sign in / sign up' }).query()).toBeNull()
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no sign-in once signed in', async () => {
+    session.status = { kind: 'signed-in', userId: 'kp_sam', email: 'sam@example.com' }
+    await renderHeader()
+    await openMenu('Save menu')
+
+    await expect.element(page.getByRole('menuitem', { name: 'Save settings' })).toBeVisible()
+    expect(page.getByRole('menuitem', { name: 'Sign in / sign up' }).query()).toBeNull()
   })
 })

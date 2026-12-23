@@ -6,9 +6,11 @@
   import '@fontsource/nova-mono'
   import './layout.css'
   import favicon from '#lib/assets/favicon.svg'
+  import { session } from '#lib/auth/session.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import BlockedScreen from '#lib/shell/BlockedScreen.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
+  import SignInFailed from '#lib/shell/SignInFailed.svelte'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
@@ -18,6 +20,13 @@
   $effect(() => {
     void activeSave.boot()
     return activeSave.watch()
+  })
+
+  // The session is restored beside it, never before it: a local save renders at
+  // once whatever the auth host is doing (ADR 0025 §5).
+  $effect(() => {
+    void session.start()
+    return session.watch()
   })
 </script>
 
@@ -33,3 +42,4 @@
 {#if activeSave.status === 'outdated'}
   <OutdatedOverlay />
 {/if}
+<SignInFailed />

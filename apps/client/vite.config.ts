@@ -19,6 +19,7 @@ export default defineConfig({
     // from the root node_modules by their own names.
     include: [
       'bits-ui',
+      '@kinde-oss/kinde-auth-pkce-js',
       'tailwind-variants',
       'cn',
       '@internationalized/date',
@@ -37,6 +38,7 @@ export default defineConfig({
       '@lucide/svelte/icons/monitor',
       '@lucide/svelte/icons/moon',
       '@lucide/svelte/icons/sun',
+      '@lucide/svelte/icons/user',
     ],
   },
   plugins: lazyPlugins(() => [

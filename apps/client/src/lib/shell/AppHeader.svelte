@@ -6,8 +6,8 @@
      (§5); the labelled undo shows while the club's snapshot exists (ADR 0004
      §6). In a journeyman save a *Clubs…* button after the club and season
      opens the club switcher, ending in *Take over a new club…*; a single-club save has take over in the save menu, behind the
-     dialog's confirm (§6). Built from the design system's ShellHeader; the
-     account button (ShellHeaderAccount) comes with ticket 30. Squad
+     dialog's confirm (§6). Built from the design system's ShellHeader, with the
+     account button last (ADR 0026 §2). Squad
      statistics have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
   import { resolve } from '$app/paths'
@@ -21,10 +21,12 @@
   } from '@thoross/fm-squad-planner-design-system'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
+  import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
   import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
   import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
   import { leftText } from '#lib/clubs/take-over.ts'
   import TakeOverDialog from '#lib/clubs/TakeOverDialog.svelte'
+  import AccountButton from '#lib/shell/AccountButton.svelte'
   import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
   import UndoAdvanceDialog from '#lib/season/UndoAdvanceDialog.svelte'
 
@@ -43,6 +45,17 @@
   const journeyman = $derived(save.current!.document.save.save_type === 'journeyman')
   const clubs = $derived(clubsInOrder(save.current!.document))
   const leftBanner = $derived(leftText(save.activeClub))
+  // The menu's account entry (ADR 0025 §5, ADR 0026 §3): what it says when there
+  // is nothing to press. Signed in, sign-out takes its place (ticket 34).
+  const accountNote = $derived.by((): string | null => {
+    if (session.status.kind === 'unavailable') {
+      return NO_ACCOUNTS
+    }
+    if (session.status.kind === 'restoring') {
+      return session.unreachable ? "Can't reach your account right now" : 'Checking your account…'
+    }
+    return null
+  })
   let takingOver = $state(false)
   let switching = $state(false)
   /** Why the last switch was not made, until the next one is. */
@@ -116,7 +129,8 @@
     {/if}
     <UndoAdvanceDialog {save} />
     <ThemeSwitch />
-    <DropdownMenu.Root>
+    <!-- Opening the menu tries an unreachable auth host again (ADR 0025 §5). -->
+    <DropdownMenu.Root onOpenChange={(open) => open && session.retry()}>
       <DropdownMenu.Trigger>
         {#snippet child({ props })}
           <Button variant="outline" size="sm" {...props}>
@@ -147,8 +161,18 @@
             </DropdownMenu.Item>
           {/if}
         </DropdownMenu.Group>
+        {#if accountNote !== null}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Label>{accountNote}</DropdownMenu.Label>
+        {:else if session.status.kind === 'signed-out'}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item onSelect={() => session.signIn(pathname)}>
+            Sign in / sign up
+          </DropdownMenu.Item>
+        {/if}
       </DropdownMenu.Content>
     </DropdownMenu.Root>
+    <AccountButton returnTo={pathname} />
   </ShellHeaderEnd>
 </ShellHeader>
 <TakeOverDialog {save} bind:open={takingOver} />

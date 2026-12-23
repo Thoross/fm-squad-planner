@@ -30,6 +30,7 @@ async function header(width: number, saving: 'idle' | 'held' = 'idle', journeyma
     advance: button('Advance Season'),
     theme: button(/^Theme:/),
     menu: button('Save menu'),
+    account: button('Sign in'),
     nav: box(page.getByRole('navigation', { name: 'Screens' }).element()),
     club: box(page.getByText('Test United', { exact: true }).element()),
   }
@@ -38,15 +39,15 @@ async function header(width: number, saving: 'idle' | 'held' = 'idle', journeyma
 afterEach(() => page.viewport(1280, 720))
 
 describe('the shell header’s save actions', () => {
-  it('sit at the right of the one row at 1440px: Not saved yet · Retry, Advance Season, theme, Save menu', async () => {
+  it('sit at the right of the one row at 1440px: Not saved yet · Retry, Advance Season, theme, Save menu, account', async () => {
     const at = await header(1440, 'held')
     const status = box(page.getByRole('status').element())
 
-    expect(inOrder([at.nav, status, at.advance, at.theme, at.menu])).toBe(true)
-    for (const r of [status, at.advance, at.theme, at.menu]) {
+    expect(inOrder([at.nav, status, at.advance, at.theme, at.menu, at.account])).toBe(true)
+    for (const r of [status, at.advance, at.theme, at.menu, at.account]) {
       expect(r.top).toBeLessThan(at.nav.bottom)
     }
-    expect(Math.round(at.menu.right)).toBe(1440 - 16)
+    expect(Math.round(at.account.right)).toBe(1440 - 16)
   })
 
   it('still fit the one row at 1440px beside a journeyman’s Clubs…', async () => {
@@ -54,8 +55,10 @@ describe('the shell header’s save actions', () => {
     const clubs = button('Clubs…')
     const status = box(page.getByRole('status').element())
 
-    expect(inOrder([at.club, clubs, at.nav, status, at.advance, at.theme, at.menu])).toBe(true)
-    for (const r of [clubs, status, at.menu]) {
+    expect(
+      inOrder([at.club, clubs, at.nav, status, at.advance, at.theme, at.menu, at.account]),
+    ).toBe(true)
+    for (const r of [clubs, status, at.menu, at.account]) {
       expect(r.top).toBeLessThan(at.nav.bottom)
     }
   })
@@ -63,10 +66,10 @@ describe('the shell header’s save actions', () => {
   it('take a row of their own at 390px, between the club and the nav, at its right', async () => {
     const at = await header(390)
 
-    expect(inOrder([at.advance, at.theme, at.menu])).toBe(true)
+    expect(inOrder([at.advance, at.theme, at.menu, at.account])).toBe(true)
     expect(at.advance.top).toBeGreaterThan(at.club.bottom)
-    expect(at.nav.top).toBeGreaterThan(at.menu.bottom)
-    expect(Math.round(at.menu.right)).toBe(390 - 16)
+    expect(at.nav.top).toBeGreaterThan(at.account.bottom)
+    expect(Math.round(at.account.right)).toBe(390 - 16)
   })
 
   it('wrap Not saved yet · Retry onto that row at 390px, never scrolling the page sideways', async () => {

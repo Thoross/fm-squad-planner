@@ -19,6 +19,7 @@
   import { tick } from 'svelte'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import { session } from '#lib/auth/session.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
@@ -268,6 +269,22 @@
       </div>
       <ImportSave restore bind:problems={restoreProblems} />
     </div>
+
+    <!-- Back to the depth chart, where the account's save opens (ADR 0026 §3). -->
+    {#if activeSave.status === 'empty' && session.status.kind === 'signed-out'}
+      <Button
+        variant="link"
+        class="self-start px-0 underline"
+        onclick={() => session.signIn(resolve('/(app)'))}
+      >
+        Sign in to open a save from your account
+      </Button>
+    {:else if activeSave.status === 'empty' && session.status.kind === 'signed-in'}
+      <!-- Until account saves open (ticket 32), a sign-in comes back here. -->
+      <p class="text-muted-foreground">
+        {`You're signed in${session.status.email === null ? '' : ` as ${session.status.email}`}. Saves in your account can't be opened here yet.`}
+      </p>
+    {/if}
 
     <!-- Visible overflow: the Formation list opens inside the card and would be clipped. -->
     <Card.Root class="overflow-visible">

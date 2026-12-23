@@ -14,6 +14,7 @@
     "preview": "vp preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:seam": "test -f build/index.html && ! grep -rlF fmsp-auth-seam build",
     "check:dead-code": "node scripts/check-dead-code.js",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "vp fmt --check && vp lint && prettier --check '**/*.svelte' && eslint .",
@@ -27,6 +28,7 @@
     "@fontsource-variable/domine": "^5.3.0",
     "@fontsource-variable/national-park": "^5.3.0",
     "@fontsource/nova-mono": "^5.3.0",
+    "@kinde-oss/kinde-auth-pkce-js": "^4.5.3",
     "@thoross/fm-squad-planner-design-system": "0.6.0",
     "@thoross/fm-squad-planner-shared": "0.7.0"
   },

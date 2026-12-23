@@ -66,6 +66,23 @@ the whole environment instead:
   token.
 - ADR 0020's build-time constant picks between them, so a deployed bundle only
   ever contains the Kinde adapter. Nothing outside `auth/` imports either one.
+- *Amended 2026-12-21 (client ticket 30):* the Kinde adapter uses the SDK for the
+  redirect, the code exchange and the logout, but **sends the refresh itself**:
+  one `POST /oauth2/token` with `credentials: "include"`, under a Web Lock
+  shared by every tab. SDK 4.5.3 reports a refused refresh and an unreachable
+  host alike, and its boot check looks for the httpOnly cookie in
+  `document.cookie`, so on a custom domain it restores nothing. The SDK's own
+  timers and tab sync are stopped, because two refreshers would replay a rotated
+  token. On localhost the SDK still refreshes once as it loads, from a refresh
+  token it keeps in `localStorage`.
+- *Amended 2026-12-21:* a refresh that answers with another user's `sub` ends the
+  session but keeps the hint, which is now the other user's. Tabs share the
+  cookie, so another tab may have changed the account.
+- *Amended 2026-12-22:* a tab whose hint is removed by another tab treats it as
+  expiry (§7), so signing out in one tab signs out all of them.
+- *Amended 2026-12-21:* a refused refresh is any `400` or `401` from the token
+  endpoint, not only `invalid_grant`. Kinde answers a missing cookie with
+  `invalid_request`.
 - The interface is `restore()`, `token({ force })`,
   `redirectToSignIn(appState)`, `redirectToSignUp(appState)` and
   `redirectToSignOut()`.
@@ -96,6 +113,9 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
 - **`redirect_uri` is `${origin}/auth/callback`**, a public route registered
   in Kinde for the apex, staging and `localhost:5173`. Previews have no auth,
   so they never get one.
+- *Amended 2026-12-21 (client ticket 30):* the route shows "Signing you in…", and
+  the page itself calls `goto` once `session` has finished the sign-in, so
+  `auth/` never navigates inside the app.
 - The route renders only the shell's skeleton. The SDK does the code exchange
   while `createKindeClient` runs. Then `on_redirect_callback` calls
   `goto(returnTo, { replaceState: true })`, which drops `code` from history.
