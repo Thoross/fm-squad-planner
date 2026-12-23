@@ -182,7 +182,9 @@ with `Retry-After: <seconds until the window rolls>`.
   the client would retry into a wall.
 - It joins the mode-neutral `StorageError` kinds (client ADR 0007). **Local
   mode never raises it.** It changes the wire, so it is a `WIRE_VERSION` bump,
-  shipped API-first (ADR 0009 §3).
+  shipped API-first (ADR 0009 §3). *Amended 2026-12-23 (client v1 ticket 31):*
+  shared `0.9.0` adds the kind with no bump. The API has sent it since before
+  any client called it, so no released client misreads it.
 - Cloud Run's own `429` (over `max-instances`) has no envelope and stays
   `unavailable` under ADR 0009's "anything unmapped" rule.
 
@@ -269,7 +271,7 @@ the map's feature-flags fog item.
 - **ADR 0009**:
   - §2: add `429` → error envelope, kind `rate_limited`, with `reason`,
     `scope` and `Retry-After` (section 7);
-  - §3: shipping the new kind is a `WIRE_VERSION` bump;
+  - §3: shipping the new kind is a `WIRE_VERSION` bump (not in the end: §7);
   - §7: the request path gains the count limits after the session and before
     the body limit, and the byte budgets in the transaction (section 8).
 - **ADR 0016**, §2: the function table gains `hit_limits()` and
@@ -286,8 +288,8 @@ the map's feature-flags fog item.
 - **The client** handles `rate_limited`: it words the refusal by `reason`,
   honours `Retry-After` instead of its bounded transient retry, and on
   `new_account` stays in local mode. The shared package's error-envelope type
-  gains the kind and the optional `scope`. This ships in a package release and
-  a `WIRE_VERSION` bump, API first.
+  gains the kind and the optional `scope`. This ships in a package release
+  (shared `0.9.0`, with no `WIRE_VERSION` bump: §7).
 - **The deploy path** inherits `max-instances = 2`, three non-secret
   environment variables (`NEW_ACCOUNTS_PER_DAY`,
   `NEW_ACCOUNTS_PER_IP_PER_DAY`, `READ_BYTES_PER_DAY`), and one fact: the

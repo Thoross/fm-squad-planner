@@ -409,6 +409,8 @@
     unavailable: 'Couldn’t reach your save, so nothing was imported. Your review is still here.',
     unauthenticated: 'Your session has ended. Sign in again, then retry.',
     outdated: 'Your save is newer than this app, so nothing was imported.',
+    // Worded by `reason` in ticket 32.
+    rate_limited: 'Your account has reached a limit, so nothing was imported. Try again later.',
   }
 
   async function commit(): Promise<void> {
@@ -431,7 +433,10 @@
       oncommitted(notice)
       return
     }
-    const retry = result.outcome === 'unavailable' || result.outcome === 'unauthenticated'
+    const retry =
+      result.outcome === 'unavailable' ||
+      result.outcome === 'unauthenticated' ||
+      result.outcome === 'rate_limited'
     if (!retry) {
       // The next commit is built against the save as it now is.
       pending = null

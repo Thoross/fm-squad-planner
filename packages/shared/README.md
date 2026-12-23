@@ -77,7 +77,7 @@ fetch(url, { headers: { [WIRE_HEADER]: String(WIRE_VERSION) } })
 ```
 
 Also: `LoadedSave`, `SaveSummary`, `Batch`, `BatchResult`, `DeleteSaveResult`,
-`Snapshot`, `StorageError` with its four kinds, the `SaveStore` interface, and
+`Snapshot`, `StorageError` with its five kinds, the `SaveStore` interface, and
 Zod schemas for every wire body. `WIRE_VERSION` is bumped **only** when a
 request or response shape changes — never for a validator or catalogue change.
 

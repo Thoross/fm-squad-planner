@@ -728,15 +728,15 @@ describe('committing', () => {
     expect(save.importBatch).toHaveBeenCalledOnce()
   })
 
-  it('retries the same batch after unavailable', async () => {
-    const { importBatch, oncommitted } = await renderReview([
-      { outcome: 'unavailable' },
-      { outcome: 'applied' },
-    ])
+  it.each([
+    ['unavailable', 'Couldn’t reach your save'],
+    ['rate_limited', 'reached a limit'],
+  ] as const)('retries the same batch after %s', async (outcome, message) => {
+    const { importBatch, oncommitted } = await renderReview([{ outcome }, { outcome: 'applied' }])
     await unblock()
 
     await importButton().click()
-    await shows('alert', 'Couldn’t reach your save')
+    await shows('alert', message)
     // The batch waits as built, so the decisions behind it are locked.
     expect(list().element().closest('[inert]')).not.toBeNull()
     await importButton().click()

@@ -14,7 +14,7 @@
  *   Advance Season or depth risk is. A `Batch` is rows, not a command.
  * - **Outcomes are values, failures are errors.** `applied` / `conflict` /
  *   `invalid` come back as a `BatchResult`; `unavailable` / `full` /
- *   `unauthenticated` / `outdated` are a thrown `StorageError`.
+ *   `unauthenticated` / `outdated` / `rate_limited` are a thrown `StorageError`.
  * - **Everything crossing is JSON-plain and `snake_case`.** No `Date`, `Map`,
  *   class instance or proxy — so a value survives `structuredClone`, IndexedDB
  *   and the network unchanged.

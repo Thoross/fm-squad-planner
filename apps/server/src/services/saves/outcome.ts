@@ -8,14 +8,12 @@ import {
   rejection,
   type BatchResult,
   type ConflictRow,
+  type FullReason,
   type Rejection,
   type Revision,
 } from '@thoross/fm-squad-planner-shared'
 import { isPrimaryKeyViolation } from '../../db/errors.js'
 import type { Refusal } from '../../limits.js'
-
-// Which storage-cap limit a 507 met (ADR 0022 §4).
-export type FullReason = 'save_count' | 'bytes'
 
 // `not_found`, `key_reused`, `full` and `rate_limited` are error envelopes;
 // everything else is a BatchResult under its status.
