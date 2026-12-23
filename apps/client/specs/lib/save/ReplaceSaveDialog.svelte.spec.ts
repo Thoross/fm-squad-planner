@@ -13,8 +13,13 @@ const dialog = () => page.getByRole('alertdialog')
 
 async function open(onconfirm: () => Promise<string | null> = () => Promise.resolve(null)) {
   const save = loaded()
-  await render(ReplaceSaveDialog, { save, open: true, action: 'Import and replace', onconfirm })
-  return save
+  const { rerender } = await render(ReplaceSaveDialog, {
+    save,
+    open: true,
+    action: 'Import and replace',
+    onconfirm,
+  })
+  return { save, rerender }
 }
 
 describe('the replace confirm', () => {
@@ -42,7 +47,7 @@ describe('the replace confirm', () => {
   })
 
   it('exports the save first, and stays open', async () => {
-    const save = await open()
+    const { save } = await open()
 
     await page.getByRole('button', { name: 'Export it first' }).click()
 
@@ -52,6 +57,44 @@ describe('the replace confirm', () => {
     expect(save.current).not.toBeNull()
     await expect.element(dialog()).toBeVisible()
   })
+
+  it('names the file it sent, and offers to export again', async () => {
+    await open()
+    await expect.element(page.getByRole('status')).toBeEmptyDOMElement()
+
+    await page.getByRole('button', { name: 'Export it first' }).click()
+
+    const { name } = vi.mocked(downloadFile).mock.calls[0]![0]
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        `Sent ${name} to your browser. Check it’s in your downloads before you go on.`,
+      )
+    await expect
+      .element(page.getByRole('button', { name: 'Export it first' }))
+      .not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Import and replace' })).toBeEnabled()
+
+    await page.getByRole('button', { name: 'Export again' }).click()
+    expect(downloadFile).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['Cancel', 'Import and replace'])(
+    'starts again when reopened after %s',
+    async (close) => {
+      const { rerender } = await open()
+      await page.getByRole('button', { name: 'Export it first' }).click()
+      await expect.element(page.getByRole('button', { name: 'Export again' })).toBeVisible()
+
+      await page.getByRole('button', { name: close }).click()
+      await expect.element(dialog()).not.toBeInTheDocument()
+      await rerender({ open: false })
+      await rerender({ open: true })
+
+      await expect.element(page.getByRole('button', { name: 'Export it first' })).toBeVisible()
+      await expect.element(page.getByRole('status')).toBeEmptyDOMElement()
+    },
+  )
 
   it('replaces on confirm, then closes', async () => {
     const onconfirm = vi.fn(() => Promise.resolve(null))

@@ -4,10 +4,8 @@
      Cancel, so a stray Enter keeps the save. -->
 <script lang="ts">
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
-  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
-  import DestructiveDialogContent from '#lib/components/DestructiveDialogContent.svelte'
   import type { ActiveSave } from './active-save.svelte'
-  import { downloadFile } from './download'
+  import ExportFirstDialogContent from './ExportFirstDialogContent.svelte'
   import { whatWillBeLost } from './replace'
 
   let {
@@ -41,7 +39,15 @@
   <!-- A failed replace can drop the save while the dialog animates closed. -->
   {#if save.current}
     {@const document = save.current.document}
-    <DestructiveDialogContent {refusal} {action} disabled={busy} onconfirm={confirm}>
+    <ExportFirstDialogContent
+      {open}
+      toFile={() => save.toFile()}
+      before="go on"
+      {refusal}
+      {action}
+      disabled={busy}
+      onconfirm={confirm}
+    >
       {#snippet header()}
         <AlertDialog.Title>Replace your save?</AlertDialog.Title>
         <AlertDialog.Description>
@@ -52,11 +58,6 @@
         With an account, you can keep both saves. Without one, export this save first to keep a
         copy.
       </p>
-      {#snippet secondaryAction()}
-        <Button variant="outline" onclick={() => downloadFile(save.toFile())}>
-          Export it first
-        </Button>
-      {/snippet}
-    </DestructiveDialogContent>
+    </ExportFirstDialogContent>
   {/if}
 </AlertDialog.Root>
