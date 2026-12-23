@@ -126,7 +126,9 @@ The Worker passes responses through unchanged (ADR 0013), so the API owns CORS.
   needs no header.
 - **`Access-Control-Expose-Headers: ETag`.** `ETag` isn't CORS-safelisted, so
   without this the SPA can't read the save's `revision` from `loadSave` (ADR
-  0009 section 1).
+  0009 section 1). *Amended 2026-12-23 (client v1 ticket 31):* `Retry-After` is
+  exposed too. It isn't safelisted either, and the client honours it on a `429`
+  (ADR 0023 §7).
 - **`Access-Control-Max-Age: 7200`**, Chrome's cap, so the preflight that
   `FMSP-Wire` and `Authorization` force (ADR 0009) is paid about once every two
   hours.
