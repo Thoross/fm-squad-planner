@@ -119,12 +119,22 @@ describe.skipIf(!url)('the save schema', () => {
     it('refuse an insert that omits the id', async () => {
       const userId = await newUser()
       const error = await queryFailure(
-        `insert into saves (user_id, manager_name, save_type, game_label)
-         values ($1, 'M', 'single_club', 'FM26')`,
+        `insert into saves (user_id, name, manager_name, save_type, game_label)
+         values ($1, 'S', 'M', 'single_club', 'FM26')`,
         [userId],
       )
-      expect(error).toMatchObject({ code: '23502' })
+      expect(error).toMatchObject({ code: '23502', column: 'id' })
     })
+  })
+
+  it('refuses a save inserted without a name', async () => {
+    const userId = await newUser()
+    const error = await queryFailure(
+      `insert into saves (id, user_id, manager_name, save_type, game_label)
+       values ($1, $2, 'M', 'single_club', 'FM26')`,
+      [randomUUID(), userId],
+    )
+    expect(error).toMatchObject({ code: '23502', column: 'name' })
   })
 
   describe('set_row_version()', () => {
@@ -151,8 +161,8 @@ describe.skipIf(!url)('the save schema', () => {
     it('overwrites a client-supplied version and updated_at on insert', async () => {
       const userId = await newUser()
       const [row] = await rowsOf<{ version: string; stale: boolean }>(
-        `insert into saves (id, user_id, manager_name, save_type, game_label, version, updated_at)
-         values ($1, $2, 'M', 'single_club', 'FM26', 99, '2000-01-01')
+        `insert into saves (id, user_id, name, manager_name, save_type, game_label, version, updated_at)
+         values ($1, $2, 'S', 'M', 'single_club', 'FM26', 99, '2000-01-01')
          returning version, updated_at < now() - interval '1 day' as stale`,
         [randomUUID(), userId],
       )
@@ -280,8 +290,8 @@ describe.skipIf(!url)('the save schema', () => {
     it('refuses a save whose active club belongs to another save', async () => {
       const saveId = randomUUID()
       await client.query(
-        `insert into saves (id, user_id, manager_name, save_type, game_label)
-         values ($1, $2, 'M', 'journeyman', 'FM27')`,
+        `insert into saves (id, user_id, name, manager_name, save_type, game_label)
+         values ($1, $2, 'S', 'M', 'journeyman', 'FM27')`,
         [saveId, g.userId],
       )
       const error = await queryFailure('update saves set active_club_id = $1 where id = $2', [
