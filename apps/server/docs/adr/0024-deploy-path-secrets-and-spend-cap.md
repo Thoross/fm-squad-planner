@@ -393,3 +393,6 @@ in practice, this is the lever.
   (`wrangler deploy --secrets-file`), so §1's and ADR 0028 §5's
   `wrangler secret put` applies only to prod, until ticket 21. §1's rotation
   order holds: the API deploys first, and step 2 is part of that same run.
+- **Server v1 ticket 21 (2026-12-26, the tag deploys prod's Worker)**: a
+  `server-v*` tag now deploys `fmsp-api` the same way, so `wrangler secret put`
+  is not needed in either environment.
