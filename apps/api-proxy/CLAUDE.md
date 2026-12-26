@@ -17,9 +17,9 @@ API's origin secret.
 ## Deploying
 
 `.github/workflows/server-deploy.yml` deploys staging on a merge to main that
-touches this package or the server, after the API, and uploads `ORIGIN_SECRET`
-from the `staging` GitHub Environment with the code. Nothing deploys prod yet
-(server ticket 21).
+touches this package or the server, and prod on a `server-v*` tag. Each deploy
+runs after the API's and uploads `ORIGIN_SECRET` from that GitHub Environment
+with the code.
 
 ## Tests
 
