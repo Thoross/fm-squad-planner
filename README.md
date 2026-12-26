@@ -31,20 +31,33 @@ behind Cloudflare Access (allowlisted emails only).
 
 The API also needs Docker. `mise run db` starts a local Postgres and PgBouncer,
 then migrates and seeds the databases. See the
-[server README](apps/server/README.md) for its environment files.
+[server README](apps/server/README.md) for its environment files. With those
+variables exported, `npm run dev` at the root starts the app and the API
+together.
 
 ## Commands
 
 From the root, these commands run in every workspace that defines them:
 
-| Command         | What it does                           |
-| --------------- | -------------------------------------- |
-| `npm run lint`  | Check formatting and lint              |
-| `npm run check` | Type-check                             |
-| `npm test`      | Run the tests                          |
+| Command                   | What it does                          |
+| ------------------------- | ------------------------------------- |
+| `npm run dev`             | Start the app and the API together    |
+| `npm run lint`            | Check formatting and lint             |
+| `npm run check`           | Type-check                            |
+| `npm test`                | Run the tests                         |
+| `npm run check:dead-code` | Write a jscpd report for each package |
 
 To run a script in one package, use `-w`, for example
 `npm test -w @thoross/fm-squad-planner-shared`.
+
+`check:dead-code` requires jscpd 5.4.3 on `PATH` and writes
+`report/jscpd/jscpd-dashboard.html` in each package. It scans a temporary copy
+of the package's `src` with TypeScript paths derived from its imports, so jscpd
+can follow aliases such as `#lib/*`. The dead-code list excludes known Svelte
+false positives, but the health score still uses the raw scan. Check new Svelte
+findings against their template bindings and event handlers before removing
+them. If something outside `src` starts a file, as the server's Dockerfile does
+`sweep.ts`, pass it as `--entry` in that package's script.
 
 | mise task           | What it does                                                    |
 | ------------------- | --------------------------------------------------------------- |

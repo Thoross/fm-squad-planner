@@ -40,6 +40,7 @@
   },
   "scripts": {
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "check:dead-code": "node ../../scripts/check-dead-code.js",
     "lint": "vp fmt --check && vp lint && prettier --check '**/*.svelte'",
     "format": "vp fmt && prettier --write '**/*.svelte'",
     "storybook": "storybook dev -p 6006",

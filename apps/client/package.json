@@ -15,7 +15,7 @@
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:seam": "test -f build/index.html && ! grep -rlF fmsp-auth-seam build",
-    "check:dead-code": "node scripts/check-dead-code.js",
+    "check:dead-code": "node ../../scripts/check-dead-code.js",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "lint": "vp fmt --check && vp lint && prettier --check '**/*.svelte' && eslint .",
     "format": "vp fmt && prettier --write '**/*.svelte'",
