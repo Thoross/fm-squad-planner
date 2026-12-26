@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { capacityCheckRequestSchema } from '@thoross/fm-squad-planner-shared'
+import { capacityCheckRequestSchema, type FullReason } from '@thoross/fm-squad-planner-shared'
 import type { Db } from '../../db/client.js'
 import type { AuthedEnv } from '../../http/env.js'
 import { malformed, storageFull } from '../../http/envelope.js'
@@ -7,7 +7,6 @@ import { jsonBody } from '../../http/jsonBody.js'
 import { countedAs } from '../../http/rate-limit.js'
 import { STORAGE_CAP } from '../../limits.js'
 import { countSaves, measureAccount } from '../saves/capacity.js'
-import type { FullReason } from '../saves/outcome.js'
 
 // checkCapacity: POST /v1/capacity-check {bytes} → 204 or 507 (ADR 0022 §3).
 //

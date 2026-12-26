@@ -41,6 +41,7 @@ jobs:
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
       api_proxy: ${{ steps.changes.outputs.api_proxy }}
+      conformance: ${{ steps.changes.outputs.conformance }}
       playwright_image: ${{ steps.playwright.outputs.image }}
     steps:
       - uses: actions/checkout@v7
@@ -283,22 +284,29 @@ jobs:
       # Without a database the database specs skip; server-database runs them.
       - run: npx vp test run
 
-  server-image:
-    name: 'server: Docker image builds'
-    needs: [changes, server-checks]
-    if: needs.changes.outputs.server == 'true'
+  # The client's SaveStore conformance spec against the real API (client ADR
+  # 0020, server ADR 0035 §1). It builds the server image from this commit, so
+  # it is also the check that the image builds. Nothing is pushed.
+  conformance:
+    name: 'conformance: the remote store against the server image'
+    needs: changes
+    if: needs.changes.outputs.conformance == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/client
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
-      # Built from the repo root, so shared comes from its workspace and the
-      # build needs no credential. Not pushed: this only proves it builds.
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/server/Dockerfile
-          push: false
-          tags: fm-api:ci
+      - uses: ./.github/actions/setup
+      - name: Build the image and start the stack
+        run: npm run stack
+      # On the runner, not in Playwright's image, which has no Docker.
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:conformance
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f specs/api-stack/compose.yaml logs
 
   # The database layer against the real migrations, behind PgBouncer in
   # transaction mode (server ADR 0016 §6). The image is pinned by digest.
@@ -383,8 +391,8 @@ jobs:
       # PgBouncer runs with one server connection, so the leak test's two
       # transactions share a backend and the test checks that by pid.
       # The whole suite runs here, not just the database specs, because this is
-      # the only job with a database: it is where the 100% coverage threshold in
-      # vitest.config.ts is enforced.
+      # the only job that gives them a database: it is where the 100% coverage
+      # threshold in vitest.config.ts is enforced.
       # The role URLs come from the step before, through $GITHUB_ENV.
       - name: Full suite with coverage, including the PgBouncer leak test
         env:
@@ -423,7 +431,7 @@ jobs:
       - client-checks
       - client-browser
       - server-checks
-      - server-image
+      - conformance
       - server-database
       - api-proxy
     runs-on: ubuntu-latest

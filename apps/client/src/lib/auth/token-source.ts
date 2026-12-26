@@ -1,5 +1,6 @@
 // What the session needs from whoever issues tokens (ADR 0025 §2). Private to
-// `auth/`: the rest of the app sees only `session`.
+// `auth/`: the rest of the app sees only `session`, and `isUnauthenticated` for
+// what `session.fetch` throws.
 
 /** Where sign-in comes back to. The hostname's registered callback in Kinde. */
 export const CALLBACK_PATH = '/auth/callback'

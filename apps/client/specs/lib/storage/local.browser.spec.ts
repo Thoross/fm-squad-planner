@@ -269,28 +269,12 @@ describe('the local store: opening', () => {
   })
 })
 
-describe('the local store: a save that is not there', () => {
-  it('rejects loadSave with unavailable', async () => {
+describe('the local store: the active save', () => {
+  it('is the one save from its creation (server ADR 0009 §4)', async () => {
     const store = await openLocalStore({ name: freshName() })
+    await store.createSave(newSave(), id())
 
-    expect(await kindOf(store.loadSave(id()))).toBe('unavailable')
-    store.close()
-  })
-
-  it('answers applyBatch with a conflict naming the save as gone', async () => {
-    const store = await openLocalStore({ name: freshName() })
-    const saveId = id()
-    const doc = newSave()
-    const write = batch([
-      { op: 'update', entity: 'player', row: { ...doc.players[0], version: 1 } },
-    ])
-
-    expect(await store.applyBatch(saveId, write)).toEqual({
-      outcome: 'conflict',
-      batch_id: write.batch_id,
-      revision: 0,
-      rows: [{ reason: 'gone', entity: 'save', id: saveId }],
-    })
+    expect(await store.listSaves()).toMatchObject([{ is_active: true }])
     store.close()
   })
 })

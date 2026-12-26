@@ -131,7 +131,7 @@ describe('CORS guard', () => {
       headers: { ...originHeaders(), Origin: LISTED },
     })
     expect(res.headers.get('access-control-allow-origin')).toBe(LISTED)
-    expect(res.headers.get('access-control-expose-headers')).toBe('ETag')
+    expect(res.headers.get('access-control-expose-headers')).toBe('ETag,Retry-After')
     expect(res.headers.get('access-control-allow-credentials')).toBeNull()
     expect(res.headers.get('vary')).toContain('Origin')
   })

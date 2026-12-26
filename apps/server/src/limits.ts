@@ -8,6 +8,8 @@
 // §5). They live in deploy/<env>.env.yaml (ADR 0024 §8). Promoting another
 // constant is one more entry in ENV_LIMITS below.
 
+import type { RateLimitReason, RateLimitScope } from '@thoross/fm-squad-planner-shared'
+
 // The storage cap's figures (ADR 0022 §1).
 export const STORAGE_CAP = {
   // Saves per account.
@@ -22,28 +24,14 @@ const MiB = 1024 * KiB
 // A fixed window, aligned to the minute, the hour or the UTC day (ADR 0023 §9).
 export type LimitWindow = 'minute' | 'hour' | 'day'
 
-// What a 429 names (ADR 0023 §7): which limit, and whose.
-export type LimitReason =
-  | 'requests'
-  | 'batches'
-  | 'batch_store'
-  | 'read_bytes'
-  | 'create_save'
-  | 'capacity_check'
-  | 'password_change'
-  | 'new_account'
-  | 'wake'
-  | 'identity_events'
-export type LimitScope = 'account' | 'ip' | 'global'
-
 export interface Limit {
   // The counter's name. Distinct per limit within a scope, so two limits on
   // one key whose windows start together (an hour and a day both begin at
   // midnight) never share a row. Limits in different scopes may share a name:
   // their scope keys (a users.id, 'ip:…', 'global') keep their rows apart.
   readonly name: string
-  readonly reason: LimitReason
-  readonly scope: LimitScope
+  readonly reason: RateLimitReason
+  readonly scope: RateLimitScope
   readonly window: LimitWindow
   // The most a window allows. One more is refused.
   readonly max: number
@@ -51,8 +39,8 @@ export interface Limit {
 
 // A refused request: which limit, and the seconds until its window rolls.
 export interface Refusal {
-  readonly reason: LimitReason
-  readonly scope: LimitScope
+  readonly reason: RateLimitReason
+  readonly scope: RateLimitScope
   readonly retryAfter: number
 }
 
@@ -81,8 +69,8 @@ export interface Limits {
 
 const limit = (
   name: string,
-  reason: LimitReason,
-  scope: LimitScope,
+  reason: RateLimitReason,
+  scope: RateLimitScope,
   window: LimitWindow,
   max: number,
 ): Limit => ({ name, reason, scope, window, max })

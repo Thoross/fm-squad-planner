@@ -8,6 +8,8 @@
 # - Its dependents run too, but only when what they import changes: shared's
 #   src/, package.json or tsconfig.build.json (its dist/ is built from them),
 #   or the design system's src/ or package.json.
+# - Conformance, the client's remote store against the server image, runs when
+#   either changes, or what they import from shared does.
 # - Shared runs when a consumer's pin on it moves, for its pin check.
 # - A lockfile change counts as a change to the package.json of each workspace
 #   it reaches (lock-changes.mjs).
@@ -74,3 +76,4 @@ out design_system "$shared_api|^packages/design-system/"
 out client "$shared_api|$design_system_api|^apps/client/"
 out server "$shared_api|^apps/server/"
 out api_proxy '^apps/api-proxy/'
+out conformance "$shared_api|^apps/(client|server)/"

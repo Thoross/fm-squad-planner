@@ -22,6 +22,9 @@
     "test:unit": "vp test",
     "test:unit:coverage": "vp test run --coverage --watch",
     "test": "npm run test:unit -- --run && npm run test:e2e",
+    "test:conformance": "vp test run --config vite.conformance.config.ts",
+    "stack": "docker compose -f specs/api-stack/compose.yaml up -d --build --wait api edge",
+    "stack:down": "docker compose -f specs/api-stack/compose.yaml down",
     "test:e2e": "playwright install && playwright test"
   },
   "dependencies": {
@@ -30,7 +33,7 @@
     "@fontsource/nova-mono": "^5.3.0",
     "@kinde-oss/kinde-auth-pkce-js": "^4.5.3",
     "@thoross/fm-squad-planner-design-system": "0.6.0",
-    "@thoross/fm-squad-planner-shared": "0.8.0"
+    "@thoross/fm-squad-planner-shared": "0.9.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

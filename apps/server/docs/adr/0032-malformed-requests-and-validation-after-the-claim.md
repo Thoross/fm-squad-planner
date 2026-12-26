@@ -70,7 +70,9 @@ object with a usable `batch_id`.
 
 `not_found` (ADR 0009 §2's `404`), `key_reused` (ADR 0010) and `malformed`
 (above) are not in shared `0.5.0`'s `StorageErrorKind`. The API defines them in
-`src/http/envelope.ts` until a package release adds them. ADR 0010's
+`src/http/envelope.ts` until a package release adds them. *Done 2026-12-23:*
+shared `0.9.0` has them, with `precondition_required` and `rate_limited`, as
+`ApiErrorKind`. ADR 0010's
 Consequences already put the first two in the package, and `malformed` joins
 them.
 

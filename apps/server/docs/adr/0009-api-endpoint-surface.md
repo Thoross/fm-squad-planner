@@ -293,7 +293,8 @@ In order, each step answering before the next runs:
   measure. The body limit is 12 MiB for the API group and 64 KiB for identity
   events. The open items in §6 and *Consequences* are closed.
 - **ADR 0023 (rate limiting)**: §2 gains `429` with kind `rate_limited`, plus
-  `reason`, `scope` and `Retry-After`. Shipping it is a `WIRE_VERSION` bump.
+  `reason`, `scope` and `Retry-After`. It shipped without a `WIRE_VERSION`
+  bump, since no client had called the API yet.
   §7's path gains per-account count limits after the session and before the
   body limit, and byte budgets for `applied_batches` and full-save reads inside
   the transaction.

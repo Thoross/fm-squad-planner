@@ -13,7 +13,7 @@ export function corsGuard(allowedOrigins: readonly string[]): MiddlewareHandler 
     origin: [...allowedOrigins],
     allowMethods,
     allowHeaders,
-    exposeHeaders: ['ETag'],
+    exposeHeaders: ['ETag', 'Retry-After'],
     maxAge: 7200,
     credentials: false,
   })

@@ -1,29 +1,13 @@
 import type { Context, ErrorHandler } from 'hono'
-import type { StorageErrorKind } from '@thoross/fm-squad-planner-shared'
+import type { ApiErrorKind, FullReason } from '@thoross/fm-squad-planner-shared'
 import type { NeonQuotaReporter } from '../db/neon-quota.js'
 import type { Logger } from '../logger/index.js'
 import { STORAGE_CAP } from '../limits.js'
-import type { FullReason } from '../services/saves/outcome.js'
 
 // ADR 0009 §2: every refusal that is not a typed body carries this envelope.
-// The client switches on `kind` and never on the message.
+// The client switches on `kind` and never on the message. The kinds, reasons
+// and scopes are the shared package's, which the client reads them with.
 //
-// The shared package's StorageErrorKind holds the four mode-neutral kinds.
-// The API's refusals add four it does not have yet: `not_found` (a save that
-// is missing or not the caller's, ADR 0009 §2), `key_reused` (ADR 0010 §1),
-// `malformed` (ADR 0032: a body too broken to answer with a BatchResult,
-// which keeps `invalid` for the BatchResult outcome), and `rate_limited` (ADR
-// 0023 §7, which joins the mode-neutral kinds in a package release with a
-// WIRE_VERSION bump), and `precondition_required` (a delete with no usable
-// If-Match, ADR 0009 §5). Until releases move them, all five live here.
-export type ApiErrorKind =
-  | StorageErrorKind
-  | 'not_found'
-  | 'key_reused'
-  | 'malformed'
-  | 'rate_limited'
-  | 'precondition_required'
-
 // `detail` adds fields a kind defines, such as full's `reason`.
 export const errorEnvelope = (
   c: Context,
@@ -34,8 +18,7 @@ export const errorEnvelope = (
 ) => c.json({ error: { kind, ...detail, message } }, status)
 
 // 507: the storage cap (ADR 0022 §4). `reason` says which limit, so the client
-// can word it; the remedy for both is to export or delete. The shared package's
-// envelope type gains `reason` in a later release.
+// can word it; the remedy for both is to export or delete.
 const FULL_MESSAGE: Record<FullReason, string> = {
   save_count: `this account already holds ${STORAGE_CAP.saves} saves`,
   bytes: `this account is out of space`,

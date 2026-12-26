@@ -30,8 +30,8 @@ Oxlint enforces this, from the root `vite.config.ts`. `vitest.config.ts` runs on
 ### Test coverage
 
 `src/` is held at 100% statements, branches, functions and lines, enforced by
-the thresholds in `vitest.config.ts`. CI enforces it in the Database workflow,
-the only job with a Postgres. The database specs skip without
+the thresholds in `vitest.config.ts`. CI enforces it in the `server-database` job,
+the only one that gives the specs a Postgres. The database specs skip without
 `TEST_DATABASE_URL`, `APP_DATABASE_URL`, `SWEEPER_DATABASE_URL` and
 `PGBOUNCER_APP_URL`. Locally, `compose.yaml` provides that database: a
 Postgres and PgBouncer set up the way CI sets them up, holding `fmsp` for the
