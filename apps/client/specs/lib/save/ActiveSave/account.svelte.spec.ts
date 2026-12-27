@@ -196,6 +196,36 @@ describe('adding a save to the account', () => {
     expect(second).toBe(first)
   })
 
+  it.each(['save_count', 'bytes'] as const)(
+    'says so when the save an earlier try stored is what fills the account (%s)',
+    async (reason) => {
+      const { save, store } = await inAccount([named('First career'), named('Road to Europe')])
+      const land = vi.mocked(store.createSave).getMockImplementation()!
+      vi.mocked(store.createSave).mockImplementationOnce(async (...sent) => {
+        await land(...sent)
+        throw offline()
+      })
+      const bundle = named('Sam Okafor')
+      expect(await save.createSave(bundle)).toMatchObject({ reason: 'unavailable' })
+      vi.mocked(store.checkCapacity).mockRejectedValue(new StorageError('full', '', { reason }))
+
+      expect(await save.createSave(bundle)).toEqual({
+        ok: false,
+        reason: 'full',
+        refusal: {
+          title: '“Sam Okafor” is already in your account',
+          text: 'An earlier try saved it. Go back to Saves to open it.',
+        },
+      })
+
+      // Nobody can say it is there, so the account's own words stand.
+      vi.mocked(store.listSaves).mockRejectedValue(offline())
+      expect(await save.createSave(bundle)).toMatchObject({
+        refusal: { text: expect.stringContaining('Delete') },
+      })
+    },
+  )
+
   it('counts a save that was stored but won’t load as created, and Retry opens it', async () => {
     const { save, store } = await inAccount([])
     const load = vi.mocked(store.loadSave).getMockImplementation()!

@@ -29,7 +29,7 @@ import { openLocalStore } from '#lib/storage/local.ts'
 import { isGone, openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
 import { nextSave, selectStore, type SelectRequest, type Selection } from '#lib/storage/selector.ts'
 import { freeName } from './free-name'
-import { refusalOf, type Refusal } from './refusal'
+import { refusalOf, storedRefusal, type Refusal } from './refusal'
 import {
   WriteQueue,
   applyEdits,
@@ -436,9 +436,21 @@ export class ActiveSave {
       await this.account.checkCapacity(bundle)
       return await this.#create(this.#store, bundle)
     } catch (error) {
-      return refused(error)
+      const result = refused(error)
+      return result.reason === 'full' && (await this.#holds(bundle.save.id))
+        ? { ...result, refusal: storedRefusal(bundle.save.name) }
+        : result
     } finally {
       this.reloading = false
+    }
+  }
+
+  /** Whether the account has this save, as far as it can say. */
+  async #holds(saveId: string): Promise<boolean> {
+    try {
+      return (await this.account.listSaves()).some((save) => save.id === saveId)
+    } catch {
+      return false
     }
   }
 

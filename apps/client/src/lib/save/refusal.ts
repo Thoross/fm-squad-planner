@@ -58,6 +58,12 @@ export const refusalOf = (error: unknown): Refusal | null => {
 /** A refusal where there is no room for a title. */
 export const inOneLine = ({ title, text }: Refusal): string => `${title}. ${text}`
 
+/** The account has no room, and this save, stored by a try whose answer was lost, is part of why. */
+export const storedRefusal = (name: string): Refusal => ({
+  title: `“${name}” is already in your account`,
+  text: 'An earlier try saved it. Go back to Saves to open it.',
+})
+
 /** Another save can't open or be added while the open one has changes to store (ADR 0009 §9). */
 export const unsavedRefusal = (save: ActiveSave): Refusal => ({
   title: `Changes to “${save.current?.document.save.name}” haven’t been saved yet`,
