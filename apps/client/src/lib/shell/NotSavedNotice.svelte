@@ -12,10 +12,13 @@
     invalid: "it didn't pass the save's checks",
     full: "this browser's storage is full",
   }
+  const fullAccount = 'your account has reached 10 MiB, the most it can hold'
 </script>
 
 {#if save.notSaved !== null}
-  {@const message = `Your last change wasn't saved: ${why[save.notSaved]}. The save has been reloaded.`}
+  {@const reason =
+    save.notSaved === 'full' && save.mode === 'account' ? fullAccount : why[save.notSaved]}
+  {@const message = `Your last change wasn't saved: ${reason}. The save has been reloaded.`}
   <Alert.Root variant="destructive" class="rounded-none border-x-0 border-t-0">
     <Alert.Description>{message}</Alert.Description>
     <Alert.Action>

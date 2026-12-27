@@ -9,6 +9,7 @@
   import { session } from '#lib/auth/session.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import BlockedScreen from '#lib/shell/BlockedScreen.svelte'
+  import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
   import SignInFailed from '#lib/shell/SignInFailed.svelte'
   import type { LayoutProps } from './$types'
@@ -36,6 +37,12 @@
 
 {#if activeSave.status === 'blocked'}
   <BlockedScreen />
+{:else if activeSave.cantReach}
+  <CantReachAccount
+    refusal={activeSave.refusal}
+    onretry={() => activeSave.retryAccount()}
+    oncontinue={() => activeSave.continueWithoutAccount()}
+  />
 {:else}
   {@render children()}
 {/if}

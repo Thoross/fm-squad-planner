@@ -30,6 +30,14 @@ describe('the shell layout', () => {
     expect(page.getByText('The screen').query()).toBeNull()
   })
 
+  it('shows the account skeleton while the account is asked for a save', async () => {
+    activeSave.status = 'checking'
+    await render(Layout, { children, params: {}, data: {} })
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Checking your account…')
+    expect(page.getByText('The screen').query()).toBeNull()
+  })
+
   it('renders the screen under the header once ready', async () => {
     activeSave.current = { revision: 0, document: newSave() }
     activeSave.status = 'ready'

@@ -54,6 +54,23 @@ describe('the root layout', () => {
     expect(page.getByText('The page itself').query()).toBeNull()
   })
 
+  it('offers Retry in place of the page when the account can’t be reached', async () => {
+    const retry = vi.spyOn(activeSave, 'retryAccount').mockResolvedValue()
+    const go = vi.spyOn(activeSave, 'continueWithoutAccount').mockResolvedValue()
+    await render(Layout, { children, params: {}, data: {} })
+    activeSave.status = 'checking'
+    activeSave.cantReach = true
+
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await page.getByRole('button', { name: 'Continue without an account' }).click()
+
+    expect(page.getByText('The page itself').query()).toBeNull()
+    expect(retry).toHaveBeenCalledOnce()
+    expect(go).toHaveBeenCalledOnce()
+    activeSave.cantReach = false
+    vi.restoreAllMocks()
+  })
+
   it('puts the outdated overlay over the page', async () => {
     await render(Layout, { children, params: {}, data: {} })
     activeSave.status = 'outdated'

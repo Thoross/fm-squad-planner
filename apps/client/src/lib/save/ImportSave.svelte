@@ -3,9 +3,10 @@
      mode's replace confirm (ADR 0009 §10), and only when a save is held and the
      user hasn't already agreed to replace it. Used in save settings, and in
      setup as *Restore from a file…*, where there may be no save at all and the
-     page shows the refusal. Account mode's capacity check
-     comes with ticket 32. -->
+     page shows the refusal. In an account the save joins the others, so nothing
+     is asked; `/saves` gives its own button and shows what went wrong. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
@@ -15,21 +16,29 @@
   import ProblemsAlert from '#lib/components/ProblemsAlert.svelte'
   import { activeSave } from './active-save.svelte'
   import ReplaceSaveDialog from './ReplaceSaveDialog.svelte'
+  import { inOneLine, unsavedRefusal, type Refusal } from './refusal'
   import { readSaveFile, refusalMessages } from './save-file'
 
   let {
     restore = false,
+    trigger,
     problems = $bindable([]),
+    refusal = $bindable(null),
   }: {
     /** Setup's look: a *Restore from a file…* button; the page shows `problems`. */
     restore?: boolean
     /** Why the last file was refused, if it was. */
     problems?: readonly string[]
+    /** `/saves`'s button, given what picks a file and whether one is being stored. */
+    trigger?: Snippet<[pick: () => void, storing: boolean]>
+    /** Why the account refused the save, where it gave a reason. */
+    refusal?: Refusal | null
   } = $props()
 
   let picker: HTMLInputElement | null = $state(null)
   let pending: SaveBundle | null = null
   let confirming = $state(false)
+  let storing = $state(false)
 
   async function pick(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
     const input = event.currentTarget
@@ -40,6 +49,7 @@
     const text = await file.text()
     // Cleared, so picking the same file again reads it again.
     input.value = ''
+    refusal = null
     const read = readSaveFile(text)
     if (!read.ok) {
       problems = refusalMessages(read)
@@ -47,18 +57,20 @@
     }
     problems = []
     pending = read.bundle
-    if (activeSave.current !== null) {
+    if (activeSave.current !== null && activeSave.mode === 'local') {
       confirming = true
       return
     }
-    const refusal = await store()
-    problems = refusal === null ? [] : [refusal]
+    storing = true
+    const why = await store()
+    storing = false
+    problems = why === null ? [] : [why]
   }
 
   /** Store the pending save, replacing any held one: `null` when done, or why not. */
   async function store(): Promise<string | null> {
-    const held = activeSave.current !== null
-    const result = await activeSave.replaceSave(pending!)
+    const held = activeSave.current !== null && activeSave.mode === 'local'
+    const result = await activeSave.importSave(pending!)
     if (result.ok) {
       await goto(resolve('/(app)'))
       return null
@@ -67,6 +79,10 @@
       // The old save went with the delete: setup explains. "Try again" here
       // would say nothing was lost.
       return null
+    }
+    refusal = result.reason === 'unsaved' ? unsavedRefusal(activeSave) : (result.refusal ?? null)
+    if (refusal !== null) {
+      return trigger ? null : inOneLine(refusal)
     }
     if (!held) {
       return 'The imported save couldn’t be stored. Try again.'
@@ -77,20 +93,29 @@
   }
 </script>
 
-{#if restore}
+<!-- A button picks the file, so the input stays out of the tab order. -->
+{#snippet hiddenPicker()}
+  <input
+    bind:this={picker}
+    class="sr-only"
+    type="file"
+    accept=".json,application/json"
+    tabindex="-1"
+    aria-hidden="true"
+    onchange={pick}
+  />
+{/snippet}
+
+{#if trigger}
+  {@render trigger(() => picker?.click(), storing)}
+  {@render hiddenPicker()}
+{:else if restore}
   <div class="flex flex-col items-start gap-1">
-    <Button variant="outline" onclick={() => picker?.click()}>Restore from a file…</Button>
+    <Button variant="outline" disabled={storing} onclick={() => picker?.click()}>
+      Restore from a file…
+    </Button>
     <span class="text-xs text-muted-foreground">A restored file always starts a new save.</span>
-    <!-- The button picks the file, so the input stays out of the tab order. -->
-    <input
-      bind:this={picker}
-      class="sr-only"
-      type="file"
-      accept=".json,application/json"
-      tabindex="-1"
-      aria-hidden="true"
-      onchange={pick}
-    />
+    {@render hiddenPicker()}
   </div>
 {:else}
   <Field.Field>
@@ -99,7 +124,7 @@
     <Field.Description>An imported file always starts a new save.</Field.Description>
   </Field.Field>
 {/if}
-{#if !restore}
+{#if !restore && !trigger}
   <ProblemsAlert title="This file can’t be imported:" {problems} />
 {/if}
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { whatWillBeLost } from '#lib/save/replace.ts'
+import { summaryOf, whatWillBeLost } from '#lib/save/replace.ts'
+import { row } from './testing/rows'
 import { fullSave } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { player } from '#specs/fixtures/utils.ts'
@@ -35,6 +36,15 @@ describe('whatWillBeLost', () => {
 
     expect(whatWillBeLost(save)).toBe(
       'Test Manager’s save at Test United and Leyton Orient, with 3 players and no formations',
+    )
+  })
+})
+
+describe('summaryOf', () => {
+  it('names a save from its row, before it has loaded', () => {
+    expect(summaryOf(row())).toBe('“Road to Europe”, Sam Okafor’s save at Norwich, 2027/28')
+    expect(summaryOf(row({ name: 'Sam Okafor', club_name: null, season_label: null }))).toBe(
+      'Sam Okafor’s save',
     )
   })
 })

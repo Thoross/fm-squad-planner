@@ -1,6 +1,6 @@
 import { id, player } from '#specs/fixtures/utils.ts'
 import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
-import { describe, it, expect } from 'vite-plus/test'
+import { describe, it, expect, vi } from 'vite-plus/test'
 import { created, onScripted } from '../testing/activeSaveFixtures'
 import { appliedFor } from '../testing/scripted-store'
 import { createActiveSave } from '#lib/save/active-save.svelte.ts'
@@ -87,6 +87,19 @@ describe('importBatch', () => {
     expect(store.sent).toHaveLength(2)
   })
 
+  it('passes on the account’s reason for refusing', async () => {
+    const { save, store, bundle } = await onScripted()
+
+    const importing = save.importBatch(adding(bundle))
+    await flushPromises()
+    store.sent[0].reject(new StorageError('rate_limited', '', { reason: 'batch_store' }))
+
+    await expect(importing).resolves.toMatchObject({
+      outcome: 'rate_limited',
+      refusal: { title: 'You’ve made too many changes today' },
+    })
+  })
+
   it('reports a storage failure by its kind, keeping the save, so the same batch can be retried', async () => {
     const { save, store, bundle } = await onScripted()
     const batch = adding(bundle)
@@ -155,5 +168,19 @@ describe('importBatch', () => {
     await expect(createActiveSave().importBatch({ batch_id: 'b', writes: [] })).rejects.toThrow(
       'no save is loaded',
     )
+  })
+
+  it('sends nothing when landing an earlier change finds the save gone', async () => {
+    const { save, store, bundle } = await withHeldChange()
+    vi.mocked(store.loadSave).mockRejectedValue(new StorageError('unavailable', 'gone'))
+    vi.mocked(store.listSaves).mockResolvedValue([])
+
+    const importing = save.importBatch(adding(bundle))
+    await flushPromises()
+    const { batch_id } = store.sent[1].batch
+    store.sent[1].resolve({ outcome: 'conflict', batch_id, revision: 0, rows: [] })
+
+    await expect(importing).resolves.toEqual({ outcome: 'unavailable' })
+    expect(store.sent).toHaveLength(2)
   })
 })

@@ -29,4 +29,15 @@ describe('the not-saved notice', () => {
     await page.getByRole('button', { name: 'Dismiss' }).click()
     await expect.element(alert).not.toBeInTheDocument()
   })
+
+  it('says an account is full, not this browser', async () => {
+    const save = loaded()
+    save.mode = 'account'
+    save.notSaved = 'full'
+    await render(NotSavedNotice, { save })
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent('your account has reached 10 MiB, the most it can hold')
+  })
 })

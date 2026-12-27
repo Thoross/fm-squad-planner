@@ -1,8 +1,12 @@
-// The selector over real IndexedDB (ADR 0002 §9): a local save wins, and with
-// none the local store is handed over empty.
-import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { LOCAL_DB_NAME, openLocalStore, type LocalStore } from '#lib/storage/local.ts'
-import { selectStore } from '#lib/storage/selector.ts'
+// The selector over real IndexedDB (ADR 0002 §9): a local save wins, then a
+// session's account, and with neither the local store is handed over empty.
+import { StorageError } from '@thoross/fm-squad-planner-shared'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import type { SessionStatus } from '#lib/auth/session.svelte.ts'
+import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
+import { nextSave, selectStore, type SelectOptions } from '#lib/storage/selector.ts'
+import { row } from '#specs/lib/save/testing/rows.ts'
+import { scriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { id } from '#specs/fixtures/utils.ts'
 
@@ -20,30 +24,55 @@ afterEach(() => {
   }
 })
 
+const signedIn: SessionStatus = { kind: 'signed-in', userId: 'kp_sam', email: null }
+
+/** A session that settles as `after` once it is asked. */
+function sessionThat(
+  after: SessionStatus | 'unreachable',
+  from: SessionStatus['kind'] = 'restoring',
+) {
+  const session = {
+    status: { kind: from } as SessionStatus,
+    unreachable: false,
+    settle: () => {
+      session.unreachable = after === 'unreachable'
+      session.status = after === 'unreachable' ? { kind: 'restoring' } : after
+      return Promise.resolve(null)
+    },
+    start: vi.fn(() => session.settle()),
+    retry: vi.fn(async () => void (await session.settle())),
+  }
+  return session
+}
+
+function select(options: Partial<SelectOptions> = {}) {
+  const account = scriptedStore()
+  vi.mocked(account.setActiveSave).mockResolvedValue()
+  const checking = vi.fn()
+  const run = () =>
+    selectStore({ account, checking, openLocal: () => open(`fmsp-select-${id()}`), ...options })
+  return { account, checking, run }
+}
+
 describe('selectStore', () => {
   it('opens the local save when there is one', async () => {
     const name = `fmsp-select-${id()}`
     const save = newSave()
     await (await open(name)).createSave(save, id())
 
-    const selection = await selectStore(() => open(name))
+    const session = sessionThat(signedIn)
+    const { run, checking } = select({ openLocal: () => open(name), session })
 
-    expect(selection).toMatchObject({ mode: 'local', saveId: save.save.id })
+    expect(await run()).toMatchObject({ mode: 'local', saveId: save.save.id })
+    expect(checking).not.toHaveBeenCalled()
+    expect(session.start).not.toHaveBeenCalled()
   })
 
   it('hands over the local store, empty, when there is none', async () => {
-    const selection = await selectStore(() => open(`fmsp-select-${id()}`))
+    const selection = await select().run()
 
     expect(selection).toMatchObject({ mode: 'local', saveId: null })
     await expect(selection.store.listSaves()).resolves.toEqual([])
-  })
-
-  it('opens the app database by default', async () => {
-    const selection = await selectStore()
-
-    expect(selection.mode).toBe('local')
-    ;(selection.store as LocalStore).close()
-    indexedDB.deleteDatabase(LOCAL_DB_NAME)
   })
 
   it('rejects as the local store does when storage is blocked', async () => {
@@ -53,8 +82,88 @@ describe('selectStore', () => {
       },
     } as unknown as IDBFactory
 
-    await expect(selectStore(() => openLocalStore({ indexedDB: blocked }))).rejects.toMatchObject({
-      kind: 'unavailable',
-    })
+    const { run, checking } = select({ openLocal: () => openLocalStore({ indexedDB: blocked }) })
+
+    await expect(run()).rejects.toMatchObject({ kind: 'unavailable' })
+    expect(checking).not.toHaveBeenCalled()
+  })
+})
+
+describe('selectStore with no local save', () => {
+  it.each(['signed-out', 'unavailable'] as const)('asks nobody when %s', async (kind) => {
+    const session = sessionThat(signedIn, kind)
+    const { run, checking, account } = select({ session })
+
+    expect(await run()).toMatchObject({ mode: 'local', saveId: null })
+    expect(checking).not.toHaveBeenCalled()
+    expect(session.start).not.toHaveBeenCalled()
+    expect(account.listSaves).not.toHaveBeenCalled()
+  })
+
+  it('asks nobody when told to stay local', async () => {
+    const session = sessionThat(signedIn)
+    const { run } = select({ session, localOnly: true })
+
+    expect(await run()).toMatchObject({ mode: 'local', saveId: null })
+    expect(session.start).not.toHaveBeenCalled()
+  })
+
+  it('opens the account’s active save', async () => {
+    const { run, account, checking } = select({ session: sessionThat(signedIn) })
+    const active = row({ is_active: true })
+    vi.mocked(account.listSaves).mockResolvedValue([row(), active])
+
+    expect(await run()).toEqual({ mode: 'account', store: account, saveId: active.id })
+    expect(checking).toHaveBeenCalledOnce()
+    expect(account.setActiveSave).not.toHaveBeenCalled()
+  })
+
+  it('opens the one edited last when none is active, and marks it', async () => {
+    const { run, account } = select({ session: sessionThat(signedIn) })
+    const latest = row({ edited_at: '2026-12-20T12:00:00.000Z' })
+    vi.mocked(account.listSaves).mockResolvedValue([row(), latest, row()])
+    vi.mocked(account.setActiveSave).mockRejectedValue(new StorageError('unavailable', 'offline'))
+
+    expect(await run()).toMatchObject({ saveId: latest.id })
+    expect(account.setActiveSave).toHaveBeenCalledWith(latest.id)
+  })
+
+  it('has nothing to open in an empty account', async () => {
+    const { run, account } = select({ session: sessionThat(signedIn) })
+    vi.mocked(account.listSaves).mockResolvedValue([])
+
+    expect(await run()).toEqual({ mode: 'account', store: account, saveId: null })
+    expect(account.setActiveSave).not.toHaveBeenCalled()
+  })
+
+  it('stays local when the session turns out to be over', async () => {
+    const { run, account } = select({ session: sessionThat({ kind: 'signed-out' }) })
+
+    expect(await run()).toMatchObject({ mode: 'local', saveId: null })
+    expect(account.listSaves).not.toHaveBeenCalled()
+  })
+
+  it('rejects while the sign-in host is unreachable, then retries it', async () => {
+    const session = sessionThat('unreachable')
+    const { run, account } = select({ session })
+    vi.mocked(account.listSaves).mockResolvedValue([])
+
+    await expect(run()).rejects.toMatchObject({ kind: 'unavailable' })
+    session.settle = () => {
+      session.unreachable = false
+      session.status = signedIn
+      return Promise.resolve(null)
+    }
+
+    expect(await run()).toMatchObject({ mode: 'account' })
+    expect(session.retry).toHaveBeenCalledOnce()
+  })
+})
+
+describe('nextSave', () => {
+  it('prefers the active save to a later edit', () => {
+    const active = row({ is_active: true })
+    expect(nextSave([row({ edited_at: '2026-12-25T00:00:00.000Z' }), active])).toBe(active)
+    expect(nextSave([])).toBeUndefined()
   })
 })

@@ -409,7 +409,6 @@
     unavailable: 'Couldn’t reach your save, so nothing was imported. Your review is still here.',
     unauthenticated: 'Your session has ended. Sign in again, then retry.',
     outdated: 'Your save is newer than this app, so nothing was imported.',
-    // Worded by `reason` in ticket 32.
     rate_limited: 'Your account has reached a limit, so nothing was imported. Try again later.',
   }
 
@@ -459,7 +458,20 @@
         refused.set(index, rejections)
       }
     }
-    failure = { message: FAILURES[result.outcome], retry }
+    failure = { message: failureMessage(result), retry }
+  }
+
+  type Failed = Exclude<ImportOutcome, { outcome: 'applied' | 'conflict' }>
+
+  /** The account's reason where it gave one (server ADRs 0022 §4, 0023 §7). */
+  const failureMessage = (result: Failed): string => {
+    if (result.outcome === 'full' && save.mode === 'account') {
+      return 'This import would take your account past 10 MiB, the most it can hold, so nothing was imported.'
+    }
+    const refusal = 'refusal' in result ? result.refusal : undefined
+    return refusal === undefined
+      ? FAILURES[result.outcome]
+      : `${refusal.title}, so nothing was imported. ${refusal.text}`
   }
 
   /** Drop the failed batch: the next commit is built from the decisions as they then are. */

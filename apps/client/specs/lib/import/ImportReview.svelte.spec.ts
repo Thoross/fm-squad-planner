@@ -745,6 +745,26 @@ describe('committing', () => {
     expect(importBatch.mock.calls[1]![0]).toBe(importBatch.mock.calls[0]![0])
   })
 
+  it('words the account’s refusal by its reason', async () => {
+    const { save } = await renderReview([
+      {
+        outcome: 'rate_limited',
+        refusal: { title: 'You’ve made too many changes today', text: 'Try again in 5 hours.' },
+      },
+      { outcome: 'full' },
+    ])
+    save.mode = 'account'
+    await unblock()
+
+    await importButton().click()
+    await shows(
+      'alert',
+      'You’ve made too many changes today, so nothing was imported. Try again in 5 hours.',
+    )
+    await importButton().click()
+    await shows('alert', 'would take your account past 10 MiB')
+  })
+
   it('drops the failed batch on Back to the review, building a new one next time', async () => {
     const { importBatch } = await renderReview([
       { outcome: 'unauthenticated' },

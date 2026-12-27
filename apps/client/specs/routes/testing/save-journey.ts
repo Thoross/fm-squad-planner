@@ -28,7 +28,7 @@ export async function startOnImport(page: Page) {
   await expect(page).toHaveURL(/\/import$/)
 }
 
-export async function openSaveMenuItem(page: Page, name: string) {
+export async function openSaveMenuItem(page: Page, name: string | RegExp) {
   await page.getByRole('button', { name: 'Save menu' }).click()
   await page.getByRole('menuitem', { name }).click()
 }

@@ -5,6 +5,7 @@
 #
 #   npm run stack               build, migrate and start it
 #   npm run test:conformance    the SaveStore conformance spec against it
+#   npm run test:e2e:conformance   the signed-in journeys against it
 #   npm run stack:down          remove it, data included
 #
 # Throwaway and local only: one port, bound to 127.0.0.1, and fixed credentials.
@@ -51,8 +52,9 @@ services:
     environment:
       DATABASE_URL: postgres://app:app-test-password@postgres:5432/fmsp
       ORIGIN_SECRET: conformance
-      # The conformance project's page (vite.conformance.config.ts).
-      ALLOWED_ORIGINS: http://localhost:63416
+      # The conformance project's page (vite.conformance.config.ts), and the
+      # signed-in journeys', which are served as staging's hostname.
+      ALLOWED_ORIGINS: http://localhost:63416,https://staging.fmsquad.app
       AUTH_ISSUER: http://edge:8080
       AUTH_AUDIENCE: conformance
       AUTH_JWKS_URL: http://edge:8080/.well-known/jwks

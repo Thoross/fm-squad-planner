@@ -5,6 +5,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import AccountSkeleton from '#lib/shell/AccountSkeleton.svelte'
   import AppHeader from '#lib/shell/AppHeader.svelte'
   import BackupNudge from '#lib/shell/BackupNudge.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
@@ -32,6 +33,8 @@
   <main class="screen">
     {@render children()}
   </main>
+{:else if activeSave.status === 'checking'}
+  <AccountSkeleton />
 {:else}
   <p class="loading" role="status">
     <Spinner aria-hidden="true" />

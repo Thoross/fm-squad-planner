@@ -12,14 +12,18 @@
     open,
     toFile,
     before,
+    onreload,
     children,
     ...rest
   }: Omit<ComponentProps<typeof DestructiveDialogContent>, 'secondaryAction'> & {
     /** Whether the dialog is open: each opening starts again. */
     open: boolean
-    toFile: ActiveSave['toFile']
+    /** `null` until the save has loaded. */
+    toFile: ActiveSave['toFile'] | null
     /** What the user is about to do, ending *before you …*. */
     before: string
+    /** The save couldn't be loaded: *Try again* takes the export's place. */
+    onreload?: (() => void) | undefined
   } = $props()
 
   /** The name of the file last sent to the browser. */
@@ -32,7 +36,7 @@
   })
 
   function exportSave(): void {
-    const file = toFile()
+    const file = toFile!()
     downloadFile(file)
     sent = file.name
   }
@@ -47,8 +51,12 @@
     {/if}
   </p>
   {#snippet secondaryAction()}
-    <Button variant="outline" onclick={exportSave}>
-      {sent === null ? 'Export it first' : 'Export again'}
-    </Button>
+    {#if onreload}
+      <Button variant="outline" onclick={onreload}>Try again</Button>
+    {:else}
+      <Button variant="outline" disabled={toFile === null || rest.sending} onclick={exportSave}>
+        {sent === null ? 'Export it first' : 'Export again'}
+      </Button>
+    {/if}
   {/snippet}
 </DestructiveDialogContent>
