@@ -1,10 +1,11 @@
 // The setup form (ADR 0009 §7) over a stubbed active save: what it asks, its
 // defaults, and what it does with the answer.
 import { page, userEvent } from 'vite-plus/test/browser'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { goto } from '$app/navigation'
 import { downloadFile } from '#lib/save/download.ts'
+import { exportSave } from '#lib/save/save-file.ts'
 import { takeGridOnArrival } from '#lib/shell/arrival.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { session } from '#lib/auth/session.svelte.ts'
@@ -474,18 +475,38 @@ describe('the way in for an account user', () => {
     expect(signIn).toHaveBeenCalledExactlyOnceWith('/')
   })
 
-  it.each([
-    ['sam@example.com', "You're signed in as sam@example.com."],
-    [null, "You're signed in."],
-  ])('says who is signed in (%s), and that account saves do not open yet', async (email, text) => {
+  const reopen = () => page.getByRole('button', { name: 'Open a save from your account' })
+
+  it.each(['ready', 'checking'] as const)(
+    'signed in but on this browser alone, asks the account again (%s)',
+    async (after) => {
+      const retry = vi.spyOn(activeSave, 'retryAccount').mockImplementation(async () => {
+        activeSave.status = after
+      })
+      activeSave.status = 'empty'
+      session.status = { kind: 'signed-in', userId: 'kp_sam', email: null }
+      await render(Page)
+      expect(offer().query()).toBeNull()
+      await reopen().click()
+
+      expect(retry).toHaveBeenCalledOnce()
+      expect(vi.mocked(goto).mock.calls).toEqual(after === 'ready' ? [['/']] : [])
+    },
+  )
+
+  it('says why the account couldn’t be opened', async () => {
     activeSave.status = 'empty'
-    session.status = { kind: 'signed-in', userId: 'kp_sam', email }
+    activeSave.refusal = {
+      title: 'We can’t open any more new accounts today',
+      text: 'You can still plan in this browser. Try again later.',
+    }
+    session.status = { kind: 'signed-in', userId: 'kp_sam', email: null }
     await render(Page)
 
     await expect
-      .element(page.getByText(`${text} Saves in your account can't be opened here yet.`))
-      .toBeVisible()
-    expect(offer().query()).toBeNull()
+      .element(page.getByRole('alert'))
+      .toMatchTextContent('You can still plan in this browser.')
+    activeSave.refusal = null
   })
 
   it('is not offered beside a save, or where there are no accounts', async () => {
@@ -496,5 +517,86 @@ describe('the way in for an account user', () => {
     session.status = { kind: 'unavailable' }
     await expect.element(page.getByRole('heading', { name: 'Set up your save' })).toBeVisible()
     expect(offer().query()).toBeNull()
+  })
+})
+
+describe('setup in an account', () => {
+  beforeEach(() => {
+    activeSave.mode = 'account'
+    activeSave.current = { revision: 0, document: newSave() }
+    activeSave.status = 'ready'
+  })
+
+  afterEach(() => {
+    activeSave.mode = null
+  })
+
+  it('adds a save beside the open one, asking nothing', async () => {
+    const create = await startManualSetup()
+    await chooseFormation('4-3-3')
+    await expect.element(page.getByText('This save is kept in your account.')).toBeVisible()
+    await page.getByRole('button', { name: 'Create save' }).click()
+
+    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce())
+    expect(page.getByRole('alertdialog').query()).toBeNull()
+  })
+
+  it.each([
+    [
+      { ok: false, reason: 'unsaved' },
+      'Changes to “Test Manager” haven’t been saved yet. Go back and retry them first.',
+    ],
+    [
+      {
+        ok: false,
+        reason: 'full',
+        refusal: { title: 'Your account is full', text: 'Delete one.' },
+      },
+      'Your account is full. Delete one.',
+    ],
+  ] as const)('says why a save was refused (%o)', async (result, text) => {
+    const create = await startManualSetup()
+    create.mockResolvedValue(result)
+    await chooseFormation('4-3-3')
+    await page.getByRole('button', { name: 'Create save' }).click()
+
+    await expect.element(page.getByText(text)).toBeVisible()
+  })
+
+  it('sends the same save when nothing changed since the last try, and a new one when something did', async () => {
+    const create = await startManualSetup()
+    create.mockResolvedValue({ ok: false, reason: 'unavailable' })
+    await chooseFormation('4-3-3')
+    const submit = page.getByRole('button', { name: 'Create save' })
+    const sent = (index: number) => create.mock.calls[index][0].save
+
+    await submit.click()
+    await expect.element(submit).toBeEnabled()
+    await submit.click()
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+    expect(sent(1).id).toBe(sent(0).id)
+
+    await field('Manager name').fill('Sam Okafor')
+    await submit.click()
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+    expect(sent(2)).toMatchObject({ manager_name: 'Sam Okafor' })
+    expect(sent(2).id).not.toBe(sent(0).id)
+  })
+
+  it('says why a restored file was refused', async () => {
+    vi.spyOn(activeSave, 'importSave').mockResolvedValue({
+      ok: false,
+      reason: 'full',
+      refusal: { title: 'Your account is full', text: 'Delete one.' },
+    })
+    activeSave.current = null
+    activeSave.status = 'empty'
+    await render(Page)
+    await userEvent.upload(
+      page.elementLocator(document.querySelector('input[type=file]')!),
+      new File([exportSave(newSave(), new Date()).contents], 'a.fmsp.json'),
+    )
+
+    await expect.element(page.getByText(/^Your account is full. Delete one./)).toBeVisible()
   })
 })

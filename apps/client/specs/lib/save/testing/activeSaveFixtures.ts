@@ -6,6 +6,9 @@ import { scriptedStore, type ScriptedStore } from './scripted-store'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { expect, vi } from 'vite-plus/test'
 import { id, player } from '#specs/fixtures/utils.ts'
+import { stamped } from './holds'
+
+export { stamped }
 
 const opened: LocalStore[] = []
 
@@ -23,24 +26,17 @@ export const getSaveFixtures = async (saveData: SaveBundle) => {
   return await onScripted(saveData)
 }
 
-export const stamped = (save: SaveBundle): SaveBundle => {
-  return {
-    ...save,
-    save: { ...save.save, version: 1 },
-    clubs: save.clubs.map((c) => ({ ...c, version: 1 })),
-    seasons: save.seasons.map((s) => ({ ...s, version: 1 })),
-    players: save.players.map((p) => ({ ...p, version: 1 })),
-  }
-}
-
 /** An active save over a database of its own, or over `name` to share one like a second tab. */
 export const onLocal = (name = `fmsp-active-${id()}`): { save: ActiveSave; name: string } => {
   const save = createActiveSave({
     select: () =>
-      selectStore(async () => {
-        const store = await openLocalStore({ name })
-        opened.push(store)
-        return store
+      selectStore({
+        account: scriptedStore(),
+        openLocal: async () => {
+          const store = await openLocalStore({ name })
+          opened.push(store)
+          return store
+        },
       }),
   })
   return { save, name }

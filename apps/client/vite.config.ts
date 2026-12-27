@@ -51,7 +51,11 @@ export default defineConfig({
       },
       // Single-page app: one fallback document, no prerendered routes.
       // The API is a separate deployment, so nothing here needs a server.
-      adapter: adapter({ fallback: 'index.html' }),
+      // The token seam's build goes elsewhere, so it is never deployed (ADR 0020 §7).
+      adapter: adapter({
+        fallback: 'index.html',
+        pages: process.env.VITE_AUTH_SEAM === 'true' ? 'build-seam' : 'build',
+      }),
     }),
   ]),
   test: {

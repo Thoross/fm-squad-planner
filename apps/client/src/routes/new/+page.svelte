@@ -39,6 +39,7 @@
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import { Spinner } from '@thoross/fm-squad-planner-design-system/ui/spinner'
   import * as ToggleGroup from '@thoross/fm-squad-planner-design-system/ui/toggle-group'
+  import { inOneLine, unsavedRefusal } from '#lib/save/refusal.ts'
   import SquadStartField from '#lib/save/SquadStartField.svelte'
   import {
     CUSTOM_FORMATION,
@@ -75,6 +76,8 @@
   let fieldErrors: Partial<Record<Checked, string>> = $state({})
   /** The checked save, waiting on the replace confirm. */
   let pending: SaveBundle | null = null
+  /** The answers `pending` was built from. */
+  let pendingFrom = ''
   /** Refusals no field owns, such as the store's. */
   let problems: readonly string[] = $state([])
   let restoreProblems: readonly string[] = $state([])
@@ -83,7 +86,10 @@
   // action asks before replacing it.
   let confirming = $state(false)
 
-  const holding = $derived(activeSave.status === 'ready' && activeSave.current !== null)
+  const inAccount = $derived(activeSave.mode === 'account')
+  const holding = $derived(
+    activeSave.status === 'ready' && activeSave.current !== null && !inAccount,
+  )
 
   async function refuse(rejections: readonly Rejection[]): Promise<void> {
     const errors: Partial<Record<Checked, string>> = {}
@@ -173,7 +179,13 @@
     }
     fieldErrors = {}
     problems = []
-    pending = built.value
+    // The same answers are the same save. A create whose answer was lost may have
+    // landed, and only the same save sent again is known for it.
+    const from = JSON.stringify(fields)
+    if (from !== pendingFrom) {
+      pending = built.value
+      pendingFrom = from
+    }
     if (holding) {
       confirming = true
       return
@@ -207,9 +219,17 @@
       // The old save went with the delete: the alert above explains.
       return null
     }
-    const why = "Your save couldn't be created. Try again."
+    const refusal = created.reason === 'unsaved' ? unsavedRefusal(activeSave) : created.refusal
+    const why = refusal ? inOneLine(refusal) : "Your save couldn't be created. Try again."
     problems = [why]
     return why
+  }
+
+  const openAccount = async (): Promise<void> => {
+    await activeSave.retryAccount()
+    if (activeSave.status === 'ready') {
+      await goto(resolve('/(app)'))
+    }
   }
 
   const describedBy = (name: Checked) => (fieldErrors[name] ? `${name}-error` : undefined)
@@ -293,11 +313,18 @@
       >
         Sign in to open a save from your account
       </Button>
-    {:else if activeSave.status === 'empty' && session.status.kind === 'signed-in'}
-      <!-- Until account saves open (ticket 32), a sign-in comes back here. -->
-      <p class="text-muted-foreground">
-        {`You're signed in${session.status.email === null ? '' : ` as ${session.status.email}`}. Saves in your account can't be opened here yet.`}
-      </p>
+    {:else if activeSave.status === 'empty' && session.status.kind === 'signed-in' && !inAccount}
+      <!-- Signed in, but on this browser alone: the account refused, or couldn't
+           be reached until now. -->
+      {#if activeSave.refusal !== null}
+        <Alert.Root>
+          <Alert.Title>{activeSave.refusal.title}</Alert.Title>
+          <Alert.Description>{activeSave.refusal.text}</Alert.Description>
+        </Alert.Root>
+      {/if}
+      <Button variant="link" class="self-start px-0 underline" onclick={openAccount}>
+        Open a save from your account
+      </Button>
     {/if}
 
     <!-- Visible overflow: the Formation list opens inside the card and would be clipped. -->
@@ -455,9 +482,11 @@
             class="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between"
           >
             <span class="text-xs text-muted-foreground">
-              {holding
-                ? 'No account needed. This browser holds one save.'
-                : 'No account needed. Your save stays in this browser.'}
+              {inAccount
+                ? 'This save is kept in your account.'
+                : holding
+                  ? 'No account needed. This browser holds one save.'
+                  : 'No account needed. Your save stays in this browser.'}
             </span>
             <Button type="submit" disabled={saving}>
               {#if saving}

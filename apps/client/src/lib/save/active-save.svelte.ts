@@ -13,17 +13,23 @@ import {
   type Revision,
   type SaveBundle,
   type SaveStore,
+  type SaveSummary,
   type Snapshot,
   type StorageErrorKind,
   type WagePeriod,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
+import { session } from '#lib/auth/session.svelte.ts'
 import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
 import { registration, type Registration } from '#lib/registration/registration.ts'
 import { undoLabel } from '#lib/season/undo.ts'
 import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
 import { exportSave, type SaveFile } from './save-file'
-import { selectStore, type Selection } from '#lib/storage/selector.ts'
+import { openLocalStore } from '#lib/storage/local.ts'
+import { isGone, openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
+import { nextSave, selectStore, type SelectRequest, type Selection } from '#lib/storage/selector.ts'
+import { freeName } from './free-name'
+import { refusalOf, storedRefusal, type Refusal } from './refusal'
 import {
   WriteQueue,
   applyEdits,
@@ -35,8 +41,9 @@ import {
 } from './write-queue'
 
 /**
- * The shell's states (ADR 0009 §8). `checking` is account mode's, from
- * ticket 32. `outdated` is a blocking overlay that can come from any state.
+ * The shell's states (ADR 0009 §8). `checking` waits on the account, and stays
+ * while it can't be reached. `outdated` is a blocking overlay that can come
+ * from any state.
  */
 export type ShellStatus = 'booting' | 'blocked' | 'checking' | 'empty' | 'ready' | 'outdated'
 
@@ -52,10 +59,38 @@ export type EditResult =
   | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
   | { readonly ok: false; readonly reason: 'reloading' }
 
+/** `unsaved`: an account save is open, and its last changes can't be stored. */
 export type CreateResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: 'invalid'; readonly rejections: readonly Rejection[] }
-  | { readonly ok: false; readonly reason: 'conflict' | StorageErrorKind }
+  | {
+      readonly ok: false
+      readonly reason: 'invalid'
+      readonly rejections: readonly Rejection[]
+      readonly refusal?: undefined
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'conflict' | 'unsaved' | StorageErrorKind
+      /** The account's refusal in words, where it gave a reason. */
+      readonly refusal?: Refusal
+    }
+
+/** How opening another account save ended (ADR 0031 §5). */
+export type OpenOutcome =
+  | { readonly outcome: 'opened' }
+  /** The open save's last changes can't be stored. */
+  | { readonly outcome: 'unsaved' }
+  /** It is no longer in the account. */
+  | { readonly outcome: 'deleted' }
+  | { readonly outcome: 'failed'; readonly refusal: Refusal | null }
+
+/** How deleting the open save ended (ADR 0031 §2). */
+export type DeleteOutcome =
+  | { readonly outcome: 'deleted' }
+  /** It had changed elsewhere, and has been reloaded. */
+  | { readonly outcome: 'changed' }
+  /** It may or may not have been deleted. */
+  | { readonly outcome: 'unconfirmed'; readonly refusal: Refusal | null }
 
 /**
  * How an import's commit ended (ADR 0014 §8). The review survives every
@@ -65,7 +100,7 @@ export type ImportOutcome =
   | { readonly outcome: 'applied' }
   | { readonly outcome: 'conflict'; readonly rows: readonly ConflictRow[] }
   | { readonly outcome: 'invalid'; readonly rejections: readonly Rejection[] }
-  | { readonly outcome: StorageErrorKind }
+  | { readonly outcome: StorageErrorKind; readonly refusal?: Refusal }
 
 /** The part of the browser's `StorageManager` that asks for persistent storage. */
 export interface PersistentStorage {
@@ -77,7 +112,8 @@ export interface PersistentStorage {
 export type ReplaceFailure = Extract<CreateResult, { ok: false }>['reason']
 
 export interface ActiveSaveOptions {
-  readonly select?: () => Promise<Selection>
+  readonly select?: (request: SelectRequest) => Promise<Selection>
+  readonly account?: RemoteStore
   /** `navigator.storage` by default; `null` where the browser has none. */
   readonly storage?: PersistentStorage | null
 }
@@ -87,6 +123,8 @@ export class ActiveSave {
   current: LoadedSave | null = $state(null)
   /** What the queue is doing, for the header's saving indicator. */
   saving: QueueStatus = $state('idle')
+  /** Why the account refused the held batch, where it gave a reason. */
+  heldBy: Refusal | null = $state(null)
   notSaved: NotSaved | null = $state(null)
   /** A reload or a replace is swapping `current`; edits wait until it is done. */
   reloading = $state(false)
@@ -101,6 +139,10 @@ export class ActiveSave {
    * when a save is loaded.
    */
   replaceFailed: ReplaceFailure | null = $state(null)
+  /** `checking` ended with no answer: the page offers Retry (ADR 0025 §5). */
+  cantReach = $state(false)
+  /** Why the account refused to open, where it gave a reason. */
+  refusal: Refusal | null = $state(null)
   /**
    * The save's one Advance Season undo record (ADR 0004 §6), as the store
    * last held it: read with the save, stored or consumed by an applied batch.
@@ -170,44 +212,120 @@ export class ActiveSave {
     return club === null ? null : squadStats(squadSlice(this.current!.document, club.id))
   })
 
-  mode: Selection['mode'] | null = null
+  mode: Selection['mode'] | null = $state(null)
+  /** The account's saves, whichever mode the open save is in. */
+  readonly account: RemoteStore
+  #local: Promise<SaveStore> | null = null
   #store: SaveStore | null = null
   #queue: WriteQueue | null = null
   #booted: Promise<void> | null = null
-  readonly #select: () => Promise<Selection>
+  #last: Promise<unknown> = Promise.resolve()
+  readonly #select: (request: SelectRequest) => Promise<Selection>
   readonly #storage: PersistentStorage | null | undefined
   #persistenceAsked = false
 
   constructor(options: ActiveSaveOptions = {}) {
-    this.#select = options.select ?? (() => selectStore())
+    this.account = options.account ?? openRemoteStore(session, () => (this.status = 'outdated'))
+    this.#select =
+      options.select ??
+      ((request) =>
+        selectStore({
+          ...request,
+          account: this.account,
+          // One connection, however often the selector runs.
+          openLocal: () => (this.#local ??= openLocalStore()),
+        }))
     this.#storage = options.storage !== undefined ? options.storage : navigator.storage
+  }
+
+  /**
+   * Run what may change which save is open after any other that may, so that
+   * the last to be asked for wins, never the last to be answered.
+   */
+  #alone<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.#last.then(run)
+    this.#last = result.catch(() => {})
+    return result
   }
 
   /** Open storage and load the save, once (ADR 0009 §8). */
   boot(): Promise<void> {
-    this.#booted ??= this.#boot()
+    this.#booted ??= this.#open()
     return this.#booted
   }
 
-  async #boot(): Promise<void> {
-    let selection: Selection
+  /** Ask the account again, after `cantReach`. */
+  retryAccount(): Promise<void> {
+    this.#booted = this.#open()
+    return this.#booted
+  }
+
+  /** The other way on from `cantReach`: this browser alone. The signed-in hint stays. */
+  continueWithoutAccount(): Promise<void> {
+    this.#booted = this.#open({ localOnly: true })
+    return this.#booted
+  }
+
+  /**
+   * Run the selector and open what it picks. `inPlace` keeps the screen as it
+   * is until the next save replaces the one on it.
+   */
+  async #open({ localOnly = false, inPlace = false } = {}): Promise<void> {
+    this.cantReach = false
+    this.refusal = null
+    let asked = false
+    const checking = () => {
+      asked = true
+      if (!inPlace) {
+        this.status = 'checking'
+      }
+    }
     try {
-      selection = await this.#select()
+      const selection = await this.#select({ checking, localOnly })
+      this.mode = selection.mode
+      this.#store = selection.store
+      if (selection.saveId === null) {
+        this.#close('empty')
+        return
+      }
+      await this.#adopt(await selection.store.loadSave(selection.saveId))
     } catch (error) {
-      this.#fail(error)
-      return
+      if (asked) {
+        await this.#accountFailed(error)
+      } else {
+        this.#fail(error)
+      }
     }
-    this.mode = selection.mode
-    this.#store = selection.store
-    if (selection.saveId === null) {
-      this.status = 'empty'
-      return
+  }
+
+  /** The account gave no save to open, and not because it has none. */
+  async #accountFailed(error: unknown): Promise<void> {
+    const kind = isStorageError(error) ? error.kind : null
+    const refusal = refusalOf(error)
+    if (kind === 'outdated') {
+      this.status = 'outdated'
+    } else if (
+      kind === 'unauthenticated' ||
+      (isStorageError(error) && error.reason === 'new_account')
+    ) {
+      // The session is over, or this user has no account yet (server ADR 0023 §2).
+      await this.#open({ localOnly: true })
+      this.refusal = refusal
+    } else {
+      this.#close('checking')
+      this.cantReach = true
+      this.refusal = refusal
     }
-    try {
-      await this.#adopt(await this.#storeSet.loadSave(selection.saveId))
-    } catch (error) {
-      this.#fail(error)
-    }
+  }
+
+  /** Leave no save open. */
+  #close(status: 'empty' | 'checking'): void {
+    this.current = null
+    this.snapshot = null
+    this.#queue = null
+    this.saving = 'idle'
+    this.heldBy = null
+    this.status = status
   }
 
   /**
@@ -227,8 +345,8 @@ export class ActiveSave {
 
   /**
    * A reload failed. Storage opened at boot, so this is not the blocking
-   * screen's case (ADR 0003 §5). Most often another tab deleted or replaced
-   * the save (ADR 0009 §11): go where boot would go now.
+   * screen's case (ADR 0003 §5). Most often another tab or device deleted or
+   * replaced the save (ADR 0009 §11): go where boot would go now.
    */
   async #recover(saveId: string, error: unknown): Promise<void> {
     if (isStorageError(error) && error.kind === 'outdated') {
@@ -243,15 +361,13 @@ export class ActiveSave {
       // tries the store again.
       return
     }
-    if (saves.length === 0) {
-      this.current = null
-      this.#queue = null
-      this.status = 'empty'
+    if (saves.some((save) => save.id === saveId)) {
+      // The save is still there but would not load: keep the copy.
       return
     }
-    const other = saves.find((save) => save.id !== saveId)
+    const other = nextSave(saves)
     if (other === undefined) {
-      // The save is still there but would not load: keep the copy.
+      this.#close('empty')
       return
     }
     try {
@@ -273,13 +389,18 @@ export class ActiveSave {
     this.current = loaded
     this.snapshot = snapshot
     this.replaceFailed = null
+    this.saving = 'idle'
+    this.heldBy = null
     this.#queue = new WriteQueue(store, loaded.document.save.id, {
       document: () => this.#plain(),
       revision: () => this.#loaded.revision,
       stamp: (versions, revision) => this.#stamp(versions, revision),
       reload: (reason) => this.#reload(reason),
       outdated: () => (this.status = 'outdated'),
-      status: (status) => (this.saving = status),
+      status: (status, error) => {
+        this.saving = status
+        this.heldBy = refusalOf(error)
+      },
       snapshot: () => this.snapshot,
       snapshotChanged: (snapshot) => (this.snapshot = snapshot),
     })
@@ -292,29 +413,103 @@ export class ActiveSave {
 
   /**
    * First-run setup: the save, its club and its season in one `createSave`,
-   * then load it (ADR 0009 §7).
+   * then load it (ADR 0009 §7). In an account the new save joins the others,
+   * so the open one's changes are stored first, as in a switch.
    */
   async createSave(bundle: SaveBundle): Promise<CreateResult> {
     await this.boot()
+    return this.#alone(() => this.#add(bundle))
+  }
+
+  async #add(bundle: SaveBundle): Promise<CreateResult> {
     if (this.#store === null) {
       return { ok: false, reason: this.status === 'outdated' ? 'outdated' : 'unavailable' }
     }
-    const store = this.#store
+    if (this.mode === 'local') {
+      return this.#create(this.#store, bundle)
+    }
+    if (!(await this.#drain())) {
+      return { ok: false, reason: 'unsaved' }
+    }
+    this.reloading = true
     try {
-      const result = await store.createSave(bundle, crypto.randomUUID())
+      await this.account.checkCapacity(bundle)
+      return await this.#create(this.#store, bundle)
+    } catch (error) {
+      const result = refused(error)
+      return result.reason === 'full' && (await this.#holds(bundle.save.id))
+        ? { ...result, refusal: storedRefusal(bundle.save.name) }
+        : result
+    } finally {
+      this.reloading = false
+    }
+  }
+
+  /** Whether the account has this save, as far as it can say. */
+  async #holds(saveId: string): Promise<boolean> {
+    try {
+      return (await this.account.listSaves()).some((save) => save.id === saveId)
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * An imported save (ADR 0017 §4). It replaces local mode's one save; in an
+   * account it joins the others, under a name none of them has (ADR 0031 §3).
+   */
+  async importSave(bundle: SaveBundle): Promise<CreateResult> {
+    await this.boot()
+    if (this.mode !== 'account') {
+      return this.replaceSave(bundle)
+    }
+    let taken: string[]
+    try {
+      taken = (await this.account.listSaves()).map((save) => save.name)
+    } catch (error) {
+      return refused(error)
+    }
+    const name = freeName(bundle.save.name, taken)
+    return this.createSave({ ...bundle, save: { ...bundle.save, name } })
+  }
+
+  /** It decides only where the next visit starts, so a failure is ignored (ADR 0031 §5). */
+  #markActive(saveId: string): void {
+    this.account.setActiveSave(saveId).catch(() => {})
+  }
+
+  async #create(store: SaveStore, bundle: SaveBundle): Promise<CreateResult> {
+    try {
+      // Keyed by the save, so sending it again after a lost answer makes no second one.
+      const result = await store.createSave(bundle, bundle.save.id)
       if (result.outcome === 'invalid') {
         return { ok: false, reason: 'invalid', rejections: result.rejections }
       }
       if (result.outcome === 'conflict') {
         return { ok: false, reason: 'conflict' }
       }
-      await this.#adopt(await store.loadSave(bundle.save.id))
+      if (this.mode === 'account') {
+        // The API leaves it to us (server ADR 0010).
+        this.#markActive(bundle.save.id)
+        await this.#openCreated(bundle.save.id)
+      } else {
+        await this.#adopt(await store.loadSave(bundle.save.id))
+      }
       return { ok: true }
     } catch (error) {
-      if (isStorageError(error)) {
-        return { ok: false, reason: error.kind }
-      }
-      throw error
+      return refused(error)
+    }
+  }
+
+  /**
+   * The account holds the new save by now, so one that won't load is no failed
+   * create, which the user would repeat. Retry opens it, as the active save.
+   */
+  async #openCreated(saveId: string): Promise<void> {
+    try {
+      await this.#adopt(await this.account.loadSave(saveId))
+    } catch (error) {
+      await this.#accountFailed(error)
     }
   }
 
@@ -327,8 +522,12 @@ export class ActiveSave {
    */
   async replaceSave(bundle: SaveBundle): Promise<CreateResult> {
     await this.boot()
+    return this.#alone(() => this.#replace(bundle))
+  }
+
+  async #replace(bundle: SaveBundle): Promise<CreateResult> {
     if (this.current === null) {
-      return this.createSave(bundle)
+      return this.#add(bundle)
     }
     await this.settled()
     this.reloading = true
@@ -340,23 +539,128 @@ export class ActiveSave {
         return { ok: false, reason: 'conflict' }
       }
       // Still reloading: an edit before the new save loads would land on the old one.
-      created = await this.createSave(bundle)
+      created = await this.#add(bundle)
     } catch (error) {
-      if (isStorageError(error)) {
-        return { ok: false, reason: error.kind }
-      }
-      throw error
+      return refused(error)
     } finally {
       this.reloading = false
     }
     if (!created.ok) {
       // The old save is gone and the new one was not stored: start over.
       this.replaceFailed = created.reason
-      this.current = null
-      this.#queue = null
-      this.status = 'empty'
+      this.#close('empty')
     }
     return created
+  }
+
+  /** The account's saves, once the open one's queued writes have landed. */
+  async listSaves(): Promise<SaveSummary[]> {
+    await this.settled()
+    return this.account.listSaves()
+  }
+
+  /** The save only this browser has. It needs no answer from the account. */
+  async browserSave(): Promise<SaveSummary | null> {
+    await this.settled()
+    return this.mode === 'local' ? ((await this.#storeSet.listSaves())[0] ?? null) : null
+  }
+
+  /**
+   * Switch to another account save (ADR 0031 §5): store the open one's
+   * changes, load the other, then mark it active. Until it has loaded, nothing
+   * has changed. `discard` drops changes that can't be stored instead.
+   */
+  openSave(saveId: string, { discard = false } = {}): Promise<OpenOutcome> {
+    return this.#alone(() => this.#switch(saveId, discard))
+  }
+
+  async #switch(saveId: string, discard: boolean): Promise<OpenOutcome> {
+    if (!discard && !(await this.#drain())) {
+      return { outcome: 'unsaved' }
+    }
+    this.reloading = true
+    try {
+      const loaded = await this.account.loadSave(saveId)
+      await this.#queue?.stop()
+      await this.#adopt(loaded)
+    } catch (error) {
+      return isGone(error)
+        ? { outcome: 'deleted' }
+        : { outcome: 'failed', refusal: refusalOf(error) }
+    } finally {
+      this.reloading = false
+    }
+    this.#markActive(saveId)
+    return { outcome: 'opened' }
+  }
+
+  /** An account save that isn't open, for its delete: `null` once it is gone. */
+  async loadOther(saveId: string): Promise<LoadedSave | null> {
+    try {
+      return await this.account.loadSave(saveId)
+    } catch (error) {
+      if (isGone(error)) {
+        return null
+      }
+      throw error
+    }
+  }
+
+  /** Delete an account save that isn't open, if it is still at `revision`. */
+  async deleteOther(saveId: string, revision: Revision): Promise<DeleteOutcome> {
+    try {
+      const { outcome } = await this.account.deleteSave(saveId, revision)
+      return { outcome: outcome === 'deleted' ? 'deleted' : 'changed' }
+    } catch (error) {
+      return { outcome: 'unconfirmed', refusal: refusalOf(error) }
+    }
+  }
+
+  /**
+   * Delete the open save (ADR 0031 §2), then open what boot would. Its queue is
+   * stopped, not drained, since the edits go with it; a batch in flight is
+   * waited for, so the delete carries the revision it made. A delete that
+   * fails changes nothing, and the queue carries on. `saveId` is the save the
+   * user was asked about: if another is open by now, that one is already gone.
+   */
+  deleteOpenSave(saveId: string): Promise<DeleteOutcome> {
+    return this.#alone(() => this.#deleteOpen(saveId))
+  }
+
+  async #deleteOpen(saveId: string): Promise<DeleteOutcome> {
+    const isOpen = () => this.#openId === saveId
+    if (!isOpen()) {
+      return { outcome: 'deleted' }
+    }
+    const queue = this.#requireQueue()
+    const opened = this.current
+    this.reloading = true
+    try {
+      await queue.stop()
+      if (this.current !== opened) {
+        // The batch in flight was refused, and the save reloaded.
+        return { outcome: isOpen() ? 'changed' : 'deleted' }
+      }
+      const result = await this.#storeSet.deleteSave(saveId, this.#loaded.revision)
+      if (result.outcome === 'conflict') {
+        const unsent = queue.busy
+        await this.#reopen(saveId)
+        if (unsent) {
+          this.notSaved = 'conflict'
+        }
+        return { outcome: isOpen() ? 'changed' : 'deleted' }
+      }
+      this.#queue = null
+      await this.#open({ inPlace: true })
+      return { outcome: 'deleted' }
+    } catch (error) {
+      return { outcome: 'unconfirmed', refusal: refusalOf(error) }
+    } finally {
+      this.reloading = false
+      if (this.#queue === queue) {
+        queue.resume()
+      }
+    }
   }
 
   /** The loaded save as a JSON export file (ADR 0017), as it stands in memory. */
@@ -438,18 +742,18 @@ export class ActiveSave {
    * judged, as after `unavailable`, means calling this again with the same
    * `batch`, so its `batch_id` is the same (server ADR 0006).
    */
-  async importBatch(batch: Batch): Promise<ImportOutcome> {
+  importBatch(batch: Batch): Promise<ImportOutcome> {
+    const saveId = this.#openId
+    return this.#alone(() => this.#importInto(saveId, batch))
+  }
+
+  async #importInto(saveId: string | undefined, batch: Batch): Promise<ImportOutcome> {
     this.#requireQueue()
-    await this.settled()
-    if (this.#queueSet.busy) {
-      // An earlier change is held: it goes first, or the import waits too.
-      this.#queueSet.retry()
-      await this.settled()
-      if (this.#queueSet.busy) {
-        return { outcome: 'unavailable' }
-      }
+    // An earlier change goes first, or the import waits too. Landing it can
+    // find the save gone, and the batch is for no other.
+    if (!(await this.#drain()) || saveId === undefined || saveId !== this.#openId) {
+      return { outcome: 'unavailable' }
     }
-    const saveId = this.#loaded.document.save.id
     this.reloading = true
     this.saving = 'saving'
     let result
@@ -462,7 +766,8 @@ export class ActiveSave {
       if (error.kind === 'outdated') {
         this.status = 'outdated'
       }
-      return { outcome: error.kind }
+      const refusal = refusalOf(error)
+      return { outcome: error.kind, ...(refusal && { refusal }) }
     } finally {
       this.reloading = false
       this.saving = 'idle'
@@ -486,11 +791,11 @@ export class ActiveSave {
    * After meaningful work — the first edit since the save was opened — ask
    * the browser to keep this site's storage (ADR 0003 §7). Never at creation:
    * Firefox answers with a permission prompt. Account saves live on the
-   * server, so account mode (ticket 32) should skip this.
+   * server, so account mode never asks.
    */
   async #askPersistence(): Promise<void> {
     const storage = this.#storage
-    if (this.#persistenceAsked || storage == null) {
+    if (this.#persistenceAsked || storage == null || this.mode === 'account') {
       return
     }
     this.#persistenceAsked = true
@@ -511,6 +816,17 @@ export class ActiveSave {
   /** Resolves once queued writes are stored, refused or held. */
   settled(): Promise<void> {
     return this.#queue?.settled() ?? Promise.resolve()
+  }
+
+  /** Land every queued write, trying a held one once more. Whether they all did. */
+  async #drain(): Promise<boolean> {
+    // Read afresh each time: a refused batch reloads the save, or closes it.
+    await this.settled()
+    if (this.#queue?.busy) {
+      this.#queue.retry()
+      await this.settled()
+    }
+    return !this.#queue?.busy
   }
 
   dismissNotSaved(): void {
@@ -535,9 +851,12 @@ export class ActiveSave {
       // A failed check proves nothing; the next focus asks again.
       return
     }
-    if (!this.#queueSet.busy) {
-      await this.#reopen(saveId)
-    }
+    await this.#alone(async () => {
+      // Another save may have opened while this one was asked about.
+      if (this.#openId === saveId && !this.#queueSet.busy) {
+        await this.#reopen(saveId)
+      }
+    })
   }
 
   /** Check on `focus` and `visibilitychange`. Returns the cleanup. */
@@ -593,12 +912,25 @@ export class ActiveSave {
     return this.current as LoadedSave
   }
 
+  get #openId(): string | undefined {
+    return this.current?.document.save.id
+  }
+
   #requireQueue(): WriteQueue {
     if (this.#queue === null) {
       throw new Error('no save is loaded')
     }
     return this.#queue
   }
+}
+
+/** A store's refusal as a result. Anything else is a bug, and is thrown. */
+const refused = (error: unknown): Extract<CreateResult, { ok: false }> => {
+  if (!isStorageError(error)) {
+    throw error
+  }
+  const refusal = refusalOf(error)
+  return { ok: false, reason: error.kind, ...(refusal && { refusal }) }
 }
 
 export function createActiveSave(options?: ActiveSaveOptions): ActiveSave {

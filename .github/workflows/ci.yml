@@ -304,6 +304,8 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:conformance
+      # The signed-in journeys, on a build of their own that holds the token seam.
+      - run: npm run test:e2e:conformance
       - name: Stack logs
         if: failure()
         run: docker compose -f specs/api-stack/compose.yaml logs

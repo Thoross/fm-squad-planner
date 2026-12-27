@@ -1,7 +1,8 @@
 // A SaveStore whose writes the test answers by hand, for the queue's timing
 // and failure paths. Reads are not scripted; the specs that need real ones use
 // the local store.
-import type { Batch, BatchResult, SaveStore } from '@thoross/fm-squad-planner-shared'
+import type { Batch, BatchResult } from '@thoross/fm-squad-planner-shared'
+import type { RemoteStore } from '#lib/storage/remote.ts'
 import { vi } from 'vite-plus/test'
 
 export interface Sent {
@@ -10,7 +11,8 @@ export interface Sent {
   reject(error: unknown): void
 }
 
-export interface ScriptedStore extends SaveStore {
+/** It has the account's one extra method too, so a spec can use it as either. */
+export interface ScriptedStore extends RemoteStore {
   /** Every `applyBatch` call so far, oldest first, each waiting for an answer. */
   readonly sent: Sent[]
 }
@@ -27,6 +29,7 @@ export function scriptedStore(): ScriptedStore {
     setActiveSave: vi.fn(unscripted),
     isCurrent: vi.fn(unscripted),
     getSnapshot: vi.fn(unscripted),
+    checkCapacity: vi.fn(unscripted),
     applyBatch: vi.fn(
       (_saveId: string, batch: Batch) =>
         new Promise<BatchResult>((resolve, reject) => sent.push({ batch, resolve, reject })),

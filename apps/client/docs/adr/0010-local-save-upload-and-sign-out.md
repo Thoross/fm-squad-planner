@@ -182,7 +182,9 @@ whereas declining costs one click.
 
 - `storage/upload.ts` owns the prompt's state machine, the write freeze, the
   retry policy, the `pending-upload` record and the boot resume. It remains the
-  only module that imports both implementations.
+  only module that moves a save between the two implementations. *Amended by ADR
+  0031 (2026-12-26, building client ticket 32):* the active save opens both as
+  well, to list a browser save beside the account's.
 - **ADR 0003 is amended**: `meta` gains `upload-declined:<user_id>` and
   `pending-upload`, and `deleteSave`'s single transaction also clears
   `pending-upload` when it names that save.

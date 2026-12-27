@@ -9,6 +9,7 @@
     refusal,
     action,
     disabled,
+    sending = false,
     onconfirm,
   }: {
     header: Snippet
@@ -17,6 +18,8 @@
     refusal?: string | null
     action: string
     disabled?: boolean
+    /** It has been sent, so it can't be cancelled. */
+    sending?: boolean
     onconfirm: () => void | Promise<void>
   } = $props()
 
@@ -25,6 +28,7 @@
 
 <!-- Opens on Cancel so a stray Enter keeps the current state. -->
 <AlertDialog.Content
+  escapeKeydownBehavior={sending ? 'ignore' : 'close'}
   onOpenAutoFocus={(event) => {
     event.preventDefault()
     cancel?.focus()
@@ -38,9 +42,9 @@
     <p class="text-sm text-destructive" role="alert">{refusal}</p>
   {/if}
   <AlertDialog.Footer>
-    <AlertDialog.Cancel bind:ref={cancel}>Cancel</AlertDialog.Cancel>
+    <AlertDialog.Cancel bind:ref={cancel} disabled={sending}>Cancel</AlertDialog.Cancel>
     {@render secondaryAction?.()}
-    <AlertDialog.Action variant="destructive" {disabled} onclick={onconfirm}>
+    <AlertDialog.Action variant="destructive" disabled={disabled || sending} onclick={onconfirm}>
       {action}
     </AlertDialog.Action>
   </AlertDialog.Footer>

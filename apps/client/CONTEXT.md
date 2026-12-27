@@ -54,8 +54,9 @@ what the storage interface calls it).
   draws, displays and reads as 0.5; comparisons use the stored value.
 - **Storage interface.** One `SaveStore` contract with two implementations,
   `storage/local.ts` and `storage/remote.ts`. The selector picks one by where
-  the live save is, and `storage/upload.ts` is the only module that imports
-  both. The local implementation keeps `version` and `revision` and refuses
+  the live save is. The active save opens both, since `/saves` lists a browser
+  save beside the account's, and `storage/upload.ts` (ticket 33) is the only
+  module that moves a save between them. The local implementation keeps `version` and `revision` and refuses
   stale writes exactly as the server does. Nothing in the repo may be named
   `*.server.*` or sit under a `server/` directory
   (`docs/adr/0002-storage-interface-contract.md`).

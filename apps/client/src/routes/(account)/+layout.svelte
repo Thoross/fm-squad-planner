@@ -1,0 +1,68 @@
+<!-- Account routes render only with a session (ADR 0009 §1, ADR 0026 §1).
+     Signed out, a visit goes to sign-in and back; until the session is known it
+     shows a placeholder, never *not signed in*. -->
+<script lang="ts">
+  import { goto } from '$app/navigation'
+  import { resolve } from '$app/paths'
+  import { page } from '$app/state'
+  import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
+  import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
+  import { activeSave } from '#lib/save/active-save.svelte.ts'
+  import AccountSkeleton from '#lib/shell/AccountSkeleton.svelte'
+  import AppHeader from '#lib/shell/AppHeader.svelte'
+  import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
+  import LoadingRows from '#lib/shell/LoadingRows.svelte'
+  import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
+  import type { LayoutProps } from './$types'
+
+  let { children }: LayoutProps = $props()
+
+  const status = $derived(session.status.kind)
+
+  // With a save open, an ended session asks first: leaving would drop changes
+  // not yet stored (ADR 0025 §7, whose own dialog is ticket 34).
+  $effect(() => {
+    if (status === 'signed-out' && !(session.expired && activeSave.current !== null)) {
+      void signIn()
+    }
+  })
+
+  /** This history entry becomes the home page, so Back never returns here to bounce. */
+  const signIn = async (): Promise<void> => {
+    const returnTo = page.url.pathname
+    await goto(resolve('/(app)'), { replaceState: true })
+    await session.signIn(returnTo)
+  }
+</script>
+
+{#if session.unreachable}
+  <CantReachAccount onretry={() => session.retry()} oncontinue={() => goto(resolve('/(app)'))} />
+{:else if activeSave.current !== null}
+  <AppHeader save={activeSave} pathname={page.url.pathname} />
+  <NotSavedNotice save={activeSave} />
+  <main class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4">
+    {#if status === 'signed-in'}
+      {@render children()}
+    {:else if status === 'unavailable'}
+      <p>{`${NO_ACCOUNTS}.`}</p>
+    {:else if session.expired}
+      <Alert.Root class="max-w-160">
+        <Alert.Title>Your session has ended</Alert.Title>
+        <Alert.Description>Sign in again to see your saves.</Alert.Description>
+      </Alert.Root>
+      <div><Button onclick={() => session.signIn(page.url.pathname)}>Sign in again</Button></div>
+    {:else}
+      <LoadingRows />
+    {/if}
+  </main>
+{:else if status === 'signed-in' && activeSave.status === 'empty'}
+  {@render children()}
+{:else if status === 'unavailable'}
+  <main class="grid justify-items-start gap-4 p-4">
+    <p>{`${NO_ACCOUNTS}.`}</p>
+    <Button href={resolve('/(app)')} variant="outline">Go to the planner</Button>
+  </main>
+{:else}
+  <AccountSkeleton />
+{/if}

@@ -121,6 +121,13 @@ describe('the shell header', () => {
     expect(page.getByRole('status').element().textContent).toContain('Not saved yet.')
     await page.getByRole('button', { name: 'Retry' }).click()
     expect(retry).toHaveBeenCalled()
+
+    save.heldBy = { title: 'That was too many changes at once', text: 'Try again in 1 minute.' }
+    await expect
+      .element(page.getByRole('status'))
+      .toMatchTextContent(
+        'Not saved yet. That was too many changes at once. Try again in 1 minute.',
+      )
   })
 
   it('offers the theme switch', async () => {
@@ -370,12 +377,14 @@ describe('the account entries', () => {
     expect(retry).toHaveBeenCalledTimes(1)
   })
 
-  it('offers no sign-in once signed in', async () => {
+  it('offers the list of saves in place of sign-in once signed in', async () => {
     session.status = { kind: 'signed-in', userId: 'kp_sam', email: 'sam@example.com' }
     await renderHeader()
     await openMenu('Save menu')
 
-    await expect.element(page.getByRole('menuitem', { name: 'Save settings' })).toBeVisible()
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Saves', exact: true }))
+      .toHaveAttribute('href', '/saves')
     expect(page.getByRole('menuitem', { name: 'Sign in / sign up' }).query()).toBeNull()
   })
 })

@@ -23,7 +23,7 @@ async function openAsNewUser() {
     // Restores without the hint, and without a wake call per test.
     pathname: CALLBACK_PATH,
   })
-  return openRemoteStore(session)
+  return openRemoteStore(session, () => {})
 }
 
 beforeEach(() => localStorage.clear())

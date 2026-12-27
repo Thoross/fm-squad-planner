@@ -43,7 +43,8 @@ export interface QueueHost {
   reload(reason: ReloadReason): Promise<void>
   /** The stored save is newer than this code. */
   outdated(): void
-  status(status: QueueStatus): void
+  /** `held` comes with why the batch could not be stored. */
+  status(status: QueueStatus, error?: unknown): void
   /** The save's Advance Season undo record, as last stored. */
   snapshot(): Snapshot | null
   /** An applied batch stored a new undo record, or consumed it. */
@@ -69,8 +70,9 @@ export class WriteQueue {
   #held: Batch | null = null
   #reloadWhenIdle = false
   #waiters: (() => void)[] = []
-  /** From the first dispatch until the queue is idle or held. */
+  /** From the first dispatch until the queue is idle, held or stopped. */
   #working = false
+  #stopped = false
 
   constructor(
     private readonly store: SaveStore,
@@ -143,14 +145,29 @@ export class WriteQueue {
   /** Resend the held batch, unchanged, so its key is the same. */
   retry(): void {
     const held = this.#held
-    if (held === null) {
+    if (held === null || this.#stopped) {
       return
     }
     this.#held = null
     void this.#send(held)
   }
 
-  /** Resolves once the queue has nothing left to do: idle, or held. */
+  /**
+   * Send nothing more, because the save is being deleted or closed (ADR 0031
+   * §2). Resolves once a batch already in flight is answered.
+   */
+  stop(): Promise<void> {
+    this.#stopped = true
+    return this.settled()
+  }
+
+  /** Carry on after a `stop`: the save is staying. */
+  resume(): void {
+    this.#stopped = false
+    void this.#pump()
+  }
+
+  /** Resolves once the queue has nothing left to do: idle, held or stopped. */
   settled(): Promise<void> {
     if (!this.#working) {
       return Promise.resolve()
@@ -169,6 +186,10 @@ export class WriteQueue {
 
   #pump(): Promise<void> {
     if (this.#inFlight !== null || this.#held !== null) {
+      return Promise.resolve()
+    }
+    if (this.#stopped) {
+      this.#settle()
       return Promise.resolve()
     }
     const batch = this.#prebuilt.shift() ?? this.#build()
@@ -230,7 +251,7 @@ export class WriteQueue {
         return this.#lose('full')
       }
       this.#held = batch
-      this.host.status('held')
+      this.host.status('held', error)
       if (kind === 'outdated') {
         // Nothing is dropped: a newer build may still store it.
         this.host.outdated()

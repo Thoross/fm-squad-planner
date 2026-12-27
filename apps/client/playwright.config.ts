@@ -14,4 +14,6 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:4173' },
   testDir: 'specs',
   testMatch: '**/*.e2e.{ts,js}',
+  // Needs the API stack: playwright.conformance.config.ts.
+  testIgnore: '**/*.conformance.e2e.ts',
 })

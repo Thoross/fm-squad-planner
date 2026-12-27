@@ -23,6 +23,7 @@
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
   import type { ActiveSave, EditResult } from '#lib/save/active-save.svelte.ts'
+  import { inOneLine } from '#lib/save/refusal.ts'
   import { clubsInOrder, switchClub } from '#lib/clubs/switcher.ts'
   import { leftText } from '#lib/clubs/take-over.ts'
   import TakeOverDialog from '#lib/clubs/TakeOverDialog.svelte'
@@ -46,7 +47,8 @@
   const clubs = $derived(clubsInOrder(save.current!.document))
   const leftBanner = $derived(leftText(save.activeClub))
   // The menu's account entry (ADR 0025 §5, ADR 0026 §3): what it says when there
-  // is nothing to press. Signed in, sign-out takes its place (ticket 34).
+  // is nothing to press. Signed in, the list of saves takes its place, and
+  // sign-out will (ticket 34).
   const accountNote = $derived.by((): string | null => {
     if (session.status.kind === 'unavailable') {
       return NO_ACCOUNTS
@@ -120,7 +122,7 @@
       <p class="text-sm" role="status">Saving…</p>
     {:else if save.saving === 'held'}
       <p class="flex items-center gap-2 text-sm" role="status">
-        Not saved yet.
+        {save.heldBy === null ? 'Not saved yet.' : `Not saved yet. ${inOneLine(save.heldBy)}`}
         <Button variant="outline" size="sm" onclick={() => save.retry()}>Retry</Button>
       </p>
     {/if}
@@ -168,6 +170,13 @@
           <DropdownMenu.Separator />
           <DropdownMenu.Item onSelect={() => session.signIn(pathname)}>
             Sign in / sign up
+          </DropdownMenu.Item>
+        {:else}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a href={resolve('/(account)/saves')} {...props}>Saves</a>
+            {/snippet}
           </DropdownMenu.Item>
         {/if}
       </DropdownMenu.Content>
