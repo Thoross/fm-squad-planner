@@ -4,8 +4,7 @@
   // OpenTofu owns both Workers' custom domains, so no route or domain is
   // declared here (server ADR 0028 §5).
   // Each environment's ORIGIN_SECRET is a Worker secret. server-deploy.yml
-  // uploads staging's with every deploy. Set prod's by hand with
-  // `wrangler secret put ORIGIN_SECRET --env prod`.
+  // uploads it with every deploy.
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "fmsp-api-staging",
   "main": "src/index.ts",
