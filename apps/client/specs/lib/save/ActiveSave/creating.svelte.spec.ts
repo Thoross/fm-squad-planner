@@ -24,10 +24,25 @@ describe('createSave', () => {
     expect(save.status).toBe('empty')
   })
 
-  it('reports a conflict when the save already exists', async () => {
+  it('takes the same save sent again as the one already stored', async () => {
     const { save, bundle } = await created()
 
-    await expect(save.createSave(bundle)).resolves.toEqual({ ok: false, reason: 'conflict' })
+    await expect(save.createSave(bundle)).resolves.toEqual({ ok: true })
+  })
+
+  it('reports a conflict when the save already exists', async () => {
+    const store = scriptedStore()
+    vi.mocked(store.createSave).mockImplementation(async (_, batch_id) => ({
+      outcome: 'conflict',
+      batch_id,
+      revision: 3,
+      rows: [],
+    }))
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'local', store, saveId: null }),
+    })
+
+    await expect(save.createSave(newSave())).resolves.toEqual({ ok: false, reason: 'conflict' })
   })
 
   it('reports a storage failure by its kind', async () => {

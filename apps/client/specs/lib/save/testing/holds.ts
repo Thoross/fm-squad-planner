@@ -1,6 +1,6 @@
 // What fills a scripted store. Apart from `accountFixtures`, which imports the
 // active save, so that a mock of that module can import this.
-import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { StorageError, type SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { vi } from 'vite-plus/test'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { row } from './rows'
@@ -24,6 +24,9 @@ export const named = (name: string): SaveBundle => {
 export const rowOf = (bundle: SaveBundle, is_active = false) =>
   row({ id: bundle.save.id, name: bundle.save.name, is_active })
 
+/** What the remote store rejects with for a save the account no longer has. */
+export const gone = () => new StorageError('unavailable', 'gone', { cause: 'not_found' })
+
 /** Make `store` an account holding `bundles`, whose writes the test still answers. */
 export function holds(store: ScriptedStore, bundles: SaveBundle[]): void {
   const saves = [...bundles]
@@ -31,7 +34,7 @@ export function holds(store: ScriptedStore, bundles: SaveBundle[]): void {
   vi.mocked(store.loadSave).mockImplementation(async (id) => {
     const document = saves.find((b) => b.save.id === id)
     if (document === undefined) {
-      throw new Error(`no save ${id}`)
+      throw gone()
     }
     return { revision: 7, document: structuredClone(document) }
   })

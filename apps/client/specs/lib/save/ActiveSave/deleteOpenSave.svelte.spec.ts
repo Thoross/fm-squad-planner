@@ -89,7 +89,7 @@ describe('deleting the open save', () => {
       const removed = remove()
       store.sent[0].resolve(appliedFor(store.sent[0].batch, 8))
 
-      expect(await removed).toEqual({ outcome: 'unconfirmed' })
+      expect(await removed).toEqual({ outcome: 'unconfirmed', refusal: null })
 
       expect(save.current?.document.save.name).toBe('Two')
       expect(store.sent).toHaveLength(2)

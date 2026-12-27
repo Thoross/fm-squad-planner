@@ -10,6 +10,7 @@ import {
   batchResultSchema,
   deleteSaveConflictSchema,
   errorEnvelopeSchema,
+  isStorageError,
   loadedSaveSchema,
   saveSummarySchema,
   snapshotSchema,
@@ -49,10 +50,17 @@ export interface RemoteStore extends SaveStore {
   checkCapacity(document: SaveBundle): Promise<void>
 }
 
-/** Open one per page load: its first call gets the longer timeout. */
-export function openRemoteStore(session: ApiSession): RemoteStore {
-  return new Remote(session)
+/**
+ * Open one per page load: its first call gets the longer timeout. `onoutdated`
+ * hears of every call the API refuses because this client is too old.
+ */
+export function openRemoteStore(session: ApiSession, onoutdated: () => void): RemoteStore {
+  return new Remote(session, onoutdated)
 }
+
+/** Whether the API said the save is not in the account, not just that it can't be read. */
+export const isGone = (error: unknown): boolean =>
+  isStorageError(error) && error.cause === 'not_found'
 
 interface Reply {
   readonly status: number
@@ -76,14 +84,17 @@ type Attempt<T> =
 class Remote implements RemoteStore {
   #called = false
 
-  constructor(private readonly session: ApiSession) {}
+  constructor(
+    private readonly session: ApiSession,
+    private readonly onoutdated: () => void,
+  ) {}
 
   listSaves(): Promise<SaveSummary[]> {
     const summaries = saveSummarySchema.array()
     return this.#call('/v1/saves', { method: 'GET' }, ({ body }) => parsed(summaries, body))
   }
 
-  /** A missing save rejects with `unavailable`, as the local store's does. */
+  /** A missing save rejects with `unavailable`, as the local store's does, and `isGone`. */
   loadSave(saveId: string): Promise<LoadedSave> {
     return this.#call(savePath(saveId), { method: 'GET' }, ({ headers, body }) => {
       const loaded = parsed(loadedSaveSchema, body)
@@ -169,6 +180,9 @@ class Remote implements RemoteStore {
         timeouts++
       }
       if (!attempt.retry || retries === backOff.length || timeouts === MAX_TIMEOUTS) {
+        if (isStorageError(attempt.error) && attempt.error.kind === 'outdated') {
+          this.onoutdated()
+        }
         throw attempt.error
       }
       await new Promise((resolve) => setTimeout(resolve, backOff[retries]))
@@ -277,7 +291,7 @@ function refused(reply: Reply): Attempt<never> {
       // A bug in this client, which no retry or reload fixes (server ADR 0032).
       return fail(new Error(`the API refused as ${kind}: ${message}`))
     case 'not_found':
-      return fail(new StorageError('unavailable', message))
+      return fail(new StorageError('unavailable', message, { cause: kind }))
     case 'full':
       // A body over the limit names no reason; it is one of bytes (server ADR 0022 §4).
       return fail(

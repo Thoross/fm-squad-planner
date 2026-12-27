@@ -7,7 +7,7 @@ import { goto } from '$app/navigation'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { downloadFile } from '#lib/save/download.ts'
 import { exportSave } from '#lib/save/save-file.ts'
-import { holds, named, rowOf } from '#specs/lib/save/testing/holds.ts'
+import { gone, holds, named, rowOf } from '#specs/lib/save/testing/holds.ts'
 import { row } from '#specs/lib/save/testing/rows.ts'
 import Page from '../../../../src/routes/(account)/saves/+page.svelte'
 import { bootWith, stores } from '../../testing/mock-account-save'
@@ -295,7 +295,7 @@ describe('opening a save', () => {
 
   it('drops the row of a save deleted on another device', async () => {
     const { first } = await showTwo()
-    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(offline())
+    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(gone())
     vi.mocked(stores.account.listSaves).mockResolvedValue([rowOf(first)])
     await button('Open Road to Europe').click()
 
@@ -492,6 +492,24 @@ describe('deleting a save', () => {
     await vi.waitFor(() => expect(rows().elements()).toHaveLength(1))
   })
 
+  it.each(['First career', 'Road to Europe'])(
+    'says when to try again when a rate limit stops it (%s)',
+    async (name) => {
+      await showTwo()
+      vi.mocked(stores.account.deleteSave).mockRejectedValueOnce(
+        new StorageError('rate_limited', '', { reason: 'requests', retryAfter: 60 }),
+      )
+      await button(`Delete ${name}…`).click()
+      await inDialog('Delete save').click()
+
+      const problem = dialog().getByRole('alert')
+      await expect
+        .element(problem)
+        .toMatchTextContent('That was too much at once. Try again in 1 minute.')
+      await expect.element(problem).not.toMatchTextContent('Check your connection')
+    },
+  )
+
   it('deletes nothing when it changed elsewhere, and shows it as it is now', async () => {
     const { road } = await showTwo()
     await button('Delete Road to Europe…').click()
@@ -515,7 +533,7 @@ describe('deleting a save', () => {
 
   it('takes a save already gone as deleted', async () => {
     const { first } = await showTwo()
-    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(offline())
+    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(gone())
     vi.mocked(stores.account.listSaves).mockResolvedValue([rowOf(first)])
     await button('Delete Road to Europe…').click()
 
@@ -528,7 +546,7 @@ describe('deleting a save', () => {
     await button('Delete Road to Europe…').click()
     await expect.element(inDialog('Delete save')).toBeEnabled()
     vi.mocked(stores.account.deleteSave).mockResolvedValueOnce({ outcome: 'conflict', revision: 9 })
-    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(offline())
+    vi.mocked(stores.account.loadSave).mockRejectedValueOnce(gone())
     vi.mocked(stores.account.listSaves).mockResolvedValue([rowOf(first)])
     await inDialog('Delete save').click()
 

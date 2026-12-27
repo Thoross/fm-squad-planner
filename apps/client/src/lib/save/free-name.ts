@@ -1,5 +1,8 @@
-/** A name that already ends in a number, such as "Sam Okafor (2)". */
-const NUMBERED = /^(.*) \((\d+)\)$/
+/**
+ * A name that already ends in a number, such as "Sam Okafor (2)". A longer one is
+ * part of the name, since adding 1 to a big enough number changes nothing.
+ */
+const NUMBERED = /^(.*) \((\d{1,9})\)$/
 
 const same = (name: string) => name.trim().toLowerCase()
 

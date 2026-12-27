@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { createActiveSave } from '#lib/save/active-save.svelte.ts'
 import { flushPromises } from '#specs/utils/flushPromises.ts'
 import { inAccount } from '../testing/accountFixtures'
-import { holds, named, rowOf, stamped } from '../testing/holds'
+import { gone, holds, named, rowOf, stamped } from '../testing/holds'
 import { appliedFor, scriptedStore } from '../testing/scripted-store'
 import { newSave } from '#specs/fixtures/newSave.ts'
 
@@ -110,13 +110,14 @@ describe('opening another save', () => {
   })
 
   it('tells a save deleted on another device from one that won’t load', async () => {
-    const { save, store, first, road } = await twoSaves()
-    vi.mocked(store.loadSave).mockRejectedValue(offline())
-    vi.mocked(store.listSaves).mockResolvedValue([rowOf(first)])
-    expect(await save.openSave(road.save.id)).toEqual({ outcome: 'deleted' })
+    const { save, store, road } = await twoSaves()
+    vi.mocked(store.listSaves).mockClear()
+    vi.mocked(store.loadSave).mockRejectedValueOnce(gone()).mockRejectedValueOnce(offline())
 
-    vi.mocked(store.listSaves).mockRejectedValue(offline())
+    expect(await save.openSave(road.save.id)).toEqual({ outcome: 'deleted' })
     expect(await save.openSave(road.save.id)).toMatchObject({ outcome: 'failed' })
+    // The load has said which, so the user waits on no second request.
+    expect(store.listSaves).not.toHaveBeenCalled()
   })
 })
 

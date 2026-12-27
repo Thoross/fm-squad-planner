@@ -11,7 +11,7 @@
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import type { ActiveSave } from './active-save.svelte'
   import ExportFirstDialogContent from './ExportFirstDialogContent.svelte'
-  import { inOneLine, refusalOf } from './refusal'
+  import { inOneLine, refusalOf, type Refusal } from './refusal'
   import { summaryOf, whatWillBeLost } from './replace'
   import { exportSave } from './save-file'
 
@@ -58,6 +58,9 @@
     })
   })
 
+  const whatNow = (refusal: Refusal | null): string =>
+    refusal === null ? 'Check your connection and try again.' : inOneLine(refusal)
+
   const load = async (id: string): Promise<void> => {
     loadFailed = false
     problem = null
@@ -72,11 +75,10 @@
       }
     } catch (error) {
       if (target?.id === id) {
-        const refusal = refusalOf(error)
         // A copy that changed elsewhere can't be deleted by its old revision.
         loaded = null
         loadFailed = true
-        problem = `Couldn’t load this save, so it can’t be exported or deleted yet. ${refusal === null ? 'Check your connection and try again.' : `${inOneLine(refusal)}`}`
+        problem = `Couldn’t load this save, so it can’t be exported or deleted yet. ${whatNow(refusalOf(error))}`
       }
     }
   }
@@ -87,17 +89,15 @@
     const { id } = target!
     deleting = true
     problem = null
-    const { outcome } = await (isOpen
-      ? save.deleteOpenSave(id)
-      : save.deleteOther(id, loaded!.revision))
-    if (outcome === 'changed' && !isOpen) {
+    const result = await (isOpen ? save.deleteOpenSave(id) : save.deleteOther(id, loaded!.revision))
+    if (result.outcome === 'changed' && !isOpen) {
       await load(id)
     }
     deleting = false
-    if (outcome === 'deleted') {
+    if (result.outcome === 'deleted') {
       ondeleted()
-    } else if (outcome === 'unconfirmed') {
-      problem = 'Couldn’t confirm that this save was deleted. Check your connection and try again.'
+    } else if (result.outcome === 'unconfirmed') {
+      problem = `Couldn’t confirm that this save was deleted. ${whatNow(result.refusal)}`
     } else if (target !== null && !loadFailed) {
       problem =
         'This save has changed since you opened it, so nothing was deleted. The details above are up to date.'

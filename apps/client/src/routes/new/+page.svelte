@@ -76,6 +76,8 @@
   let fieldErrors: Partial<Record<Checked, string>> = $state({})
   /** The checked save, waiting on the replace confirm. */
   let pending: SaveBundle | null = null
+  /** The answers `pending` was built from. */
+  let pendingFrom = ''
   /** Refusals no field owns, such as the store's. */
   let problems: readonly string[] = $state([])
   let restoreProblems: readonly string[] = $state([])
@@ -177,7 +179,13 @@
     }
     fieldErrors = {}
     problems = []
-    pending = built.value
+    // The same answers are the same save. A create whose answer was lost may have
+    // landed, and only the same save sent again is known for it.
+    const from = JSON.stringify(fields)
+    if (from !== pendingFrom) {
+      pending = built.value
+      pendingFrom = from
+    }
     if (holding) {
       confirming = true
       return

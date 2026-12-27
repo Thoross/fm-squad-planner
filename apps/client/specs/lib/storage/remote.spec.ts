@@ -3,14 +3,15 @@
 // conformance run's to show (remote.conformance.spec.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { StorageError, WIRE_VERSION, type StorageErrorKind } from '@thoross/fm-squad-planner-shared'
-import { openRemoteStore } from '#lib/storage/remote.ts'
+import { isGone, openRemoteStore } from '#lib/storage/remote.ts'
 import { SessionError } from '#lib/auth/token-source.ts'
 import { batch, snapshotFor, season } from './testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { id, player } from '#specs/fixtures/utils.ts'
 
 const api = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>()
-const open = () => openRemoteStore({ fetch: api })
+const outdated = vi.fn()
+const open = () => openRemoteStore({ fetch: api }, outdated)
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers })
@@ -58,6 +59,7 @@ const hangs = (_path: string, init?: RequestInit) =>
 beforeEach(() => {
   vi.useFakeTimers()
   api.mockReset()
+  outdated.mockReset()
 })
 
 afterEach(() => {
@@ -325,6 +327,16 @@ describe('refusals', () => {
 
     expect(await kindOf(open().listSaves())).toBe('outdated')
     expect(api).toHaveBeenCalledTimes(1)
+    expect(outdated).toHaveBeenCalledOnce()
+  })
+
+  it('tells a save the account no longer has from one it can’t reach', async () => {
+    api.mockResolvedValueOnce(notFound()).mockResolvedValue(empty(503))
+    const store = open()
+
+    expect(isGone(await rejection(store.loadSave(saveId)))).toBe(true)
+    expect(isGone(await rejection(store.loadSave(saveId)))).toBe(false)
+    expect(outdated).not.toHaveBeenCalled()
   })
 
   it('hands a rate limit straight back with what to say and how long to wait', async () => {

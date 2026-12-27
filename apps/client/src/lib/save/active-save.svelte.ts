@@ -26,7 +26,7 @@ import { undoLabel } from '#lib/season/undo.ts'
 import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
 import { exportSave, type SaveFile } from './save-file'
 import { openLocalStore } from '#lib/storage/local.ts'
-import { openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
+import { isGone, openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
 import { nextSave, selectStore, type SelectRequest, type Selection } from '#lib/storage/selector.ts'
 import { freeName } from './free-name'
 import { refusalOf, type Refusal } from './refusal'
@@ -90,7 +90,7 @@ export type DeleteOutcome =
   /** It had changed elsewhere, and has been reloaded. */
   | { readonly outcome: 'changed' }
   /** It may or may not have been deleted. */
-  | { readonly outcome: 'unconfirmed' }
+  | { readonly outcome: 'unconfirmed'; readonly refusal: Refusal | null }
 
 /**
  * How an import's commit ended (ADR 0014 §8). The review survives every
@@ -225,7 +225,7 @@ export class ActiveSave {
   #persistenceAsked = false
 
   constructor(options: ActiveSaveOptions = {}) {
-    this.account = options.account ?? openRemoteStore(session)
+    this.account = options.account ?? openRemoteStore(session, () => (this.status = 'outdated'))
     this.#select =
       options.select ??
       ((request) =>
@@ -468,7 +468,8 @@ export class ActiveSave {
 
   async #create(store: SaveStore, bundle: SaveBundle): Promise<CreateResult> {
     try {
-      const result = await store.createSave(bundle, crypto.randomUUID())
+      // Keyed by the save, so sending it again after a lost answer makes no second one.
+      const result = await store.createSave(bundle, bundle.save.id)
       if (result.outcome === 'invalid') {
         return { ok: false, reason: 'invalid', rejections: result.rejections }
       }
@@ -571,7 +572,7 @@ export class ActiveSave {
       await this.#queue?.stop()
       await this.#adopt(loaded)
     } catch (error) {
-      return (await this.#isGone(saveId))
+      return isGone(error)
         ? { outcome: 'deleted' }
         : { outcome: 'failed', refusal: refusalOf(error) }
     } finally {
@@ -581,21 +582,12 @@ export class ActiveSave {
     return { outcome: 'opened' }
   }
 
-  /** A missing save fails to load as an unreachable one does, so ask. */
-  async #isGone(saveId: string): Promise<boolean> {
-    try {
-      return !(await this.account.listSaves()).some((save) => save.id === saveId)
-    } catch {
-      return false
-    }
-  }
-
   /** An account save that isn't open, for its delete: `null` once it is gone. */
   async loadOther(saveId: string): Promise<LoadedSave | null> {
     try {
       return await this.account.loadSave(saveId)
     } catch (error) {
-      if (await this.#isGone(saveId)) {
+      if (isGone(error)) {
         return null
       }
       throw error
@@ -607,8 +599,8 @@ export class ActiveSave {
     try {
       const { outcome } = await this.account.deleteSave(saveId, revision)
       return { outcome: outcome === 'deleted' ? 'deleted' : 'changed' }
-    } catch {
-      return { outcome: 'unconfirmed' }
+    } catch (error) {
+      return { outcome: 'unconfirmed', refusal: refusalOf(error) }
     }
   }
 
@@ -649,8 +641,8 @@ export class ActiveSave {
       this.#queue = null
       await this.#open({ inPlace: true })
       return { outcome: 'deleted' }
-    } catch {
-      return { outcome: 'unconfirmed' }
+    } catch (error) {
+      return { outcome: 'unconfirmed', refusal: refusalOf(error) }
     } finally {
       this.reloading = false
       if (this.#queue === queue) {

@@ -2,6 +2,7 @@
 // booting from the account, and adding a save beside the open one.
 import { StorageError } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { session } from '#lib/auth/session.svelte.ts'
 import { createActiveSave } from '#lib/save/active-save.svelte.ts'
 import type { SelectRequest, Selection } from '#lib/storage/selector.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
@@ -105,6 +106,22 @@ describe('booting from the account', () => {
     expect(save.refusal?.title).toBe('We can’t open any more new accounts today')
   })
 
+  it('is outdated whichever call says the API has moved on', async () => {
+    const store = scriptedStore()
+    holds(store, [])
+    const fetch = vi.spyOn(session, 'fetch').mockResolvedValue(new Response(null, { status: 426 }))
+    // Over the real remote store.
+    const save = createActiveSave({
+      select: () => Promise.resolve({ mode: 'account', store, saveId: null }),
+    })
+    await save.boot()
+
+    await expect(save.listSaves()).rejects.toMatchObject({ kind: 'outdated' })
+
+    expect(save.status).toBe('outdated')
+    fetch.mockRestore()
+  })
+
   it('is outdated when the API has moved on', async () => {
     const { save } = refusing(new StorageError('outdated', 'old wire'))
 
@@ -165,6 +182,18 @@ describe('adding a save to the account', () => {
 
     expect(await save.createSave(newSave())).toMatchObject({ reason: 'invalid' })
     expect(store.setActiveSave).not.toHaveBeenCalled()
+  })
+
+  it('sends the same save again under the same key, so one that landed is not made twice', async () => {
+    const { save, store } = await inAccount([])
+    vi.mocked(store.createSave).mockRejectedValueOnce(offline())
+    const bundle = newSave()
+
+    expect(await save.createSave(bundle)).toMatchObject({ reason: 'unavailable' })
+    expect(await save.createSave(bundle)).toEqual({ ok: true })
+
+    const [[, first], [, second]] = vi.mocked(store.createSave).mock.calls
+    expect(second).toBe(first)
   })
 
   it('counts a save that was stored but won’t load as created, and Retry opens it', async () => {

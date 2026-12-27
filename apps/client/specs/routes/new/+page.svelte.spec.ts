@@ -563,6 +563,26 @@ describe('setup in an account', () => {
     await expect.element(page.getByText(text)).toBeVisible()
   })
 
+  it('sends the same save when nothing changed since the last try, and a new one when something did', async () => {
+    const create = await startManualSetup()
+    create.mockResolvedValue({ ok: false, reason: 'unavailable' })
+    await chooseFormation('4-3-3')
+    const submit = page.getByRole('button', { name: 'Create save' })
+    const sent = (index: number) => create.mock.calls[index][0].save
+
+    await submit.click()
+    await expect.element(submit).toBeEnabled()
+    await submit.click()
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+    expect(sent(1).id).toBe(sent(0).id)
+
+    await field('Manager name').fill('Sam Okafor')
+    await submit.click()
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(3))
+    expect(sent(2)).toMatchObject({ manager_name: 'Sam Okafor' })
+    expect(sent(2).id).not.toBe(sent(0).id)
+  })
+
   it('says why a restored file was refused', async () => {
     vi.spyOn(activeSave, 'importSave').mockResolvedValue({
       ok: false,
