@@ -9,6 +9,7 @@ import { newDraft } from '#lib/players/draft.ts'
 import Harness, { type FormEvents } from './testing/FormHarness.svelte'
 import { named } from './testing/named.ts'
 import { expectEmptyNameFocused, fillRatings, formColumns } from './testing/player-form.ts'
+import { player } from '#specs/fixtures/utils.ts'
 import { expectListUnclipped } from '#specs/utils/combobox.ts'
 import { addonsOf as addons } from '#specs/utils/input-group.ts'
 
@@ -197,6 +198,72 @@ describe('the sign entry', () => {
     await setUp({ entry: 'sign' })
     await expect.element(save()).toBeVisible()
     await expect.element(named('button', 'Save and add another')).not.toBeInTheDocument()
+  })
+})
+
+describe('a name already in the squad', () => {
+  const name = () => named('textbox', 'Name')
+  const squad = [
+    {
+      player: { ...player(crypto.randomUUID(), 'José Gómez'), age: 24 },
+      positions: ['DC'] as const,
+    },
+  ]
+  const WARNING =
+    'José Gómez (24, D (C)) is already in the squad. You can still add another player with this name.'
+
+  it('warns under Name as it is typed, and clears once it differs', async () => {
+    await setUp({ name: '', squad })
+    await userEvent.fill(name(), 'jose  gome')
+    await expect.element(name()).toHaveAccessibleDescription('')
+    await userEvent.keyboard('z')
+    await expect.element(page.getByText(WARNING)).toBeVisible()
+    await expect.element(name()).toHaveAccessibleDescription(WARNING)
+    await userEvent.keyboard('a')
+    await expect.element(page.getByText(WARNING)).not.toBeInTheDocument()
+    await expect.element(name()).toHaveAccessibleDescription('')
+  })
+
+  it('warns on opening with a matching name, announced as a change', async () => {
+    // A live region is only announced for text that changes once the browser
+    // has shown it, so what counts is its text at each frame.
+    const said: string[] = []
+    const watch = () => {
+      const text = document.querySelector('form [aria-live="polite"]')?.textContent
+      if (text !== undefined && text !== said.at(-1)) {
+        said.push(text)
+      }
+      frame = requestAnimationFrame(watch)
+    }
+    let frame = requestAnimationFrame(watch)
+    await setUp({ entry: 'sign', name: 'JOSE GOMEZ', squad })
+    await expect.element(age()).toHaveFocus()
+    await expect.poll(() => said.at(-1)).toBe(WARNING)
+    cancelAnimationFrame(frame)
+    expect(said).toEqual(['', WARNING])
+  })
+
+  it('is no error: the field stays valid and the save goes through', async () => {
+    const events = await setUp({ name: 'José Gómez', squad })
+    await expect.element(page.getByText(WARNING)).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    // Refused for what is missing, never for the name.
+    expect(events.saved).toEqual([])
+    await expect.element(name()).not.toHaveAttribute('aria-invalid')
+    await expect.element(toFix()).toBeVisible()
+    await expect.element(toFix()).not.toMatchTextContent(/already in the squad/)
+    await expect.element(named('slider', 'Current ability')).toHaveFocus()
+
+    await fillRequired()
+    await userEvent.keyboard('{Enter}')
+    expect(events.saved).toHaveLength(1)
+  })
+
+  it('keeps a refused name’s error as its description', async () => {
+    await setUp({ name: '', squad })
+    await userEvent.keyboard('{Enter}')
+    await expect.element(name()).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(name()).toHaveAccessibleDescription(/\S/)
   })
 })
 

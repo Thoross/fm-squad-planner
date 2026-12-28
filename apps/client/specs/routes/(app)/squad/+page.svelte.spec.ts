@@ -188,6 +188,67 @@ describe('adding a player', () => {
     await expect.element(status()).toHaveTextContent('')
   })
 
+  describe('under a name already in the squad', () => {
+    const name = () => named('textbox', 'Name')
+    const warning = () => dialog().getByText(/already in the squad\. You can still add/)
+
+    async function typeName(typed: string) {
+      await userEvent.click(named('button', 'Add a player…'))
+      await userEvent.fill(name(), typed)
+    }
+
+    /** Ratings and a position: what a player needs beyond a name. */
+    async function fillRequired() {
+      named('gridcell', 'GK, Goalkeeper').element().focus()
+      await userEvent.keyboard(' ')
+      await fillRatings()
+    }
+
+    const stored = (typed: string) =>
+      activeSave.current!.document.players.filter((p) => p.name === typed)
+
+    it('warns, and still saves', async () => {
+      await render(Page)
+      await typeName('Bob Baker')
+      await expect.element(warning()).toBeVisible()
+      await fillRequired()
+      await userEvent.keyboard('{Enter}')
+
+      await expect.element(dialog()).not.toBeInTheDocument()
+      expect(stored('Bob Baker')).toHaveLength(2)
+    })
+
+    it('counts the player just added with Save and add another', async () => {
+      await render(Page)
+      await typeName('Nick Pope')
+      await expect.element(warning()).not.toBeInTheDocument()
+      await fillRequired()
+      await userEvent.click(named('button', 'Save and add another'))
+      await expect.element(status()).toHaveTextContent('Nick Pope added.')
+      await expect.element(warning()).not.toBeInTheDocument()
+
+      await userEvent.fill(name(), 'nick pope')
+      await expect
+        .element(warning())
+        .toMatchTextContent(/^Nick Pope \(GK\) is already in the squad/)
+      await fillRequired()
+      await userEvent.click(named('button', 'Save and add another'))
+      await expect.element(name()).toHaveValue('')
+      expect([...stored('Nick Pope'), ...stored('nick pope')]).toHaveLength(2)
+    })
+
+    it('leaves out a player at another club', async () => {
+      const players = activeSave.current!.document.players
+      const elsewhere = player(crypto.randomUUID(), 'At Another Club')
+      activeSave.current!.document.players = [...players, elsewhere]
+      await render(Page)
+      await typeName('At Another Club')
+      await expect.element(name()).toHaveValue('At Another Club')
+      await expect.element(warning()).not.toBeInTheDocument()
+      activeSave.current!.document.players = players
+    })
+  })
+
   it('keeps the form open when the save refuses the player', async () => {
     await render(Page)
     await startAdding('Reload Refused')
@@ -263,6 +324,18 @@ describe('editing a player', () => {
         positions: ['GK'],
       }),
     ])
+  })
+
+  it('gives no warning about a namesake', async () => {
+    await render(Page)
+    stored('Common Name')
+    stored('Common Name', { age: 31 })
+    await userEvent.click(named('button', 'Common Name').first())
+    await userEvent.click(panel().getByRole('button', { name: 'Edit player…' }))
+    await expect.element(named('textbox', 'Name')).toHaveValue('Common Name')
+    // Past the frames a warning on opening would wait for.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await expect.element(page.getByText(/already in the squad/)).not.toBeInTheDocument()
   })
 
   it('closes from its × without saving', async () => {

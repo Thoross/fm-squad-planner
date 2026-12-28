@@ -350,6 +350,17 @@ Name behind Shift+Tab.
 > - ***Save and add another*** still opens a blank form on Name, with
 >   "<name> added." above it, announced to screen readers.
 
+> **Amended 2026-12-27 (FE 23, sc-45).** The caller also passes the club's
+> squad. A name that matches one of its players, as the import matches names,
+> shows a warning under Name saying who they are. It is not one of §6's
+> refusals: the field stays valid, it is not in the list of what to fix, and
+> every save still works, since two players can share a name. The `edit` entry
+> passes no squad, so two stored namesakes don't warn.
+>
+> The depth chart's slot picker no longer has the Create row the FE 22 note
+> says it keeps. ADR 0029 replaced the picker that offered it, so nothing
+> opened the form from there.
+
 ## Consequences
 
 - **The sign entry is not a fork.** It has no field of its own (amended for

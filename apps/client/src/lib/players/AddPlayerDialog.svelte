@@ -13,9 +13,10 @@
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import CreatePlayerForm from './CreatePlayerForm.svelte'
   import type { PlayerDraft } from './draft.ts'
-  import type { PlayerWithPositions } from './squad.ts'
+  import { squadOf, type PlayerWithPositions } from './squad.ts'
 
   let {
+    open = $bindable(false),
     clubId,
     variant = 'default',
     label = 'Add a player…',
@@ -25,6 +26,7 @@
         { op: 'create', entity: 'player', row: added.player, positions: added.positions },
       ]),
   }: {
+    open?: boolean
     clubId: string
     /** The trigger's look; the depth chart's empty squad draws it outline. */
     variant?: 'default' | 'outline'
@@ -35,7 +37,6 @@
     onsave?: (added: PlayerWithPositions) => EditResult
   } = $props()
 
-  let open = $state(false)
   let draft: PlayerDraft | null = $state(null)
   let formShown = $state(false)
   /** Who Save and add another just added. */
@@ -106,6 +107,7 @@
         contractExpiry: activeSave.activeSeason?.end_date,
       }}
       {clubId}
+      squad={squadOf(activeSave.current!.document, clubId)}
       currency={activeSave.current!.document.save.display_currency}
       bind:draft
       onsave={save}

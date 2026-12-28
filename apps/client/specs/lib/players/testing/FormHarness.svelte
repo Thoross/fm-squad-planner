@@ -29,6 +29,7 @@
     prefill,
     currency = 'GBP',
     width,
+    squad = [],
   }: {
     events: FormEvents
     entry?: Entry
@@ -41,6 +42,7 @@
     currency?: string
     /** The host's width in px, as a dialog would give the form; the page's by default. */
     width?: number
+    squad?: readonly PlayerWithPositions[]
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -57,6 +59,7 @@
     {entry}
     prefill={prefill ?? (player ? { player } : { name })}
     clubId="7f0c7c1e-4f0a-4c39-9c39-1d8c3c1e6a10"
+    {squad}
     {currency}
     bind:draft
     onsave={({ player, positions }, another) => (

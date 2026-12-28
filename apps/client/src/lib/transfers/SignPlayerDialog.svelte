@@ -16,7 +16,7 @@
   import PlayerDialog from '#lib/components/PlayerDialog.svelte'
   import CreatePlayerForm from '#lib/players/CreatePlayerForm.svelte'
   import { isDirty, type PlayerDraft } from '#lib/players/draft.ts'
-  import type { PlayerWithPositions } from '#lib/players/squad.ts'
+  import { squadOf, type PlayerWithPositions } from '#lib/players/squad.ts'
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import { planOf } from './plan.ts'
   import { outstandingTargets, sign, signPrefill } from './sign.ts'
@@ -153,6 +153,7 @@
         entry="sign"
         prefill={signPrefill(signing, activeSave.wagePeriod, season!.end_date)}
         {clubId}
+        squad={squadOf(activeSave.current!.document, clubId)}
         currency={activeSave.current!.document.save.display_currency}
         bind:draft
         onsave={save}
