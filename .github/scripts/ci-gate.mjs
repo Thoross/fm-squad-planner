@@ -1,6 +1,8 @@
 // Whether a release tag may go to prod (server ADR 0035 §3), for
-// server-deploy.yml. The CI run for the tag's commit on main must have passed:
-// one still going gets 20 minutes, and anything else refuses. An annotated tag
+// server-deploy.yml. The CI run for the tag's commit on main must have passed,
+// with every job that tests what a release ships: CI skips the jobs a commit
+// doesn't touch, and still passes. A run still going gets 20 minutes, and
+// anything else refuses. An annotated tag
 // with a `Conformance-Override: <reason>` trailer skips the check, and the
 // reason goes into the job summary.
 //
@@ -12,6 +14,14 @@ import { pathToFileURL } from 'node:url'
 
 const LIMIT_MINUTES = 20
 const POLL_MINUTES = 0.5
+
+// By their names in ci.yml, the only thing the API gives. A test compares them.
+export const RELEASE_JOBS = [
+  'server: format, lint, build, test',
+  'server: database (Postgres 18, PgBouncer)',
+  'conformance: the remote store against the server image',
+  'api-proxy: format, lint, types, test',
+]
 
 // The reason in the tag's trailer, or '' for no override.
 export const overrideReason = (tag, cwd) => {
@@ -25,7 +35,8 @@ export const overrideReason = (tag, cwd) => {
   return read('%(contents:trailers:key=Conformance-Override,valueonly,unfold)')
 }
 
-// Why the commit can't ship, or null if it can. `latestRun` fetches its CI run.
+// Why the commit can't ship, or null if it can. `latestRun` fetches its CI run,
+// with its jobs once it has passed.
 export const refusal = async (latestRun, wait = sleep) => {
   for (let minutes = 0; ; minutes += POLL_MINUTES) {
     // A failed call counts as a run still going: the next poll tries again.
@@ -35,9 +46,11 @@ export const refusal = async (latestRun, wait = sleep) => {
     }))
     if (!run) return 'No CI run on main for this commit.'
     if (run.status === 'completed') {
-      return run.conclusion === 'success'
-        ? null
-        : `CI ended with ${run.conclusion}: ${run.html_url}`
+      if (run.conclusion !== 'success') return `CI ended with ${run.conclusion}: ${run.html_url}`
+      const passed = run.jobs.filter((job) => job.conclusion === 'success').map((job) => job.name)
+      const missing = RELEASE_JOBS.filter((name) => !passed.includes(name))
+      if (missing.length === 0) return null
+      return `CI passed without running ${missing.join('; ')}. Tag a commit that ran them: ${run.html_url}`
     }
     if (minutes >= LIMIT_MINUTES) {
       return `CI is still ${run.status} after ${LIMIT_MINUTES} minutes: ${run.html_url}`
@@ -55,11 +68,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('::warning::CI check overridden by the tag. The reason is in the job summary.')
     process.exit(0)
   }
-  const runs = `repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${GITHUB_SHA}`
-  const refused = await refusal(
-    async () =>
-      JSON.parse(execFileSync('gh', ['api', runs], { encoding: 'utf8' })).workflow_runs[0],
-  )
+  const actions = (path) =>
+    JSON.parse(
+      execFileSync('gh', ['api', `repos/${GITHUB_REPOSITORY}/actions/${path}`], {
+        encoding: 'utf8',
+      }),
+    )
+  const refused = await refusal(async () => {
+    const [run] = actions(
+      `workflows/ci.yml/runs?event=push&branch=main&head_sha=${GITHUB_SHA}`,
+    ).workflow_runs
+    if (run?.conclusion !== 'success') return run
+    return { ...run, jobs: actions(`runs/${run.id}/jobs?per_page=100`).jobs }
+  })
   if (refused) {
     console.log(`::error::${refused}`)
     process.exit(1)

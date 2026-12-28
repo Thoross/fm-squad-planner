@@ -75,9 +75,11 @@ Two things follow:
 
 - `CI passed` covers every job that commit's changes ran. Any merge that
   touched the client, the server or shared ran conformance, under §1.
-  *Amended 2026-12-27 (server v1 ticket 21):* so does a merge that touches only
-  the API proxy. It builds an image too, so a tag on it could otherwise ship
-  server code that failed conformance in the merge before.
+- *Amended 2026-12-27 (server v1 ticket 21):* a run can pass because it skipped
+  the jobs its commit didn't touch, and so hide a failure in the merge before.
+  The prod step therefore also refuses a passed run in which a server, API proxy
+  or conformance job didn't run. A merge that touches the server or the proxy
+  runs all of them, because a tag on it ships both.
 - **ADR 0029 §4's override stays:** an annotated tag with a non-empty
   `Conformance-Override: <reason>` trailer skips only this check, and the reason
   goes into the job summary.

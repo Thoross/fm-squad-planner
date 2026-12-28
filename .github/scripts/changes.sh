@@ -9,9 +9,10 @@
 #   src/, package.json or tsconfig.build.json (its dist/ is built from them),
 #   or the design system's src/ or package.json.
 # - Conformance, the client's remote store against the server image, runs when
-#   either changes, or what they import from shared does. It runs for the API
-#   proxy too: that merge also builds an image, and a release tag on it trusts
-#   this run (ci-gate.mjs).
+#   either changes, or what they import from shared does.
+# - The server, the API proxy and conformance all run when either app changes.
+#   That merge builds an image, and a release tag on it ships both apps, so
+#   ci-gate.mjs asks for all of their jobs.
 # - Shared runs when a consumer's pin on it moves, for its pin check.
 # - A lockfile change counts as a change to the package.json of each workspace
 #   it reaches (lock-changes.mjs).
@@ -64,6 +65,7 @@ fi
 root='^(\.npmrc|vite\.config\.ts|\.github/actions/)'
 shared_api='^packages/shared/(src/|package\.json$|tsconfig\.build\.json$)'
 design_system_api='^packages/design-system/(src/|package\.json$)'
+release='^apps/(server|api-proxy)/'
 
 out() {
   if [ "$all" = true ] || has "$root|$2"; then
@@ -76,6 +78,6 @@ out() {
 if [ "$pin" = true ]; then out shared '.'; else out shared '^packages/shared/'; fi
 out design_system "$shared_api|^packages/design-system/"
 out client "$shared_api|$design_system_api|^apps/client/"
-out server "$shared_api|^apps/server/"
-out api_proxy '^apps/api-proxy/'
-out conformance "$shared_api|^apps/(client|server|api-proxy)/"
+out server "$shared_api|$release"
+out api_proxy "$shared_api|$release"
+out conformance "$shared_api|$release|^apps/client/"

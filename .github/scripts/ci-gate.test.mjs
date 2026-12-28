@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 
-import { overrideReason, refusal } from './ci-gate.mjs'
+import { overrideReason, refusal, RELEASE_JOBS } from './ci-gate.mjs'
 
 const url = 'https://github.com/o/r/actions/runs/1'
-const run = (status, conclusion = null) => ({ status, conclusion, html_url: url })
+const jobs = RELEASE_JOBS.map((name) => ({ name, conclusion: 'success' }))
+const run = (status, conclusion = null) => ({ status, conclusion, html_url: url, jobs })
 
 // Answers each poll with the next run, then repeats the last. Counts the
 // minutes waited instead of waiting them.
@@ -40,6 +41,25 @@ for (const conclusion of ['failure', 'cancelled', 'timed_out']) {
     assert.equal(minutes, 0)
   })
 }
+
+for (const name of RELEASE_JOBS) {
+  test(`a green run that skipped "${name}" refuses and names it`, async () => {
+    const skipped = jobs.map((job) => (job.name === name ? { name, conclusion: 'skipped' } : job))
+    const { result } = await poll({ ...run('completed', 'success'), jobs: skipped })
+    assert.ok(result.includes(name) && result.includes(url), result)
+  })
+}
+
+test('a green run without one of the jobs refuses', async () => {
+  const { result } = await poll({ ...run('completed', 'success'), jobs: jobs.slice(1) })
+  assert.ok(result.includes(RELEASE_JOBS[0]), result)
+})
+
+// A job renamed only in ci.yml would have every release refused.
+test('ci.yml has every job the gate asks for', () => {
+  const ci = readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8')
+  for (const name of RELEASE_JOBS) assert.ok(ci.includes(`name: '${name}'`), name)
+})
 
 test('a queued run is polled until it passes', async () => {
   const { result, minutes } = await poll(

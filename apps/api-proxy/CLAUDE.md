@@ -26,4 +26,4 @@ with the code.
 `specs/` holds the unit tests. They stub the global `fetch` and import the
 Worker by relative path (the package has no `@/` alias). `npm test`,
 `npm run check` and `npm run lint` run here; CI's `api-proxy` job runs them
-when anything under `apps/api-proxy/` changes.
+when this package or the server changes, since a release ships both.
