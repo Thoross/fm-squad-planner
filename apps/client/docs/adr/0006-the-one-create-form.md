@@ -356,6 +356,10 @@ Name behind Shift+Tab.
 > refusals: the field stays valid, it is not in the list of what to fix, and
 > every save still works, since two players can share a name. The `edit` entry
 > passes no squad, so two stored namesakes don't warn.
+>
+> The depth chart's slot picker no longer has the Create row the FE 22 note
+> says it keeps. ADR 0029 replaced the picker that offered it, so nothing
+> opened the form from there.
 
 ## Consequences
 

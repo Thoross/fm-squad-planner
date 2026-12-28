@@ -1,13 +1,12 @@
-// What the depth chart's two pickers offer, and how its cells and squad rows
-// are named (ADR 0007 §§1, 4, 5). Pickers rank and never filter: FM lets anyone
-// play anywhere, so natural and unassigned come first, natural and elsewhere
-// next, then everyone else, marked out of position.
+// What the depth chart's slot picker offers, and how its cells and squad rows
+// are named (ADR 0007 §§1, 4, 5). The picker ranks and never filters: FM lets
+// anyone play anywhere, so natural positions come first, then the rest, marked
+// out of position.
 import type { CurrentAbilityScale, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { baseOf } from '@thoross/fm-squad-planner-shared/catalogue'
 import type { SelectOption } from '@thoross/fm-squad-planner-design-system'
 import { starFigure } from '@thoross/fm-squad-planner-design-system/values'
 import { positionsOf } from '#lib/formations/edits.ts'
-import { squadOf } from '#lib/players/squad.ts'
 import { chartOf } from './operations.ts'
 import { inPosition } from './place.ts'
 
@@ -26,27 +25,6 @@ export function seatsOf(save: SaveBundle, formationId: string, playerId: string)
 }
 
 const where = (seats: readonly string[]) => (seats.length === 0 ? 'unassigned' : seats.join(', '))
-
-/**
- * *Who plays DC #2?*: the squad, ranked natural and unassigned, natural and
- * elsewhere, then everyone else, each saying where they sit.
- */
-export function playerOptions(
-  save: SaveBundle,
-  formationId: string,
-  positionId: string,
-): SelectOption[] {
-  const code = save.formation_positions.find((fp) => fp.id === positionId)!.slot_code
-  const club = save.formations.find((f) => f.id === formationId)!.club_id
-  const ranked = squadOf(save, club).map(({ player, positions }) => {
-    const seats = seatsOf(save, formationId, player.id)
-    const natural = isNatural(positions, code)
-    const tier = natural ? (seats.length === 0 ? 0 : 1) : 2
-    const detail = natural ? where(seats) : `out of position · ${where(seats)}`
-    return { tier, option: { key: player.id, label: player.name, detail } }
-  })
-  return ranked.sort((a, b) => a.tier - b.tier).map((r) => r.option)
-}
 
 /**
  * *Place <name> at…*: every slot in the formation a placement can land on,
