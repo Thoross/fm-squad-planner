@@ -6,9 +6,10 @@ name: Server deploy
 #   tags it with the commit SHA, runs staging's migrations and deploys staging:
 #   the API, the sweep job and the proxy Worker.
 # - A `server-v*` tag on a commit already on main deploys prod without a
-#   rebuild: it finds the digest staging got for that SHA, tags it, runs prod's
-#   migrations and deploys that digest, then the proxy Worker from the same
-#   commit. Prod's API only runs bytes staging ran first.
+#   rebuild, once CI has passed on that commit (ADR 0035 §3): it finds the
+#   digest staging got for that SHA, tags it, runs prod's migrations and
+#   deploys that digest, then the proxy Worker from the same commit. Prod's API
+#   only runs bytes staging ran first.
 #
 # Infra's WIF provider gives the deployer token only to this file, in the
 # `staging` Environment on main or the `prod` Environment on a server-v* tag
@@ -86,12 +87,15 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      # The CI check on a tag reads the commit's run.
+      actions: read
     env:
       ENVIRONMENT: ${{ github.ref_type == 'tag' && 'prod' || 'staging' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # A tag needs main's history to prove its commit is on main.
+          # A tag needs main's history to prove its commit is on main, and its
+          # own message for the CI check's override.
           fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
 
       - name: Check the tag's commit is on main
@@ -101,6 +105,14 @@ jobs:
             echo "::error::$GITHUB_REF_NAME is not on main. Tag a commit staging has run."
             exit 1
           fi
+
+      # Before the Google login, so a refusal changes nothing and the wait of up
+      # to 20 minutes doesn't use up the token.
+      - name: Check CI passed on the tag's commit
+        if: github.ref_type == 'tag'
+        run: node .github/scripts/ci-gate.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: google-github-actions/auth@v3
         with:

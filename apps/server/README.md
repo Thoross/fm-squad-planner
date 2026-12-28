@@ -71,7 +71,14 @@ main that touches the server or `apps/api-proxy` builds the image, migrates
 staging and deploys `api-staging`, `sweep-staging` and the proxy Worker
 `fmsp-api-staging`. To release, push a `server-v<version>` tag on
 a commit staging has run: prod gets that same digest, after its own
-migrations.
+migrations. The deploy first waits up to 20 minutes for the `CI` run on that
+commit, and refuses if it fails, there is none, or it skipped a server, proxy
+or conformance job. To retry a failure, re-run CI, then the deploy. To ship
+anyway, put the reason in an annotated tag, as a trailer after the subject:
+
+```sh
+git tag -a server-v1.2.3 -m 'server-v1.2.3' -m 'Conformance-Override: <reason>'
+```
 
 Each deploy writes the process's secrets to its Secret Manager bundle, which
 Cloud Run mounts at `/secrets/bundle.json`. `src/bundle.ts` lays it over the
