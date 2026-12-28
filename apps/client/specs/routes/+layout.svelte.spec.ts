@@ -4,11 +4,25 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { session } from '#lib/auth/session.svelte.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
+import { upload } from '#lib/storage/upload.svelte.ts'
+import { loaded } from '#specs/fixtures/loaded.ts'
+import { newSave } from '#specs/fixtures/newSave.ts'
 import Layout from '../../src/routes/+layout.svelte'
 
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('./testing/mock-active-save')).mockActiveSave(importOriginal),
 )
+
+vi.mock('#lib/storage/upload.svelte.ts', () => {
+  const upload = $state({
+    step: { kind: 'idle' },
+    showing: false,
+    uploaded: null,
+    follow: vi.fn(),
+    dismiss: vi.fn(),
+  })
+  return { upload }
+})
 
 const children = createRawSnippet(() => ({ render: () => '<p>The page itself</p>' }))
 
@@ -93,5 +107,48 @@ describe('the session in the root layout', () => {
     await unmount()
     expect(stop).toHaveBeenCalled()
     vi.restoreAllMocks()
+  })
+})
+
+describe('the upload in the root layout', () => {
+  afterEach(() => {
+    session.signInFailed = false
+    upload.uploaded = null
+    activeSave.current = null
+  })
+
+  it('follows the session, and shows its dialog over any page', async () => {
+    await render(Layout, { children, params: {}, data: {} })
+    expect(upload.follow).toHaveBeenCalled()
+
+    await activeSave.boot()
+    loaded(newSave(), activeSave)
+    Object.assign(upload, { step: { kind: 'asking', room: 'yes' }, showing: true })
+    await expect
+      .element(page.getByRole('alertdialog', { name: 'Upload this save to your account?' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Test Manager', { exact: true })).toBeVisible()
+    Object.assign(upload, { step: { kind: 'idle' }, showing: false })
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('says an upload landed until dismissed, clear of any other toast', async () => {
+    await render(Layout, { children, params: {}, data: {} })
+    session.signInFailed = true
+    upload.uploaded = 'First career (2)'
+
+    const landed = page
+      .getByRole('alert')
+      .filter({ hasText: '“First career (2)” is now on your account.' })
+    const failed = page.getByRole('alert').filter({ hasText: "Sign-in didn't complete." })
+    await expect.element(landed).toBeVisible()
+    await expect.element(failed).toBeVisible()
+    expect(failed.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      landed.element().getBoundingClientRect().top,
+    )
+
+    await landed.getByRole('button', { name: 'Dismiss' }).click()
+    await expect.element(landed).not.toBeInTheDocument()
+    await expect.element(failed).toBeVisible()
   })
 })

@@ -40,6 +40,9 @@ The prompt is shown after the account exists and holds a valid session — in
 practice, after email verification, whichever identity provider runs it. The
 capacity preflight (`POST /v1/capacity-check`) runs as the prompt opens. Over
 the cap, the prompt explains and offers only **Keep it in this browser**.
+*Amended 2026-12-27, building sc-52:* only `full` takes
+Upload away. If the check fails in any other way, Upload stays, and the upload
+itself reports what is wrong.
 
 **ADR 0001's constraint is narrowed** from "checked before the account is
 created or the local save is moved" to **"checked before the local save is
@@ -74,7 +77,10 @@ another save; nothing merges.
 - **Upload** turns the prompt into a progress state, "Uploading *Save name*…",
   modal over the app.
 - **Writes are refused while it runs**, enforced in `storage/upload.ts`, not
-  only by the modal covering the screen.
+  only by the modal covering the screen. *Amended 2026-12-27, building
+  sc-52:* the module is `storage/upload.svelte.ts`, because it holds runes.
+  It borrows the save through `activeSave.lend`, which drains the queue and refuses edits.
+  If the queue can't drain, nothing is sent and the modal says so.
 - **The document is captured after the queue drains**, so what is sent is
   exactly what IndexedDB holds. *Amended by ADR 0031 (2026-12-21):* except the
   save's name, which takes a number when the account already has one like it.
@@ -84,6 +90,12 @@ another save; nothing merges.
   message ends **"Your save is still in this browser."** `invalid` lists the
   per-row rejections in the shared package's shape; `full` explains the cap;
   `outdated` is ADR 0003's overlay.
+- *Amended 2026-12-27, building sc-52:* **the local delete names
+  the revision that was sent.** If another tab changed the save meanwhile, it isn't deleted.
+  The modal says so, and Try again opens the prompt again,
+  since the change may have left an undo, then uploads the latest version beside the first.
+  A tab still open on a local save that another tab has uploaded reopens
+  from the account at its next write or check, instead of going to `/new`.
 - **No cancel.** A cancel cannot recall a `createSave` already in flight, so it
   would promise something false. Closing the tab is the real cancel, and
   section 5 covers it.
@@ -99,8 +111,39 @@ another save; nothing merges.
 - **When retries run out**: "Couldn't reach the server. Your save is still in
   this browser", with **Try again** and **Close**. **Try again reuses the
   `batch_id`**, because a lost `201` may mean the upload landed.
+- *Amended 2026-12-27, building sc-52:* **`rate_limited` isn't
+  retried automatically either.** It keeps the record and offers Try again.
 
 ### 5. An interrupted upload: the `pending_upload` record
+
+> **Amended 2026-12-27, building sc-52:** every new upload mints
+> fresh ids and a new `batch_id`, not only one whose local revision changed.
+>
+> - **Why:** those ids are only ever sent with one document. "Already exists"
+>   then proves that document landed, and never an older version of the save, so
+>   later edits can't be deleted by mistake.
+> - **The save's id changes when it moves to the account**, and so does every
+>   entity's.
+> - **A record is reused only when its user, save and revision all match.** Then
+>   the retry sends the same document under the same `batch_id`. Any other
+>   upload replaces the record.
+> - **The record also holds `fresh_ids`**, in the order they were minted. It
+>   keeps the ids and not the document, so a browser that is nearly out of
+>   storage can still upload.
+> - **The account's saves list must show the save before the local copy is
+>   deleted**, after `applied` as well as "already exists". A replayed `applied`
+>   can describe a save since deleted on another device. If it isn't listed, the
+>   record is cleared, the local save stays, and Try again uploads it under new
+>   ids.
+>
+> - **An upload resumes by itself only while its record still matches.** If the
+>   save has changed since, the prompt opens again, even from the bar or the menu:
+>   an Advance Season in between leaves an undo that only the prompt mentions
+>   (ADR 0004 §7). A user who has declined is not asked at boot.
+> - **Two tabs send one upload.** Keeping the record returns the one already
+>   there when it matches, so both send the same ids and `batch_id`.
+>
+> The text below is the original.
 
 A local save beside a set signed-in hint may be an upload whose tab closed
 **after** the server stored it (the `201` was lost) or **before** the request
@@ -190,8 +233,8 @@ whereas declining costs one click.
 
 ## Consequences
 
-- `storage/upload.ts` owns the prompt's state machine, the write freeze, the
-  retry policy, the `pending-upload` record and the boot resume. It remains the
+- `storage/upload.svelte.ts` owns the prompt's state machine, the write
+  freeze, the retry policy, the `pending-upload` record and the boot resume. It remains the
   only module that moves a save between the two implementations. *Amended by ADR
   0031 (2026-12-26, building client ticket 32):* the active save opens both as
   well, to list a browser save beside the account's.
@@ -205,5 +248,5 @@ whereas declining costs one click.
 - **Server ticket 13** owes a distinct "already exists" `conflict` for a
   `createSave` whose save id the user already owns, and inherits the narrowed
   storage-cap constraint.
-- Re-minting ids on a changed resume reuses import's id-minting, so that code
+- Minting ids for an upload reuses import's id-minting, so that code
   must be callable on a whole `LoadedSave`, not only on import rows.

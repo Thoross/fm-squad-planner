@@ -262,8 +262,8 @@ The contract:
   > save opens both stores too, since `/saves` lists a browser save beside the
   > account's. The upload is still the only code that moves a save between them.
 - **File names avoid SvelteKit 3's server-only detection**: `storage/local.ts`,
-  `storage/remote.ts` and `storage/upload.ts`. Nothing named `*.server.*` and no
-  `server/` directory anywhere, enforced by a lint rule. The check is disabled
+  `storage/remote.ts` and `storage/upload.svelte.ts`. Nothing named `*.server.*`
+  and no `server/` directory anywhere, enforced by a lint rule. The check is disabled
   when `TEST=true`, so a wrong name would pass every test and fail at build.
 
 ### 10. What the API must provide

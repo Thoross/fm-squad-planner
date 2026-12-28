@@ -9,6 +9,7 @@
   import AppHeader from '#lib/shell/AppHeader.svelte'
   import BackupNudge from '#lib/shell/BackupNudge.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
+  import OnlyHereBar from '#lib/shell/OnlyHereBar.svelte'
   import RegistrationRow from '#lib/registration/RegistrationRow.svelte'
   import { Spinner } from '@thoross/fm-squad-planner-design-system/ui/spinner'
   import type { LayoutProps } from './$types'
@@ -25,14 +26,21 @@
 <!-- An outdated save keeps its screen under the blocking overlay, which the
      root layout draws (ADR 0009 §8). -->
 {#if activeSave.status === 'ready' || (activeSave.status === 'outdated' && activeSave.current !== null)}
-  <AppHeader save={activeSave} pathname={page.url.pathname} />
-  <!-- The registration row sits directly under the header (ADR 0024 §2). -->
-  <RegistrationRow registration={activeSave.registration} pathname={page.url.pathname} />
-  <NotSavedNotice save={activeSave} />
-  <BackupNudge save={activeSave} />
-  <main class="screen">
-    {@render children()}
-  </main>
+  <div class="flex min-h-dvh flex-col">
+    <AppHeader save={activeSave} pathname={page.url.pathname} />
+    <!-- The registration row sits directly under the header (ADR 0024 §2). -->
+    <RegistrationRow registration={activeSave.registration} pathname={page.url.pathname} />
+    <NotSavedNotice save={activeSave} />
+    <!-- Takes focus after an upload. -->
+    <main class="screen outline-none" tabindex="-1">
+      {@render children()}
+    </main>
+    <!-- At the foot of the window, and in the flow so it never covers the page's end. -->
+    <div class="sticky bottom-0 z-40 mt-auto">
+      <BackupNudge save={activeSave} />
+      <OnlyHereBar />
+    </div>
+  </div>
 {:else if activeSave.status === 'checking'}
   <AccountSkeleton />
 {:else}

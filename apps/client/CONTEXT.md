@@ -56,9 +56,11 @@ what the storage interface calls it).
 - **Storage interface.** One `SaveStore` contract with two implementations,
   `storage/local.ts` and `storage/remote.ts`. The selector picks one by where
   the live save is. The active save opens both, since `/saves` lists a browser
-  save beside the account's, and `storage/upload.ts` (ticket 33) is the only
-  module that moves a save between them. The local implementation keeps `version` and `revision` and refuses
-  stale writes exactly as the server does. Nothing in the repo may be named
+  save beside the account's, and `storage/upload.svelte.ts` is the only module
+  that moves a save between them. The save and its entities take new ids on the
+  way (`docs/adr/0010-local-save-upload-and-sign-out.md`). The local
+  implementation keeps `version` and `revision` and refuses stale writes exactly
+  as the server does. Nothing in the repo may be named
   `*.server.*` or sit under a `server/` directory
   (`docs/adr/0002-storage-interface-contract.md`).
 - **Save — the active save.** One module singleton, `activeSave`, holds the

@@ -1,6 +1,6 @@
 import type { LoadedSave, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { ActiveSave, createActiveSave } from '#lib/save/active-save.svelte.ts'
-import { selectStore } from '#lib/storage/selector.ts'
+import { selectStore, type Selection } from '#lib/storage/selector.ts'
 import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { scriptedStore, type ScriptedStore } from './scripted-store'
 import { newSave } from '#specs/fixtures/newSave.ts'
@@ -54,9 +54,12 @@ export const onScripted = async (bundle: SaveBundle = stamped(newSave())) => {
   const store: ScriptedStore = scriptedStore()
   const loaded: LoadedSave = { revision: 0, document: bundle }
   vi.mocked(store.loadSave).mockImplementation(() => Promise.resolve(structuredClone(loaded)))
-  const save = createActiveSave({
-    select: () => Promise.resolve({ mode: 'local', store, saveId: bundle.save.id }),
-  })
+  // It is asked again only once the save has gone, and then there is none.
+  const select = vi
+    .fn<() => Promise<Selection>>()
+    .mockResolvedValueOnce({ mode: 'local', store, saveId: bundle.save.id })
+    .mockResolvedValue({ mode: 'local', store, saveId: null })
+  const save = createActiveSave({ select })
   await save.boot()
   return { save, store, bundle }
 }

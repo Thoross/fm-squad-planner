@@ -9,6 +9,13 @@ import { season, snapshotFor } from '../storage/testing/fixtures'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { loaded } from '#specs/fixtures/loaded.ts'
 
+const { goto, upload } = vi.hoisted(() => ({
+  goto: vi.fn(() => Promise.resolve()),
+  upload: { offered: false, ask: vi.fn() },
+}))
+vi.mock('$app/navigation', () => ({ goto }))
+vi.mock('#lib/storage/upload.svelte.ts', () => ({ upload }))
+
 async function renderHeader(save = loaded(), pathname = '/') {
   await render(AppHeader, { save, pathname })
 }
@@ -349,6 +356,7 @@ describe('the account entries', () => {
   afterEach(() => {
     session.status = { kind: 'signed-out' }
     session.unreachable = false
+    upload.offered = false
     vi.restoreAllMocks()
   })
 
@@ -385,6 +393,42 @@ describe('the account entries', () => {
     await expect
       .element(page.getByRole('menuitem', { name: 'Saves', exact: true }))
       .toHaveAttribute('href', '/saves')
-    expect(page.getByRole('menuitem', { name: 'Sign in / sign up' }).query()).toBeNull()
+    for (const name of ['Sign in / sign up', 'Upload', 'Sign out']) {
+      expect(page.getByRole('menuitem', { name }).query()).toBeNull()
+    }
+  })
+
+  describe('over a save only this browser has', () => {
+    const openSignedIn = async (save = loaded()) => {
+      session.status = { kind: 'signed-in', userId: 'kp_sam', email: 'sam@example.com' }
+      upload.offered = true
+      await renderHeader(save, '/squad')
+      await openMenu('Save menu')
+    }
+
+    it('offers Upload', async () => {
+      await openSignedIn()
+      await page.getByRole('menuitem', { name: 'Upload' }).click()
+
+      expect(upload.ask).toHaveBeenCalledTimes(1)
+    })
+
+    it('signs out from the planner, once its changes are stored', async () => {
+      const save = loaded()
+      const store = Promise.withResolvers<void>()
+      vi.spyOn(save, 'settled').mockReturnValue(store.promise)
+      const signOut = vi.spyOn(session, 'signOut').mockResolvedValue()
+      await openSignedIn(save)
+      await page.getByRole('menuitem', { name: 'Sign out' }).click()
+
+      await vi.waitFor(() => expect(save.settled).toHaveBeenCalled())
+      expect(goto).not.toHaveBeenCalled()
+      expect(signOut).not.toHaveBeenCalled()
+      store.resolve()
+
+      await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
+      expect(goto).toHaveBeenCalledExactlyOnceWith('/')
+      expect(goto.mock.invocationCallOrder[0]).toBeLessThan(signOut.mock.invocationCallOrder[0])
+    })
   })
 })

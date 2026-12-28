@@ -25,6 +25,13 @@ async function staging(page: Page, baseURL: string, answer: Answer) {
     seen.wakes.push(route.request().headers())
     await route.fulfill({ status: 204, headers: cors })
   })
+  // The upload prompt asks as it opens. Unfaked, the real API's 401 would end the session.
+  await page.route('https://api.staging.fmsquad.app/v1/capacity-check', (route) =>
+    route.fulfill({
+      status: 204,
+      headers: { ...cors, 'access-control-allow-headers': '*, authorization, content-type' },
+    }),
+  )
   await page.route(`${AUTH}/oauth2/auth?*`, async (route) => {
     const asked = new URL(route.request().url()).searchParams
     const back = new URL(asked.get('redirect_uri')!)
@@ -72,6 +79,7 @@ test('signing in comes back to the same screen, and a reload stays signed in', a
   const seen = await staging(page, baseURL!, { code: 'the-code' })
   await signInFromSquad(page)
 
+  await account(page, 'Keep in this browser').click()
   await expect(account(page, 'Account: sam@example.com')).toHaveText('S')
   await expect(page).toHaveURL(`${APP}/squad`)
   await expect(page.getByRole('banner')).toContainText('Leyton Orient')

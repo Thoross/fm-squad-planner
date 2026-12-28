@@ -3,7 +3,7 @@
      so while there is one nothing here opens until it is uploaded or deleted. -->
 <script lang="ts">
   import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
-  import { onMount, tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
@@ -19,6 +19,7 @@
   import LoadingRows from '#lib/shell/LoadingRows.svelte'
   import ServerWait from '#lib/shell/ServerWait.svelte'
   import { nextSave } from '#lib/storage/selector.ts'
+  import { upload } from '#lib/storage/upload.svelte.ts'
 
   /** Closes the way to a fourth early. The API is what refuses it (server ADR 0022 §1). */
   const MOST_SAVES = 3
@@ -75,7 +76,11 @@
     }
   }
 
-  onMount(listIfOpen)
+  // Again when the mode changes: an upload moves the browser's save to the account.
+  $effect(() => {
+    void activeSave.mode
+    untrack(listIfOpen)
+  })
 
   /** Counts what changes the list, so an answer from before the last of them is dropped. */
   let changes = 0
@@ -250,15 +255,18 @@
       <ul class="rounded-lg border border-(--border-strong) bg-(--raised)" role="list">
         <SaveRow {save} open>
           {#snippet note()}
-            <p id="upload-note" class="text-xs">
-              {full
-                ? 'Your account already holds three saves. Delete one to upload this.'
-                : 'Upload it to keep it in your account.'}
-            </p>
+            <p id="upload-note" class="text-xs">Upload it to keep it in your account.</p>
           {/snippet}
           {#snippet actions()}
-            <!-- Does nothing yet: uploading is ticket 33. -->
-            <Button aria-label={`Upload ${save.name}`} {...blockedBy('upload-note')}>Upload</Button>
+            <!-- Even over a full account: one of its saves may be this one, from an
+                 upload whose answer was lost. The prompt checks for room. -->
+            <Button
+              aria-label={`Upload ${save.name}`}
+              aria-describedby="upload-note"
+              onclick={() => upload.ask()}
+            >
+              Upload
+            </Button>
             {@render deleteButton(save)}
           {/snippet}
         </SaveRow>

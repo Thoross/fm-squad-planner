@@ -20,7 +20,10 @@ const opened: Page[] = []
 // A request still on its way when a test ends would fail the next one.
 test.afterEach(async () => {
   for (const page of opened.splice(0)) {
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (!page.isClosed()) {
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+    }
+    await page.context().unrouteAll({ behavior: 'ignoreErrors' })
     await page.context().close()
   }
 })
@@ -44,7 +47,7 @@ async function open(browser: Browser, baseURL: string, stored: Record<string, st
     [APP, baseURL],
     [API, STACK],
   ]) {
-    await page.route(`${from}/**`, async (route) => {
+    await context.route(`${from}/**`, async (route) => {
       const url = route.request().url().replace(from, to)
       await route.fulfill({ response: await route.fetch({ url }) })
     })
@@ -66,6 +69,22 @@ async function create(page: Page, name: string) {
   await submitNewSave(page, { handBuilt: {} })
   await expect(page).toHaveURL(`${APP}/`)
 }
+
+/** A browser whose own save was there before `token`'s user signed in, so the prompt opens. */
+const signInOver = async (browser: Browser, baseURL: string, token: string, name: string) => {
+  const page = await open(browser, baseURL, { [TOKEN]: token })
+  await page.goto(APP)
+  await create(page, name)
+  await button(page, 'Sign in').click()
+  await button(page, 'I have an account').click()
+  await expect(page).toHaveURL(`${APP}/`)
+  await expect(prompt(page)).toContainText(name)
+  return page
+}
+
+const prompt = (page: Page) =>
+  page.getByRole('alertdialog', { name: 'Upload this save to your account?' })
+const onlyHere = (page: Page) => page.getByRole('region', { name: 'Only in this browser' })
 
 async function toSaves(page: Page) {
   await openSaveMenuItem(page, /^Saves$/)
@@ -211,12 +230,8 @@ test('a save only this browser has opens first, until it is deleted', async ({
   await device.goto(APP)
   await create(device, 'In the account')
 
-  const page = await open(browser, baseURL!, { [TOKEN]: token })
-  await page.goto(APP)
-  await create(page, 'On this laptop')
-  await button(page, 'Sign in').click()
-  await button(page, 'I have an account').click()
-  await expect(page).toHaveURL(`${APP}/`)
+  const page = await signInOver(browser, baseURL!, token, 'On this laptop')
+  await button(page, 'Keep in this browser').click()
   await toSaves(page)
 
   await expect(row(page, 'On this laptop')).toContainText('Open now')
@@ -228,6 +243,86 @@ test('a save only this browser has opens first, until it is deleted', async ({
 
   await expect(row(page, 'In the account')).toContainText('Open now')
   await expect(page.getByText('1 of 3 saves.')).toBeVisible()
+})
+
+test('uploads the browser’s save on sign-in, beside one of the same name', async ({
+  browser,
+  baseURL,
+}) => {
+  const token = await newToken()
+  const device = await open(browser, baseURL!, { [HINT]: '1', [TOKEN]: token })
+  await device.goto(APP)
+  await create(device, 'First career')
+
+  const page = await signInOver(browser, baseURL!, token, 'First career')
+  await expect(prompt(page)).toContainText('Leyton Orient')
+  // The bar behind the prompt has an Upload too.
+  await prompt(page).getByRole('button', { name: 'Upload' }).click()
+
+  await expect(page.getByText('“First career (2)” is now on your account.')).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toBeHidden()
+  await expect(onlyHere(page)).toBeHidden()
+  await expect(page.getByRole('main')).toBeFocused()
+
+  await page.reload()
+  await expect(page.getByRole('banner')).toContainText('Leyton Orient')
+  await toSaves(page)
+  await expect(row(page, 'First career (2)')).toContainText('Open now')
+  await expect(page.getByText('2 of 3 saves.')).toBeVisible()
+  await expect(page.getByText('Only in this browser')).toBeHidden()
+})
+
+test('an upload whose tab closed before the answer finishes at the next visit', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await signInOver(browser, baseURL!, await newToken(), 'First career')
+  // The account takes the save, and this tab never hears.
+  const landed = new Promise<number>((resolve) => {
+    void page.route(`${API}/v1/saves`, async (route) => {
+      if (route.request().method() !== 'POST') {
+        return route.fallback()
+      }
+      resolve((await route.fetch({ url: `${STACK}/v1/saves` })).status())
+    })
+  })
+  await prompt(page).getByRole('button', { name: 'Upload' }).click()
+  await expect(page.getByRole('alertdialog')).toContainText('Uploading “First career”…')
+  expect(await landed).toBe(201)
+
+  const next = await page.context().newPage()
+  await page.close()
+  await next.goto(APP)
+  await expect(next.getByText('“First career” is now on your account.')).toBeVisible()
+  await toSaves(next)
+  await expect(row(next, 'First career')).toContainText('Open now')
+  await expect(next.getByText('1 of 3 saves.')).toBeVisible()
+  await expect(next.getByText('Only in this browser')).toBeHidden()
+})
+
+test('a save kept in this browser is not asked about again, and /saves still uploads it', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await signInOver(browser, baseURL!, await newToken(), 'First career')
+  await button(page, 'Keep in this browser').click()
+  await expect(prompt(page)).toBeHidden()
+  await expect(onlyHere(page)).toBeVisible()
+
+  await page.reload()
+  await expect(onlyHere(page)).toBeVisible()
+  await expect(prompt(page)).toBeHidden()
+
+  await toSaves(page)
+  await expect(page.getByText('0 of 3 saves in your account.')).toBeVisible()
+  await button(page, 'Upload First career').click()
+  await prompt(page).getByRole('button', { name: 'Upload' }).click()
+  await expect(page.getByText('“First career” is now on your account.')).toBeVisible()
+  await expect(row(page, 'First career')).toContainText('Open now')
+  await expect(page.getByText('1 of 3 saves.')).toBeVisible()
+  await expect(page.getByText('Only in this browser')).toBeHidden()
+  // The button that opened the prompt went with its row.
+  await expect(page.getByRole('main')).toBeFocused()
 })
 
 test('a slow server is owned up to, and an unreachable one offers two ways on', async ({
