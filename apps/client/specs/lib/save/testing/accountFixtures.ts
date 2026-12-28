@@ -1,6 +1,10 @@
 import type { SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { vi } from 'vite-plus/test'
-import { createActiveSave, type ActiveSaveOptions } from '#lib/save/active-save.svelte.ts'
+import {
+  createActiveSave,
+  type ActiveSave,
+  type ActiveSaveOptions,
+} from '#lib/save/active-save.svelte.ts'
 import type { Selection } from '#lib/storage/selector.ts'
 import { holds } from './holds'
 import { scriptedStore } from './scripted-store'
@@ -17,3 +21,7 @@ export async function inAccount(bundles: SaveBundle[], options: ActiveSaveOption
   await save.boot()
   return { save, store, select }
 }
+
+/** One unsaved change: the open save's name. */
+export const rename = (save: ActiveSave, name = 'Renamed') =>
+  save.edit([{ op: 'update', entity: 'save', row: { ...save.current!.document.save, name } }])

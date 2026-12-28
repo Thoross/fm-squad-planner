@@ -262,9 +262,17 @@ export class ActiveSave {
     return this.#booted
   }
 
-  /** The other way on from `cantReach`: this browser alone. The signed-in hint stays. */
+  /**
+   * This browser alone, from `cantReach` or once the session is over. An open
+   * account save goes, with whatever it had not sent. The signed-in hint is
+   * the session's to clear.
+   */
   continueWithoutAccount(): Promise<void> {
-    this.#booted = this.#open({ localOnly: true })
+    this.#booted = this.#alone(async () => {
+      await this.#queue?.stop()
+      this.notSaved = null
+      await this.#open({ localOnly: true })
+    })
     return this.#booted
   }
 
@@ -854,6 +862,16 @@ export class ActiveSave {
   /** Resolves once queued writes are stored, refused or held. */
   settled(): Promise<void> {
     return this.#queue?.settled() ?? Promise.resolve()
+  }
+
+  /** How many changes to the open save are not stored yet, for the warnings that they will be lost. */
+  get unsent(): number {
+    return this.#queue?.unsent ?? 0
+  }
+
+  /** Land every queued write before a sign-out (ADR 0010 §6). Whether they all did. */
+  drain(): Promise<boolean> {
+    return this.#alone(() => this.#drain())
   }
 
   /** Land every queued write, trying a held one once more. Whether they all did. */

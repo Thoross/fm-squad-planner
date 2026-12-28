@@ -3,7 +3,7 @@
 import { StorageError } from '@thoross/fm-squad-planner-shared'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { flushPromises } from '#specs/utils/flushPromises.ts'
-import { inAccount } from '../testing/accountFixtures'
+import { inAccount, rename } from '../testing/accountFixtures'
 import { named, rowOf } from '../testing/holds'
 import { appliedFor } from '../testing/scripted-store'
 
@@ -13,8 +13,7 @@ async function opened(...others: string[]) {
   const first = named('First career')
   const account = await inAccount([first, ...others.map(named)])
   const { save, store } = account
-  const edit = (name: string) =>
-    save.edit([{ op: 'update', entity: 'save', row: { ...save.current!.document.save, name } }])
+  const edit = (name: string) => rename(save, name)
   return { ...account, first, edit, remove: () => save.deleteOpenSave(first.save.id), store }
 }
 

@@ -21,7 +21,7 @@
   const status = $derived(session.status.kind)
 
   // With a save open, an ended session asks first: leaving would drop changes
-  // not yet stored (ADR 0025 §7, whose own dialog is ticket 34).
+  // not yet stored (ADR 0025 §7).
   $effect(() => {
     if (status === 'signed-out' && !(session.expired && activeSave.current !== null)) {
       void signIn()
@@ -46,7 +46,8 @@
     class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4 outline-none"
     tabindex="-1"
   >
-    {#if status === 'signed-in'}
+    <!-- An account save stays on screen behind *You've been signed out*. -->
+    {#if status === 'signed-in' || (session.expired && activeSave.mode === 'account')}
       {@render children()}
     {:else if status === 'unavailable'}
       <p>{`${NO_ACCOUNTS}.`}</p>

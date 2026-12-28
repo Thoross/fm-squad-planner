@@ -7,7 +7,7 @@ import { createActiveSave } from '#lib/save/active-save.svelte.ts'
 import type { SelectRequest, Selection } from '#lib/storage/selector.ts'
 import { newSave } from '#specs/fixtures/newSave.ts'
 import { flushPromises } from '#specs/utils/flushPromises.ts'
-import { inAccount } from '../testing/accountFixtures'
+import { inAccount, rename } from '../testing/accountFixtures'
 import { holds, named } from '../testing/holds'
 import { appliedFor, scriptedStore } from '../testing/scripted-store'
 
@@ -311,5 +311,48 @@ describe('account mode', () => {
     await save.checkCurrent()
 
     expect(save.current?.document.save.id).toBe(first.save.id)
+  })
+})
+
+describe('leaving the account', () => {
+  it('drains with one more try, counts what is left, and drops it with the save', async () => {
+    const local = scriptedStore()
+    const { save, store, select } = await inAccount([named('First career')])
+    expect(await save.drain()).toBe(true)
+    expect(save.unsent).toBe(0)
+    rename(save, 'Renamed')
+
+    const drained = save.drain()
+    await flushPromises()
+    store.sent[0].reject(offline())
+    await flushPromises()
+    store.sent[1].reject(offline())
+
+    expect(await drained).toBe(false)
+    expect(store.sent).toHaveLength(2)
+    expect(save.unsent).toBe(1)
+
+    select.mockResolvedValue({ mode: 'local', store: local, saveId: null })
+    await save.continueWithoutAccount()
+
+    expect(select).toHaveBeenLastCalledWith(expect.objectContaining({ localOnly: true }))
+    expect([save.status, save.mode, save.current, save.unsent]).toEqual(['empty', 'local', null, 0])
+    expect(store.sent).toHaveLength(2)
+  })
+
+  it('waits for a change in flight, and sends nothing queued behind it', async () => {
+    const { save, store, select } = await inAccount([named('First career')])
+    rename(save, 'Once')
+    rename(save, 'Twice')
+    select.mockResolvedValue({ mode: 'local', store: scriptedStore(), saveId: null })
+
+    const left = save.continueWithoutAccount()
+    await flushPromises()
+    expect(save.current).not.toBeNull()
+    store.sent[0].resolve(appliedFor(store.sent[0].batch, 1))
+    await left
+
+    expect(save.current).toBeNull()
+    expect(store.sent).toHaveLength(1)
   })
 })

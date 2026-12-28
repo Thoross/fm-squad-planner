@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-svelte'
 import '../../../../src/routes/layout.css'
 import { beforeNavigate, goto } from '$app/navigation'
 import { IMPORT_PROMPT } from '#lib/import/prompt.ts'
+import { importReview } from '#lib/import/import-review.svelte.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { takeNoticeOnArrival } from '#lib/shell/arrival.ts'
 import Page from '../../../../src/routes/(app)/import/+page.svelte'
@@ -269,6 +270,33 @@ describe('leaving with a review', () => {
     await page.getByRole('button', { name: 'Discard' }).click()
 
     expect(goto).toHaveBeenCalledWith(new URL('http://localhost/budget'))
+    expect(navigate('goto')).not.toHaveBeenCalled()
+  })
+
+  it('goes on with what the discard held up, unless you keep reviewing first', async () => {
+    await reviewing()
+    const signOut = vi.fn()
+    navigate('goto')
+    importReview.onDiscard = signOut
+    await page.getByRole('button', { name: 'Keep reviewing' }).click()
+    navigate('link')
+    expect(importReview.onDiscard).toBeNull()
+
+    importReview.onDiscard = signOut
+    await page.getByRole('button', { name: 'Discard' }).click()
+
+    expect(signOut).toHaveBeenCalledOnce()
+    expect(goto).not.toHaveBeenCalled()
+  })
+
+  it('is known to the shell, which can let the visitor go without asking', async () => {
+    await render(Page)
+    expect(importReview.guarded).toBe(false)
+    await reviewing()
+    expect(importReview.guarded).toBe(true)
+
+    importReview.guarded = false
+
     expect(navigate('goto')).not.toHaveBeenCalled()
   })
 

@@ -20,6 +20,7 @@
   import { Checkbox } from '@thoross/fm-squad-planner-design-system/ui/checkbox'
   import * as DropdownMenu from '@thoross/fm-squad-planner-design-system/ui/dropdown-menu'
   import * as Field from '@thoross/fm-squad-planner-design-system/ui/field'
+  import { session } from '#lib/auth/session.svelte.ts'
   import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
   import type { PlayerWithPositions } from '#lib/players/squad.ts'
   import { formatPositions } from '#lib/positions/notation.ts'
@@ -407,7 +408,7 @@
     invalid: 'The save refused this import, and nothing was imported. This is a bug.',
     full: 'There’s no room left to store this import, so nothing was imported.',
     unavailable: 'Couldn’t reach your save, so nothing was imported. Your review is still here.',
-    unauthenticated: 'Your session has ended. Sign in again, then retry.',
+    unauthenticated: 'Your session has ended, so nothing was imported.',
     outdated: 'Your save is newer than this app, so nothing was imported.',
     rate_limited: 'Your account has reached a limit, so nothing was imported. Try again later.',
   }
@@ -426,16 +427,16 @@
     reload = null
     marks.clear()
     refused.clear()
-    const result = await save.importBatch(built.batch)
+    const answer = await save.importBatch(built.batch)
+    // An earlier change can find the session over before the import is sent.
+    const result: ImportOutcome =
+      answer.outcome === 'unavailable' && session.expired ? { outcome: 'unauthenticated' } : answer
     committing = false
     if (result.outcome === 'applied') {
       oncommitted(notice)
       return
     }
-    const retry =
-      result.outcome === 'unavailable' ||
-      result.outcome === 'unauthenticated' ||
-      result.outcome === 'rate_limited'
+    const retry = result.outcome === 'unavailable' || result.outcome === 'rate_limited'
     if (!retry) {
       // The next commit is built against the save as it now is.
       pending = null

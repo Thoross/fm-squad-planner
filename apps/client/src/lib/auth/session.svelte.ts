@@ -73,6 +73,8 @@ export class Session {
   expired = $state(false)
   /** A sign-in didn't complete, until the user dismisses it. */
   signInFailed = $state(false)
+  /** Kinde couldn't be told of a sign-out, until the user dismisses it. */
+  signOutFailed = $state(false)
 
   readonly #environment: Environment | null
   readonly #open: (environment: Environment) => Promise<TokenSource>
@@ -183,10 +185,19 @@ export class Session {
     }
   }
 
-  /** The hint goes first, so a logout that never comes back leaves none (§8). */
-  async signOut(): Promise<void> {
+  /**
+   * The hint goes first, so a logout that never comes back leaves none (§8).
+   * `clear` then drops what came from the account, before the redirect.
+   */
+  async signOut(clear?: () => Promise<void>): Promise<void> {
+    this.signOutFailed = false
     this.#signedOut()
-    await (await this.#tokens()).redirectToSignOut()
+    await clear?.()
+    try {
+      await (await this.#tokens()).redirectToSignOut()
+    } catch {
+      this.signOutFailed = true
+    }
   }
 
   /**

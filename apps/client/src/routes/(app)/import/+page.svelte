@@ -20,6 +20,7 @@
   import { ADAPTERS, decodeFile, type ParsedFile } from '#lib/import/decode.ts'
   import { pastedFile, pasteRefusal } from '#lib/import/paste.ts'
   import { IMPORT_PROMPT } from '#lib/import/prompt.ts'
+  import { importReview } from '#lib/import/import-review.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import { showNoticeOnArrival } from '#lib/shell/arrival.ts'
 
@@ -34,7 +35,11 @@
   let copyOutcome: 'copied' | 'blocked' | null = $state(null)
   /** Where a navigation was headed when it stopped to ask about the review. */
   let leavingTo: URL | null = $state(null)
-  let discarded = false
+
+  $effect(() => {
+    importReview.guarded = parsed !== null
+    return () => (importReview.guarded = false)
+  })
 
   function described(error: ImportFileError): string {
     return error.line === null ? error.message : `Line ${error.line}: ${error.message}`
@@ -77,10 +82,11 @@
   }
 
   beforeNavigate((navigation) => {
-    if (parsed === null || discarded) {
+    if (!importReview.guarded) {
       return
     }
     navigation.cancel()
+    importReview.onDiscard = null
     // Closing the tab or leaving the site: the browser asks on its own.
     if (navigation.type !== 'leave' && navigation.to !== null) {
       leavingTo = navigation.to.url
@@ -88,14 +94,18 @@
   })
 
   function discard(): void {
-    discarded = true
+    importReview.guarded = false
+    if (importReview.onDiscard !== null) {
+      importReview.onDiscard()
+      return
+    }
     // Where SvelteKit was already headed, so already resolved.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(leavingTo!)
   }
 
   function committed(notice: string): void {
-    discarded = true
+    importReview.guarded = false
     showNoticeOnArrival(notice)
     void goto(resolve('/(app)/squad'))
   }
