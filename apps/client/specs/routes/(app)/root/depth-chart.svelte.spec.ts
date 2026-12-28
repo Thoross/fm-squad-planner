@@ -767,4 +767,33 @@ describe('the depth chart', () => {
       club(activeSave).id,
     )
   })
+
+  it('keeps Add player open for the next one after an empty squad’s first', async () => {
+    keepSquad()
+    doc(activeSave).players = []
+    doc(activeSave).player_positions = []
+    await given(store, activeSave, '4-2-3-1')
+    await render(Page)
+
+    await named('button', 'Add a player…').click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
+    await userEvent.keyboard('Gabriel')
+    await fillRatings()
+    named('gridcell', 'DC, Centre-Back').element().focus()
+    await userEvent.keyboard('{Shift>} {/Shift}')
+    await userEvent.click(named('button', 'Save and add another'))
+
+    const name = named('textbox', 'Name')
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveValue('')
+    await userEvent.keyboard('gabriel')
+    await expect
+      .element(page.getByText(/^Gabriel \(D \(C\)\) is already in the squad/))
+      .toBeVisible()
+
+    // Closing it shows the squad's list in place of the Empty card.
+    await userEvent.click(named('button', 'Close'))
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(squadTab()).toBeVisible()
+  })
 })
