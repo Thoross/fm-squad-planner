@@ -41,6 +41,17 @@ export default defineConfig({
       '@lucide/svelte/icons/user',
     ],
   },
+  server: {
+    proxy: {
+      // Stands in for the API proxy Worker (server ADR 0013): the local API
+      // answers 404 without its origin secret. Lowercase, so it replaces any
+      // value the browser sent.
+      '/v1': {
+        target: 'http://localhost:8080',
+        headers: { 'x-origin-auth': process.env.ORIGIN_SECRET ?? '' },
+      },
+    },
+  },
   plugins: lazyPlugins(() => [
     tailwindcss(),
     sveltekit({

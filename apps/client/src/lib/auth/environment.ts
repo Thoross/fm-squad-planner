@@ -36,9 +36,10 @@ const STAGING: Environment = {
 
 /** `null` means no API on this host, so local mode only. */
 export function environmentFor(hostname: string): Environment | null {
-  // Local dev runs its own API against staging's Kinde (server ADR 0015 §6).
+  // Local dev runs its own API against staging's Kinde (server ADR 0015 §6),
+  // reached through the dev server's `/v1` proxy (vite.config.ts).
   if (import.meta.env.DEV && hostname === 'localhost') {
-    return { apiOrigin: 'http://localhost:8080', kinde: STAGING.kinde }
+    return { apiOrigin: 'http://localhost:5173', kinde: STAGING.kinde }
   }
   switch (hostname) {
     case 'fmsquad.app':

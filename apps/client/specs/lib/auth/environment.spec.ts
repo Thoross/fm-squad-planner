@@ -27,7 +27,7 @@ describe('the hostname table', () => {
 
   it('gives localhost a local API and staging’s Kinde in dev only', () => {
     expect(environmentFor('localhost')).toEqual({
-      apiOrigin: 'http://localhost:8080',
+      apiOrigin: 'http://localhost:5173',
       kinde: environmentFor('staging.fmsquad.app')?.kinde,
     })
 

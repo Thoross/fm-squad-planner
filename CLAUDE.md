@@ -73,3 +73,7 @@ it won't block a merge.
 `.github/workflows/server-deploy.yml` deploys the API: staging on a merge to
 main, prod on a `server-v*` tag. The infra's WIF provider trusts only that
 file name and the `staging` and `prod` Environments, so keep all three.
+
+## Standards
+
+When creating functions, prefer using arrow functions over function declarations.

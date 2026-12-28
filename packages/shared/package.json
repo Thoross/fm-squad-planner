@@ -32,6 +32,7 @@
     "build": "vp build",
     "watch": "vp build --watch",
     "check": "tsc -p tsconfig.json --noEmit",
+    "check:dead-code": "node ../../scripts/check-dead-code.js",
     "test": "vp test run",
     "test:watch": "vp test",
     "test:coverage": "vp test --coverage",
