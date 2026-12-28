@@ -25,6 +25,12 @@ Set the Kinde values in `.env.dev` to use authenticated routes. The API
 requires `DATABASE_URL` and verifies that its database role is subject to
 [row-level security](docs/adr/0016-rls-roles-and-the-privileged-boundary.md).
 
+To run the API with the app, use `npm run dev` at the repo root. It loads
+`.env.dev` for both: the app's dev server sends `ORIGIN_SECRET` with each
+request it forwards, and without it the API answers 404.
+
+To run the API alone, from this folder:
+
 ```sh
 set -a
 . ./.env.dev

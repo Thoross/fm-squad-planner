@@ -31,9 +31,9 @@ behind Cloudflare Access (allowlisted emails only).
 
 The API also needs Docker. `mise run db` starts a local Postgres and PgBouncer,
 then migrates and seeds the databases. See the
-[server README](apps/server/README.md) for its environment files. With those
-variables exported, `npm run dev` at the root starts the app and the API
-together.
+[server README](apps/server/README.md) for its environment files. Then
+`npm run dev` at the root loads `apps/server/.env.dev` and starts the app and
+the API together.
 
 ## Commands
 
