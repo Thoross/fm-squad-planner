@@ -397,7 +397,7 @@
                   </Empty.Header>
                   <Empty.Content class="flex-row justify-center gap-2">
                     <Button size="sm" href={resolve('/(app)/import')}>Import players…</Button>
-                    <AddPlayerDialog squad={[]} clubId={club.id} variant="outline" />
+                    <AddPlayerDialog clubId={club.id} variant="outline" />
                   </Empty.Content>
                 </Empty.Root>
               </Card.Content>

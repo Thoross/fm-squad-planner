@@ -375,7 +375,6 @@
           {wholeSquad ? 'Natural players only' : 'Show the whole squad'}
         </Button>
         <AddPlayerDialog
-          squad={[...members.values()]}
           {clubId}
           variant="outline"
           label="Create a player…"

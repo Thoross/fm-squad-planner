@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createPlayerFromSearch, saveCentreBackByTabbing } from '../testing/player-journey.ts'
+import { saveCentreBackByTabbing, startAddingPlayer } from '../testing/player-journey.ts'
 import { reloadAfterSave, submitNewSave } from '../testing/save-journey.ts'
 
 // Advance Season and its undo in local mode (ADR 0004, ADR 0020 §6): new
@@ -17,8 +17,7 @@ test('a season advanced is undone, and the undo survives a reload until used', a
   // The empty depth chart has an Add a player… button too; leaving closes its dialog.
   await expect(page).toHaveURL(/\/squad$/)
 
-  await page.getByRole('button', { name: 'Add a player…' }).click()
-  await createPlayerFromSearch(page, 'Marc Guéhi')
+  await startAddingPlayer(page, 'Marc Guéhi')
   await saveCentreBackByTabbing(page)
   const row = page.getByRole('row').filter({ hasText: 'Marc Guéhi' })
   await expect(row).toContainText('24')

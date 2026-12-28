@@ -1,17 +1,16 @@
 import { expect, type Page } from '@playwright/test'
 
-/** Select Create in the Add a player dialog by typing a new name. */
-export async function createPlayerFromSearch(page: Page, name: string) {
+/** Open Add player and type the new player's name. */
+export const startAddingPlayer = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'Add a player…' }).click()
   // Keys typed before the dialog takes focus land on the button that opened it.
-  await expect(page.getByRole('combobox', { name: 'Find or add a player' })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused()
   await page.keyboard.type(name)
-  await page.keyboard.press('Enter')
 }
 
 /** Add a three-star centre-back for journeys that need a player in the squad. */
 export async function addCentreBack(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Add a player…' }).click()
-  await createPlayerFromSearch(page, name)
+  await startAddingPlayer(page, name)
   await page.getByRole('slider', { name: 'Current ability' }).focus()
   await page.keyboard.type('3')
   await page.getByRole('slider', { name: 'Potential', exact: true }).focus()
@@ -22,10 +21,10 @@ export async function addCentreBack(page: Page, name: string) {
   await expect(page.getByRole('dialog')).toBeHidden()
 }
 
-/** Starting at Age, tab through the centre-back's details and save with Enter. */
+/** Starting at Name, tab through the centre-back's details and save with Enter. */
 export async function saveCentreBackByTabbing(page: Page) {
-  await expect(page.getByRole('spinbutton', { name: 'Age', exact: true })).toBeFocused()
   const keyboard = page.keyboard
+  await keyboard.press('Tab')
   await keyboard.type('24')
   await keyboard.press('Tab')
   await keyboard.type('england')
