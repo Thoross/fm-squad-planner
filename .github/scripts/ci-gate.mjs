@@ -28,7 +28,11 @@ export const overrideReason = (tag, cwd) => {
 // Why the commit can't ship, or null if it can. `latestRun` fetches its CI run.
 export const refusal = async (latestRun, wait = sleep) => {
   for (let minutes = 0; ; minutes += POLL_MINUTES) {
-    const run = await latestRun()
+    // A failed call counts as a run still going: the next poll tries again.
+    const run = await latestRun().catch((error) => ({
+      status: 'unreadable',
+      html_url: error.message,
+    }))
     if (!run) return 'No CI run on main for this commit.'
     if (run.status === 'completed') {
       return run.conclusion === 'success'
@@ -53,7 +57,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const runs = `repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${GITHUB_SHA}`
   const refused = await refusal(
-    () => JSON.parse(execFileSync('gh', ['api', runs], { encoding: 'utf8' })).workflow_runs[0],
+    async () =>
+      JSON.parse(execFileSync('gh', ['api', runs], { encoding: 'utf8' })).workflow_runs[0],
   )
   if (refused) {
     console.log(`::error::${refused}`)

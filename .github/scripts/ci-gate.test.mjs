@@ -62,6 +62,33 @@ test('a run still going after 20 minutes refuses and names its URL', async () =>
   assert.ok(result.includes(url), result)
 })
 
+// A failed call to GitHub, thrown when it is its turn to answer.
+const pollFailing = async (failures) => {
+  let calls = 0
+  let minutes = 0
+  const result = await refusal(
+    async () => {
+      calls += 1
+      if (calls <= failures) throw new Error('HTTP 502')
+      return run('completed', 'success')
+    },
+    async (ms) => {
+      minutes += ms / 60_000
+    },
+  )
+  return { result, minutes }
+}
+
+test('a failed call to GitHub is tried again at the next poll', async () => {
+  assert.deepEqual(await pollFailing(1), { result: null, minutes: 0.5 })
+})
+
+test('calls that keep failing refuse after 20 minutes and say why', async () => {
+  const { result, minutes } = await pollFailing(Infinity)
+  assert.equal(minutes, 20)
+  assert.match(result, /HTTP 502/)
+})
+
 const repo = mkdtempSync(join(tmpdir(), 'ci-gate-'))
 after(() => rmSync(repo, { recursive: true }))
 // Not the developer's own config, which may sign tags.
