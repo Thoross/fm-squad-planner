@@ -12,8 +12,10 @@
   "scripts": {
     "prepare": "vp config --hooks --no-agent && npm run build -w @thoross/fm-squad-planner-shared",
     "check": "npm run check --workspaces --if-present",
+    "check:dead-code": "npm run check:dead-code --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "dev": "node --env-file-if-exists=apps/server/.env.dev node_modules/.bin/vp run --filter './apps/*' --parallel --log labeled dev"
   },
   "devDependencies": {
     "vite-plus": "1.10.0"

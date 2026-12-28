@@ -222,6 +222,10 @@ None of these blocks the decision. Each names its fallback.
    ticket 12 adds the CNAMEs and ticket 13 checks Kinde's verification.
 3. **No token before verification.** Fallback: the Management API lookup
    described under *Verification*.
+   **Resolved 2026-12-21: Kinde issues none.** On the development environment, a
+   sign-up abandoned at the emailed code created no user and issued no token
+   (server v1 ticket 22). The fallback is not needed for self sign-up. Imported
+   and admin-created users were not tested.
 
 ## Amendments
 

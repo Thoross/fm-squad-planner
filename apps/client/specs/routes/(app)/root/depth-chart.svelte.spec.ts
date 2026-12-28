@@ -358,6 +358,18 @@ describe('the depth chart', () => {
     await drain(store)
   })
 
+  it('warns when a created player’s name is already in the squad', async () => {
+    keepSquad()
+    await chart()
+    await card('AMC').click()
+    await panel().getByRole('button', { name: 'Create a player…' }).click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
+    await userEvent.keyboard('alan able')
+    await expect
+      .element(page.getByText(/^Alan Able \(.*AM \(C\)\) is already in the squad/))
+      .toBeVisible()
+  })
+
   it('only adds a created player to the squad while every rank is filled', async () => {
     keepSquad()
     await chart()
@@ -738,9 +750,9 @@ describe('the depth chart', () => {
 
     // The first player, added from here, joins the club and the squad list.
     await named('button', 'Add a player…').click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
     await userEvent.keyboard('Gabriel')
-    await userEvent.click(page.getByRole('option', { name: /Create "Gabriel"/ }))
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
+    await userEvent.tab()
     await userEvent.keyboard('27')
     await userEvent.click(page.getByRole('slider', { name: /Current ability/ }))
     await userEvent.keyboard('4')
@@ -754,5 +766,34 @@ describe('the depth chart', () => {
     expect(doc(activeSave).players.find((p) => p.name === 'Gabriel')!.club_id).toBe(
       club(activeSave).id,
     )
+  })
+
+  it('keeps Add player open for the next one after an empty squad’s first', async () => {
+    keepSquad()
+    doc(activeSave).players = []
+    doc(activeSave).player_positions = []
+    await given(store, activeSave, '4-2-3-1')
+    await render(Page)
+
+    await named('button', 'Add a player…').click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
+    await userEvent.keyboard('Gabriel')
+    await fillRatings()
+    named('gridcell', 'DC, Centre-Back').element().focus()
+    await userEvent.keyboard('{Shift>} {/Shift}')
+    await userEvent.click(named('button', 'Save and add another'))
+
+    const name = named('textbox', 'Name')
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveValue('')
+    await userEvent.keyboard('gabriel')
+    await expect
+      .element(page.getByText(/^Gabriel \(D \(C\)\) is already in the squad/))
+      .toBeVisible()
+
+    // Closing it shows the squad's list in place of the Empty card.
+    await userEvent.click(named('button', 'Close'))
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(squadTab()).toBeVisible()
   })
 })

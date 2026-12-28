@@ -137,6 +137,8 @@
   const positions = $derived(positionsOf(save, open!.id))
   /** The open tab's findings (ADR 0012 §8), not only the active formation's. */
   const emptySquad = $derived(!save.players.some((p) => p.club_id === club.id))
+  /** The Empty card's Add player is open: the card holds it, so it stays past the first player. */
+  let addingFirst = $state(false)
   // An empty squad's every position is "nobody assigned": that's a new save, not
   // eleven problems, so its pitch shows no findings.
   const findings = $derived(emptySquad ? [] : depthRisk(formationSlice(save, open!.id)))
@@ -382,7 +384,7 @@
     {#if open}
       <Tabs.Content value={open.id} class="grid gap-4">
         <div class="grid content-start gap-4" {@attach drag.attach}>
-          {#if emptySquad}
+          {#if emptySquad || addingFirst}
             <!-- An empty squad has nobody to count or list: the status line only. -->
             <p class="text-sm text-muted-foreground">{summary}</p>
             {@render pitchAndRisk()}
@@ -397,7 +399,7 @@
                   </Empty.Header>
                   <Empty.Content class="flex-row justify-center gap-2">
                     <Button size="sm" href={resolve('/(app)/import')}>Import players…</Button>
-                    <AddPlayerDialog squad={[]} clubId={club.id} variant="outline" />
+                    <AddPlayerDialog bind:open={addingFirst} clubId={club.id} variant="outline" />
                   </Empty.Content>
                 </Empty.Root>
               </Card.Content>

@@ -120,6 +120,12 @@ describe('the form', () => {
     await expect.element(named('spinbutton', 'Wage (p/a)')).toBeVisible()
   })
 
+  it('warns when the target’s name is already in the squad', async () => {
+    await open(plannerSaveWithPlan('2027/28', { targets: [{ name: 'alan  able' }] }))
+    await userEvent.keyboard('alan{Enter}')
+    await expect.element(page.getByText(/^Alan Able \(24\) is already in the squad/)).toBeVisible()
+  })
+
   it('opens a position-only target on Name, its two-sided position left to pick', async () => {
     await open(planned())
 

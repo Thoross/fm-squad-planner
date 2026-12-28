@@ -60,6 +60,7 @@
       entry="edit"
       {prefill}
       clubId={member.player.club_id}
+      squad={[]}
       currency={activeSave.current!.document.save.display_currency}
       bind:draft
       onsave={save}

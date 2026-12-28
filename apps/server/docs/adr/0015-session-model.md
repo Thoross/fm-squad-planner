@@ -143,6 +143,9 @@ That costs nothing under ADR 0003's project allowance. **The staging API never
 allows `localhost`.** If it did, any page on a developer's machine could call
 staging with a token it had stolen.
 
+*Amended 2026-12-27 (sc-204):* the database is the **local Postgres** that
+`mise run db` starts, not a Neon dev branch.
+
 ## Amendments
 
 - **ADR 0009, section 7, step 1** ("CORS, per the session model's policy") is

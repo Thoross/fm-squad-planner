@@ -4,7 +4,7 @@
      draws the player dialogs: the player, ratings, positions and status on
      the left, registration and contract in a panel on the right, with a strip
      above them summing up the player as typed. Enter saves from anywhere but a
-     select; Esc and Cancel go back to the caller, which keeps a dirty draft.
+     select; Esc and Cancel go back to the caller, which may keep the draft.
      A refused save lists what to fix at the top, puts each message under its
      field too, and focuses the first. -->
 <script lang="ts">
@@ -25,6 +25,7 @@
     PotentialField,
     Select,
     StarRow,
+    describedBy,
     ratingDisplay,
     submitOnEnter,
     type ErrorState,
@@ -59,12 +60,14 @@
     type PlayerDraft,
     type Prefill,
   } from './draft.ts'
+  import { namesakeWarning } from './namesakes.ts'
   import type { PlayerWithPositions } from './squad.ts'
 
   let {
     entry,
     prefill,
     clubId,
+    squad,
     currency,
     draft = $bindable(null),
     onsave,
@@ -76,6 +79,11 @@
     /** The typed name, or for `edit` the player being edited. */
     prefill: Prefill
     clubId: string
+    /**
+     * Who a typed name is checked against: the club's players, or nobody for
+     * `edit`, where two real namesakes would warn every time.
+     */
+    squad: readonly PlayerWithPositions[]
     /** The save's display currency, which the money fields show. */
     currency: string
     /**
@@ -117,6 +125,9 @@
   /** Set by Save and add another, which is not a submit button so Enter never presses it. */
   let addAnother = false
   let nameInput: HTMLInputElement | null = $state(null)
+  /** The form has been painted. A live region that is first shown with its text isn't announced. */
+  let painted = $state(false)
+  const nameWarning = $derived(painted ? namesakeWarning(squad, entered.name) : '')
 
   /** shadcn's input as a number field, without the browser's stepper arrows. */
   const NUMBER_INPUT =
@@ -175,12 +186,13 @@
 
   // On Age when the name came with the prefill, so typing carries on; on
   // Name when it didn't (ADR 0006 §7), and on Name to edit, the first field.
-  onMount(() =>
-    (entered.name === '' || entry === 'edit'
-      ? nameInput
-      : document.getElementById(`${id}-age`)
-    )?.focus(),
-  )
+  onMount(() => {
+    // The first callback runs before the first paint, the second after it.
+    requestAnimationFrame(() => requestAnimationFrame(() => (painted = true)))
+    const first =
+      entered.name === '' || entry === 'edit' ? nameInput : document.getElementById(`${id}-age`)
+    first?.focus()
+  })
 
   /** The field's invalid control, or its first one. */
   function focusField(field: FieldKey) {
@@ -375,7 +387,17 @@
                 placeholder="As FM spells it"
                 autocomplete="off"
                 {...errorState}
+                aria-describedby={describedBy(`${id}-name-warning`, errorState['aria-describedby'])}
               />
+              <!-- Always here, so a screen reader hears its text change; out
+                   of the layout while empty, but never `display: none`. -->
+              <p
+                id="{id}-name-warning"
+                aria-live="polite"
+                class="text-sm text-warning-edge empty:sr-only"
+              >
+                {nameWarning}
+              </p>
             {/snippet}
           </FormField>
 

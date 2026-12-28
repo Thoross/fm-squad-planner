@@ -639,6 +639,13 @@ describe('signing a target', () => {
     await expectCentreBackPrefill('Marc Guéhi')
   })
 
+  it('warns when the target’s name is already in the squad', async () => {
+    load(withPlan(plannerSave(), '2027/28', { targets: [{ name: 'ALAN ABLE' }] }))
+    await render(TransferPlanner)
+    await userEvent.click(named('button', 'Sign ALAN ABLE'))
+    await expect.element(page.getByText(/^Alan Able \(24\) is already in the squad/)).toBeVisible()
+  })
+
   it('opens a position-only target on Name', async () => {
     await renderSigningPlan()
 

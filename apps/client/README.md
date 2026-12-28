@@ -50,13 +50,8 @@ journeys need the API from `npm run stack`, so `npm test` leaves them out. The
 journeys build the app into `build-seam/`, with the token seam in place of
 Kinde. Never deploy that build.
 
-The dashboard command requires jscpd 5.4.3 on `PATH` and writes
-`report/jscpd/jscpd-dashboard.html`. It scans a temporary copy of `src` with
-TypeScript paths derived from the package's imports so jscpd can follow
-`#lib/*` from SvelteKit routes. The dead-code list excludes known Svelte false
-positives by file and symbol. The upstream health score still uses the raw
-scan. Check new Svelte findings against their template bindings and event
-handlers before removing them.
+The dashboard command writes `report/jscpd/jscpd-dashboard.html`. The
+[root README](../../README.md#commands) covers its requirements and limits.
 
 ## Shared packages
 

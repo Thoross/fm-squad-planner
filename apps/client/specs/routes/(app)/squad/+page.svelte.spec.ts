@@ -9,6 +9,11 @@ import { loadFixture, settleWrites, shared } from '#specs/utils/mocks.ts'
 import type { Player, SaveBundle } from '@thoross/fm-squad-planner-shared'
 import { fullSave } from '../../../lib/storage/testing/fixtures'
 import { expectMenuFitsPhone } from '#specs/utils/menu.ts'
+import {
+  expectEmptyNameFocused,
+  fillRatings,
+  formColumns,
+} from '#specs/lib/players/testing/player-form.ts'
 import { named } from '../../../lib/players/testing/named.ts'
 import { submitWithRatings } from '#specs/lib/transfers/testing/sign-form.ts'
 import { player } from '#specs/fixtures/utils.ts'
@@ -29,7 +34,6 @@ beforeEach(async () => {
 })
 afterEach(() => settleWrites(activeSave, store))
 
-const search = () => named('combobox', 'Find or add a player')
 const dialog = () => page.getByRole('dialog', { name: 'Add player' })
 const age = () => page.getByRole('spinbutton', { name: 'Age' })
 const status = () => dialog().getByRole('status')
@@ -49,12 +53,11 @@ async function openEditor(name: string) {
   await userEvent.click(panel().getByRole('button', { name: 'Edit player…' }))
 }
 
-/** Open the dialog and choose Create for `name`. */
-async function create(name: string) {
+/** Open the dialog and type `name`. */
+const startAdding = async (name: string) => {
   await userEvent.click(named('button', 'Add a player…'))
-  await expect.element(search()).toHaveFocus()
-  await userEvent.keyboard(`${name}{Enter}`)
-  await expect.element(age()).toHaveFocus()
+  await expectEmptyNameFocused()
+  await userEvent.keyboard(name)
 }
 
 describe('the squad list', () => {
@@ -94,11 +97,10 @@ describe('the squad list', () => {
 })
 
 describe('adding a player', () => {
-  it('unfolds the form from the Create row, and lists the saved player', async () => {
+  it('adds a player by keyboard, and lists them', async () => {
     await render(Page)
-    await create('Marc Guéhi')
-    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Marc Guéhi')
-
+    await startAdding('Marc Guéhi')
+    await userEvent.tab()
     await userEvent.keyboard('24')
     await userEvent.tab()
     await userEvent.keyboard('england{Enter}')
@@ -132,77 +134,125 @@ describe('adding a player', () => {
 
   it('saves and opens a blank form from Save and add another', async () => {
     await render(Page)
-    await create('Jordan Pickford')
-    named('slider', 'Current ability').element().focus()
-    await userEvent.keyboard('3')
-    named('slider', 'Potential').element().focus()
-    await userEvent.keyboard('4')
+    await startAdding('Jordan Pickford')
+    await fillRatings()
     named('gridcell', 'GK, Goalkeeper').element().focus()
     await userEvent.keyboard(' ')
     await userEvent.click(named('button', 'Save and add another'))
 
     await expect.element(status()).toHaveTextContent('Jordan Pickford added.')
-    const name = page.getByRole('textbox', { name: 'Name' })
-    await expect.element(name).toHaveFocus()
-    await expect.element(name).toHaveValue('')
+    await expectEmptyNameFocused()
     await expect.element(age()).toHaveValue(null)
     await expect.element(page.getByRole('rowheader', { name: 'Jordan Pickford' })).toBeVisible()
+
+    // A namesake is announced too: the text has to change for that.
+    const announced: string[] = []
+    const observer = new MutationObserver(() => announced.push(status().element().textContent))
+    observer.observe(status().element(), { childList: true, characterData: true, subtree: true })
+    await userEvent.keyboard('Jordan Pickford')
+    await fillRatings()
+    named('gridcell', 'GK, Goalkeeper').element().focus()
+    await userEvent.keyboard(' ')
+    await userEvent.click(named('button', 'Save and add another'))
+    await expectEmptyNameFocused()
+    await vi.waitFor(() => expect(announced.at(-1)).toBe('Jordan Pickford added.'))
+    observer.disconnect()
   })
 
-  it('opens the form from the Create link, on an empty Name', async () => {
+  it('opens on the blank form, on Name, with no search', async () => {
     await render(Page)
     await userEvent.click(named('button', 'Add a player…'))
-    await expect.element(search()).toHaveFocus()
-    await userEvent.click(named('button', 'Create a new player'))
 
-    const name = page.getByRole('textbox', { name: 'Name' })
-    await expect.element(name).toHaveFocus()
-    await expect.element(name).toHaveValue('')
+    await expectEmptyNameFocused()
+    expect(formColumns()).toBe('side by side')
+    expect(dialog().getByRole('combobox', { name: 'Find or add a player' }).query()).toBeNull()
+    expect(dialog().getByText('Type a name.').query()).toBeNull()
+    expect(dialog().getByRole('button', { name: 'Create a new player' }).query()).toBeNull()
   })
 
-  it('offers no Create for a player already in the squad', async () => {
+  it.each([
+    ['Esc', () => userEvent.keyboard('{Escape}')],
+    ['Cancel', () => userEvent.click(dialog().getByRole('button', { name: 'Cancel' }))],
+    ['the X', () => userEvent.click(dialog().getByRole('button', { name: 'Close' }))],
+  ])('closes on %s, dropping what was typed', async (_, leave) => {
     await render(Page)
+    await startAdding('Jarrad')
+    await leave()
+
+    await expect.element(dialog()).not.toBeInTheDocument()
+    await expect.element(named('button', 'Add a player…')).toHaveFocus()
+    expect(store.sent).toHaveLength(0)
+
     await userEvent.click(named('button', 'Add a player…'))
-    await userEvent.keyboard('Alan Able{Enter}')
-    await expect.element(status()).toHaveTextContent('Alan Able is already in the squad.')
-    expect(age().query()).toBeNull()
-  })
-
-  it('goes back to the search on Esc, dropping a clean draft', async () => {
-    await render(Page)
-    await create('Clean Slate')
-    await userEvent.keyboard('{Escape}')
-
-    await expect.element(search()).toHaveFocus()
-    await expect.element(dialog()).toBeVisible()
+    await expectEmptyNameFocused()
     await expect.element(status()).toHaveTextContent('')
-
-    await userEvent.keyboard('Clean Slate{Enter}')
-    await expect.element(age()).toHaveValue(null)
   })
 
-  it('keeps a dirty draft, and restores it on the next Create with the new name', async () => {
-    await render(Page)
-    await create('Jarrad')
-    await userEvent.keyboard('24{Escape}')
+  describe('under a name already in the squad', () => {
+    const name = () => named('textbox', 'Name')
+    const warning = () => dialog().getByText(/already in the squad\. You can still add/)
 
-    await expect
-      .element(status())
-      .toHaveTextContent('Your draft is kept. Choose Create to carry on.')
-    await userEvent.keyboard('Jarrad Branthwaite{Enter}')
-    await expect.element(age()).toHaveValue(24)
-    await expect
-      .element(page.getByRole('textbox', { name: 'Name' }))
-      .toHaveValue('Jarrad Branthwaite')
+    async function typeName(typed: string) {
+      await userEvent.click(named('button', 'Add a player…'))
+      await userEvent.fill(name(), typed)
+    }
+
+    /** Ratings and a position: what a player needs beyond a name. */
+    async function fillRequired() {
+      named('gridcell', 'GK, Goalkeeper').element().focus()
+      await userEvent.keyboard(' ')
+      await fillRatings()
+    }
+
+    const stored = (typed: string) =>
+      activeSave.current!.document.players.filter((p) => p.name === typed)
+
+    it('warns, and still saves', async () => {
+      await render(Page)
+      await typeName('Bob Baker')
+      await expect.element(warning()).toBeVisible()
+      await fillRequired()
+      await userEvent.keyboard('{Enter}')
+
+      await expect.element(dialog()).not.toBeInTheDocument()
+      expect(stored('Bob Baker')).toHaveLength(2)
+    })
+
+    it('counts the player just added with Save and add another', async () => {
+      await render(Page)
+      await typeName('Nick Pope')
+      await expect.element(warning()).not.toBeInTheDocument()
+      await fillRequired()
+      await userEvent.click(named('button', 'Save and add another'))
+      await expect.element(status()).toHaveTextContent('Nick Pope added.')
+      await expect.element(warning()).not.toBeInTheDocument()
+
+      await userEvent.fill(name(), 'nick pope')
+      await expect
+        .element(warning())
+        .toMatchTextContent(/^Nick Pope \(GK\) is already in the squad/)
+      await fillRequired()
+      await userEvent.click(named('button', 'Save and add another'))
+      await expect.element(name()).toHaveValue('')
+      expect([...stored('Nick Pope'), ...stored('nick pope')]).toHaveLength(2)
+    })
+
+    it('leaves out a player at another club', async () => {
+      const players = activeSave.current!.document.players
+      const elsewhere = player(crypto.randomUUID(), 'At Another Club')
+      activeSave.current!.document.players = [...players, elsewhere]
+      await render(Page)
+      await typeName('At Another Club')
+      await expect.element(name()).toHaveValue('At Another Club')
+      await expect.element(warning()).not.toBeInTheDocument()
+      activeSave.current!.document.players = players
+    })
   })
 
   it('keeps the form open when the save refuses the player', async () => {
     await render(Page)
-    await create('Reload Refused')
-    named('slider', 'Current ability').element().focus()
-    await userEvent.keyboard('3')
-    named('slider', 'Potential').element().focus()
-    await userEvent.keyboard('4')
+    await startAdding('Reload Refused')
+    await fillRatings()
     named('gridcell', 'DC, Centre-Back').element().focus()
     await userEvent.keyboard('{Shift>} {/Shift}')
     activeSave.reloading = true
@@ -214,17 +264,6 @@ describe('adding a player', () => {
       .toBeVisible()
     await expect.element(named('button', 'Save player')).toHaveFocus()
     await expect.element(status()).toHaveTextContent('')
-  })
-
-  it('drops the kept draft when the dialog closes', async () => {
-    await render(Page)
-    await create('Jarrad')
-    await userEvent.keyboard('24{Escape}')
-    await userEvent.keyboard('{Escape}')
-    await expect.element(dialog()).not.toBeInTheDocument()
-
-    await create('Jarrad')
-    await expect.element(age()).toHaveValue(null)
   })
 })
 
@@ -285,6 +324,18 @@ describe('editing a player', () => {
         positions: ['GK'],
       }),
     ])
+  })
+
+  it('gives no warning about a namesake', async () => {
+    await render(Page)
+    stored('Common Name')
+    stored('Common Name', { age: 31 })
+    await userEvent.click(named('button', 'Common Name').first())
+    await userEvent.click(panel().getByRole('button', { name: 'Edit player…' }))
+    await expect.element(named('textbox', 'Name')).toHaveValue('Common Name')
+    // Past the frames a warning on opening would wait for.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await expect.element(page.getByText(/already in the squad/)).not.toBeInTheDocument()
   })
 
   it('closes from its × without saving', async () => {

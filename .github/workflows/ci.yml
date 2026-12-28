@@ -401,8 +401,8 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fmsp
         run: npx vp test run --coverage
 
-  # The API proxy Worker (server ADR 0013). It imports no workspace, so only
-  # its own files run it. server-deploy.yml deploys it to staging.
+  # The API proxy Worker (server ADR 0013). It runs with the server's jobs,
+  # because server-deploy.yml deploys the two together.
   api-proxy:
     name: 'api-proxy: format, lint, types, test'
     needs: changes
