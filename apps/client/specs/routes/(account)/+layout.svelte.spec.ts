@@ -76,10 +76,21 @@ describe('the account layout', () => {
     await expect.element(screen()).toBeInTheDocument()
   })
 
-  it('asks before leaving when the session ended by itself', async () => {
+  it('keeps an account save’s screen when the session ended by itself', async () => {
     session.status = { kind: 'signed-out' }
     session.expired = true
     await bootWith(activeSave, [named('First career')])
+    await show()
+
+    await expect.element(screen()).toBeVisible()
+    expect(page.getByText('Your session has ended').query()).toBeNull()
+    expect(session.signIn).not.toHaveBeenCalled()
+  })
+
+  it('says a session ended by itself over a save only this browser has', async () => {
+    session.status = { kind: 'signed-out' }
+    session.expired = true
+    await bootWith(activeSave, [], [named('First career')])
     await show()
 
     await expect.element(page.getByText('Your session has ended')).toBeVisible()
@@ -96,6 +107,22 @@ describe('the account layout', () => {
     await show()
 
     await vi.waitFor(() => expect(session.signIn).toHaveBeenCalledExactlyOnceWith('/saves'))
+  })
+
+  it('says a session ended by itself while here with no save, and goes nowhere', async () => {
+    await bootWith(activeSave, [])
+    await show()
+    await expect.element(screen()).toBeInTheDocument()
+
+    session.expired = true
+    session.status = { kind: 'signed-out' }
+
+    await expect.element(page.getByText('Your session has ended')).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Go to the planner' }))
+      .toHaveAttribute('href', '/')
+    expect(session.signIn).not.toHaveBeenCalled()
+    expect(goto).not.toHaveBeenCalled()
   })
 
   it('offers Retry when sign-in can’t be reached, or the planner without it', async () => {

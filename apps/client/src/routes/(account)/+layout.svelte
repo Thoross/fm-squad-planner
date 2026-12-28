@@ -14,16 +14,24 @@
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import LoadingRows from '#lib/shell/LoadingRows.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
+  import { endedOver } from '#lib/shell/sign-out.svelte.ts'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
 
   const status = $derived(session.status.kind)
+  /** A session that then ends is not a visit signed out (ADR 0026 §1), so the page says so. */
+  let signedInHere = $state(false)
 
   // With a save open, an ended session asks first: leaving would drop changes
-  // not yet stored (ADR 0025 §7, whose own dialog is ticket 34).
+  // not yet stored (ADR 0025 §7).
   $effect(() => {
-    if (status === 'signed-out' && !(session.expired && activeSave.current !== null)) {
+    if (status === 'signed-in') {
+      signedInHere = true
+    } else if (
+      status === 'signed-out' &&
+      !(session.expired && (signedInHere || activeSave.current !== null))
+    ) {
       void signIn()
     }
   })
@@ -36,6 +44,14 @@
   }
 </script>
 
+{#snippet ended()}
+  <Alert.Root class="max-w-160">
+    <Alert.Title>Your session has ended</Alert.Title>
+    <Alert.Description>Sign in again to see your saves.</Alert.Description>
+  </Alert.Root>
+  <div><Button onclick={() => session.signIn(page.url.pathname)}>Sign in again</Button></div>
+{/snippet}
+
 {#if session.unreachable}
   <CantReachAccount onretry={() => session.retry()} oncontinue={() => goto(resolve('/(app)'))} />
 {:else if activeSave.current !== null}
@@ -46,16 +62,13 @@
     class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4 outline-none"
     tabindex="-1"
   >
-    {#if status === 'signed-in'}
+    <!-- An account save stays on screen behind *You've been signed out*. -->
+    {#if status === 'signed-in' || endedOver(activeSave)}
       {@render children()}
     {:else if status === 'unavailable'}
       <p>{`${NO_ACCOUNTS}.`}</p>
     {:else if session.expired}
-      <Alert.Root class="max-w-160">
-        <Alert.Title>Your session has ended</Alert.Title>
-        <Alert.Description>Sign in again to see your saves.</Alert.Description>
-      </Alert.Root>
-      <div><Button onclick={() => session.signIn(page.url.pathname)}>Sign in again</Button></div>
+      {@render ended()}
     {:else}
       <LoadingRows />
     {/if}
@@ -65,6 +78,11 @@
 {:else if status === 'unavailable'}
   <main class="grid justify-items-start gap-4 p-4">
     <p>{`${NO_ACCOUNTS}.`}</p>
+    <Button href={resolve('/(app)')} variant="outline">Go to the planner</Button>
+  </main>
+{:else if session.expired && signedInHere}
+  <main class="grid justify-items-start gap-4 p-4">
+    {@render ended()}
     <Button href={resolve('/(app)')} variant="outline">Go to the planner</Button>
   </main>
 {:else}

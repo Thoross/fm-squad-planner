@@ -426,6 +426,64 @@ describe('the write queue', () => {
     expect(state.statuses.at(-1)).toBe('held')
   })
 
+  describe('counting what is unsent', () => {
+    it('counts a row once, however often and wherever it is waiting', async () => {
+      const { store, state, act, clubId, queue } = harness()
+      const [first, second] = [player(clubId), player(clubId)]
+      expect(queue.unsent).toBe(0)
+
+      act([{ op: 'create', entity: 'player', row: first }])
+      act([{ op: 'update', entity: 'player', row: { ...first, name: 'Changed' } }])
+      act([{ op: 'create', entity: 'player', row: second }])
+      expect(queue.unsent).toBe(2)
+
+      store.sent[0].reject(new StorageError('unavailable', 'offline'))
+      await flushPromises()
+      expect(queue.unsent).toBe(2)
+      act([{ op: 'delete', entity: 'player', id: state.doc.players.at(-1)!.id }])
+      expect(queue.unsent).toBe(1)
+    })
+
+    it('counts an Advance Season or its undo as one, waiting, in flight or held', async () => {
+      const { store, act, clubId, queue } = harness()
+      const writes = (year: number) =>
+        batch([
+          { op: 'create', entity: 'season', row: season(clubId, year) },
+          { op: 'create', entity: 'season', row: season(clubId, year + 1) },
+        ])
+      queue.send(writes(2027))
+      expect(queue.unsent).toBe(1)
+      queue.send(writes(2030))
+      act([{ op: 'create', entity: 'player', row: player(clubId) }])
+      expect(queue.unsent).toBe(3)
+
+      store.sent[0].reject(new StorageError('unavailable', 'offline'))
+      await flushPromises()
+      expect(queue.unsent).toBe(3)
+    })
+
+    it('counts a delete on its way', () => {
+      const { store, state, act, queue } = harness()
+      act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
+
+      expect(store.sent[0].batch.writes).toMatchObject([{ op: 'delete' }])
+      expect(queue.unsent).toBe(1)
+    })
+
+    it('counts a delete, and not the queued row its cascade took', () => {
+      const { state, act, queue } = harness()
+      const club = state.doc.clubs[0]
+      const [existing] = state.doc.players
+      act([{ op: 'update', entity: 'save', row: { ...state.doc.save, manager_name: 'Busy' } }])
+      act([{ op: 'update', entity: 'player', row: { ...existing, age: 33 } }])
+      expect(queue.unsent).toBe(2)
+
+      act([{ op: 'delete', entity: 'club', id: club.id }])
+
+      expect(queue.unsent).toBe(2)
+    })
+  })
+
   it('settles at once when there is nothing to do, and after the last write otherwise', async () => {
     const { store, act, clubId, queue } = harness()
     await expect(queue.settled()).resolves.toBeUndefined()

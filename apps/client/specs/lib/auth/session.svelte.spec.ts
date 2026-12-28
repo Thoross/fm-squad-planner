@@ -251,6 +251,30 @@ describe('leaving to sign in or out', () => {
     expect(session.status).toEqual({ kind: 'signed-out' })
     expect(session.expired).toBe(false)
   })
+
+  it('clears what came from the account between the hint and the redirect', async () => {
+    const session = await signedIn()
+    const clear = vi.fn(async () => {
+      expect(localStorage.getItem(HINT)).toBeNull()
+      expect(source.redirectToSignOut).not.toHaveBeenCalled()
+    })
+
+    await session.signOut(clear)
+
+    expect(clear).toHaveBeenCalledOnce()
+    expect(source.redirectToSignOut).toHaveBeenCalledOnce()
+  })
+
+  it('says so when the logout redirect fails, signed out here all the same', async () => {
+    const session = await signedIn()
+    source.redirectToSignOut.mockRejectedValue(new Error('offline'))
+
+    await session.signOut()
+
+    expect(session.signOutFailed).toBe(true)
+    expect(session.status).toEqual({ kind: 'signed-out' })
+    expect(localStorage.getItem(HINT)).toBeNull()
+  })
 })
 
 describe('session.fetch', () => {

@@ -6,6 +6,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import '../../../src/routes/layout.css'
 import { type ConflictRow, type SaveBundle } from '@thoross/fm-squad-planner-shared'
+import { session } from '#lib/auth/session.svelte.ts'
 import ImportReview from '#lib/import/ImportReview.svelte'
 import type { ActiveSave, ImportOutcome } from '#lib/save/active-save.svelte.ts'
 import type { SlotCode } from '@thoross/fm-squad-planner-shared/catalogue'
@@ -765,15 +766,28 @@ describe('committing', () => {
     await shows('alert', 'would take your account past 10 MiB')
   })
 
-  it('drops the failed batch on Back to the review, building a new one next time', async () => {
-    const { importBatch } = await renderReview([
-      { outcome: 'unauthenticated' },
-      { outcome: 'applied' },
-    ])
+  it.each([
+    ['the import', 'unauthenticated'],
+    ['an earlier change', 'unavailable'],
+  ] as const)('offers no retry when %s finds the session has ended', async (_, outcome) => {
+    session.expired = true
+    onTestFinished(() => void (session.expired = false))
+    await renderReview([{ outcome }])
     await unblock()
 
     await importButton().click()
-    await shows('alert', 'Sign in again')
+
+    await shows('alert', 'Your session has ended, so nothing was imported.')
+    await expect.element(importButton()).toHaveTextContent('Import')
+    expect(page.getByRole('button', { name: 'Back to the review' }).query()).toBeNull()
+  })
+
+  it('drops the failed batch on Back to the review, building a new one next time', async () => {
+    const { importBatch } = await renderReview([{ outcome: 'unavailable' }, { outcome: 'applied' }])
+    await unblock()
+
+    await importButton().click()
+    await shows('alert', 'Your review is still here')
     await page.getByRole('button', { name: 'Back to the review' }).click()
 
     expect(list().element().closest('[inert]')).toBeNull()

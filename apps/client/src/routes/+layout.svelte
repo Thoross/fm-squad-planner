@@ -11,7 +11,9 @@
   import BlockedScreen from '#lib/shell/BlockedScreen.svelte'
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
+  import SessionEndedDialog from '#lib/shell/SessionEndedDialog.svelte'
   import SignInFailed from '#lib/shell/SignInFailed.svelte'
+  import SignOutDialog from '#lib/shell/SignOutDialog.svelte'
   import Toast from '#lib/shell/Toast.svelte'
   import UploadDialog from '#lib/shell/UploadDialog.svelte'
   import { upload } from '#lib/storage/upload.svelte.ts'
@@ -57,8 +59,16 @@
   <OutdatedOverlay />
 {/if}
 <UploadDialog {upload} save={activeSave} />
+<SignOutDialog />
+<SessionEndedDialog save={activeSave} />
 <div class="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2">
   <SignInFailed />
+  {#if session.signOutFailed}
+    <Toast ondismiss={() => (session.signOutFailed = false)}>
+      You’re signed out here, but your account’s sign-in may still be active in this browser. To end
+      it, sign in and sign out again.
+    </Toast>
+  {/if}
   {#if upload.uploaded !== null}
     <Toast ondismiss={() => (upload.uploaded = null)}>
       {`“${upload.uploaded}” is now on your account.`}

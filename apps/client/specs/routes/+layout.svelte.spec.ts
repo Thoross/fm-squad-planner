@@ -132,6 +132,17 @@ describe('the upload in the root layout', () => {
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  it('says a sign-out didn’t reach Kinde, until dismissed', async () => {
+    await render(Layout, { children, params: {}, data: {} })
+    session.signOutFailed = true
+
+    const toast = page.getByRole('alert').filter({ hasText: 'signed out here' })
+    await expect.element(toast).toBeVisible()
+    await toast.getByRole('button', { name: 'Dismiss' }).click()
+
+    expect(session.signOutFailed).toBe(false)
+  })
+
   it('says an upload landed until dismissed, clear of any other toast', async () => {
     await render(Layout, { children, params: {}, data: {} })
     session.signInFailed = true

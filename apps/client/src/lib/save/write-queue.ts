@@ -66,6 +66,8 @@ export class WriteQueue {
   readonly #pending = new Map<string, PendingWrite>()
   /** Advance Season and undo batches, built by the caller and sent unchanged, in order. */
   #prebuilt: Batch[] = []
+  /** Every batch `send` was given, which counts as one change wherever it is waiting. */
+  readonly #everPrebuilt = new WeakSet<Batch>()
   #inFlight: Batch | null = null
   #held: Batch | null = null
   #reloadWhenIdle = false
@@ -91,12 +93,39 @@ export class WriteQueue {
   }
 
   /**
+   * How many changes the store has not confirmed: distinct rows, with an
+   * Advance Season or its undo as one (ADR 0010 §6).
+   */
+  get unsent(): number {
+    const rows = new Set<string>()
+    let whole = this.#prebuilt.length
+    for (const batch of [this.#inFlight, this.#held]) {
+      if (batch !== null && this.#everPrebuilt.has(batch)) {
+        whole += 1
+        continue
+      }
+      for (const write of batch?.writes ?? []) {
+        rows.add(key(write.entity, write.op === 'delete' ? write.id : write.row.id))
+      }
+    }
+    const doc = this.host.document()
+    for (const [k, { op, entity, id }] of this.#pending) {
+      // A row a later delete's cascade took is part of that delete.
+      if (op === 'delete' || rowIn(doc, entity, id) !== undefined) {
+        rows.add(k)
+      }
+    }
+    return whole + rows.size
+  }
+
+  /**
    * Send a batch built above the queue — Advance Season or its undo (ADR 0004
    * §5) — as it is, after the batch in flight and ahead of any edit queued
    * later. The caller builds it once the queue has settled, so it carries the
    * versions the store holds, and has already applied it to the save.
    */
   send(batch: Batch): void {
+    this.#everPrebuilt.add(batch)
     this.#prebuilt.push(batch)
     void this.#pump()
   }

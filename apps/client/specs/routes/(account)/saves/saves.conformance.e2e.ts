@@ -84,6 +84,11 @@ const signInOver = async (browser: Browser, baseURL: string, token: string, name
 
 const prompt = (page: Page) =>
   page.getByRole('alertdialog', { name: 'Upload this save to your account?' })
+/** Whether *Keep in this browser* is stored. The prompt closes first, and a reload before then asks again. */
+const declineStored = async (page: Page) =>
+  JSON.stringify(await page.context().storageState({ indexedDB: true })).includes(
+    'upload-declined:',
+  )
 const onlyHere = (page: Page) => page.getByRole('region', { name: 'Only in this browser' })
 
 async function toSaves(page: Page) {
@@ -308,6 +313,7 @@ test('a save kept in this browser is not asked about again, and /saves still upl
   await button(page, 'Keep in this browser').click()
   await expect(prompt(page)).toBeHidden()
   await expect(onlyHere(page)).toBeVisible()
+  await expect.poll(() => declineStored(page)).toBe(true)
 
   await page.reload()
   await expect(onlyHere(page)).toBeVisible()
@@ -367,4 +373,81 @@ test('an invalid session clears the hint and starts in this browser', async ({
   await expect(page).toHaveURL(`${APP}/new`)
   await expect(page.getByText('Your save stays in this browser.')).toBeVisible()
   expect(await page.evaluate((key) => localStorage.getItem(key), HINT)).toBeNull()
+})
+
+const hint = (page: Page) => page.evaluate((key) => localStorage.getItem(key), HINT)
+
+/** Refuse every change the open save sends, as `status`. */
+const refuseChanges = (page: Page, status: number) =>
+  page.route(`${API}/v1/saves/*/batches`, (route) => route.fulfill({ status, body: '{}' }))
+
+const rename = async (page: Page, name: string) => {
+  await openSaveMenuItem(page, 'Save settings')
+  await page.getByRole('textbox', { name: 'Save name' }).fill(name)
+  await page.keyboard.press('Tab')
+}
+
+test('signing out stores the last change, then starts in this browser', async ({
+  browser,
+  baseURL,
+}) => {
+  const token = await newToken()
+  const page = await open(browser, baseURL!, { [HINT]: '1', [TOKEN]: token })
+  await page.goto(APP)
+  await create(page, 'First career')
+  await rename(page, 'Renamed')
+  await toSaves(page)
+  await openSaveMenuItem(page, 'Sign out')
+
+  await expect(page).toHaveURL(`${APP}/new`)
+  await expect(page.getByText('Your save stays in this browser.')).toBeVisible()
+  expect(await hint(page)).toBeNull()
+
+  const other = await open(browser, baseURL!, { [HINT]: '1', [TOKEN]: token })
+  await other.goto(`${APP}/saves`)
+  await expect(row(other, 'Renamed')).toContainText('Open now')
+})
+
+test('signing out asks first when a change can’t be stored', async ({ browser, baseURL }) => {
+  test.slow()
+  const page = await signedIn(browser, baseURL!)
+  await page.goto(APP)
+  await create(page, 'First career')
+  await refuseChanges(page, 503)
+  await rename(page, 'Renamed')
+  await openSaveMenuItem(page, 'Sign out')
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Saving your changes…')
+  await expect(dialog).toContainText('1 change hasn’t reached your account', { timeout: 30_000 })
+  await expect(button(page, 'Stay signed in')).toBeFocused()
+  await button(page, 'Stay signed in').click()
+  await expect(dialog).toBeHidden()
+  expect(await hint(page)).toBe('1')
+
+  await openSaveMenuItem(page, 'Sign out')
+  await button(page, 'Sign out anyway').click({ timeout: 30_000 })
+  await expect(page).toHaveURL(`${APP}/new`)
+  expect(await hint(page)).toBeNull()
+})
+
+test('a session that ends over an account save says so, and can go on without it', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await signedIn(browser, baseURL!)
+  await page.goto(APP)
+  await create(page, 'First career')
+  await refuseChanges(page, 401)
+  await rename(page, 'Renamed')
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('You’ve been signed out')
+  expect(await hint(page)).toBeNull()
+  await button(page, 'Continue without an account').click()
+  await expect(dialog).toContainText('1 change hasn’t reached your account and will be lost.')
+  await button(page, 'Continue anyway').click()
+
+  await expect(page).toHaveURL(`${APP}/new`)
+  await expect(dialog).toBeHidden()
 })

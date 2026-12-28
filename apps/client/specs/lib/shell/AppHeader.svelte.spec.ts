@@ -393,7 +393,8 @@ describe('the account entries', () => {
     await expect
       .element(page.getByRole('menuitem', { name: 'Saves', exact: true }))
       .toHaveAttribute('href', '/saves')
-    for (const name of ['Sign in / sign up', 'Upload', 'Sign out']) {
+    await expect.element(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
+    for (const name of ['Sign in / sign up', 'Upload']) {
       expect(page.getByRole('menuitem', { name }).query()).toBeNull()
     }
   })

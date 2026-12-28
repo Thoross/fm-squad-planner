@@ -59,6 +59,10 @@ to remember to validate.
 
 ### 2. A pure module; the review screen holds the only state
 
+> **Amended 2026-12-27, planning sc-53:** the shell also knows that a review is
+> open, and nothing else about it. ADR 0025 §7's modal says the review will be
+> lost, and a sign-out it stopped carries on after **Discard**.
+
 `src/lib/import/` sits beside `src/lib/depth-risk/`. It has no Svelte and no
 storage access:
 
