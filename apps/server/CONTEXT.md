@@ -5,8 +5,9 @@ for Football Manager. The client is a separate repo and a separate deployment:
 `fm-squad-planner-client`.
 
 Product behaviour is decided in the vault note `FM Squad Planner — Design`.
-Server decisions are tracked in `Server Issues/server-half/map.md` in the same
-vault (see `docs/agents/issue-tracker.md`), and architectural decisions land in
+Server decisions were mapped in `Server Issues/server-half/map.md` in the same
+vault. New work is tracked in Shortcut (see the root
+`docs/agents/issue-tracker.md`), and architectural decisions land in
 `docs/adr/`.
 
 ## Glossary

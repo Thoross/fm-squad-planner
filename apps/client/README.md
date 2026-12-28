@@ -99,5 +99,6 @@ Merges to `main` deploy `fmsp-client-staging`. See the
 - The `dark:` variant in [layout.css](src/routes/layout.css) follows the OS
   preference. The `data-theme` attribute on `<html>` can override it.
 
-Issues, specs, and wayfinder maps live in the Obsidian vault at `$FM_VAULT`.
+Issues and specs live in [Shortcut](https://app.shortcut.com/fm-squad-planner).
+Wayfinder maps live in the Obsidian vault at `$FM_VAULT`.
 See [CLAUDE.md](CLAUDE.md) for the project workflow.

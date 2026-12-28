@@ -28,6 +28,18 @@ Bump a package's version and its consumers' pins in the same commit;
 `npm run check:consumer-pins -w @thoross/fm-squad-planner-shared` checks
 shared's two.
 
+## Issues
+
+Specs and tickets for every package, and for the infra repo, live in Shortcut
+(the `fm-squad-planner` workspace), through the `shortcut` MCP server. They are
+not GitHub Issues, not files in the Obsidian vault, and not `.scratch/`. This
+overrides any skill that names `.scratch/`. Cite a ticket as `sc-123`. The
+conventions, and where tickets from before Shortcut are, are in
+`docs/agents/issue-tracker.md`.
+
+The vault still holds the design note, the glossary and the wayfinder maps. Set
+its path as `FM_VAULT` in `.claude/settings.local.json` (see the `.example`).
+
 ## Toolchain
 
 [Vite+](https://viteplus.dev/guide/) (`vp`) runs dev, build and tests everywhere.

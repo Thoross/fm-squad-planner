@@ -5,8 +5,9 @@ Football Manager. SvelteKit SPA; the API is a separate repo and a separate
 deployment: `fm-squad-planner-server`.
 
 Product behaviour is decided in the vault note `FM Squad Planner — Design`.
-Client decisions are tracked in `Client Issues/client-half/map.md` in the same
-vault (see `docs/agents/issue-tracker.md`), and architectural decisions land in
+Client decisions were mapped in `Client Issues/client-half/map.md` in the same
+vault. New work is tracked in Shortcut (see the root
+`docs/agents/issue-tracker.md`), and architectural decisions land in
 `docs/adr/`.
 
 ## Glossary

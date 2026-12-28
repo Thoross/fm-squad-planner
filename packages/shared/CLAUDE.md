@@ -11,13 +11,25 @@ client ADR 0001 (`apps/client/docs/adr/0001-shared-seam.md`).
 ## This repo holds no decisions
 
 It is an **artifact two wayfinder efforts write to**, not an effort of its own.
-It therefore has **no vault issues folder and no map**. A decision about what
-belongs in this package is made on one of the two maps —
-`Client Issues/client-half/map.md` or `Server Issues/server-half/map.md` in the
-vault at `$FM_VAULT` — and lands here as code.
+It therefore has **no map of its own**. The decisions that shaped it are on the
+two original maps, `Client Issues/client-half/map.md` and
+`Server Issues/server-half/map.md` in the vault at `$FM_VAULT`. New work on it
+is a Shortcut story labelled `shared` (see the root
+`docs/agents/issue-tracker.md`), and lands here as code.
 
-If a session wants to record a decision while working here, it goes on the
-owning effort's ticket, not in a local issues directory.
+The tickets behind it, in the vault:
+
+- `Client Issues/client-half/issues/02-shared-seam-validation.md`: what the
+  package is, what it holds, and how it is shared and versioned.
+- `Client Issues/client-half/issues/14-create-shared-package.md`: the task
+  that created it.
+- `Server Issues/server-half/issues/07-squad-entities.md` and
+  `05-save-spine.md`: the DDL that `test/fixtures/ddl-vocabularies.sql` copies.
+- `Server Issues/server-half/issues/10-canonical-import-format.md`: what fills
+  the `./import-format` subpath.
+
+If a session wants to record a decision while working here, it goes on a
+Shortcut story, not in a local issues directory.
 
 ## Agent skills
 
