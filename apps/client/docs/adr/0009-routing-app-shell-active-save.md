@@ -168,6 +168,11 @@ Account users reach the same form through "New save".
 > Continue without an account, which keeps the hint. A read waiting over 1.5 s
 > shows "Waking up the server".
 
+> **Amended 2026-12-27, planning sc-53:** in step 3, if the signed-in user has
+> unsent changes stashed in `pending-writes`, the save they belong to opens ahead
+> of the one marked `is_active` (ADR 0025 §4). Step 2 is unchanged: a local save
+> still opens first.
+
 The shell has six states: `booting → blocked | checking | empty | ready |
 outdated`.
 
