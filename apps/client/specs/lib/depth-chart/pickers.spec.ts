@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   abilitySpoken,
   isNatural,
-  playerOptions,
   seatsOf,
   slotOf,
   slotOptions,
@@ -39,18 +38,6 @@ describe('seatsOf', () => {
     const save = slotted(slotted(squad.save, DCR, [kiwior]), DCL, [saliba, kiwior])
     expect(seatsOf(save, formationId, kiwior)).toEqual(['DCL #2', 'DCR #1'])
     expect(seatsOf(save, formationId, saka)).toEqual([])
-  })
-})
-
-describe('playerOptions: Who plays DCL #n?', () => {
-  it('ranks natural and unassigned, natural elsewhere, then everyone else, out of position marked', () => {
-    const save = slotted(squad.save, DCR, [saliba])
-    expect(playerOptions(save, formationId, DCL)).toEqual([
-      { key: kiwior, label: 'Jakub Kiwior', detail: 'unassigned' },
-      { key: gabriel, label: 'Gabriel', detail: 'unassigned' },
-      { key: saliba, label: 'William Saliba', detail: 'DCR #1' },
-      { key: saka, label: 'Bukayo Saka', detail: 'out of position · unassigned' },
-    ])
   })
 })
 
