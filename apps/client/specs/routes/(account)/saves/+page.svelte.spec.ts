@@ -396,18 +396,16 @@ describe('with a save only this browser has', () => {
     expect(page.getByText('Only in this browser').query()).toBeNull()
   })
 
-  it('says a full account has no room for it', async () => {
+  // One of the three may be this very save, from an upload whose answer was lost.
+  it('leaves a full account to the upload, which can finish one already there', async () => {
     await show([named('One'), named('Two'), named('Three')], [local()])
+    await expect.element(page.getByText(/^3 of 3 saves/)).toBeVisible()
 
     await expect
       .element(button('Upload On this laptop'))
-      .toHaveAccessibleDescription(
-        'Your account already holds three saves. Delete one to upload this.',
-      )
-    await expect.element(button('Upload On this laptop')).toHaveAttribute('aria-disabled', 'true')
-    // Playwright won't click it, but a user can.
-    ;(button('Upload On this laptop').element() as HTMLElement).click()
-    expect(upload.ask).not.toHaveBeenCalled()
+      .toHaveAccessibleDescription('Upload it to keep it in your account.')
+    await button('Upload On this laptop').click()
+    expect(upload.ask).toHaveBeenCalledTimes(1)
   })
 
   it('deletes it from this browser, then opens the account’s', async () => {

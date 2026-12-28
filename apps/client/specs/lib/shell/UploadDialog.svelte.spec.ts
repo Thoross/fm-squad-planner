@@ -206,6 +206,12 @@ describe('a failed upload', () => {
     expect(buttons()).toEqual(['Close'])
   })
 
+  it('offers another try after a change in another tab', async () => {
+    await show(failed({ title: 'This save changed in another tab', next: 'ask' }))
+
+    await expect.element(button('Try again')).toBeVisible()
+  })
+
   it('offers to sign in again', async () => {
     const upload = await show(failed({ title: 'Sign in again to upload', next: 'sign-in' }))
 

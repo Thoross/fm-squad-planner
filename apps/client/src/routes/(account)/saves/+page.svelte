@@ -255,18 +255,15 @@
       <ul class="rounded-lg border border-(--border-strong) bg-(--raised)" role="list">
         <SaveRow {save} open>
           {#snippet note()}
-            <p id="upload-note" class="text-xs">
-              {full
-                ? 'Your account already holds three saves. Delete one to upload this.'
-                : 'Upload it to keep it in your account.'}
-            </p>
+            <p id="upload-note" class="text-xs">Upload it to keep it in your account.</p>
           {/snippet}
           {#snippet actions()}
+            <!-- Even over a full account: one of its saves may be this one, from an
+                 upload whose answer was lost. The prompt checks for room. -->
             <Button
               aria-label={`Upload ${save.name}`}
-              {...full
-                ? blockedBy('upload-note')
-                : { 'aria-describedby': 'upload-note', onclick: () => upload.ask() }}
+              aria-describedby="upload-note"
+              onclick={() => upload.ask()}
             >
               Upload
             </Button>

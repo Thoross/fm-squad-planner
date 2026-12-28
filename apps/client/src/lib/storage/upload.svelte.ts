@@ -18,8 +18,11 @@ export interface UploadFailure {
   readonly text?: string
   /** What the account found wrong with the save, row by row. */
   readonly rejections?: readonly Rejection[]
-  /** What the main button does: `accept` sends again, or leaves to sign in. `null` leaves only Close. */
-  readonly next: 'retry' | 'sign-in' | null
+  /**
+   * What the main button does: `accept` sends again, opens the prompt again, or
+   * leaves to sign in. `null` leaves only Close.
+   */
+  readonly next: 'retry' | 'ask' | 'sign-in' | null
 }
 
 export type UploadStep =
@@ -161,10 +164,16 @@ export class Upload {
     const { step } = this
     if (step.kind === 'asking' && step.room === 'yes') {
       void this.#run(false)
-    } else if (step.kind === 'failed' && step.failure.next === 'retry') {
-      void this.#run(false)
-    } else if (step.kind === 'failed' && step.failure.next === 'sign-in') {
-      void this.#session.signIn(location.pathname)
+    } else if (step.kind === 'failed') {
+      const { next } = step.failure
+      if (next === 'sign-in') {
+        void this.#session.signIn(location.pathname)
+      } else if (next === 'ask' && this.offered) {
+        this.ask()
+      } else if (next !== null) {
+        // With nobody signed in by now, it says so.
+        void this.#run(false)
+      }
     }
   }
 
@@ -239,9 +248,10 @@ export class Upload {
       this.step = { kind: 'idle' }
       return
     }
+    // It may have failed because another tab changed the save, or moved it. First,
+    // so that Try again asks about the save as it is now.
+    await this.#save.checkCurrent()
     this.step = { kind: 'failed', failure: ended }
-    // It may have failed because another tab changed the save, or moved it.
-    void this.#save.checkCurrent()
   }
 
   /** The upload, over a save nothing else writes to meanwhile. */
@@ -261,7 +271,8 @@ export class Upload {
       return {
         title: 'This save changed in another tab',
         text: 'Your account has it as it was before that. Try again to upload the latest version beside it.',
-        next: 'retry',
+        // The change may have left an undo, which only the prompt mentions.
+        next: 'ask',
       }
     }
     await this.#save.openUploaded(sent.id)

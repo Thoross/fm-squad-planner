@@ -18,7 +18,7 @@ import { newSave } from '#specs/fixtures/newSave.ts'
 import { id, player } from '#specs/fixtures/utils.ts'
 import { holds, named } from '../save/testing/holds'
 import { scriptedStore, type ScriptedStore } from '../save/testing/scripted-store'
-import { fullSave } from './testing/fixtures'
+import { fullSave, takeSeasonSnapshot } from './testing/fixtures'
 
 const realSetTimeout = setTimeout
 /** Poll in real time: `vi.waitFor` would run the fake waits too. */
@@ -774,12 +774,14 @@ describe('another tab', () => {
     await failed(tab)
 
     expect(tab.upload.step).toMatchObject({
-      failure: { title: 'This save changed in another tab', next: 'retry' },
+      failure: { title: 'This save changed in another tab', next: 'ask' },
     })
     const names = () => tab.save.current!.document.players.map((p) => p.name)
     await until(() => expect(names()).toContain('Signed Elsewhere'))
     expect(tab.save.mode).toBe('local')
 
+    tab.upload.accept()
+    await isAsking(tab)
     tab.upload.accept()
     await landed(tab)
 
@@ -787,5 +789,35 @@ describe('another tab', () => {
     expect(second[1]).not.toBe(first[1])
     expect(second[0].save.id).not.toBe(first[0].save.id)
     expect(names()).toContain('Signed Elsewhere')
+  })
+
+  it('that advances the season meanwhile leaves an undo, which Try again asks about first', async () => {
+    const tab = await withSave()
+    await isAsking(tab)
+    const land = vi.mocked(tab.account.createSave).getMockImplementation()!
+    vi.mocked(tab.account.createSave).mockImplementationOnce(async (...args) => {
+      await takeSeasonSnapshot(tab.local, tab.bundle.save.id, tab.bundle.clubs[0], 2027)
+      return land(...args)
+    })
+    tab.upload.accept()
+    await failed(tab)
+
+    tab.upload.accept()
+    await isAsking(tab)
+    // The prompt names the undo from this.
+    expect(tab.save.snapshot).not.toBeNull()
+    expect(sentTo(tab.account)).toHaveLength(1)
+  })
+
+  it('that changes the save, and a session that then ends, asks for a sign-in', async () => {
+    const tab = await withSave()
+    await isAsking(tab)
+    vi.spyOn(tab.local, 'deleteSave').mockResolvedValue({ outcome: 'conflict', revision: 1 })
+    tab.upload.accept()
+    await failed(tab)
+    tab.session.status = { kind: 'signed-out' }
+    tab.upload.accept()
+
+    expect(tab.upload.step).toMatchObject({ failure: { next: 'sign-in' } })
   })
 })

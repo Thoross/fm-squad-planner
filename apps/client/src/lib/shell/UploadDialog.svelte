@@ -123,7 +123,7 @@
           <AlertDialog.Cancel>Close</AlertDialog.Cancel>
           {#if next !== null}
             <AlertDialog.Action onclick={() => upload.accept()}>
-              {next === 'retry' ? 'Try again' : 'Sign in'}
+              {next === 'sign-in' ? 'Sign in' : 'Try again'}
             </AlertDialog.Action>
           {/if}
         </AlertDialog.Footer>

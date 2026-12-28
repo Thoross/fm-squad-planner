@@ -92,7 +92,8 @@ another save; nothing merges.
   `outdated` is ADR 0003's overlay.
 - *Amended 2026-12-27, building sc-52:* **the local delete names
   the revision that was sent.** If another tab changed the save meanwhile, it isn't deleted.
-  The modal says so, and Try again uploads the latest version beside the first.
+  The modal says so, and Try again opens the prompt again,
+  since the change may have left an undo, then uploads the latest version beside the first.
   A tab still open on a local save that another tab has uploaded reopens
   from the account at its next write or check, instead of going to `/new`.
 - **No cancel.** A cancel cannot recall a `createSave` already in flight, so it
