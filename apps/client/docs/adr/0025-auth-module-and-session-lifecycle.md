@@ -139,6 +139,41 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
 
 ### 4. `pending-writes`: the queue survives a redirect
 
+> **Amended 2026-12-27, planning sc-53:** `pending-writes` is a list, and each
+> expiry adds its own stash. One entry would let a second tab's expiry, or
+> another user's, overwrite a stash that hadn't been replayed.
+>
+> - **A stash also holds:**
+>   - the save's name, for the messages below;
+>   - the batches waiting behind `in_flight`, such as an Advance Season or its
+>     undo, unchanged and in order;
+>   - the version of each row that `queued` changes. Without it, a replayed edit
+>     would take the version of the freshly loaded row, and overwrite newer work
+>     from another device without a conflict.
+> - **Which save opens.** A local save still opens first (ADR 0031 §1), and the
+>   stash waits. Once its user is signed in, a notice says "Your unsent changes
+>   to “Road to Europe” are kept. They'll be saved when you next open it." With
+>   no local save, the newest stash belonging to the signed-in user names the
+>   save to open, ahead of the account's active one (ADR 0009 §8).
+> - **Replay runs when the stash's save opens**, oldest stash first. Stashes for
+>   other saves wait until those are opened. Within a stash the order is the
+>   queue's own: `in_flight`, the waiting batches, then `queued`.
+> - **A queued edit is sent with its stashed version**, unless an earlier batch
+>   in the replay changed the same row. Then it takes the version that batch
+>   returned, or the user's own edit would look like a conflict.
+> - **Only one tab replays a stash.** Two tabs signing back in could otherwise
+>   both send it.
+> - **A conflict drops everything still waiting in the queue**, as it does for
+>   any other edit, not only the row that clashed. This is accepted for v1. The
+>   notice says that changes, in the plural, weren't saved.
+> - **If the save was deleted elsewhere**, the stash is discarded, boot's usual
+>   rule picks the save to open, and a notice says "“Road to Europe” was deleted
+>   on another device, so your unsent changes couldn't be saved." This needs the
+>   account's list of saves to have loaded without that save. If the list can't
+>   be loaded, the stash stays.
+>
+> The text below is the original. It still holds where this doesn't change it.
+
 Whenever the queue can't drain under the current session, it is stashed in
 `meta` under the key `pending-writes`:
 `{ user_id, save_id, in_flight: Batch | null, queued: Edit[] }`.
@@ -214,6 +249,18 @@ Both parts are JSON-plain already (ADR 0002 §7).
 
 ### 7. Expiry: one modal, no loop
 
+> **Amended 2026-12-27, planning sc-53:**
+>
+> - **The modal is only for an open account save.** If the session ends over a
+>   local save, nothing is at risk and planning carries on, so there is no modal
+>   and no toast. The menu goes back to **Sign in / sign up**, and account pages
+>   say "Your session has ended".
+> - **An import under review is lost** in the sign-in redirect, because the
+>   review is never stored (ADR 0014 §2). While one is open, the modal adds "The
+>   import you were reviewing won't be kept. You'll need to add it again."
+> - **Continue without an account** counts its N changes as ADR 0010 §6 does. It
+>   clears only the stash this expiry added, because N counts no others.
+
 At a second `401` or an `invalid_grant`:
 
 1. `session.fetch` stops calling the API. Every later call throws
@@ -284,7 +331,8 @@ comes back can't leave a stale hint behind.
 - **ADR 0002:** the queue is still in memory, but a queue that can't drain is
   stashed as `pending-writes`.
 - **ADR 0009:** boot gains the unreachable-auth branches and the `restoring`
-  placeholder.
+  placeholder. *Amended 2026-12-27, planning sc-53:* a stash can also name the
+  account save that boot opens (§4).
 - **ADR 0010 §6:** the expired variant of the sign-out dialog becomes §7's
   modal.
 - **ADR 0011 §5:** the hostname now carries the Kinde config as well as the

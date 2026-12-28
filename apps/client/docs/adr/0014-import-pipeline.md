@@ -274,9 +274,13 @@ saved".
   `batch_id` (server ADR 0006).
 - **`full`** and **`rate_limited`**: explained by `reason`, and
   `rate_limited` honours `Retry-After`.
-- **`unauthenticated`**: sign in, then retry the same batch.
+- **`unauthenticated`**: sign in, then retry the same batch. *Amended
+  2026-12-27, planning sc-53:* signing in is a full-page redirect and the review
+  isn't stored, so there is no batch left to retry. The user adds the import
+  again, and ADR 0025 §7's modal says so before they leave.
 
-The review survives every failure, and nothing commits without a click.
+The review survives every failure except `unauthenticated`, and nothing commits
+without a click.
 
 ### 9. Ratings: display only, never matching
 

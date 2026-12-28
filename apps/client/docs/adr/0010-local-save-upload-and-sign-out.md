@@ -188,6 +188,16 @@ duplicates the save or deletes the only copy.
 > lost across the sign-in redirect. Draining and the other dialog are
 > unchanged.
 
+> **Amended 2026-12-27, planning sc-53:**
+>
+> - **Sign-out uses the drain as it is**, with no retries of its own. Section 4's
+>   1, 3 and 9 seconds would stack on the ones the remote store and the drain
+>   already make. If it fails, nothing is lost yet, and **Stay signed in** lets
+>   the user try again. Section 4 still governs the upload.
+> - **N counts distinct changed rows**, and an Advance Season or its undo counts
+>   as one. The queue merges repeated edits to a row, so it can't count what the
+>   user did.
+
 - **Sign-out drains the queue** with "Saving your changes…", under section 4's
   retry policy.
 - **If it can't drain** (`unavailable` after retries): "**N changes haven't
