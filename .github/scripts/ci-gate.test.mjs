@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+
+import { overrideReason, refusal } from './ci-gate.mjs'
+
+const url = 'https://github.com/o/r/actions/runs/1'
+const run = (status, conclusion = null) => ({ status, conclusion, html_url: url })
+
+// Answers each poll with the next run, then repeats the last. Counts the
+// minutes waited instead of waiting them.
+const poll = async (...runs) => {
+  let minutes = 0
+  const result = await refusal(
+    async () => (runs.length > 1 ? runs.shift() : runs[0]),
+    async (ms) => {
+      minutes += ms / 60_000
+    },
+  )
+  return { result, minutes }
+}
+
+test('a green run passes without waiting', async () => {
+  assert.deepEqual(await poll(run('completed', 'success')), { result: null, minutes: 0 })
+})
+
+test('no run refuses without waiting', async () => {
+  const { result, minutes } = await poll(undefined)
+  assert.match(result, /no CI run/i)
+  assert.equal(minutes, 0)
+})
+
+for (const conclusion of ['failure', 'cancelled', 'timed_out']) {
+  test(`a ${conclusion} run refuses and names its URL`, async () => {
+    const { result, minutes } = await poll(run('completed', conclusion))
+    assert.ok(result.includes(conclusion) && result.includes(url), result)
+    assert.equal(minutes, 0)
+  })
+}
+
+test('a queued run is polled until it passes', async () => {
+  const { result, minutes } = await poll(
+    run('queued'),
+    run('in_progress'),
+    run('completed', 'success'),
+  )
+  assert.equal(result, null)
+  assert.ok(minutes > 0)
+})
+
+test('a run that fails while polled refuses', async () => {
+  const { result } = await poll(run('in_progress'), run('completed', 'failure'))
+  assert.ok(result.includes(url), result)
+})
+
+test('a run still going after 20 minutes refuses and names its URL', async () => {
+  const { result, minutes } = await poll(run('in_progress'))
+  assert.equal(minutes, 20)
+  assert.ok(result.includes(url), result)
+})
+
+const repo = mkdtempSync(join(tmpdir(), 'ci-gate-'))
+after(() => rmSync(repo, { recursive: true }))
+// Not the developer's own config, which may sign tags.
+const env = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_AUTHOR_NAME: 't',
+  GIT_AUTHOR_EMAIL: 't@example.com',
+  GIT_COMMITTER_NAME: 't',
+  GIT_COMMITTER_EMAIL: 't@example.com',
+}
+const git = (...args) => execFileSync('git', args, { cwd: repo, env })
+git('init', '-q')
+git('commit', '-q', '--allow-empty', '-m', 'feat: x', '-m', 'Conformance-Override: on the commit')
+
+test('an annotated tag gives its reason', () => {
+  git('tag', '-a', 'v1', '-m', 'v1', '-m', 'Conformance-Override: Kinde is down')
+  assert.equal(overrideReason('v1', repo), 'Kinde is down')
+})
+
+test('a lightweight tag gives none, whatever its commit says', () => {
+  git('tag', 'v2')
+  assert.equal(overrideReason('v2', repo), '')
+})
+
+test('an empty reason gives none', () => {
+  git('tag', '-a', 'v3', '-m', 'v3', '-m', 'Conformance-Override:  ')
+  assert.equal(overrideReason('v3', repo), '')
+})
+
+test('an annotated tag without the trailer gives none', () => {
+  git('tag', '-a', 'v4', '-m', 'v4', '-m', 'Mentions Conformance-Override: in passing\nonly.')
+  assert.equal(overrideReason('v4', repo), '')
+})
