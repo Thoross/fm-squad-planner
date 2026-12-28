@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { session } from '#lib/auth/session.svelte.ts'
 import { importReview } from '#lib/import/import-review.svelte.ts'
-import { SignOut } from '#lib/shell/sign-out.svelte.ts'
+import { SignOut, unsentText } from '#lib/shell/sign-out.svelte.ts'
 import { inAccount, rename } from '../save/testing/accountFixtures'
 import { named } from '../save/testing/holds'
 
@@ -56,4 +56,9 @@ describe('signing out', () => {
 
     expect(session.signOut).toHaveBeenCalledOnce()
   })
+})
+
+it('says how many changes would be lost', () => {
+  expect(unsentText(1)).toBe('1 change hasn’t reached your account and will be lost.')
+  expect(unsentText(2)).toBe('2 changes haven’t reached your account and will be lost.')
 })

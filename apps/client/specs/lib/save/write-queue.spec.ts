@@ -462,6 +462,14 @@ describe('the write queue', () => {
       expect(queue.unsent).toBe(3)
     })
 
+    it('counts a delete on its way', () => {
+      const { store, state, act, queue } = harness()
+      act([{ op: 'delete', entity: 'player', id: state.doc.players[0].id }])
+
+      expect(store.sent[0].batch.writes).toMatchObject([{ op: 'delete' }])
+      expect(queue.unsent).toBe(1)
+    })
+
     it('counts a delete, and not the queued row its cascade took', () => {
       const { state, act, queue } = harness()
       const club = state.doc.clubs[0]

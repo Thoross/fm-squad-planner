@@ -38,7 +38,7 @@
   }
 </script>
 
-<AlertDialog.Root bind:open={() => showing, () => {}}>
+<AlertDialog.Root open={showing}>
   {#if showing}
     <AlertDialog.Content
       class="wrap-anywhere"
