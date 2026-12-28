@@ -47,6 +47,9 @@ menu. Neither renders while the status isn't `signed-in`.
   route. The redirect replaces the history entry, so Back from the sign-in page
   doesn't bounce the user forward again. If the return fails, the user goes to
   `/`, not back here (ADR 0025 §3).
+  *Amended 2026-12-27 (sc-53):* a session that ends by itself while the user is
+  on the page doesn't redirect, even with no save open. The page says "Your
+  session has ended" and offers **Sign in again** or the planner.
 - **`unavailable`**, and an unreachable auth host: as ADR 0025 §5.
 
 ### 2. The header's account button

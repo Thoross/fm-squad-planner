@@ -10,6 +10,9 @@ export default defineConfig({
     env: { VITE_AUTH_SEAM: 'true', WRANGLER_SEND_METRICS: 'false' },
   },
   use: { baseURL: 'http://127.0.0.1:4174' },
+  // Every file goes through a route handler, so a busy machine can take over the
+  // default 5s to load the app.
+  expect: { timeout: 15_000 },
   testDir: 'specs',
   testMatch: '**/*.conformance.e2e.ts',
 })

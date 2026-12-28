@@ -2,20 +2,16 @@
      account save, which stays on screen behind it. Only its buttons close it.
      Signing in again loses unsent changes until sc-206 keeps them. -->
 <script lang="ts">
-  import { goto } from '$app/navigation'
-  import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
   import { session } from '#lib/auth/session.svelte.ts'
   import { importReview } from '#lib/import/import-review.svelte.ts'
   import type { ActiveSave } from '#lib/save/active-save.svelte.ts'
-  import { unsentText } from './sign-out.svelte.ts'
+  import { endedOver, goHome, unsentText } from './sign-out.svelte.ts'
 
   let { save }: { save: ActiveSave } = $props()
 
-  const showing = $derived(
-    session.expired && save.mode === 'account' && save.status === 'ready' && save.current !== null,
-  )
+  const showing = $derived(endedOver(save) && save.status === 'ready')
   /** How many changes *Continue* would lose, once it has been pressed. */
   let losing: number | null = $state(null)
   let again: HTMLButtonElement | null = $state(null)
@@ -37,8 +33,7 @@
       return
     }
     importReview.guarded = false
-    // First, since an account page left with no save open goes to sign-in.
-    await goto(resolve('/(app)'))
+    await goHome()
     await save.continueWithoutAccount()
   }
 </script>

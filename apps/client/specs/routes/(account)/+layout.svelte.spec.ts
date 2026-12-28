@@ -109,6 +109,22 @@ describe('the account layout', () => {
     await vi.waitFor(() => expect(session.signIn).toHaveBeenCalledExactlyOnceWith('/saves'))
   })
 
+  it('says a session ended by itself while here with no save, and goes nowhere', async () => {
+    await bootWith(activeSave, [])
+    await show()
+    await expect.element(screen()).toBeInTheDocument()
+
+    session.expired = true
+    session.status = { kind: 'signed-out' }
+
+    await expect.element(page.getByText('Your session has ended')).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Go to the planner' }))
+      .toHaveAttribute('href', '/')
+    expect(session.signIn).not.toHaveBeenCalled()
+    expect(goto).not.toHaveBeenCalled()
+  })
+
   it('offers Retry when sign-in can’t be reached, or the planner without it', async () => {
     session.status = { kind: 'restoring' }
     session.unreachable = true

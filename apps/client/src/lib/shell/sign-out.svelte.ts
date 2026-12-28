@@ -16,6 +16,13 @@ export const unsentText = (count: number): string =>
     ? '1 change hasn’t reached your account and will be lost.'
     : `${count} changes haven’t reached your account and will be lost.`
 
+/** Whether the session ended by itself over an account save (ADR 0025 §7). */
+export const endedOver = (save: ActiveSave): boolean =>
+  session.expired && save.mode === 'account' && save.current !== null
+
+/** Before the account's save goes, since an account page left without one sends the visitor to sign in. */
+export const goHome = (): Promise<void> => goto(resolve('/(app)'))
+
 export class SignOut {
   step: SignOutStep = $state.raw({ kind: 'idle' })
   #save: ActiveSave | null = null
@@ -60,9 +67,8 @@ export class SignOut {
       // The import page's question takes its place.
       this.close()
     }
-    // First, since an account page left signed out sends the visitor to sign in.
     // The dialog stays up meanwhile, so nothing can be edited unsaved.
-    await goto(resolve('/(app)'))
+    await goHome()
     if (importReview.guarded) {
       // The import page stopped that to ask about its review.
       importReview.onDiscard = () => this.leave()

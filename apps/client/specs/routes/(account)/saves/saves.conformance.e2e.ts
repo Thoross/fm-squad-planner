@@ -84,6 +84,23 @@ const signInOver = async (browser: Browser, baseURL: string, token: string, name
 
 const prompt = (page: Page) =>
   page.getByRole('alertdialog', { name: 'Upload this save to your account?' })
+/** Whether *Keep in this browser* is stored. The prompt closes first, and a reload before then asks again. */
+const declineStored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((resolve, reject) => {
+        const opening = indexedDB.open('fmsp-local')
+        opening.onerror = () => reject(opening.error)
+        opening.onsuccess = () => {
+          const keys = opening.result.transaction('meta').objectStore('meta').getAllKeys()
+          keys.onerror = () => reject(keys.error)
+          keys.onsuccess = () => {
+            opening.result.close()
+            resolve(keys.result.some((key) => String(key).startsWith('upload-declined:')))
+          }
+        }
+      }),
+  )
 const onlyHere = (page: Page) => page.getByRole('region', { name: 'Only in this browser' })
 
 async function toSaves(page: Page) {
@@ -308,6 +325,7 @@ test('a save kept in this browser is not asked about again, and /saves still upl
   await button(page, 'Keep in this browser').click()
   await expect(prompt(page)).toBeHidden()
   await expect(onlyHere(page)).toBeVisible()
+  await expect.poll(() => declineStored(page)).toBe(true)
 
   await page.reload()
   await expect(onlyHere(page)).toBeVisible()
