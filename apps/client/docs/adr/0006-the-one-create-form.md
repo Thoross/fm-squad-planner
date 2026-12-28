@@ -36,7 +36,7 @@ from it: variant B's star entry with variant A's block.
 
 ### 1. One component, two entry points
 
-> *Amended 2026-11-17: see the amendment after The resulting Tab run for what the form also takes. Amended 2026-11-20: the sign entry's Position select gave way to the Positions grid; see the ticket 28 amendment.*
+> *Amended 2026-11-17: see the amendment after The resulting Tab run for what the form also takes. Amended 2026-11-20: the sign entry's Position select gave way to the Positions grid; see the ticket 28 amendment. Amended 2026-12-27: the add entry has no search; see the FE 22 amendment.*
 
 A single `CreatePlayerForm` serves both entries. The caller passes a **prefill**
 and an **`entry`** (`'add'` or `'sign'`), and nothing else. The draft is held by
@@ -140,6 +140,8 @@ rating's short text form.
 > the **Sign…** action on a `/transfers` buy row. Esc goes back to where the
 > flow started: the squad screen's picker, or that row's **Sign…** button. A
 > target with no name (a position-only target) opens on Name, not Age (§7).
+>
+> *Amended 2026-12-27: Esc in the add entry closes the dialog and keeps no draft; see the FE 22 amendment.*
 
 
 - In an open select, the first Esc closes the list and is stopped there (ADR
@@ -167,6 +169,8 @@ The rule is the same in both entries; only the destination of "back" differs.
   after opening the block if that field is inside it. There is no summary box.
 
 ### 7. Focus on entry
+
+> *Amended 2026-12-27: the add entry opens on Name; see the FE 22 amendment.*
 
 - After Enter on the Create row, focus lands on **Age**, because the name is
   already typed. Shift+Tab reaches Name.
@@ -328,6 +332,23 @@ Name behind Shift+Tab.
 > disabled and says to pick positions first, so it leaves a fresh add form's
 > Tab run. With Best position hidden until the positions cover two bases
 > (FE 01), that run is 22 stops.
+
+> **Amended 2026-12-27 (FE 22).** The add entry has no search: *Add player*
+> opens on the form itself. These changes replace the parts of §1, §5, §7 and
+> the amendments above that they contradict, for the add entry in its own
+> dialog only. The sign entry keeps its buy-list picker, and the depth chart's
+> slot picker keeps its search and its Create row.
+>
+> - **No search (§1).** It listed the current squad, and someone being added
+>   is not in it. The dialog is the blank form at its full width. The depth
+>   chart's *Create a player…* opens the same form with its position picked.
+> - **Esc closes and keeps no draft (§5).** A dirty draft was kept because Esc
+>   went back to the search. With nowhere to go back to, Esc and Cancel close
+>   the dialog and drop what was typed, as they do in the edit entry.
+> - **Focus starts on Name (§7),** since no name comes with the prefill. The
+>   Tab run is the same, with Name now its first stop.
+> - ***Save and add another*** still opens a blank form on Name, with
+>   "<name> added." above it, announced to screen readers.
 
 ## Consequences
 

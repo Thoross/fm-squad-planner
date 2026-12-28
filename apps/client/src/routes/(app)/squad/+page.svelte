@@ -551,7 +551,7 @@
     {#if club}
       <div class="flex flex-wrap gap-2">
         <SignPlayerDialog clubId={club.id} />
-        <AddPlayerDialog {squad} clubId={club.id} />
+        <AddPlayerDialog clubId={club.id} />
       </div>
     {/if}
   </div>

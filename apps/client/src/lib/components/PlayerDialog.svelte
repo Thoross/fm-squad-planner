@@ -1,6 +1,6 @@
 <!-- The tall dialog Add player and Sign a player share: a trigger, then room
-     for a search and the create form that unfolds under it, which widens the
-     dialog to fit its two columns. -->
+     for the create form, whose two columns need it wide, and for Sign a
+     player's picker, which the form unfolds under. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import * as Dialog from '@thoross/fm-squad-planner-design-system/ui/dialog'
@@ -31,7 +31,7 @@
       {@render trigger(props)}
     {/snippet}
   </Dialog.Trigger>
-  <!-- Tall enough from the start for the search's list, so it never scrolls
+  <!-- Tall enough from the start for the picker's list, so it never scrolls
        inside a short dialog; the form then grows it up to the viewport. -->
   <Dialog.Content
     class={[

@@ -4,7 +4,7 @@
      draws the player dialogs: the player, ratings, positions and status on
      the left, registration and contract in a panel on the right, with a strip
      above them summing up the player as typed. Enter saves from anywhere but a
-     select; Esc and Cancel go back to the caller, which keeps a dirty draft.
+     select; Esc and Cancel go back to the caller, which may keep the draft.
      A refused save lists what to fix at the top, puts each message under its
      field too, and focuses the first. -->
 <script lang="ts">

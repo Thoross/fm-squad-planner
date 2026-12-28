@@ -738,9 +738,9 @@ describe('the depth chart', () => {
 
     // The first player, added from here, joins the club and the squad list.
     await named('button', 'Add a player…').click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
     await userEvent.keyboard('Gabriel')
-    await userEvent.click(page.getByRole('option', { name: /Create "Gabriel"/ }))
-    await expect.element(page.getByRole('spinbutton', { name: 'Age' })).toHaveFocus()
+    await userEvent.tab()
     await userEvent.keyboard('27')
     await userEvent.click(page.getByRole('slider', { name: /Current ability/ }))
     await userEvent.keyboard('4')

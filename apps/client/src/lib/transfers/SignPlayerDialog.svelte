@@ -143,8 +143,8 @@
     </Dialog.Description>
   {:else}
     <div class="grid gap-2">
-      <!-- Bound to nothing, as Add player's search is, so it has no × and
-           only ever hands back a target's key. -->
+      <!-- Bound to nothing, so it has no × and only ever hands back a
+           target's key. -->
       <Select id={PICKER_ID} label="Target to sign" {options} bind:value={() => null, choose} />
       <p class="text-sm text-muted-foreground" role="status">{status}</p>
     </div>
