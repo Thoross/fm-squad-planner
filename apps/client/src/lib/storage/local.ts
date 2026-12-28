@@ -43,7 +43,31 @@ export const LOCAL_DB_NAME = 'fmsp-local'
 export const META_KEYS = {
   activeSave: 'active-save',
   pendingUpload: 'pending-upload',
+  uploadDeclined: (userId: string) => `upload-declined:${userId}`,
 } as const
+
+/** An upload whose outcome isn't known yet (ADR 0010 §5). All a retry needs to send the same document. */
+export interface PendingUpload {
+  readonly user_id: string
+  /** The save's id in this browser. */
+  readonly save_id: string
+  readonly batch_id: string
+  /** The local revision that was sent. */
+  readonly revision: Revision
+  /** The name it takes in the account (ADR 0031 §3). */
+  readonly name: string
+  /** The ids its rows take in the account, in the order `mintFreshIds` asks for them. */
+  readonly fresh_ids: readonly string[]
+}
+
+/** Whether `pending` is this user's upload of this very revision of the save. */
+export const isUploadOf = (
+  pending: PendingUpload | null | undefined,
+  upload: Pick<PendingUpload, 'user_id' | 'save_id' | 'revision'>,
+): pending is PendingUpload =>
+  pending?.user_id === upload.user_id &&
+  pending.save_id === upload.save_id &&
+  pending.revision === upload.revision
 
 export interface LocalStoreOptions {
   /** The database name. Tests use a fresh one each. */
@@ -54,6 +78,16 @@ export interface LocalStoreOptions {
 }
 
 export interface LocalStore extends SaveStore {
+  pendingUpload(): Promise<PendingUpload | null>
+  /**
+   * Keeps `pending`, unless another tab has kept one for the same upload since
+   * the caller looked. Returns the one kept, so both tabs send the same thing.
+   */
+  keepPendingUpload(pending: PendingUpload): Promise<PendingUpload>
+  clearPendingUpload(): Promise<void>
+  /** Whether this user chose to keep a save in this browser (ADR 0010 §2). */
+  uploadDeclined(userId: string): Promise<boolean>
+  declineUpload(userId: string): Promise<void>
   /** Close the connection. Further calls fail with `unavailable`. */
   close(): void
 }
@@ -286,6 +320,50 @@ class Local implements LocalStore {
       )
       return (snapshot as Snapshot | undefined) ?? null
     })
+  }
+
+  async pendingUpload(): Promise<PendingUpload | null> {
+    return ((await this.readMeta(META_KEYS.pendingUpload)) as PendingUpload | undefined) ?? null
+  }
+
+  keepPendingUpload(pending: PendingUpload): Promise<PendingUpload> {
+    return guard(() =>
+      withQuotaRelief(this.db, ['meta'], async (tx) => {
+        const meta = tx.objectStore('meta')
+        const kept = (await request(meta.get(META_KEYS.pendingUpload))) as PendingUpload | undefined
+        if (isUploadOf(kept, pending)) {
+          return kept
+        }
+        await request(meta.put(pending, META_KEYS.pendingUpload))
+        return pending
+      }),
+    )
+  }
+
+  clearPendingUpload(): Promise<void> {
+    return this.writeMeta((meta) => meta.delete(META_KEYS.pendingUpload))
+  }
+
+  async uploadDeclined(userId: string): Promise<boolean> {
+    return (await this.readMeta(META_KEYS.uploadDeclined(userId))) === true
+  }
+
+  declineUpload(userId: string): Promise<void> {
+    return this.writeMeta((meta) => meta.put(true, META_KEYS.uploadDeclined(userId)))
+  }
+
+  private readMeta(key: string): Promise<unknown> {
+    return guard(() =>
+      transact(this.db, ['meta'], 'readonly', (tx) => request(tx.objectStore('meta').get(key))),
+    )
+  }
+
+  private writeMeta(write: (meta: IDBObjectStore) => IDBRequest): Promise<void> {
+    return guard(() =>
+      withQuotaRelief(this.db, ['meta'], async (tx) => {
+        await request(write(tx.objectStore('meta')))
+      }),
+    )
   }
 
   /**

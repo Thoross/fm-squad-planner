@@ -3,13 +3,15 @@
 // whether there is a session, and it asks second.
 import { StorageError, type SaveStore, type SaveSummary } from '@thoross/fm-squad-planner-shared'
 import { session as appSession, type Session } from '#lib/auth/session.svelte.ts'
+import type { LocalStore } from './local.ts'
 
-export interface Selection {
-  readonly mode: 'local' | 'account'
-  readonly store: SaveStore
+export type Selection = {
   /** The save to open, or null when there is none and setup comes next. */
   readonly saveId: string | null
-}
+} & (
+  | { readonly mode: 'local'; readonly store: LocalStore }
+  | { readonly mode: 'account'; readonly store: SaveStore }
+)
 
 /** What the active save asks for each time it runs the selector. */
 export interface SelectRequest {
@@ -21,7 +23,7 @@ export interface SelectRequest {
 
 export interface SelectOptions extends Partial<SelectRequest> {
   readonly account: SaveStore
-  readonly openLocal: () => Promise<SaveStore>
+  readonly openLocal: () => Promise<LocalStore>
   readonly session?: Pick<Session, 'status' | 'unreachable' | 'start' | 'retry'>
 }
 

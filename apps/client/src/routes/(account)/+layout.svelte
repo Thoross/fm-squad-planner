@@ -41,7 +41,11 @@
 {:else if activeSave.current !== null}
   <AppHeader save={activeSave} pathname={page.url.pathname} />
   <NotSavedNotice save={activeSave} />
-  <main class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4">
+  <!-- Takes focus after an upload. -->
+  <main
+    class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4 outline-none"
+    tabindex="-1"
+  >
     {#if status === 'signed-in'}
       {@render children()}
     {:else if status === 'unavailable'}

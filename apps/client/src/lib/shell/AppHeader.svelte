@@ -10,6 +10,7 @@
      account button last (ADR 0026 §2). Squad
      statistics have their own screen beside the squad (ADR 0018). -->
 <script lang="ts">
+  import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import {
     ShellHeader,
@@ -30,6 +31,7 @@
   import AccountButton from '#lib/shell/AccountButton.svelte'
   import AdvanceSeasonDialog from '#lib/season/AdvanceSeasonDialog.svelte'
   import UndoAdvanceDialog from '#lib/season/UndoAdvanceDialog.svelte'
+  import { upload } from '#lib/storage/upload.svelte.ts'
 
   let { save, pathname }: { save: ActiveSave; pathname: string } = $props()
 
@@ -47,8 +49,9 @@
   const clubs = $derived(clubsInOrder(save.current!.document))
   const leftBanner = $derived(leftText(save.activeClub))
   // The menu's account entry (ADR 0025 §5, ADR 0026 §3): what it says when there
-  // is nothing to press. Signed in, the list of saves takes its place, and
-  // sign-out will (ticket 34).
+  // is nothing to press. Signed in, the list of saves takes its place, with
+  // Upload and sign-out over a save only this browser has (ADR 0010 §2).
+  // Sign-out from an account save is sc-53.
   const accountNote = $derived.by((): string | null => {
     if (session.status.kind === 'unavailable') {
       return NO_ACCOUNTS
@@ -70,6 +73,14 @@
       return result.rejections.map((r) => r.message).join(' ')
     }
     return 'Your save is reloading. Switch club again in a moment.'
+  }
+
+  /** The browser's save stays as it is (ADR 0010 §6). */
+  const signOut = async (): Promise<void> => {
+    await save.settled()
+    // First, since an account page left signed out sends the visitor to sign in.
+    await goto(resolve('/(app)'))
+    await session.signOut()
   }
 
   const pickClub = (clubId: string): void => {
@@ -178,6 +189,10 @@
               <a href={resolve('/(account)/saves')} {...props}>Saves</a>
             {/snippet}
           </DropdownMenu.Item>
+          {#if upload.offered}
+            <DropdownMenu.Item onSelect={() => upload.ask()}>Upload</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={signOut}>Sign out</DropdownMenu.Item>
+          {/if}
         {/if}
       </DropdownMenu.Content>
     </DropdownMenu.Root>

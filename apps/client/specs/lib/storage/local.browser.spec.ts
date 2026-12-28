@@ -198,6 +198,47 @@ describe('the local store: deleteSave clears what the save owns', () => {
   })
 })
 
+describe('the local store: what the upload keeps', () => {
+  it('keeps a pending upload until it is cleared, or its save is deleted', async () => {
+    const store = await openLocalStore({ name: freshName() })
+    const doc = newSave()
+    await store.createSave(doc, id())
+    const pending = {
+      user_id: 'kp_sam',
+      save_id: doc.save.id,
+      batch_id: id(),
+      revision: 0,
+      name: 'Sam Okafor (2)',
+      fresh_ids: [id()],
+    }
+    expect(await store.pendingUpload()).toBeNull()
+
+    expect(await store.keepPendingUpload(pending)).toEqual(pending)
+    // Another tab's, for the same upload, gives way to it.
+    expect(await store.keepPendingUpload({ ...pending, batch_id: id() })).toEqual(pending)
+    expect(await store.pendingUpload()).toEqual(pending)
+    const later = { ...pending, revision: 1 }
+    expect(await store.keepPendingUpload(later)).toEqual(later)
+    expect(await store.pendingUpload()).toEqual(later)
+    await store.clearPendingUpload()
+    expect(await store.pendingUpload()).toBeNull()
+
+    await store.keepPendingUpload(pending)
+    await store.deleteSave(doc.save.id, 0)
+    expect(await store.pendingUpload()).toBeNull()
+    store.close()
+  })
+
+  it('remembers a decline for that user only', async () => {
+    const store = await openLocalStore({ name: freshName() })
+    await store.declineUpload('kp_sam')
+
+    expect(await store.uploadDeclined('kp_sam')).toBe(true)
+    expect(await store.uploadDeclined('kp_alex')).toBe(false)
+    store.close()
+  })
+})
+
 describe('the local store: opening', () => {
   it('keeps its saves in the fmsp-local database by default', async () => {
     const store = await openLocalStore()

@@ -3,7 +3,7 @@
      so while there is one nothing here opens until it is uploaded or deleted. -->
 <script lang="ts">
   import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
-  import { onMount, tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
@@ -19,6 +19,7 @@
   import LoadingRows from '#lib/shell/LoadingRows.svelte'
   import ServerWait from '#lib/shell/ServerWait.svelte'
   import { nextSave } from '#lib/storage/selector.ts'
+  import { upload } from '#lib/storage/upload.svelte.ts'
 
   /** Closes the way to a fourth early. The API is what refuses it (server ADR 0022 §1). */
   const MOST_SAVES = 3
@@ -75,7 +76,11 @@
     }
   }
 
-  onMount(listIfOpen)
+  // Again when the mode changes: an upload moves the browser's save to the account.
+  $effect(() => {
+    void activeSave.mode
+    untrack(listIfOpen)
+  })
 
   /** Counts what changes the list, so an answer from before the last of them is dropped. */
   let changes = 0
@@ -257,8 +262,14 @@
             </p>
           {/snippet}
           {#snippet actions()}
-            <!-- Does nothing yet: uploading is ticket 33. -->
-            <Button aria-label={`Upload ${save.name}`} {...blockedBy('upload-note')}>Upload</Button>
+            <Button
+              aria-label={`Upload ${save.name}`}
+              {...full
+                ? blockedBy('upload-note')
+                : { 'aria-describedby': 'upload-note', onclick: () => upload.ask() }}
+            >
+              Upload
+            </Button>
             {@render deleteButton(save)}
           {/snippet}
         </SaveRow>

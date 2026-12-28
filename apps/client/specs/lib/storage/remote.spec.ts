@@ -154,6 +154,13 @@ describe('createSave and applyBatch', () => {
     expect(JSON.parse(call().init.body as string)).toEqual({ batch_id: key, document })
   })
 
+  it('is one attempt for an upload, which has retries of its own', async () => {
+    api.mockResolvedValue(empty(503))
+
+    expect(await kindOf(open().createSave(newSave(), id(), []))).toBe('unavailable')
+    expect(api).toHaveBeenCalledTimes(1)
+  })
+
   it('returns a conflict and an invalid as values', async () => {
     const edit = aBatch()
     const conflict = {

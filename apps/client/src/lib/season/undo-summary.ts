@@ -84,6 +84,12 @@ export function replaceText(save: SaveBundle, snapshot: Snapshot | null): string
   return s && `This replaces the undo for ${s.club} → ${s.season}`
 }
 
+/** The upload's warning that the undo stays behind (ADR 0004 §7), or `null` with none to lose. */
+export const uploadText = (save: SaveBundle, snapshot: Snapshot | null): string | null => {
+  const s = subject(save, snapshot)
+  return s && `Your undo for ${s.club} → ${s.season} won’t carry over to your account`
+}
+
 /** The confirm's second sentence: where the undo batch points the club back. */
 export function returnText(save: SaveBundle, batch: Batch): string {
   const write = batch.writes.find(

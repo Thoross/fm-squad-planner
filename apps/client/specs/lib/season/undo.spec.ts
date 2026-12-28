@@ -15,6 +15,7 @@ import {
   undoRemovals,
   undoText,
 } from '#lib/season/undo.ts'
+import { uploadText } from '#lib/season/undo-summary.ts'
 import { season as seasonRow } from '../storage/testing/fixtures'
 import { applied } from './testing/advanced'
 import { id, player } from '#specs/fixtures/utils.ts'
@@ -249,6 +250,9 @@ describe('the undo’s subject', () => {
 
     expect(undoLabel(save, snapshot)).toBe('2027/28')
     expect(replaceText(save, snapshot)).toBe('This replaces the undo for Club A → 2027/28')
+    expect(uploadText(save, snapshot)).toBe(
+      'Your undo for Club A → 2027/28 won’t carry over to your account',
+    )
 
     save.seasons[1].label = '2027-28'
     expect(undoLabel(save, snapshot)).toBe('2027-28')
@@ -260,6 +264,7 @@ describe('the undo’s subject', () => {
     expect(undoLabel({ ...save, clubs: [] }, snapshot)).toBeNull()
     expect(undoLabel({ ...save, seasons: [] }, snapshot)).toBeNull()
     expect(replaceText({ ...save, seasons: [] }, snapshot)).toBeNull()
+    expect(uploadText({ ...save, seasons: [] }, snapshot)).toBeNull()
     expect(undoLabel(save, null)).toBeNull()
   })
 })

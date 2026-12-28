@@ -25,7 +25,7 @@ import { registration, type Registration } from '#lib/registration/registration.
 import { undoLabel } from '#lib/season/undo.ts'
 import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
 import { exportSave, type SaveFile } from './save-file'
-import { openLocalStore } from '#lib/storage/local.ts'
+import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
 import { isGone, openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
 import { nextSave, selectStore, type SelectRequest, type Selection } from '#lib/storage/selector.ts'
 import { freeName } from './free-name'
@@ -215,7 +215,9 @@ export class ActiveSave {
   mode: Selection['mode'] | null = $state(null)
   /** The account's saves, whichever mode the open save is in. */
   readonly account: RemoteStore
-  #local: Promise<SaveStore> | null = null
+  /** Where the open save is stored, when only this browser has it. */
+  browser: LocalStore | null = null
+  #local: Promise<LocalStore> | null = null
   #store: SaveStore | null = null
   #queue: WriteQueue | null = null
   #booted: Promise<void> | null = null
@@ -284,6 +286,7 @@ export class ActiveSave {
       const selection = await this.#select({ checking, localOnly })
       this.mode = selection.mode
       this.#store = selection.store
+      this.browser = selection.mode === 'local' ? selection.store : null
       if (selection.saveId === null) {
         this.#close('empty')
         return
@@ -367,6 +370,11 @@ export class ActiveSave {
     }
     const other = nextSave(saves)
     if (other === undefined) {
+      if (this.browser !== null) {
+        // Another tab may have uploaded it: the selector looks in the account.
+        await this.#open()
+        return
+      }
       this.#close('empty')
       return
     }
@@ -592,6 +600,36 @@ export class ActiveSave {
     }
     this.#markActive(saveId)
     return { outcome: 'opened' }
+  }
+
+  /**
+   * Lend the save only this browser has to the upload (ADR 0010 §3): its queued
+   * writes land first, and edits are refused until `run` is done. `null` when
+   * they can't be stored, or there is no such save.
+   */
+  lend<T>(run: (local: LocalStore, saveId: string) => Promise<T>): Promise<T | null> {
+    return this.#alone(async () => {
+      const drained = await this.#drain()
+      const saveId = this.#openId
+      if (!drained || this.browser === null || saveId === undefined) {
+        return null
+      }
+      this.reloading = true
+      try {
+        return await run(this.browser, saveId)
+      } finally {
+        this.reloading = false
+      }
+    })
+  }
+
+  /** Go on from the account's copy, now this browser's is gone. The upload calls it from `lend`. */
+  async openUploaded(saveId: string): Promise<void> {
+    this.mode = 'account'
+    this.#store = this.account
+    this.browser = null
+    this.#markActive(saveId)
+    await this.#openCreated(saveId)
   }
 
   /** An account save that isn't open, for its delete: `null` once it is gone. */

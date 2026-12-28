@@ -48,6 +48,13 @@ export interface RemoteStore extends SaveStore {
    * cap itself. Not on `SaveStore`, since only the server has a cap (ADR 0002 §9).
    */
   checkCapacity(document: SaveBundle): Promise<void>
+  /** As on `SaveStore`. `backOff` is the wait before each retry: an upload passes none, having its own (ADR 0010 §4). */
+  listSaves(backOff?: readonly number[]): Promise<SaveSummary[]>
+  createSave(
+    document: SaveBundle,
+    batchId: string,
+    backOff?: readonly number[],
+  ): Promise<BatchResult>
 }
 
 /**
@@ -89,9 +96,10 @@ class Remote implements RemoteStore {
     private readonly onoutdated: () => void,
   ) {}
 
-  listSaves(): Promise<SaveSummary[]> {
+  listSaves(backOff?: readonly number[]): Promise<SaveSummary[]> {
     const summaries = saveSummarySchema.array()
-    return this.#call('/v1/saves', { method: 'GET' }, ({ body }) => parsed(summaries, body))
+    const read = ({ body }: Reply) => parsed(summaries, body)
+    return this.#call('/v1/saves', { method: 'GET' }, read, backOff)
   }
 
   /** A missing save rejects with `unavailable`, as the local store's does, and `isGone`. */
@@ -102,10 +110,13 @@ class Remote implements RemoteStore {
     })
   }
 
-  createSave(document: SaveBundle, batchId: string): Promise<BatchResult> {
-    return this.#call('/v1/saves', send('POST', { batch_id: batchId, document }), ({ body }) =>
-      parsed(batchResultSchema, body),
-    )
+  createSave(
+    document: SaveBundle,
+    batchId: string,
+    backOff?: readonly number[],
+  ): Promise<BatchResult> {
+    const init = send('POST', { batch_id: batchId, document })
+    return this.#call('/v1/saves', init, ({ body }) => parsed(batchResultSchema, body), backOff)
   }
 
   deleteSave(saveId: string, revision: Revision): Promise<DeleteSaveResult> {

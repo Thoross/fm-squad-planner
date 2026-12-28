@@ -2,6 +2,7 @@
 // and failure paths. Reads are not scripted; the specs that need real ones use
 // the local store.
 import type { Batch, BatchResult } from '@thoross/fm-squad-planner-shared'
+import type { LocalStore } from '#lib/storage/local.ts'
 import type { RemoteStore } from '#lib/storage/remote.ts'
 import { vi } from 'vite-plus/test'
 
@@ -11,8 +12,10 @@ export interface Sent {
   reject(error: unknown): void
 }
 
-/** It has the account's one extra method too, so a spec can use it as either. */
-export interface ScriptedStore extends RemoteStore {
+/** It has the account's and the browser's extra methods too, so a spec can use it as either. */
+export interface ScriptedStore extends RemoteStore, LocalStore {
+  createSave: RemoteStore['createSave']
+  listSaves: RemoteStore['listSaves']
   /** Every `applyBatch` call so far, oldest first, each waiting for an answer. */
   readonly sent: Sent[]
 }
@@ -30,6 +33,12 @@ export function scriptedStore(): ScriptedStore {
     isCurrent: vi.fn(unscripted),
     getSnapshot: vi.fn(unscripted),
     checkCapacity: vi.fn(unscripted),
+    pendingUpload: vi.fn(unscripted),
+    keepPendingUpload: vi.fn(unscripted),
+    clearPendingUpload: vi.fn(unscripted),
+    uploadDeclined: vi.fn(unscripted),
+    declineUpload: vi.fn(unscripted),
+    close: vi.fn(),
     applyBatch: vi.fn(
       (_saveId: string, batch: Batch) =>
         new Promise<BatchResult>((resolve, reject) => sent.push({ batch, resolve, reject })),

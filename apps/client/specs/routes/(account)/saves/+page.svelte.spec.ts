@@ -15,6 +15,8 @@ import { bootWith, stores } from '../../testing/mock-account-save'
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../../testing/mock-account-save')).mockAccountSave(importOriginal),
 )
+const { upload } = vi.hoisted(() => ({ upload: { ask: vi.fn() } }))
+vi.mock('#lib/storage/upload.svelte.ts', () => ({ upload }))
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }))
 vi.mock('#lib/save/download.ts', () => ({ downloadFile: vi.fn() }))
 
@@ -49,6 +51,7 @@ async function holdAChange(first: SaveBundle) {
 
 afterEach(() => {
   vi.mocked(goto).mockClear()
+  upload.ask.mockClear()
   vi.mocked(downloadFile).mockClear()
   vi.mocked(stores.account.applyBatch).mockReset()
 })
@@ -354,6 +357,29 @@ describe('with a save only this browser has', () => {
       .toHaveAccessibleDescription('Upload it to keep it in your account.')
   })
 
+  it('uploads it from its row', async () => {
+    await show([named('Road to Europe')], [local()])
+    await button('Upload On this laptop').click()
+
+    expect(upload.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves it to the account’s list once it is uploaded', async () => {
+    await show([named('Road to Europe')], [local()])
+    await expect.element(button('Upload On this laptop')).toBeVisible()
+    const uploaded = named('On this laptop')
+    await activeSave.lend(async (browser, saveId) => {
+      await stores.account.createSave(uploaded, 'batch')
+      await browser.deleteSave(saveId, 7)
+      await activeSave.openUploaded(uploaded.save.id)
+    })
+
+    await expect.element(openRow('On this laptop')).toBeVisible()
+    await expect.element(page.getByText(/^2 of 3 saves\./)).toBeVisible()
+    expect(page.getByText('Only in this browser').query()).toBeNull()
+    await expect.element(button('Open Road to Europe')).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('is still there, and can be deleted, when the account can’t be reached', async () => {
     await bootWith(activeSave, [], [local()])
     vi.mocked(stores.account.listSaves).mockRejectedValue(offline())
@@ -378,6 +404,10 @@ describe('with a save only this browser has', () => {
       .toHaveAccessibleDescription(
         'Your account already holds three saves. Delete one to upload this.',
       )
+    await expect.element(button('Upload On this laptop')).toHaveAttribute('aria-disabled', 'true')
+    // Playwright won't click it, but a user can.
+    ;(button('Upload On this laptop').element() as HTMLElement).click()
+    expect(upload.ask).not.toHaveBeenCalled()
   })
 
   it('deletes it from this browser, then opens the account’s', async () => {

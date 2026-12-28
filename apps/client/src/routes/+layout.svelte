@@ -12,6 +12,9 @@
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
   import SignInFailed from '#lib/shell/SignInFailed.svelte'
+  import Toast from '#lib/shell/Toast.svelte'
+  import UploadDialog from '#lib/shell/UploadDialog.svelte'
+  import { upload } from '#lib/storage/upload.svelte.ts'
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
@@ -29,6 +32,10 @@
     void session.start()
     return session.watch()
   })
+
+  // A session that starts over a save only this browser has offers its upload,
+  // or finishes one a closed tab left behind (ADR 0010 §§2, 5).
+  $effect(() => upload.follow())
 </script>
 
 <svelte:head>
@@ -49,4 +56,12 @@
 {#if activeSave.status === 'outdated'}
   <OutdatedOverlay />
 {/if}
-<SignInFailed />
+<UploadDialog {upload} save={activeSave} />
+<div class="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2">
+  <SignInFailed />
+  {#if upload.uploaded !== null}
+    <Toast ondismiss={() => (upload.uploaded = null)}>
+      {`“${upload.uploaded}” is now on your account.`}
+    </Toast>
+  {/if}
+</div>
