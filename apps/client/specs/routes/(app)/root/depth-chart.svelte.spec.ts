@@ -358,6 +358,18 @@ describe('the depth chart', () => {
     await drain(store)
   })
 
+  it('warns when a created player’s name is already in the squad', async () => {
+    keepSquad()
+    await chart()
+    await card('AMC').click()
+    await panel().getByRole('button', { name: 'Create a player…' }).click()
+    await expect.element(named('textbox', 'Name')).toHaveFocus()
+    await userEvent.keyboard('alan able')
+    await expect
+      .element(page.getByText(/^Alan Able \(.*AM \(C\)\) is already in the squad/))
+      .toBeVisible()
+  })
+
   it('only adds a created player to the squad while every rank is filled', async () => {
     keepSquad()
     await chart()

@@ -38,6 +38,7 @@
     create?: {
       readonly slotCode: SlotCode
       readonly clubId: string
+      readonly squad: readonly PlayerWithPositions[]
       readonly currency: string
       /** The active season's end, where a new contract opens. */
       readonly seasonEnd: string | null
@@ -154,6 +155,7 @@
         entry="add"
         {prefill}
         clubId={create.clubId}
+        squad={create.squad}
         currency={create.currency}
         bind:draft
         onsave={saved}

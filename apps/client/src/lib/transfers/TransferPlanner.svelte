@@ -702,6 +702,7 @@
           entry="sign"
           prefill={signPrefill(signing, wagePeriod, active!.end_date)}
           clubId={active!.club_id}
+          squad={squadOf(document, active!.club_id)}
           currency={document.save.display_currency}
           bind:draft={signDraft}
           onsave={saveSigning}

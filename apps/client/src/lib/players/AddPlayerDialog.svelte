@@ -13,7 +13,7 @@
   import { activeSave, type EditResult } from '#lib/save/active-save.svelte.ts'
   import CreatePlayerForm from './CreatePlayerForm.svelte'
   import type { PlayerDraft } from './draft.ts'
-  import type { PlayerWithPositions } from './squad.ts'
+  import { squadOf, type PlayerWithPositions } from './squad.ts'
 
   let {
     clubId,
@@ -106,6 +106,7 @@
         contractExpiry: activeSave.activeSeason?.end_date,
       }}
       {clubId}
+      squad={squadOf(activeSave.current!.document, clubId)}
       currency={activeSave.current!.document.save.display_currency}
       bind:draft
       onsave={save}

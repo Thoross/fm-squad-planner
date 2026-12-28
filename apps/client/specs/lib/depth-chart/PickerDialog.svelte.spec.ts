@@ -8,6 +8,7 @@ import '../../../src/routes/layout.css'
 import PickerDialog from '#lib/depth-chart/PickerDialog.svelte'
 import type { PlayerWithPositions } from '#lib/players/squad.ts'
 import type { EditResult } from '#lib/save/active-save.svelte.ts'
+import { player } from '#specs/fixtures/utils.ts'
 
 const OPTIONS = [
   { key: 'kai', label: 'Kai Havertz', detail: 'unassigned' },
@@ -38,6 +39,9 @@ async function renderPicker(withCreate = false, result: EditResult = { ok: true 
       ? {
           slotCode: 'AMC',
           clubId: crypto.randomUUID(),
+          squad: [
+            { player: player(crypto.randomUUID(), 'Gabriel Jesus'), positions: ['ST'] as const },
+          ],
           currency: 'GBP',
           seasonEnd: '2027-06-30',
           wagePeriod: 'per_week' as const,
@@ -104,6 +108,13 @@ describe('Create, from the player picker', () => {
     await expect
       .element(page.getByRole('gridcell', { name: /^AMC,/ }))
       .toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('warns when the name is already in the squad', async () => {
+    await created()
+    await expect
+      .element(page.getByText(/^Gabriel Jesus \(24, ST \(C\)\) is already in the squad/))
+      .toBeVisible()
   })
 
   it('comes back to the search on Esc, keeping a dirty draft', async () => {
