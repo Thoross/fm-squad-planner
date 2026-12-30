@@ -10,6 +10,7 @@ afterEach(() => {
 })
 
 const button = (name: string) => page.getByRole('button', { name, exact: true })
+const link = (name: string) => page.getByRole('link', { name, exact: true })
 
 describe('the account button', () => {
   it('offers both ways in when signed out, and says what an account adds', async () => {
@@ -45,18 +46,20 @@ describe('the account button', () => {
     await expect.element(inert).toHaveAttribute('title', "Accounts aren't available on this site")
   })
 
-  it('shows the email’s initial when signed in', async () => {
+  it('shows the email’s initial when signed in, and goes to the account', async () => {
     session.status = { kind: 'signed-in', userId: 'kp_sam', email: 'sam@example.com' }
     await render(AccountButton, { returnTo: '/' })
 
-    await expect.element(button('Account: sam@example.com')).toHaveTextContent('S')
+    const account = link('Account: sam@example.com')
+    await expect.element(account).toHaveTextContent('S')
+    await expect.element(account).toHaveAttribute('href', '/account')
   })
 
   it('shows a glyph when the email is missing', async () => {
     session.status = { kind: 'signed-in', userId: 'kp_sam', email: null }
     await render(AccountButton, { returnTo: '/' })
 
-    await expect.element(button('Account')).toBeVisible()
-    expect(button('Account').element().querySelector('svg')).not.toBeNull()
+    await expect.element(link('Account')).toHaveAttribute('href', '/account')
+    expect(link('Account').element().querySelector('svg')).not.toBeNull()
   })
 })

@@ -58,6 +58,38 @@ async function openSource(environment: Environment): Promise<TokenSource> {
   return (await import('./kinde.ts')).openKinde(environment.kinde)
 }
 
+/**
+ * Set as *Change password* leaves for Kinde, so the return can say it worked
+ * (ADR 0025 §3). For this tab only, and gone after one return.
+ */
+const CHANGING_PASSWORD_KEY = 'fmsp.changing-password'
+
+const markPasswordChange = (): void => {
+  try {
+    sessionStorage.setItem(CHANGING_PASSWORD_KEY, '1')
+  } catch {
+    // The password still changes. Nothing says so afterwards.
+  }
+}
+
+/** Whether the mark was there. */
+const takePasswordChange = (): boolean => {
+  try {
+    const marked = sessionStorage.getItem(CHANGING_PASSWORD_KEY) !== null
+    sessionStorage.removeItem(CHANGING_PASSWORD_KEY)
+    return marked
+  } catch {
+    return false
+  }
+}
+
+export interface FetchOptions {
+  /** Called as the request goes out. Without it, the API was never asked. */
+  readonly onsend?: () => void
+  /** Called when the API refuses the token, so what was sent did nothing. */
+  readonly onrefused?: () => void
+}
+
 export interface SessionOptions {
   readonly environment?: Environment | null
   readonly open?: (environment: Environment) => Promise<TokenSource>
@@ -75,6 +107,13 @@ export class Session {
   signInFailed = $state(false)
   /** Kinde couldn't be told of a sign-out, until the user dismisses it. */
   signOutFailed = $state(false)
+  /** This visit began by coming back from a password change, until `/account` has said so. */
+  passwordChanged = $state(false)
+  /**
+   * Set once a delete of the account may have landed. The API's `401`, to any
+   * call, is then an answer and not an expiry (ADR 0026 §8), and is told here.
+   */
+  ongone: (() => void) | null = null
 
   readonly #environment: Environment | null
   readonly #open: (environment: Environment) => Promise<TokenSource>
@@ -115,6 +154,7 @@ export class Session {
     const restored = await this.#restore()
     const completed = restored !== null && restored.identity !== null
     this.signInFailed = !completed
+    this.passwordChanged = takePasswordChange() && completed
     return returnUrl(restored?.appState.returnTo, completed)
   }
 
@@ -167,12 +207,23 @@ export class Session {
 
   /** Leave for Kinde's sign-in page, coming back to `returnTo`. */
   signIn(returnTo: string): Promise<void> {
+    takePasswordChange()
     return this.#leave((source) => source.redirectToSignIn({ returnTo }))
   }
 
   /** Leave for Kinde's sign-up page, coming back to `returnTo`. */
   signUp(returnTo: string): Promise<void> {
+    takePasswordChange()
     return this.#leave((source) => source.redirectToSignUp({ returnTo }))
+  }
+
+  /** Leave for the sign-in where Kinde asks for the new password (ADR 0026 §6). */
+  async signInForNewPassword(returnTo: string): Promise<void> {
+    markPasswordChange()
+    await this.#leave((source) => source.redirectToSignIn({ returnTo }, { prompt: 'login' }))
+    if (this.signInFailed) {
+      takePasswordChange()
+    }
   }
 
   async #leave(redirect: (source: TokenSource) => Promise<void>): Promise<void> {
@@ -200,27 +251,48 @@ export class Session {
     }
   }
 
+  /** The account is deleted: signed out here, with Kinde's logout still to come (ADR 0026 §8). */
+  forget(): void {
+    this.expired = false
+    this.#signedOut()
+  }
+
   /**
    * `fetch` with the user's token, for a path on the API (server ADR 0015 §4).
    * A `401` gets one new token and one retry; a second ends the session. Throws
    * `SessionError` when there is no token to send, and as `fetch` does when the
    * API can't be reached.
    */
-  async fetch(path: string, init: RequestInit = {}): Promise<Response> {
+  async fetch(
+    path: string,
+    init: RequestInit = {},
+    { onsend, onrefused }: FetchOptions = {},
+  ): Promise<Response> {
     await this.start()
-    const response = await this.#send(path, init, false)
+    const response = await this.#send(path, init, { force: false, onsend })
     if (response.status !== 401) {
       return response
     }
-    const retried = await this.#send(path, init, true)
+    onrefused?.()
+    const refused = this.ongone ? response : undefined
+    const retried = await this.#send(path, init, { force: true, refused, onsend })
     if (retried.status === 401) {
-      this.#expire()
+      if (this.ongone) {
+        this.ongone()
+      } else {
+        this.#expire()
+      }
       throw new SessionError('unauthenticated')
     }
     return retried
   }
 
-  async #send(path: string, init: RequestInit, force: boolean): Promise<Response> {
+  /** `refused` is the `401` to settle for if Kinde has no new token either. */
+  async #send(
+    path: string,
+    init: RequestInit,
+    { force, refused, onsend }: { force: boolean; refused?: Response; onsend?: () => void },
+  ): Promise<Response> {
     if (this.status.kind !== 'signed-in') {
       throw new SessionError(this.unreachable ? 'unreachable' : 'unauthenticated')
     }
@@ -236,12 +308,16 @@ export class Session {
       token = await (await this.#tokens()).token({ force })
     } catch (error) {
       if (isUnauthenticated(error)) {
+        if (refused && !error.userChanged) {
+          return refused
+        }
         this.#expire(error.userChanged)
       }
       throw error
     }
     const headers = new Headers(init.headers)
     headers.set('Authorization', `Bearer ${token}`)
+    onsend?.()
     return fetch(url, { ...init, headers })
   }
 

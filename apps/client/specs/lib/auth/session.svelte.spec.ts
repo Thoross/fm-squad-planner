@@ -277,6 +277,136 @@ describe('leaving to sign in or out', () => {
   })
 })
 
+describe('changing the password', () => {
+  const MARKER = 'fmsp.changing-password'
+  const comeBack = async () => {
+    const session = make({ pathname: '/auth/callback' })
+    await session.start()
+    return session
+  }
+  afterEach(() => sessionStorage.removeItem(MARKER))
+
+  it('signs in afresh and back to the page, and says so once', async () => {
+    const session = await signedIn()
+    await session.signInForNewPassword('/account')
+    expect(source.redirectToSignIn).toHaveBeenCalledExactlyOnceWith(
+      { returnTo: '/account' },
+      { prompt: 'login' },
+    )
+
+    expect((await comeBack()).passwordChanged).toBe(true)
+    // A refresh or Back to the callback.
+    expect((await comeBack()).passwordChanged).toBe(false)
+  })
+
+  it('says nothing when that sign-in did not complete, then or later', async () => {
+    await (await signedIn()).signInForNewPassword('/account')
+    source.restore.mockResolvedValueOnce(restored({ identity: null }))
+
+    expect((await comeBack()).passwordChanged).toBe(false)
+    expect((await comeBack()).passwordChanged).toBe(false)
+  })
+
+  it.each(['signIn', 'signUp'] as const)('forgets a change given up on at %s', async (way) => {
+    const session = await signedIn()
+    await session.signInForNewPassword('/account')
+    await session[way]('/squad')
+
+    expect((await comeBack()).passwordChanged).toBe(false)
+  })
+
+  it('forgets it when the redirect cannot start', async () => {
+    const session = await signedIn()
+    source.redirectToSignIn.mockRejectedValueOnce(new Error('blocked'))
+    await session.signInForNewPassword('/account')
+
+    expect(session.signInFailed).toBe(true)
+    expect(sessionStorage.getItem(MARKER)).toBeNull()
+  })
+})
+
+describe('once the account is deleted', () => {
+  it('forgets the session, as no expiry, without leaving for the logout', async () => {
+    const session = await signedIn()
+    session.expired = true
+    session.forget()
+
+    expect(session.status).toEqual({ kind: 'signed-out' })
+    expect(session.expired).toBe(false)
+    expect(localStorage.getItem(HINT)).toBeNull()
+    expect(source.redirectToSignOut).not.toHaveBeenCalled()
+  })
+})
+
+describe('a fetch for an account that may be gone', () => {
+  it('says it is gone at the API’s second 401 to any call, which is no expiry', async () => {
+    const session = await signedIn()
+    const ongone = (session.ongone = vi.fn())
+    api.mockImplementation(async () => answer(401))
+
+    await expect(session.fetch('/v1/saves')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    expect(ongone).toHaveBeenCalledOnce()
+    expect(calls().map(bearer)).toEqual(['Bearer held-token', 'Bearer new-token'])
+    expect(session.status.kind).toBe('signed-in')
+    expect(session.expired).toBe(false)
+  })
+
+  it('says so at the API’s 401 when Kinde then refuses the refresh', async () => {
+    const session = await signedIn()
+    const ongone = (session.ongone = vi.fn())
+    api.mockImplementation(async () => answer(401))
+    source.token.mockImplementation(async ({ force }) => {
+      if (force) {
+        throw new SessionError('unauthenticated')
+      }
+      return 'held-token'
+    })
+
+    await expect(session.fetch('/v1/saves')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    expect(ongone).toHaveBeenCalledOnce()
+    expect(session.expired).toBe(false)
+  })
+
+  it('expires as usual when Kinde refuses before anything is sent', async () => {
+    const session = await signedIn()
+    const ongone = (session.ongone = vi.fn())
+    source.token.mockRejectedValue(new SessionError('unauthenticated'))
+
+    await expect(session.fetch('/v1/account')).rejects.toMatchObject({
+      kind: 'unauthenticated',
+    })
+    expect(ongone).not.toHaveBeenCalled()
+    expect(session.expired).toBe(true)
+  })
+
+  it('says when the request is sent, and not before there is a token', async () => {
+    const session = await signedIn()
+    const onsend = vi.fn()
+    source.token.mockRejectedValueOnce(new SessionError('unreachable'))
+    await expect(session.fetch('/v1/account', {}, { onsend })).rejects.toThrow()
+    expect(onsend).not.toHaveBeenCalled()
+
+    await session.fetch('/v1/account', {}, { onsend })
+    expect(onsend).toHaveBeenCalledOnce()
+  })
+
+  it('says when the token is refused, and when the request goes out again', async () => {
+    const session = await signedIn()
+    const said: string[] = []
+    const says = { onsend: () => said.push('sent'), onrefused: () => said.push('refused') }
+    api.mockImplementationOnce(async () => answer(401))
+    await session.fetch('/v1/account', {}, says)
+    expect(said).toEqual(['sent', 'refused', 'sent'])
+
+    said.length = 0
+    api.mockImplementationOnce(async () => answer(401))
+    source.token.mockResolvedValueOnce('held-token')
+    source.token.mockRejectedValueOnce(new SessionError('unreachable'))
+    await expect(session.fetch('/v1/account', {}, says)).rejects.toThrow()
+    expect(said).toEqual(['sent', 'refused'])
+  })
+})
+
 describe('session.fetch', () => {
   it('sends the token to the API, keeping the caller’s request', async () => {
     const session = await signedIn()

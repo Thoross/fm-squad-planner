@@ -7,12 +7,14 @@
   import { page } from '$app/state'
   import * as Alert from '@thoross/fm-squad-planner-design-system/ui/alert'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
+  import AccountPanelSkeleton from '#lib/account/AccountPanelSkeleton.svelte'
   import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import AccountSkeleton from '#lib/shell/AccountSkeleton.svelte'
   import AppHeader from '#lib/shell/AppHeader.svelte'
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import LoadingRows from '#lib/shell/LoadingRows.svelte'
+  import NoSaveHeader from '#lib/shell/NoSaveHeader.svelte'
   import NotSavedNotice from '#lib/shell/NotSavedNotice.svelte'
   import { endedOver } from '#lib/shell/sign-out.svelte.ts'
   import type { LayoutProps } from './$types'
@@ -20,6 +22,7 @@
   let { children }: LayoutProps = $props()
 
   const status = $derived(session.status.kind)
+  const onAccount = $derived(page.url.pathname === resolve('/(account)/account'))
   /** A session that then ends is not a visit signed out (ADR 0026 §1), so the page says so. */
   let signedInHere = $state(false)
 
@@ -47,9 +50,15 @@
 {#snippet ended()}
   <Alert.Root class="max-w-160">
     <Alert.Title>Your session has ended</Alert.Title>
-    <Alert.Description>Sign in again to see your saves.</Alert.Description>
+    <Alert.Description>
+      {onAccount ? 'Sign in again to see your account.' : 'Sign in again to see your saves.'}
+    </Alert.Description>
   </Alert.Root>
   <div><Button onclick={() => session.signIn(page.url.pathname)}>Sign in again</Button></div>
+{/snippet}
+
+{#snippet placeholder()}
+  {#if onAccount}<AccountPanelSkeleton />{:else}<LoadingRows />{/if}
 {/snippet}
 
 {#if session.unreachable}
@@ -70,11 +79,14 @@
     {:else if session.expired}
       {@render ended()}
     {:else}
-      <LoadingRows />
+      {@render placeholder()}
     {/if}
   </main>
 {:else if status === 'signed-in' && activeSave.status === 'empty'}
-  {@render children()}
+  <NoSaveHeader />
+  <main class="mx-auto grid w-full max-w-[1680px] content-start gap-4 p-4">
+    {@render children()}
+  </main>
 {:else if status === 'unavailable'}
   <main class="grid justify-items-start gap-4 p-4">
     <p>{`${NO_ACCOUNTS}.`}</p>
@@ -86,5 +98,5 @@
     <Button href={resolve('/(app)')} variant="outline">Go to the planner</Button>
   </main>
 {:else}
-  <AccountSkeleton />
+  <AccountSkeleton>{@render placeholder()}</AccountSkeleton>
 {/if}

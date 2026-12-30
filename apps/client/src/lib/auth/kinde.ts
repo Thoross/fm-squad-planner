@@ -145,7 +145,8 @@ export async function openKinde(config: KindeConfig): Promise<TokenSource> {
   return {
     restore,
     token,
-    redirectToSignIn: ({ returnTo }) => client.login({ app_state: { returnTo } }),
+    redirectToSignIn: ({ returnTo }, options) =>
+      client.login({ app_state: { returnTo }, ...options }),
     redirectToSignUp: ({ returnTo }) => client.register({ app_state: { returnTo } }),
     redirectToSignOut: () => client.logout({ redirectUrl: location.origin }),
   }

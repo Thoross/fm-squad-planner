@@ -12,7 +12,14 @@
     bare = false,
     switcher = false,
     undo = false,
-  }: { banner?: string; bare?: boolean; switcher?: boolean; undo?: boolean } = $props()
+    linked = false,
+  }: {
+    banner?: string
+    bare?: boolean
+    switcher?: boolean
+    undo?: boolean
+    linked?: boolean
+  } = $props()
 </script>
 
 {#if bare}
@@ -41,6 +48,11 @@
       {/if}
       <ShellHeaderAccount initials="BB" />
       <ShellHeaderAccount initials="JD" label="Account: Jo Doe" />
+      {#if linked}
+        <ShellHeaderAccount initials="" label="Your account" href="#account">
+          <svg data-testid="glyph" aria-hidden="true"></svg>
+        </ShellHeaderAccount>
+      {/if}
     </ShellHeaderEnd>
   </ShellHeader>
 {/if}

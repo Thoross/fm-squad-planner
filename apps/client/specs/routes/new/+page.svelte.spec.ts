@@ -459,6 +459,22 @@ describe('the setup form', () => {
   })
 })
 
+describe('the header', () => {
+  afterEach(() => {
+    session.status = { kind: 'signed-out' }
+  })
+
+  it('signs in from its account button, back to the home page', async () => {
+    session.status = { kind: 'signed-out' }
+    const signIn = vi.spyOn(session, 'signIn').mockResolvedValue()
+    await render(Page)
+    await page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true }).click()
+    await page.getByRole('button', { name: 'I have an account' }).click()
+
+    expect(signIn).toHaveBeenCalledExactlyOnceWith('/')
+  })
+})
+
 describe('the way in for an account user', () => {
   const offer = () => page.getByRole('button', { name: 'Sign in to open a save from your account' })
 
