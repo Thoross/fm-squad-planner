@@ -3,7 +3,7 @@
 // session.
 import type { SaveSummary } from '@thoross/fm-squad-planner-shared'
 import { SvelteMap } from 'svelte/reactivity'
-import { session } from '#lib/auth/session.svelte.ts'
+import { session, type SessionStatus } from '#lib/auth/session.svelte.ts'
 import { activeSave, type ActiveSave } from '#lib/save/active-save.svelte.ts'
 import { downloadFile } from '#lib/save/download.ts'
 import { exportSave, type SaveFile } from '#lib/save/save-file.ts'
@@ -263,7 +263,10 @@ export class AccountDeletion {
     this.showing = false
     this.step = null
     session.ongone = null
+    // Only a signed-in user has an account to delete.
+    const { userId } = session.status as Extract<SessionStatus, { kind: 'signed-in' }>
     session.forget()
+    void this.#save.kept.forgetUser(userId)
     if (this.#save.mode === 'account') {
       await this.#save.continueWithoutAccount()
     } else if (this.deleted.browser === 'deleting') {

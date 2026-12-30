@@ -44,13 +44,31 @@ describe('a session that ends by itself', () => {
 
     await expect.element(dialog().getByText('You’ve been signed out')).toBeVisible()
     await expect.element(dialog().getByText(/carry on with “First career”\./)).toBeVisible()
-    // Nothing is kept until sc-206.
+    // Nothing was unsent.
     expect(dialog().getByText(/kept/).query()).toBeNull()
     await userEvent.keyboard('{Escape}')
     await expect.element(again()).toHaveFocus()
     await again().click()
 
     expect(session.signIn).toHaveBeenCalledExactlyOnceWith('/squad')
+  })
+
+  it('says unsent changes are kept, and stores them before it leaves to sign in', async () => {
+    const { save } = await ended()
+    save.kept.stored = true
+    let stored!: () => void
+    vi.spyOn(save.kept, 'settled').mockReturnValue(new Promise((resolve) => (stored = resolve)))
+
+    await expect
+      .element(
+        dialog().getByText(/Your last few changes are kept and will be saved when you’re back\./),
+      )
+      .toBeVisible()
+    await again().click()
+    expect(session.signIn).not.toHaveBeenCalled()
+    stored()
+
+    await vi.waitFor(() => expect(session.signIn).toHaveBeenCalledOnce())
   })
 
   it('continues without an account at once when everything was sent', async () => {

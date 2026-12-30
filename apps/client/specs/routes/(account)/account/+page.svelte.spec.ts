@@ -21,6 +21,7 @@ import { SessionError } from '#lib/auth/token-source.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { downloadFile } from '#lib/save/download.ts'
 import { signOut } from '#lib/shell/sign-out.svelte.ts'
+import { openLocalStore, type PendingWrites } from '#lib/storage/local.ts'
 import { gone, named } from '#specs/lib/save/testing/holds.ts'
 import { row } from '#specs/lib/save/testing/rows.ts'
 import RootLayout from '../../../../src/routes/+layout.svelte'
@@ -131,7 +132,10 @@ beforeEach(() => {
   vi.spyOn(activeSave, 'continueWithoutAccount').mockResolvedValue()
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A session that ended with a change held has kept it in this browser.
+  await activeSave.kept.forgetUser('kp_sam')
+  activeSave.kept.deleted = []
   accountDeletion.deleted = null
   accountDeletion.showing = false
   session.ongone = null
@@ -710,6 +714,37 @@ describe('Delete account', () => {
 
     await vi.waitFor(() => expect(session.expired).toBe(true))
     expect(accountDeletion.deleted).toBeNull()
+  })
+
+  it('removes the user’s unsent changes from this browser, and nobody else’s', async () => {
+    const local = await openLocalStore()
+    const save = named('Road to Europe')
+    const stash = (user_id: string): PendingWrites => ({
+      id: crypto.randomUUID(),
+      user_id,
+      save_id: save.save.id,
+      save_name: save.save.name,
+      in_flight: null,
+      waiting: [],
+      queued: [],
+    })
+    const [mine, theirs] = [stash('kp_sam'), stash('kp_alex')]
+    onTestFinished(async () => {
+      await local.dropPendingWrites([mine.id, theirs.id])
+      local.close()
+    })
+    await local.keepPendingWrites(mine)
+    await local.keepPendingWrites(theirs)
+    await openDelete([save])
+    await dialog()
+      .getByRole('checkbox', { name: /of (your|each) save first/ })
+      .click()
+    await typeEmail()
+    expect(await local.pendingWrites()).toHaveLength(2)
+    await inDialog('Delete account').click()
+
+    await expect.element(heading('Your account and its data have been deleted')).toBeVisible()
+    await vi.waitFor(async () => expect(await local.pendingWrites()).toEqual([theirs]))
   })
 
   describe('with a save only in this browser', () => {

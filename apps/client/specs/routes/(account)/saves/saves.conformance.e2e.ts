@@ -451,3 +451,32 @@ test('a session that ends over an account save says so, and can go on without it
   await expect(page).toHaveURL(`${APP}/new`)
   await expect(dialog).toBeHidden()
 })
+
+test('changes unsent when a session ends are saved once the user is back', async ({
+  browser,
+  baseURL,
+}) => {
+  const token = await newToken()
+  const page = await open(browser, baseURL!, { [HINT]: '1', [TOKEN]: token })
+  await page.goto(APP)
+  await create(page, 'First career')
+  await refuseChanges(page, 401)
+  await rename(page, 'Renamed')
+  await expect(page.getByRole('alertdialog')).toContainText(
+    'Your last few changes are kept and will be saved when you’re back.',
+  )
+
+  await page.unroute(`${API}/v1/saves/*/batches`)
+  const stored = page.waitForResponse((r) => r.url().endsWith('/batches') && r.status() === 200)
+  await button(page, 'Sign in again').click()
+  await stored
+  await expect(page.getByRole('alertdialog')).toBeHidden()
+
+  const other = await open(browser, baseURL!, { [HINT]: '1', [TOKEN]: token })
+  await other.goto(`${APP}/saves`)
+  await expect(row(other, 'Renamed')).toContainText('Open now')
+  await page.reload()
+  await toSaves(page)
+  await expect(row(page, 'Renamed')).toContainText('Open now')
+  await expect(page.getByRole('alert')).toBeHidden()
+})

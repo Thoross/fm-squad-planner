@@ -30,6 +30,22 @@ describe('the not-saved notice', () => {
     await expect.element(alert).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['conflict', 'the save was changed somewhere else, such as another tab'],
+    ['invalid', "they didn't pass the save's checks"],
+    ['full', 'your account has reached 10 MiB, the most it can hold'],
+  ] as const)('speaks of changes when kept ones are lost to %s', async (reason, words) => {
+    const save = loaded()
+    save.mode = 'account'
+    save.notSaved = reason
+    save.notSavedKept = true
+    await render(NotSavedNotice, { save })
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent(`Your last changes weren't saved: ${words}. The save has been reloaded.`)
+  })
+
   it('says an account is full, not this browser', async () => {
     const save = loaded()
     save.mode = 'account'
