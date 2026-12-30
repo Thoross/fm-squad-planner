@@ -180,6 +180,29 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
 >   account's list of saves to have loaded without that save. If the list can't
 >   be loaded, the stash stays.
 >
+> **Amended 2026-12-29, planning sc-206:**
+>
+> - **The save a stash opens becomes the active one.** It is marked once it has
+>   loaded, as a switch does (ADR 0031 §5), and a failure to mark it is ignored.
+>   Otherwise the next boot would open a different save with no explanation.
+> - **The "are kept" notice shows for any stash that is waiting**, not only
+>   behind a local save: whenever the signed-in user has a stash for a save that
+>   isn't open. Each such save gets its own notice. It can be dismissed, and
+>   returns on the next page load while the stash still waits.
+> - **Stashes are replayed one at a time.** A stash enters the queue only when its
+>   turn comes, so a conflict drops the rest of that stash and no other. After the
+>   reload the next one is replayed, and its row versions keep that safe. The
+>   notice shows once, even if more than one stash conflicts.
+> - **`invalid` and `full` are treated as a conflict is**, and the notice is
+>   plural for all three. A temporary failure, such as `unavailable`, drops
+>   nothing: the stash stays until it can be sent.
+> - **Known limit: a return after 24 hours can look like a conflict.** The server
+>   forgets batch keys by then (server ADR 0006). If `in_flight` had landed but its
+>   reply was lost, resending it conflicts, and the notice says changes weren't
+>   saved when some were. No newer work is overwritten. This is accepted for v1.
+> - **Signing out keeps the stashes that are waiting** (§8). Deleting the account
+>   removes that user's stashes, because nothing could replay them.
+>
 > The text below is the original. It still holds where this doesn't change it.
 
 Whenever the queue can't drain under the current session, it is stashed in
@@ -300,6 +323,10 @@ A `rate_limited` refusal with `new_account` (server ADR 0023) is not expiry.
 The user stays in local mode with that kind's own message.
 
 ### 8. Voluntary sign-out
+
+> **Amended 2026-12-29, planning sc-206:** step 2 leaves `pending-writes` alone.
+> A waiting stash belongs to a save that isn't open, so the drain can't send it.
+> It is replayed when the same user is back (§4).
 
 1. Drain, as ADR 0010 §6.
 2. Clear the hint and everything that came from the account.
