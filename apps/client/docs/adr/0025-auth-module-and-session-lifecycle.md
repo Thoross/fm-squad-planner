@@ -130,6 +130,14 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
   `pending-writes` (§4) in `meta`. ADR 0006's kept create-form draft is
   in-memory and is lost. That is accepted, because sign-in is never reached from
   mid-form.
+  *Amended 2026-12-29 (sc-54):* a password change also leaves a one-time marker
+  in `sessionStorage`, so `/account` can say "Password changed." (ADR 0026 §6).
+  - It is set just before the redirect that Change password starts.
+  - The callback removes it, whether or not the sign-in completed. Any other
+    sign-in or sign-up removes it as it starts, so a change abandoned at Kinde
+    can't be announced later.
+  - It isn't a cookie, because `sessionStorage` stays in the one tab and is never
+    sent to a server.
 - **"A session starts" (ADR 0010) is a state, not an event.** It is any change
   of `session.status` into `signed-in` from any other value, and that includes
   the post-paint restore at boot. The upload module watches the status in an
@@ -171,6 +179,29 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
 >   on another device, so your unsent changes couldn't be saved." This needs the
 >   account's list of saves to have loaded without that save. If the list can't
 >   be loaded, the stash stays.
+>
+> **Amended 2026-12-29, planning sc-206:**
+>
+> - **The save a stash opens becomes the active one.** It is marked once it has
+>   loaded, as a switch does (ADR 0031 §5), and a failure to mark it is ignored.
+>   Otherwise the next boot would open a different save with no explanation.
+> - **The "are kept" notice shows for any stash that is waiting**, not only
+>   behind a local save: whenever the signed-in user has a stash for a save that
+>   isn't open. Each such save gets its own notice. It can be dismissed, and
+>   returns on the next page load while the stash still waits.
+> - **Stashes are replayed one at a time.** A stash enters the queue only when its
+>   turn comes, so a conflict drops the rest of that stash and no other. After the
+>   reload the next one is replayed, and its row versions keep that safe. The
+>   notice shows once, even if more than one stash conflicts.
+> - **`invalid` and `full` are treated as a conflict is**, and the notice is
+>   plural for all three. A temporary failure, such as `unavailable`, drops
+>   nothing: the stash stays until it can be sent.
+> - **Known limit: a return after 24 hours can look like a conflict.** The server
+>   forgets batch keys by then (server ADR 0006). If `in_flight` had landed but its
+>   reply was lost, resending it conflicts, and the notice says changes weren't
+>   saved when some were. No newer work is overwritten. This is accepted for v1.
+> - **Signing out keeps the stashes that are waiting** (§8). Deleting the account
+>   removes that user's stashes, because nothing could replay them.
 >
 > The text below is the original. It still holds where this doesn't change it.
 
@@ -293,6 +324,10 @@ The user stays in local mode with that kind's own message.
 
 ### 8. Voluntary sign-out
 
+> **Amended 2026-12-29, planning sc-206:** step 2 leaves `pending-writes` alone.
+> A waiting stash belongs to a save that isn't open, so the drain can't send it.
+> It is replayed when the same user is back (§4).
+
 1. Drain, as ADR 0010 §6.
 2. Clear the hint and everything that came from the account.
 3. Call Kinde's logout redirect, with `logout_redirect_uri` set to the origin
@@ -301,6 +336,9 @@ The user stays in local mode with that kind's own message.
 The return trip is a boot with no hint, which lands on the live local save or on
 `/new`. Because the hint is cleared **before** the redirect, a logout that never
 comes back can't leave a stale hint behind.
+
+*Amended 2026-12-29 (sc-54):* deleting the account uses steps 2 and 3 with the
+final screen between them, and skips the drain (ADR 0026 §8).
 
 ## Rejected
 

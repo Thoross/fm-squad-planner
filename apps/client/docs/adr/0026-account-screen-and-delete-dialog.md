@@ -14,6 +14,11 @@ contract) and 0019 (the account-management surface)
 > a signed-out visit, the password-change limit and return, unsent edits
 > before an export, the dialog's saves list, a stop after the downloads, and a
 > save that is only in this browser. The amendments are marked in place.
+>
+> **Amended 2026-12-29, planning sc-54:** §6 says how a finished password change
+> is recognised and what happens to unsent edits. §7 no longer says "Not deleted"
+> on a `5xx`. §8 says which `401` means the delete landed, and puts Kinde's logout
+> after the final screen.
 
 ## Context
 
@@ -128,6 +133,12 @@ Cancel.
   check: if Kinde doesn't ask for the new password during that sign-in, the
   message is dropped.
 
+*Amended 2026-12-29 (sc-54):*
+
+- **`/account` knows the change by a one-time marker** in `sessionStorage`
+  (ADR 0025 §3).
+- **Unsent edits are lost.** Continue doesn't send them before it leaves.
+
 ### 7. The delete dialog: one dialog, everything at once
 
 Delete account opens **one modal dialog**, with no steps:
@@ -210,19 +221,41 @@ save count in the heading covers account saves only. When it is ticked:
 
 **Failures, worded by what is known:**
 
-- **`5xx`:** "Not deleted. Something went wrong — try again."
-- **Timeout:** "Couldn't confirm. Try again; if it's already gone, we'll say
-  so." A retry that gets a **`401`** means the delete landed (server ADR 0018),
-  and goes to §8.
+- **`5xx` or timeout:** "Couldn't confirm. Try again; if it's already gone, we'll
+  say so." A retry that gets a **`401`** means the delete landed (server
+  ADR 0018), and goes to §8.
+
+*Amended 2026-12-29 (sc-54):* a `5xx` used to say "Not deleted. Something went
+wrong — try again." The API's own `5xx` does mean nothing changed (server
+ADR 0018 §3), but one from in front of it can hide a delete that landed, and the
+client can't tell them apart.
 
 ### 8. The final screen
 
-On `204`, or on a `401` after a timeout, follow server ADR 0018's sequence:
+On `204`, or on a `401` after a timeout or a `5xx`, follow server ADR 0018's
+sequence:
 
-1. Drop the in-memory account save and never turn it into a local save.
-2. Clear the session as on sign-out, but skip the drain, because there is
-   nothing left to write.
+1. Drop the in-memory account save and never turn it into a local save. Remove
+   the deleted user's `pending-writes` too (ADR 0025 §4).
+2. Clear the signed-in hint and the session's state as on sign-out, but skip the
+   drain, because there is nothing left to write. Don't redirect yet.
 3. Show a full-screen message: "Your account and its data have been deleted."
+4. Go through Kinde's logout when the user leaves that screen by its button.
+
+*Amended 2026-12-29 (sc-54):*
+
+- **The logout comes last.** Before the delete, it would drop the token the
+  delete needs. Straight after it, the redirect would remove the final screen.
+- **Continue without an account** and **Back to your save**, below, both go
+  through the logout. It returns to `/`, where a boot with no hint opens the save
+  in this browser, or `/new` if there is none (ADR 0025 §8).
+- **Only a `401` from the API counts**, and only on a retry. It counts even if
+  Kinde then refuses the token refresh that follows it. If Kinde refuses a token
+  before the retry is sent, nothing is known about the delete, and the session
+  has expired as usual. `session.fetch` throws the same error for both today, so
+  the delete needs a way to tell them apart.
+- **A `401` that means the delete landed isn't an expiry**, so *You've been signed
+  out* doesn't open.
 
 If files were exported, the screen lists their names and says any of them can
 be imported to keep planning in this browser. **Continue without an account**
