@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'specs',
   testMatch: '**/*.smoke.ts',
-  // The session's first access token has to outlive the test and its clean-up.
+  // The session's first access token has to outlive the test and its clean-up step.
   timeout: 5 * 60_000,
   // The API and its database can both be asleep.
   expect: { timeout: 30_000 },

@@ -24,7 +24,7 @@ export const RELEASE_JOBS = [
 ]
 
 // The reason in the tag's trailer, or '' for no override.
-export const overrideReason = (tag, cwd, trailer = 'Conformance-Override') => {
+export const overrideReason = (tag, trailer, cwd) => {
   const read = (format) =>
     execFileSync('git', ['for-each-ref', `--format=${format}`, `refs/tags/${tag}`], {
       cwd,
@@ -36,12 +36,11 @@ export const overrideReason = (tag, cwd, trailer = 'Conformance-Override') => {
 }
 
 // Why the commit can't ship, or null if it can. `latestRun` fetches its CI run,
-// with its jobs once it has passed. The client's release and the staging smoke
-// wait on other runs, so they name theirs.
+// with its jobs once it has passed. The client's release waits
+// on another workflow, so it names that and its jobs.
 export const refusal = async (
   latestRun,
-  wait = sleep,
-  { what = 'CI', jobs = RELEASE_JOBS, limit = LIMIT_MINUTES } = {},
+  { what = 'CI', jobs = RELEASE_JOBS, wait = sleep } = {},
 ) => {
   for (let minutes = 0; ; minutes += POLL_MINUTES) {
     // A failed call counts as a run still going: the next poll tries again.
@@ -58,8 +57,8 @@ export const refusal = async (
       if (missing.length === 0) return null
       return `${what} passed without running ${missing.join('; ')}. Tag a commit that ran them: ${run.html_url}`
     }
-    if (minutes >= limit) {
-      return `${what} is still ${run.status} after ${limit} minutes: ${run.html_url}`
+    if (minutes >= LIMIT_MINUTES) {
+      return `${what} is still ${run.status} after ${LIMIT_MINUTES} minutes: ${run.html_url}`
     }
     console.log(`${what} is ${run.status}: ${run.html_url}`)
     await wait(POLL_MINUTES * 60_000)
@@ -76,7 +75,7 @@ export const actions = (path) =>
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { GITHUB_REF_NAME, GITHUB_SHA, GITHUB_STEP_SUMMARY } = process.env
-  const reason = overrideReason(GITHUB_REF_NAME)
+  const reason = overrideReason(GITHUB_REF_NAME, 'Conformance-Override')
   if (reason) {
     appendFileSync(GITHUB_STEP_SUMMARY, `CI check overridden by ${GITHUB_REF_NAME}: ${reason}\n\n`)
     console.log('::warning::CI check overridden by the tag. The reason is in the job summary.')

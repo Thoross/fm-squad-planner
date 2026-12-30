@@ -96,9 +96,11 @@ git push origin client-v1.2.3
 
 The [Client release](../../.github/workflows/client-release.yml) ships the build
 staging got for that commit. It refuses the tag if the commit's smoke isn't
-green, or if the build is more than 90 days old. If Kinde or Resend is down, an
-annotated tag can skip the smoke check with a trailer, whose reason goes into the
-job summary:
+green, or if the build is more than 90 days old. Once a newer client is on
+staging, an older commit's smoke can't be re-run, so tag the newer commit.
+
+If Kinde or Resend is down, an annotated tag can skip the smoke check with a
+trailer, whose reason goes into the job summary:
 
 ```sh
 git tag -a client-v1.2.3 -m 'client-v1.2.3' -m 'Smoke-Override: Resend is down' <commit>

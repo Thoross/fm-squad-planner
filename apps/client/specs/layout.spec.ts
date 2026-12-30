@@ -6,7 +6,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 
 const root = path.resolve(import.meta.dirname, '..')
-const TEST_FILE = /\.(test|spec|e2e)\.[jt]s$/
+const TEST_FILE = /\.(test|spec|e2e|smoke)\.[jt]s$/
 
 function testFilesUnder(dir: string): string[] {
   return readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })

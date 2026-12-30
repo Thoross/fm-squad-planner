@@ -14,7 +14,7 @@ export const codeIn = ({ subject, text, html }: Mail): string | null => {
 
 /** `nextCode` waits for a code from a mail it hasn't read yet. */
 export const openMailbox = (address: string, key: string) => {
-  const read = new Set<string>()
+  const readIds = new Set<string>()
   const get = async (path: string) => {
     const response = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${key}` } })
     if (!response.ok) {
@@ -29,8 +29,8 @@ export const openMailbox = (address: string, key: string) => {
       const { data } = (await get(`?to=${encodeURIComponent(address)}`)) as {
         data: { id: string }[]
       }
-      for (const { id } of data.filter((mail) => !read.has(mail.id))) {
-        read.add(id)
+      for (const { id } of data.filter((mail) => !readIds.has(mail.id))) {
+        readIds.add(id)
         const code = codeIn((await get(`/${id}`)) as Mail)
         if (code !== null) {
           return code

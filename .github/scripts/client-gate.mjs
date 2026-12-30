@@ -44,7 +44,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1)
   }
 
-  const reason = overrideReason(GITHUB_REF_NAME, undefined, 'Smoke-Override')
+  const reason = overrideReason(GITHUB_REF_NAME, 'Smoke-Override')
   if (reason) {
     appendFileSync(
       GITHUB_STEP_SUMMARY,
@@ -57,7 +57,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         const [run] = runsOf('staging-smoke.yml')
         return run?.conclusion === 'success' ? { ...run, jobs: jobsOf(run) } : run
       },
-      undefined,
       { what: 'Staging smoke', jobs: [SMOKE_JOB] },
     )
     if (refused) refuse(refused)

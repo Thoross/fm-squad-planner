@@ -1,10 +1,12 @@
 // Deployed staging with its real Kinde, API and mail (ADR 0020 §8), as one user
 // from sign-up to deletion. `npm run test:smoke`.
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { WIRE_HEADER, WIRE_VERSION } from '@thoross/fm-squad-planner-shared'
 import { openSaveMenuItem, submitNewSave } from '../testing/save-journey'
 import { openMailbox } from './testing/mailbox'
+import { SESSION_FILE } from './testing/smoke-session'
 
 const APP = 'https://staging.fmsquad.app'
 const API = 'https://api.staging.fmsquad.app'
@@ -22,10 +24,12 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 
 /** Leaves for Kinde by one of the header's two buttons. Gives the `state` it was sent. */
 const leaveForKinde = async (page: Page, by: 'Create an account' | 'I have an account') => {
-  const asked = page.waitForRequest((request) => request.url().startsWith(`${AUTH}/oauth2/auth?`))
+  const authRequest = page.waitForRequest((request) =>
+    request.url().startsWith(`${AUTH}/oauth2/auth?`),
+  )
   await button(page, 'Sign in').click()
   await button(page, by).click()
-  const state = new URL((await asked).url()).searchParams.get('state')!
+  const state = new URL((await authRequest).url()).searchParams.get('state')!
   await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible()
   return state
 }
@@ -56,9 +60,6 @@ const finishAtKinde = async (page: Page, password: string, nextCode: () => Promi
   }
 }
 
-/** The session's newest access token. The app keeps it in memory only, so it is read off its calls. */
-let token: string | undefined
-
 test.beforeEach(async ({ context }) => {
   // Only on the app's own requests: Kinde and the API must never see them.
   await context.route(`${APP}/**`, (route) =>
@@ -70,24 +71,14 @@ test.beforeEach(async ({ context }) => {
       },
     }),
   )
+  // The app keeps its access token in memory only, so it is read off its calls.
   context.on('request', (request) => {
-    if (request.url().startsWith(`${API}/`)) {
-      token = request.headers().authorization ?? token
+    const { authorization } = request.headers()
+    if (request.url().startsWith(`${API}/`) && authorization) {
+      mkdirSync(path.dirname(SESSION_FILE), { recursive: true })
+      writeFileSync(SESSION_FILE, authorization)
     }
   })
-})
-
-// However the test ended. After one that passed, the account is already gone and
-// the API refuses the token.
-test.afterEach(async ({ request }) => {
-  if (token === undefined) {
-    return
-  }
-  const response = await request.delete(`${API}/v1/account`, {
-    headers: { Authorization: token, [WIRE_HEADER]: String(WIRE_VERSION) },
-    data: { confirm: 'delete-account' },
-  })
-  console.log(`Clean-up: deleting the account answered ${response.status()}.`)
 })
 
 test('a new user signs up, uploads a save, edits it, signs out and deletes the account', async ({
@@ -139,7 +130,13 @@ test('a new user signs up, uploads a save, edits it, signs out and deletes the a
   })
 
   await test.step('sign out, back to the planner', async () => {
+    // The app shows /new at once, before it has left for Kinde's logout. Only the
+    // way back loads the page.
+    const back = page.waitForRequest(
+      (request) => request.isNavigationRequest() && request.url().startsWith(APP),
+    )
     await openSaveMenuItem(page, 'Sign out')
+    await back
     await expect(page).toHaveURL(`${APP}/new`)
   })
 

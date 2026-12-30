@@ -26,6 +26,7 @@
     "test:conformance": "vp test run --config vite.conformance.config.ts",
     "test:e2e:conformance": "playwright test --config playwright.conformance.config.ts",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
+    "test:smoke:clean-up": "node specs/routes/auth/testing/clean-up.ts",
     "stack": "docker compose -f specs/api-stack/compose.yaml up -d --build --wait api edge",
     "stack:down": "docker compose -f specs/api-stack/compose.yaml down",
     "test:e2e": "playwright install && playwright test"

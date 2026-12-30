@@ -3,11 +3,10 @@ name: Staging smoke
 # The real-Kinde smoke (client ADR 0020 §8): a new user signs up on staging,
 # uploads a save, edits it, signs out and deletes the account.
 #
-# - It runs once per push to main that deploys anything to staging. It waits for
-#   both the CI run (the client) and the Server deploy run (the API) of the
-#   commit, so it never tests one app against the old version of the other.
-# - Those two start it themselves after a redeploy by hand. After re-running a
-#   failed deploy, re-run this too.
+# - It runs once per push to main that deploys anything to staging. It waits until
+#   staging has the commit's client and API, and checks afterwards that no newer
+#   client replaced it, so a green run is always about its own commit.
+# - A deploy that is re-run or started by hand starts this again itself.
 # - It is a workflow of its own so that a red smoke blocks a client release and
 #   nothing else: ci-gate.mjs refuses a server-v* tag whose CI run failed.
 #   client-gate.mjs reads this file's name and the smoke job's.
@@ -63,6 +62,8 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: node .github/scripts/staging-ready.mjs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,3 +96,22 @@ jobs:
           name: smoke-screenshots
           path: apps/client/test-results/**/*.png
           retention-days: 7
+      - name: Delete the test account
+        if: always()
+        run: npm run test:smoke:clean-up
+
+  # Its failure fails the run, so client-gate.mjs refuses the commit.
+  still:
+    name: Check staging still runs this commit
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: node .github/scripts/staging-ready.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
