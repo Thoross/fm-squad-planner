@@ -90,6 +90,13 @@ when it is.
 - **On `204` the client redirects to `auth.<domain>` with `prompt=login`.** The
   user proves their current password, then Kinde makes them choose a new one.
   Our code never sees either password.
+  *Amended 2026-12-30 (sc-54):* Kinde doesn't ask for the current password. It
+  emails a code, then asks for the new password.
+- **An account with no password can't start a change.** *Added 2026-12-30
+  (sc-54):* Kinde answers `400 PASSWORD_REQUEST_INVALID`, "User does not have a
+  password", and the endpoint turns that into a `503` that no retry can clear.
+  It happens when Kinde lets people register with an emailed code alone. Staging
+  did, and now uses email and password. Production's setting hasn't been checked.
 
 Rejected:
 - **Our own password form** over `PUT …/password`. The API would handle
@@ -142,6 +149,14 @@ enabled. If Kinde ever adds one, ADR 0018's webhook and sweep already handle it.
   2. Whether setting the flag ends existing sessions. Either way is
      acceptable; it only changes what the client expects on return.
   3. The period of Free's 2,000 M2M tokens.
+
+  *Results, 2026-12-30 (sc-54), on staging:*
+  1. `prompt=login` with the flag set asks for the email, an emailed code and a new
+     password, even with a live session. The user returns signed in, so the
+     fallback isn't needed.
+  2. Setting the flag doesn't end existing sessions. The access token and the token
+     refresh both kept working.
+  3. Not checked.
 - **Tests:** the handler sends exactly the flag to Kinde for the caller's
   subject, returns `204` on Kinde's success, and fails without a `2xx` on a
   Kinde error or timeout.

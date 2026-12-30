@@ -156,6 +156,16 @@ Cancel.
   (ADR 0025 §3).
 - **Unsent edits are lost.** Continue doesn't send them before it leaves.
 
+*Amended 2026-12-30 (sc-54), after running the flow on staging:*
+
+- **Kinde emails a code instead of asking for the current password.** The steps
+  are email, emailed code, new password. The dialog now reads: "You'll leave the
+  planner for the sign-in page. Enter the code we email you there, then choose a
+  new password. You'll come back here signed in."
+- **"Password changed." stays.** The user comes back through `/auth/callback`
+  signed in, with the new password set.
+- **The call took 517 and 653 ms**, on a warm stack. A cold one wasn't measured.
+
 ### 7. The delete dialog: one dialog, everything at once
 
 Delete account opens **one modal dialog**, with no steps:
@@ -289,6 +299,19 @@ what became of it:
 - **Its delete failed:** "Your account and its data have been deleted. The save in
   this browser couldn't be deleted.", with **Try again** and **Back to your
   save**.
+
+*Amended 2026-12-30 (sc-54), after deleting an account on staging:*
+
+- **Kinde's logout works after its user is deleted.** The next sign-in asks for
+  an email, and Kinde answers "No account found with this email" for the old one.
+- **The old session ends at once.** Straight after the `204`, the API refused the
+  access token with a `401`, and so did a second delete. Kinde refused the token
+  refresh.
+- **It didn't return to `/`.** The logout stopped at Kinde's own "Signed out"
+  page. The likely cause is that staging's address isn't in Kinde's allowed logout
+  redirect URLs (ADR 0025), which hasn't been checked. Neither button returns to
+  the planner until this is fixed.
+- **The delete took 649 ms**, on a warm stack.
 
 ### 9. The session carries the email — amends ADR 0025 §2
 
