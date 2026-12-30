@@ -4,7 +4,8 @@ Status: Accepted
 Date: 2026-11-14
 Deciders: author + wayfinder session (`session_01MHzWAjkyKrL6SYxVBfBLGu`)
 Ticket: `Client Issues/client-half/issues/40-account-screen-and-delete-dialog.md`
-Prototype: branch `prototype/account-screen`, `/prototype/account`, variant C
+Prototype: branch `prototype/account-screen`, `/prototype/account`, variant C;
+for §5's layout, branch `prototype/account-page`, `/prototype/account`, variant C
 Related: ADR 0009 §12 (the shell header and menu), ADR 0010 (the upload prompt,
 the permanent warning, sign-out), ADR 0017 §5 ("Export everything" is one file
 per save), ADR 0025 (the `session` export); server ADRs 0018 (the deletion
@@ -19,6 +20,9 @@ contract) and 0019 (the account-management surface)
 > is recognised and what happens to unsent edits. §7 no longer says "Not deleted"
 > on a `5xx`. §8 says which `401` means the delete landed, and puts Kinde's logout
 > after the final screen.
+>
+> **Amended 2026-12-29, laying out the screen for sc-54:** §5 moves Delete account
+> out of the card and says how the screen is laid out.
 
 ## Context
 
@@ -103,6 +107,19 @@ changed." It doesn't say "yet", because no email change is planned.
 
 There is nothing else: no profile, display name or sessions list (server
 ADR 0019).
+
+*Amended 2026-12-29 (sc-54):* the screen is a narrow, centred panel. This
+replaces the one card with three rows.
+
+- **The panel leads with who is signed in**: a round avatar holding the email's
+  initial, the email, and "Your email can't be changed." With no email claim, the
+  avatar shows the account button's generic glyph (§9).
+- **Change password** and **Sign out** follow, each a row that is one button
+  across its whole width.
+- **Delete account** is a destructive button below the panel, not a row in it.
+
+The author chose it over one card with a button at the end of each row, and over
+titled sections like Settings.
 
 ### 6. Change password
 
@@ -324,4 +341,5 @@ This is a build-time check, the same kind of check as server ADR 0019's
   but by then the account is gone.
 - **The design note** already reads true: Change password sits in the account
   settings, and deletion and export are as it states. It needs no amendment.
-- The visual layout of the card, the panel and the dialog remains build work.
+- The visual layout of the account button's panel and the dialog remains build
+  work. §5 settles the screen's (*amended 2026-12-29*).
