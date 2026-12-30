@@ -148,7 +148,9 @@ jobs:
           name: client-build
           path: apps/client/build/
           if-no-files-found: error
-          retention-days: 7
+          # A client-v* tag ships this artifact, so it can be released for this
+          # long (ADR 0011 §3). 90 days is GitHub's limit for a public repo.
+          retention-days: 90
 
   client-checks:
     name: 'client: lint, types and unit tests'
@@ -229,7 +231,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -eu
-          npx wrangler versions upload \
+          npx wrangler versions upload --env="" \
             --message "PR #${{ github.event.number }} ${{ github.event.pull_request.head.sha }}" \
             | tee upload.log
           url=$(grep -oE 'https://[^ ]+\.workers\.dev' upload.log | head -n1)
@@ -265,7 +267,20 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy
+        run: npx wrangler deploy --env=""
+
+  # A push starts the smoke itself. A redeploy by hand has to ask for it.
+  client-smoke:
+    name: 'client: start the staging smoke'
+    if: github.event_name == 'workflow_dispatch'
+    needs: client-deploy-staging
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run staging-smoke.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   server-checks:
     name: 'server: format, lint, build, test'

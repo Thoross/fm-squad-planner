@@ -127,6 +127,8 @@ git('commit', '-q', '--allow-empty', '-m', 'feat: x', '-m', 'Conformance-Overrid
 test('an annotated tag gives its reason', () => {
   git('tag', '-a', 'v1', '-m', 'v1', '-m', 'Conformance-Override: Kinde is down')
   assert.equal(overrideReason('v1', repo), 'Kinde is down')
+  // Each release has its own trailer, and one never answers for the other.
+  assert.equal(overrideReason('v1', repo, 'Smoke-Override'), '')
 })
 
 test('a lightweight tag gives none, whatever its commit says', () => {

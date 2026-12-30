@@ -36,6 +36,7 @@ Export your save as JSON to back it up or move it to another browser.
 | `npm run stack`                | Build and start the real API in Docker, for the next two  |
 | `npm run test:conformance`     | Run the storage spec against that API                     |
 | `npm run test:e2e:conformance` | Run the signed-in journeys against that API               |
+| `npm run test:smoke`           | Run the real-Kinde journey against deployed staging       |
 | `npm run stack:down`           | Remove the API and its data                               |
 | `npm test`                     | Run Vitest and Playwright                                 |
 | `npm run check:dead-code`      | Generate the jscpd dashboard                              |
@@ -80,6 +81,28 @@ Pull requests from branches in this repository get a Cloudflare Worker preview.
 Merges to `main` deploy `fmsp-client-staging`. See the
 [CI workflow](../../.github/workflows/ci.yml) and
 [hosting ADR](docs/adr/0011-client-hosting.md).
+
+After a merge deploys anything to staging, the
+[Staging smoke](../../.github/workflows/staging-smoke.yml) signs a new user up
+there, through the real Kinde, and deletes them. A red smoke blocks a release,
+not a merge.
+
+To release to production, tag a commit on `main` whose merge deployed the client:
+
+```sh
+git tag -a client-v1.2.3 -m 'client-v1.2.3' <commit>
+git push origin client-v1.2.3
+```
+
+The [Client release](../../.github/workflows/client-release.yml) ships the build
+staging got for that commit. It refuses the tag if the commit's smoke isn't
+green, or if the build is more than 90 days old. If Kinde or Resend is down, an
+annotated tag can skip the smoke check with a trailer, whose reason goes into the
+job summary:
+
+```sh
+git tag -a client-v1.2.3 -m 'client-v1.2.3' -m 'Smoke-Override: Resend is down' <commit>
+```
 
 ## Architecture
 

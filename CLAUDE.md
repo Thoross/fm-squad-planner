@@ -74,6 +74,11 @@ it won't block a merge.
 main, prod on a `server-v*` tag. The infra's WIF provider trusts only that
 file name and the `staging` and `prod` Environments, so keep all three.
 
+`.github/workflows/client-release.yml` deploys the client to prod on a
+`client-v*` tag. It ships the tagged commit's `client-build` artifact, and
+refuses unless that commit's `staging-smoke.yml` run is green. `client-gate.mjs`
+finds the runs by workflow file, job and artifact name, so rename them together.
+
 ## Standards
 
 When creating functions, prefer using arrow functions over function declarations.
