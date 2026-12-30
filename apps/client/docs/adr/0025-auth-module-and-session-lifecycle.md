@@ -297,7 +297,10 @@ Both parts are JSON-plain already (ADR 0002 §7).
   10 s for every call after it. These are the remote store's internal retries
   under ADR 0002.
 - **All three figures are estimates, not measurements.** They are tunable, and
-  are checked on the staging smoke (ADR 0020).
+  are checked on the staging smoke (ADR 0020). *Amended 2026-12-30, planning
+  sc-55:* they are measured once by hand instead, after staging has been idle,
+  and the results are recorded here. A smoke usually meets a server that a deploy
+  has just woken, and one slow start shouldn't block a release.
 
 ### 7. Expiry: one modal, no loop
 
@@ -406,4 +409,4 @@ final screen between them, and skips the drain (ADR 0026 §8).
 - **The account screen** (ticket 40) renders `session.status` and reuses §7's
   modal, and needs no other session state.
 - **The staging smoke** (ADR 0020) gains a check of the §6 timings on a cold
-  stack.
+  stack. *Amended 2026-12-30, planning sc-55:* it doesn't. See §6.

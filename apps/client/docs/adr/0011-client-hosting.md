@@ -62,6 +62,19 @@ fallback only via a `404.html` that returns status 404.
 
 ### 3. Production deploys on a tag, not on merge
 
+> **Amended 2026-12-30, planning sc-55:**
+>
+> - **The tag is `client-v*`**, here and in §2's table. The client and server now
+>   share a repo, and the server releases on `server-v*`.
+> - **It deploys from the `prod` GitHub Environment**, whose tag rule gains
+>   `client-v*` (server ADR 0024 §3). The Environment's Cloudflare token must
+>   cover `fmsp-client` as well as `fmsp-api`.
+> - **It ships the `client-build` artifact from the tagged commit's CI run**, and
+>   never rebuilds, so production gets the bytes staging ran (§5). The artifact
+>   is kept for 90 days. A tag is refused if its artifact has expired, or if its
+>   commit didn't build the client.
+> - ADR 0020 §8 says which smoke the tag waits on.
+
 A merge to `main` reaches staging only. Production moves when a `v*` tag is
 pushed — the same shape the shared package publishes on. The client and API
 must agree on `FMSP-Wire` (server ADR 0009), so a client change that needs a new

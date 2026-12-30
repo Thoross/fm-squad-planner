@@ -63,6 +63,28 @@ against it works in either mode without knowing which.
    account. **A `v*` tag is refused unless main's latest staging smoke is
    green.**
 
+   > **Amended 2026-12-30, planning sc-55.** This also replaces the smoke's
+   > parts of the CI plan below.
+   >
+   > - **The tag is `client-v*`** (ADR 0011 §3), and it needs a green smoke for
+   >   **the tagged commit**, not main's latest. A newer commit's smoke says
+   >   nothing about the build being released.
+   > - **The smoke runs after every staging deploy**, including one that ships
+   >   only the server. When a merge deploys both, one smoke waits for both, so
+   >   it never tests the new client against the old API.
+   > - **A tag can override the smoke check.** An annotated tag with a non-empty
+   >   `Smoke-Override: <reason>` trailer skips that check only, and the reason
+   >   goes into the job summary. An outage at Kinde or Resend then can't hold
+   >   back an urgent fix. A lightweight tag or an empty reason never overrides.
+   > - **The smoke reaches staging with a Cloudflare Access service token**, as
+   >   staging's client is behind Access. The token lives in CI's secret store.
+   > - **Its last step always runs** and tries to delete the test account through
+   >   the API with the test's own session. An account can still be left behind if
+   >   sign-up fails partway or the API is down.
+   > - **It also covers** a cancelled sign-in, which pins the storage key the
+   >   Kinde SDK keeps `app_state` under, and the `email` claim (ADR 0026 §9).
+   > - **It doesn't check ADR 0025 §6's timings.** Those are measured by hand.
+
 The CI plan, whole:
 
 | When | Runs |
