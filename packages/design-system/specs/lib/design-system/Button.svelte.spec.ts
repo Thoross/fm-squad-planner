@@ -23,7 +23,7 @@ const painted = (...layers: string[]): string => {
   return `rgb(${r}, ${g}, ${b})`
 }
 
-const renderOn = async (theme: string, surface: string) => {
+const renderOn = async (theme: 'light' | 'dark', surface: string) => {
   document.documentElement.dataset.theme = theme
   document.body.style.backgroundColor = `var(${surface})`
   await render(Button, { variant: 'destructive', class: 'transition-none', children })
@@ -48,7 +48,7 @@ afterEach(() => {
 })
 
 describe('the destructive button', () => {
-  it.each([
+  it.each<['light' | 'dark', string]>([
     ['light', '--bg'],
     ['light', '--raised'],
     ['dark', '--bg'],
@@ -66,6 +66,21 @@ describe('the destructive button', () => {
     expect(hover.edge).toBeGreaterThanOrEqual(3)
     expect(hover.fill).toBe(rest.fill)
   })
+
+  it.each(['light', 'dark'] as const)(
+    'shows hover while it has keyboard focus in %s',
+    async (theme) => {
+      const button = await renderOn(theme, '--bg')
+      ;(button.element() as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+      expect(button.element().matches(':focus-visible')).toBe(true)
+      const focused = look(button.element())
+
+      await userEvent.hover(button)
+      const hover = look(button.element())
+      expect(hover.edge).toBeGreaterThan(focused.edge)
+      expect(hover.edge).toBeGreaterThanOrEqual(3)
+    },
+  )
 })
 
 // A fill here would sit under the button and take the light label below 4.5:1.
