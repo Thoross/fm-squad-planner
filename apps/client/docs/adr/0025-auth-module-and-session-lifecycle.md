@@ -86,6 +86,8 @@ the whole environment instead:
 - The interface is `restore()`, `token({ force })`,
   `redirectToSignIn(appState)`, `redirectToSignUp(appState)` and
   `redirectToSignOut()`.
+- *Amended 2026-12-30 (sc-54):* `redirectToSignIn` also takes `{ prompt: 'login' }`,
+  for a changed password (ADR 0026 §6).
 
 **Outside: one `session` export.**
 
@@ -96,6 +98,12 @@ the whole environment instead:
   - `signed-in`, carrying `{ userId }` (the token's `sub`).
 - `session.signIn(returnTo)`, `session.signUp(returnTo)` and
   `session.signOut()`.
+- *Amended 2026-12-30 (sc-54):* `session.signInForNewPassword(returnTo)` signs in
+  again after Change password, and `session.passwordChanged` says when that sign-in
+  completed. `session.forget()` ends a deleted account's session here, without
+  leaving. `session.ongone` is set once a delete may have landed: the API's
+  `401` then calls it, and isn't an expiry. `session.fetch` takes callbacks for when
+  the request goes out and when its token is refused.
 - `session.fetch(url, init)` is **the only way to make an authenticated API
   call**. It applies server ADR 0015's policy:
   - It attaches the bearer, and refreshes first if under 2 minutes remain.
