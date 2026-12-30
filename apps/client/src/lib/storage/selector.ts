@@ -4,7 +4,7 @@
 // unsent changes from an ended session opens ahead of the active one.
 import { StorageError, type SaveStore, type SaveSummary } from '@thoross/fm-squad-planner-shared'
 import { session as appSession, type Session } from '#lib/auth/session.svelte.ts'
-import type { LocalStore, PendingWrites } from './local.ts'
+import type { LocalStore } from './local.ts'
 
 export type Selection = {
   /** The save to open, or null when there is none and setup comes next. */
@@ -16,8 +16,8 @@ export type Selection = {
       readonly store: SaveStore
       /** Unsent changes picked the save, so it is not marked active yet (ADR 0025 §4). */
       readonly resumes?: boolean
-      /** The user's stashes for saves the account no longer has. */
-      readonly orphans?: readonly PendingWrites[]
+      /** The account's saves, to tell which stashes have lost theirs. */
+      readonly saves?: readonly SaveSummary[]
     }
 )
 
@@ -82,16 +82,14 @@ export async function selectStore({
   const { userId } = session.status
   // Unreadable, they wait for another visit.
   const stashes = (await local.pendingWrites().catch(() => [])).filter((s) => s.user_id === userId)
-  const inAccount = (stash: PendingWrites) => saves.some((save) => save.id === stash.save_id)
-  const orphans = stashes.filter((stash) => !inAccount(stash))
-  const newest = stashes.findLast(inAccount)
+  const newest = stashes.findLast((stash) => saves.some((save) => save.id === stash.save_id))
   if (newest !== undefined) {
-    return { mode: 'account', store: account, saveId: newest.save_id, resumes: true, orphans }
+    return { mode: 'account', store: account, saveId: newest.save_id, resumes: true, saves }
   }
   const next = nextSave(saves)
   if (next !== undefined && !next.is_active) {
     // It decides only where the next visit starts (ADR 0031 §5).
     account.setActiveSave(next.id).catch(() => {})
   }
-  return { mode: 'account', store: account, saveId: next?.id ?? null, orphans }
+  return { mode: 'account', store: account, saveId: next?.id ?? null, saves }
 }

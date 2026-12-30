@@ -71,21 +71,19 @@ export class KeptChanges {
     await this.#change((local) => local.dropPendingWrites(ids))
   }
 
-  /** Drop stashes whose save was deleted on another device, and say so once for each save. */
-  async orphaned(stashes: readonly PendingWrites[]): Promise<void> {
-    const names = [...this.deleted, ...stashes.map((s) => s.save_name)]
-    this.deleted = names.filter((name, i) => names.indexOf(name) === i)
-    await this.drop(stashes.map((s) => s.id))
-  }
-
-  /** `orphaned`, for any of the user's stashes whose save isn't among the account's `saves`. */
+  /**
+   * Drop the user's stashes whose save isn't among the account's `saves`: it was
+   * deleted on another device. Say so once for each save.
+   */
   async reconcile(userId: string, saves: readonly { readonly id: string }[]): Promise<void> {
     await this.load()
     const orphans = this.#all.filter(
       (s) => s.user_id === userId && !saves.some(({ id }) => id === s.save_id),
     )
     if (orphans.length > 0) {
-      await this.orphaned(orphans)
+      const names = [...this.deleted, ...orphans.map((s) => s.save_name)]
+      this.deleted = names.filter((name, i) => names.indexOf(name) === i)
+      await this.drop(orphans.map((s) => s.id))
     }
   }
 

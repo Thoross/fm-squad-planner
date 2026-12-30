@@ -321,8 +321,8 @@ export class ActiveSave {
       this.mode = selection.mode
       this.#store = selection.store
       this.browser = selection.mode === 'local' ? selection.store : null
-      if (selection.mode === 'account' && selection.orphans?.length) {
-        await this.kept.orphaned(selection.orphans)
+      if (selection.mode === 'account' && selection.saves) {
+        await this.#reconcileKept(selection.saves)
       }
       if (selection.saveId === null) {
         this.#close('empty')

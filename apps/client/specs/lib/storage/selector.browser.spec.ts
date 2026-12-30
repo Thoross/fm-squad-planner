@@ -156,18 +156,18 @@ describe('selectStore with no local save', () => {
       ])
       vi.mocked(account.listSaves).mockResolvedValue([active, older, newer])
 
-      expect(await run()).toMatchObject({ saveId: newer.id, resumes: true, orphans: [] })
+      expect(await run()).toMatchObject({ saveId: newer.id, resumes: true })
       expect(account.setActiveSave).not.toHaveBeenCalled()
     })
 
-    it('hands back those whose save is gone, and opens the usual one', async () => {
+    it('opens the usual save when theirs is gone, and hands back the list that shows it', async () => {
       const [gone, theirs] = [stash(id()), stash(id(), 'kp_other')]
       const { run, account } = await withStashes([gone, theirs])
       vi.mocked(account.listSaves).mockResolvedValue([active])
 
       const selection = await run()
 
-      expect(selection).toMatchObject({ saveId: active.id, orphans: [gone] })
+      expect(selection).toMatchObject({ saveId: active.id, saves: [active] })
       expect(selection).not.toHaveProperty('resumes')
     })
 
