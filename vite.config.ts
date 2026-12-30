@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite-plus'
 
 // The root config owns formatting and linting for every workspace; `vp check`
-// reads only this one. Oxfmt and Oxlint cannot parse .svelte files, so in the
-// client and the design system Prettier still formats .svelte and ESLint
-// still lints, with their own configs.
+// reads only this one. In the client and the design system Prettier formats
+// .svelte and ESLint lints it, with their own configs. Oxfmt can format .svelte
+// too, but its output differs from Prettier's, so `fmt` ignores those files.
 const ignorePatterns = [
   '**/dist/**',
   '**/coverage/**',
@@ -27,7 +27,7 @@ export default defineConfig({
     trailingComma: 'all',
     printWidth: 100,
     useTabs: false,
-    ignorePatterns,
+    ignorePatterns: [...ignorePatterns, '**/*.svelte'],
   },
   lint: {
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
