@@ -141,9 +141,12 @@ what the storage interface calls it).
 - **Expiry.** The session ending without the user asking, after a second
   rejection. The user is asked whether to sign in again or continue without an
   account. An unreachable sign-in host is never expiry (ADR 0025).
-- **Pending writes.** Account edits that couldn't reach the account before the
-  session ended. They are kept in the browser and sent when the same user signs
-  back in (ADR 0025).
+- **Stash.** The unsent changes to one account save, kept in the browser when a
+  session expires. It belongs to one user, and is sent when that user next opens
+  that save. A save can have several, one per expiry. Avoid "pending writes" for
+  it: that survives only in the storage key `pending-writes`, which holds the
+  list of stashes, and the type `PendingWrites`, which is one stash
+  (ADR 0025 §4).
 - **Finding.** One depth-risk result:
   `{ key, formation_position_id, severity, kind, ...ids }`, with severity
   `critical`, `warning` or `note`. It holds ids only, and components own the
