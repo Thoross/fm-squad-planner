@@ -211,6 +211,10 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
 > - **A session that ends during a replay updates that stash in its place**, with
 >   what is still unsent. A second one would hold the same changes twice.
 > - **Deleting a save here drops its stashes**, with no notice.
+> - **Discarding unsent changes drops the stash being replayed.** When a replay
+>   is held, its changes are among those the user agrees to lose, whether they
+>   open another save (ADR 0031 §5) or sign out anyway (§8). Stashes whose turn
+>   hasn't come stay.
 >
 > The text below is the original. It still holds where this doesn't change it.
 
@@ -336,6 +340,10 @@ The user stays in local mode with that kind's own message.
 > **Amended 2026-12-29, planning sc-206:** step 2 leaves `pending-writes` alone.
 > A waiting stash belongs to a save that isn't open, so the drain can't send it.
 > It is replayed when the same user is back (§4).
+>
+> **Amended 2026-12-30, building sc-206:** a stash can also belong to the open
+> save, when its replay is held. The dialog counts its changes among those that
+> will be lost, so *Sign out anyway* drops that stash. The others stay.
 
 1. Drain, as ADR 0010 §6.
 2. Clear the hint and everything that came from the account.

@@ -77,6 +77,8 @@ const visit = async (bundles: SaveBundle[], name = `fmsp-kept-${id()}`) => {
     closed = true
     unfollow()
     session.expired = false
+    // Going on without an account drops what was being replayed. A closed tab drops nothing.
+    vi.spyOn(local, 'dropPendingWrites').mockResolvedValue()
     await save.continueWithoutAccount()
     local.close()
   }
@@ -335,6 +337,37 @@ describe('the same user back', () => {
     apply(store, 1)
 
     await left(local, 0)
+  })
+
+  it('drops a held replay’s stash when the user discards it to open another save', async () => {
+    const [first, second] = [named('First career'), named('Road to Europe')]
+    const { save, store, local } = await visit([first, second], await keeping(stashOf(first)))
+    await sent(store, 1)
+    store.sent[0].reject(new StorageError('unavailable', 'offline'))
+    await save.settled()
+    vi.mocked(store.loadSave).mockRejectedValueOnce(new StorageError('unavailable', 'offline'))
+    await save.openSave(second.save.id, { discard: true })
+    // Nothing is lost until the other save has loaded.
+    expect(await local.pendingWrites()).toHaveLength(1)
+
+    expect(await save.openSave(second.save.id, { discard: true })).toEqual({ outcome: 'opened' })
+
+    expect(await local.pendingWrites()).toEqual([])
+    expect(save.kept.waiting).toEqual([])
+  })
+
+  it('drops only a held replay’s stash when the user signs out anyway', async () => {
+    const [first, second] = [named('First career'), named('Road to Europe')]
+    const [other, held] = [stashOf(second), stashOf(first)]
+    const { save, store, local } = await visit([first, second], await keeping(other, held))
+    await sent(store, 1)
+    store.sent[0].reject(new StorageError('unavailable', 'offline'))
+    await save.settled()
+
+    session.status = { kind: 'signed-out' }
+    await save.continueWithoutAccount()
+
+    expect(await local.pendingWrites()).toEqual([other])
   })
 
   it('waits while an import or a reload has the save', async () => {

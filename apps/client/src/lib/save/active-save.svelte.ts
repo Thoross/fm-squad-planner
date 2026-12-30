@@ -288,8 +288,8 @@ export class ActiveSave {
 
   /**
    * This browser alone, from `cantReach` or once the session is over. An open
-   * account save goes, with whatever it had not sent, kept by this expiry or
-   * not. Other stashes stay (ADR 0025 §8). The signed-in hint is the session's
+   * account save goes, with whatever it had not sent, kept in a stash or not.
+   * Other stashes stay (ADR 0025 §8). The signed-in hint is the session's
    * to clear.
    */
   continueWithoutAccount(): Promise<void> {
@@ -568,10 +568,10 @@ export class ActiveSave {
     }
   }
 
-  /** The user agreed to lose what this expiry kept. */
+  /** The user agreed to lose what is unsent, so its stash goes too: this expiry's, or a held replay's. */
   async #discardKept(): Promise<void> {
     await this.kept.settled()
-    if (this.kept.stored && this.#stashId !== null) {
+    if (this.#stashId !== null) {
       await this.kept.drop([this.#stashId])
     }
     this.kept.stored = false
@@ -754,6 +754,9 @@ export class ActiveSave {
     try {
       const loaded = await this.account.loadSave(saveId)
       await this.#queue?.stop()
+      if (discard) {
+        await this.#discardKept()
+      }
       await this.#adopt(loaded)
     } catch (error) {
       return isGone(error)
