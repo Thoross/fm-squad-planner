@@ -198,9 +198,9 @@ jobs:
 
   client-preview:
     name: 'client: upload a preview version'
-    # PRs from forks get no preview: their runs cannot read the Cloudflare
-    # secrets, so the upload could not succeed.
-    if: needs.changes.outputs.client == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # PRs from forks and runs Dependabot starts get no preview: they cannot read
+    # the Cloudflare secrets, so the upload could not succeed.
+    if: needs.changes.outputs.client == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     needs: [changes, client-build, client-checks]
     runs-on: ubuntu-latest
     # Preview holds its own copy of the Cloudflare secrets, so a branch never
