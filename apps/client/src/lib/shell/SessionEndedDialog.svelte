@@ -56,7 +56,7 @@
           <AlertDialog.Title>You’ve been signed out</AlertDialog.Title>
           <AlertDialog.Description>
             {`Sign in again to carry on with “${save.current?.document.save.name}”.`}
-            {#if save.kept.safe}
+            {#if save.kept.stored}
               Your last few changes are kept and will be saved when you’re back.
             {/if}
             {#if importReview.guarded}

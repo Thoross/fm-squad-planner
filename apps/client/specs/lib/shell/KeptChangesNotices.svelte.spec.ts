@@ -16,7 +16,7 @@ afterEach(() => {
 const alerts = () => page.getByRole('alert')
 
 /** The notices over `open`, with changes kept for it and for two other saves. */
-async function shown() {
+const shown = async () => {
   const local = await openLocalStore({ name: `fmsp-notices-${id()}` })
   const open = newSave()
   for (const [save_id, save_name] of [

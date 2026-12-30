@@ -7,22 +7,32 @@
 
   let { save }: { save: ActiveSave } = $props()
 
+  const elsewhere = 'the save was changed somewhere else, such as another tab'
   const why: Record<NotSaved, string> = {
-    conflict: 'the save was changed somewhere else, such as another tab',
+    conflict: elsewhere,
     invalid: "it didn't pass the save's checks",
     full: "this browser's storage is full",
   }
   const fullAccount = 'your account has reached 10 MiB, the most it can hold'
+  /** For changes kept from an ended session, which are always an account's. */
+  const whyKept: Record<NotSaved, string> = {
+    conflict: elsewhere,
+    invalid: "they didn't pass the save's checks",
+    full: fullAccount,
+  }
+
+  const lost = (reason: NotSaved): string => {
+    if (save.notSavedKept) {
+      return `Your last changes weren't saved: ${whyKept[reason]}`
+    }
+    const full = reason === 'full' && save.mode === 'account'
+    return `Your last change wasn't saved: ${full ? fullAccount : why[reason]}`
+  }
 </script>
 
 {#if save.notSaved !== null}
-  {@const reason =
-    save.notSaved === 'full' && save.mode === 'account' ? fullAccount : why[save.notSaved]}
-  {@const message = save.notSavedKept
-    ? `Your last changes weren't saved: ${reason.replace(/^it /, 'they ')}. The save has been reloaded.`
-    : `Your last change wasn't saved: ${reason}. The save has been reloaded.`}
   <Alert.Root variant="destructive" class="rounded-none border-x-0 border-t-0">
-    <Alert.Description>{message}</Alert.Description>
+    <Alert.Description>{`${lost(save.notSaved)}. The save has been reloaded.`}</Alert.Description>
     <Alert.Action>
       <Button variant="outline" size="sm" onclick={() => save.dismissNotSaved()}>Dismiss</Button>
     </Alert.Action>

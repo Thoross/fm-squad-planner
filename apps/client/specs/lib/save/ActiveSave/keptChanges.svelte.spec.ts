@@ -43,7 +43,7 @@ afterEach(async () => {
 })
 
 /** A page load over the browser `name`, in an account holding `bundles`. */
-async function visit(bundles: SaveBundle[], name = `fmsp-kept-${id()}`) {
+const visit = async (bundles: SaveBundle[], name = `fmsp-kept-${id()}`) => {
   const local = await openLocalStore({ name })
   const store = scriptedStore()
   holds(store, bundles)
@@ -100,7 +100,7 @@ const renaming = (bundle: SaveBundle, name: string, version = 1): Batch =>
   batch([{ op: 'update', entity: 'save', row: { ...bundle.save, name, version } }])
 
 /** A browser that kept `stashes`, for the visit after. */
-async function keeping(...stashes: PendingWrites[]): Promise<string> {
+const keeping = async (...stashes: PendingWrites[]): Promise<string> => {
   const name = `fmsp-kept-${id()}`
   const local = await openLocalStore({ name })
   for (const stash of stashes) {
@@ -116,6 +116,8 @@ const apply = (store: ScriptedStore, at: number, revision = 8) =>
   store.sent[at].resolve(appliedFor(store.sent[at].batch, revision))
 const left = (local: LocalStore, count: number) =>
   vi.waitFor(async () => expect(await local.pendingWrites()).toHaveLength(count))
+/** Long enough for a stash that is waiting its turn to have looked, and looked again. */
+const looked = () => new Promise((resolve) => setTimeout(resolve, 600))
 const nameOf = (save: ActiveSave) => save.current?.document.save.name
 
 describe('a session that ends by itself', () => {
@@ -128,7 +130,7 @@ describe('a session that ends by itself', () => {
     expire()
     await save.kept.settled()
 
-    expect(save.kept.safe).toBe(true)
+    expect(save.kept.stored).toBe(true)
     expect(await local.pendingWrites()).toEqual([
       {
         id: expect.any(String),
@@ -158,13 +160,13 @@ describe('a session that ends by itself', () => {
 
     expire()
     await save.kept.settled()
-    expect([save.kept.safe, await local.pendingWrites()]).toEqual([false, []])
+    expect([save.kept.stored, await local.pendingWrites()]).toEqual([false, []])
     rename(save, 'One')
     rename(save, 'Two')
     save.commit(batch([]))
     await save.kept.settled()
 
-    expect(save.kept.safe).toBe(true)
+    expect(save.kept.stored).toBe(true)
     expect(await local.pendingWrites()).toMatchObject([{ save_name: 'Two' }])
   })
 
@@ -176,7 +178,7 @@ describe('a session that ends by itself', () => {
     expire()
     await save.kept.settled()
 
-    expect(save.kept.safe).toBe(false)
+    expect(save.kept.stored).toBe(false)
   })
 
   it('clears only this expiry’s stash when the user goes on without an account', async () => {
@@ -193,7 +195,7 @@ describe('a session that ends by itself', () => {
     await save.continueWithoutAccount()
 
     expect(await local.pendingWrites()).toEqual([waiting])
-    expect(save.kept.safe).toBe(false)
+    expect(save.kept.stored).toBe(false)
   })
 
   it('leaves waiting stashes alone in a sign-out on purpose', async () => {
@@ -335,19 +337,49 @@ describe('the same user back', () => {
     await left(local, 0)
   })
 
-  it('waits while an import or a reload has the save, and goes once it is loaded again', async () => {
+  it('waits while an import or a reload has the save', async () => {
     const first = named('First career')
     const { save, store } = await visit([first], await keeping(stashOf(first)))
     save.reloading = true
-    await save.kept.settled()
-    await flushPromises()
+    await looked()
     expect(store.sent).toEqual([])
 
     save.reloading = false
-    vi.mocked(store.isCurrent).mockResolvedValue(false)
-    await save.checkCurrent()
 
     await sent(store, 1)
+  })
+
+  it('waits behind a change that is held, and goes once Retry has stored that', async () => {
+    const first = named('First career')
+    const stash = stashOf(first)
+    const { save, store } = await visit([first], await keeping(stash))
+    rename(save, 'Made first')
+    store.sent[0].reject(new StorageError('unavailable', 'offline'))
+    await looked()
+    expect(store.sent).toHaveLength(1)
+
+    save.retry()
+    await sent(store, 2)
+    apply(store, 1)
+
+    await sent(store, 3)
+    expect(store.sent[2].batch).toEqual(stash.queued[0])
+  })
+
+  it('lets another tab replay once this tab’s session is over', async () => {
+    const first = named('First career')
+    const name = await keeping(stashOf(first))
+    const one = await visit([first], name)
+    await sent(one.store, 1)
+    one.store.sent[0].reject(over())
+    await one.save.settled()
+    expire()
+    await one.save.kept.settled()
+
+    signIn()
+    const two = await visit([first], name)
+
+    await sent(two.store, 1)
   })
 
   it('sends a stash the browser won’t drop only once', async () => {
@@ -437,6 +469,45 @@ describe('changes waiting for a save that isn’t open', () => {
     expect(nameOf(save)).toBe('First career')
     expect(save.kept.deleted).toEqual(['Road to Europe'])
     expect(await local.pendingWrites()).toEqual([])
+  })
+
+  it('go when the list of saves shows theirs was deleted since', async () => {
+    const [first, second] = [named('First career'), named('Road to Europe')]
+    const { save, store, local } = await visit([first, second])
+    await local.keepPendingWrites(stashOf(second))
+    await local.keepPendingWrites(stashOf(second, { user_id: 'kp_other' }))
+    vi.mocked(store.listSaves).mockRejectedValueOnce(new StorageError('unavailable', 'offline'))
+    await expect(save.listSaves()).rejects.toMatchObject({ kind: 'unavailable' })
+    await save.listSaves()
+    expect(await local.pendingWrites()).toHaveLength(2)
+    await store.deleteSave(second.save.id, 7)
+
+    await save.listSaves()
+
+    expect(save.kept.deleted).toEqual(['Road to Europe'])
+    expect(await local.pendingWrites()).toMatchObject([{ user_id: 'kp_other' }])
+  })
+
+  it.each([true, false])('go when the replay finds the save gone (listed: %s)', async (listed) => {
+    const [first, second] = [named('First career'), named('Road to Europe')]
+    const { save, store, local } = await visit([first, second], await keeping(stashOf(second)))
+    await sent(store, 1)
+    await store.deleteSave(second.save.id, 7)
+    if (!listed) {
+      vi.mocked(store.listSaves).mockRejectedValue(new StorageError('unavailable', 'offline'))
+    }
+    store.sent[0].resolve({
+      outcome: 'conflict',
+      batch_id: store.sent[0].batch.batch_id,
+      revision: 0,
+      rows: [{ reason: 'gone', entity: 'save', id: second.save.id }],
+    })
+    await save.settled()
+
+    expect(save.notSaved).toBeNull()
+    expect(save.kept.deleted).toEqual(listed ? ['Road to Europe'] : [])
+    expect(await local.pendingWrites()).toHaveLength(listed ? 0 : 1)
+    expect(save.current?.document.save.id).toBe((listed ? first : second).save.id)
   })
 
   it.each(['open', 'other'])('go with the %s save when the user deletes it', async (which) => {

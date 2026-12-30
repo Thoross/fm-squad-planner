@@ -9,7 +9,7 @@ export class KeptChanges {
   /** Saves deleted on another device while changes to them waited, by name, until dismissed. */
   deleted: readonly string[] = $state.raw([])
   /** This tab's session ended with changes unsent, and they are stored. */
-  safe = $state(false)
+  stored = $state(false)
   #all: readonly PendingWrites[] = $state.raw([])
   /** Saves whose notice was dismissed. It returns on the next page load. */
   readonly #dismissed = new SvelteSet<string>()
@@ -45,6 +45,10 @@ export class KeptChanges {
     this.#dismissed.add(saveId)
   }
 
+  dismissDeleted(name: string): void {
+    this.deleted = this.deleted.filter((other) => other !== name)
+  }
+
   /** Read the list again. When it can't be read, nothing is known to wait. */
   async load(): Promise<void> {
     await this.#change(async () => {})
@@ -57,7 +61,7 @@ export class KeptChanges {
   }
 
   async keep(stash: PendingWrites): Promise<void> {
-    this.safe = await this.#change((local) => local.keepPendingWrites(stash))
+    this.stored = await this.#change((local) => local.keepPendingWrites(stash))
   }
 
   async drop(ids: readonly string[]): Promise<void> {
@@ -69,9 +73,20 @@ export class KeptChanges {
 
   /** Drop stashes whose save was deleted on another device, and say so once for each save. */
   async orphaned(stashes: readonly PendingWrites[]): Promise<void> {
-    const names = stashes.map((s) => s.save_name)
+    const names = [...this.deleted, ...stashes.map((s) => s.save_name)]
     this.deleted = names.filter((name, i) => names.indexOf(name) === i)
     await this.drop(stashes.map((s) => s.id))
+  }
+
+  /** `orphaned`, for any of the user's stashes whose save isn't among the account's `saves`. */
+  async reconcile(userId: string, saves: readonly { readonly id: string }[]): Promise<void> {
+    await this.load()
+    const orphans = this.#all.filter(
+      (s) => s.user_id === userId && !saves.some(({ id }) => id === s.save_id),
+    )
+    if (orphans.length > 0) {
+      await this.orphaned(orphans)
+    }
   }
 
   /** Drop every stash for a save the user has deleted. */

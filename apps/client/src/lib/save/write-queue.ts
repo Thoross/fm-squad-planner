@@ -11,6 +11,7 @@ import {
   type Batch,
   type BatchEntity,
   type BatchWrite,
+  type ConflictRow,
   type CreatableEntity,
   type Revision,
   type SaveBundle,
@@ -57,7 +58,7 @@ export interface QueueHost {
   snapshotChanged(snapshot: Snapshot | null): void
 }
 
-type PendingWrite = {
+type QueuedRow = {
   readonly entity: BatchEntity
   readonly id: string
   op: 'create' | 'update' | 'delete'
@@ -75,6 +76,10 @@ type Replay = {
 }
 
 const key = (entity: string, id: string) => `${entity}:${id}`
+
+/** Whether what a batch conflicted with is that its save no longer exists. */
+const isGone = (rows: readonly ConflictRow[]) =>
+  rows.some((row) => row.reason === 'gone' && row.entity === 'save')
 
 const rowId = (write: BatchWrite) => (write.op === 'delete' ? write.id : write.row.id)
 
@@ -103,7 +108,7 @@ const asBatch = (writes: BatchWrite[], undo: Snapshot | null): Batch => ({
 })
 
 export class WriteQueue {
-  readonly #pending = new Map<string, PendingWrite>()
+  readonly #pending = new Map<string, QueuedRow>()
   /** Advance Season and undo batches, built by the caller and sent unchanged, in order. */
   #prebuilt: Batch[] = []
   /** Every batch `send` was given, which counts as one change wherever it is waiting. */
@@ -385,6 +390,10 @@ export class WriteQueue {
       this.#settle()
       return
     }
+    if (this.#replay !== null && result.outcome === 'conflict' && isGone(result.rows)) {
+      // The reload finds out, and says so. Until it can, the stash stays.
+      return this.#lose('stale')
+    }
     if (result.outcome !== 'applied') {
       return this.#lose(result.outcome)
     }
@@ -395,10 +404,12 @@ export class WriteQueue {
       this.host.snapshotChanged(null)
     }
     for (const pending of this.#pending.values()) {
-      if (pending.op === 'delete' && pending.version === undefined) {
-        pending.version = result.versions.find(
+      if (pending.op === 'delete') {
+        // The row's own change was ahead of it, so its version has moved on.
+        const written = result.versions.find(
           (v) => v.entity === pending.entity && v.id === pending.id,
-        )?.version
+        )
+        pending.version = written?.version ?? pending.version
       }
     }
     // Another tab wrote in between, or a delete's cascade bumped versions the
@@ -433,13 +444,13 @@ export class WriteQueue {
     this.#settle()
   }
 
-  /** The change can't be stored: drop everything and reload. */
-  async #lose(reason: Exclude<ReloadReason, 'stale'>): Promise<void> {
-    const replaying = this.#replay !== null
+  /** The change can't be stored: drop everything and reload. `stale` leaves the stash be. */
+  async #lose(reason: ReloadReason): Promise<void> {
+    const replaying = this.#replay !== null && reason !== 'stale'
     if (replaying) {
       await this.host.replayed()
-      this.#replay = null
     }
+    this.#replay = null
     this.#inFlight = null
     this.#pending.clear()
     this.#prebuilt = []

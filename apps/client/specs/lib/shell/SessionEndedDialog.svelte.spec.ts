@@ -55,7 +55,7 @@ describe('a session that ends by itself', () => {
 
   it('says unsent changes are kept, and stores them before it leaves to sign in', async () => {
     const { save } = await ended()
-    save.kept.safe = true
+    save.kept.stored = true
     let stored!: () => void
     vi.spyOn(save.kept, 'settled').mockReturnValue(new Promise((resolve) => (stored = resolve)))
 

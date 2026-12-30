@@ -126,6 +126,9 @@ export interface ActiveSaveOptions {
   readonly openLocal?: () => Promise<LocalStore>
 }
 
+/** How often a stash looks for its turn. It seldom has to wait at all. */
+const REPLAY_WAIT_MS = 250
+
 export class ActiveSave {
   status: ShellStatus = $state('booting')
   current: LoadedSave | null = $state(null)
@@ -401,6 +404,9 @@ export class ActiveSave {
       // tries the store again.
       return
     }
+    if (this.mode === 'account') {
+      await this.#reconcileKept(saves)
+    }
     if (saves.some((save) => save.id === saveId)) {
       // The save is still there but would not load: keep the copy.
       return
@@ -477,12 +483,12 @@ export class ActiveSave {
         return
       }
       const stash = await this.kept.oldest(userId, saveId)
-      await queue.settled()
-      // Changes the store won't take are ahead of it, or an import or a reload
-      // has the save, or the session or the save has gone: it waits for the save
-      // to open again, as it does after a reload.
-      const taken = queue.busy || this.reloading || signal.aborted || session.expired
-      if (stash === undefined || taken) {
+      const over = () => stash === undefined || signal.aborted || session.expired
+      while (!over() && (queue.busy || this.reloading)) {
+        // A change the store won't take yet, an import or a reload is ahead of it.
+        await new Promise((resolve) => setTimeout(resolve, REPLAY_WAIT_MS))
+      }
+      if (stash === undefined || over()) {
         return
       }
       this.#stashId = stash.id
@@ -527,6 +533,13 @@ export class ActiveSave {
     }
   }
 
+  /** The account's saves are known, so changes kept for one that has gone are lost. */
+  async #reconcileKept(saves: readonly SaveSummary[]): Promise<void> {
+    if (session.status.kind === 'signed-in') {
+      await this.kept.reconcile(session.status.userId, saves)
+    }
+  }
+
   /** One stash per expiry: a replay cut short is kept again in its own place. */
   #keepUnsent(): void {
     const unsent = this.#queue?.unsentWrites()
@@ -543,7 +556,9 @@ export class ActiveSave {
       save_name,
       ...unsent,
     }) as PendingWrites
-    void this.kept.keep(stash)
+    const replaying = this.#replaying
+    // This tab can send nothing more, so another may, once the stash is up to date.
+    void this.kept.keep(stash).then(() => replaying.abort())
   }
 
   /** A field can still commit its change as *You've been signed out* takes the focus. */
@@ -556,10 +571,10 @@ export class ActiveSave {
   /** The user agreed to lose what this expiry kept. */
   async #discardKept(): Promise<void> {
     await this.kept.settled()
-    if (this.kept.safe && this.#stashId !== null) {
+    if (this.kept.stored && this.#stashId !== null) {
       await this.kept.drop([this.#stashId])
     }
-    this.kept.safe = false
+    this.kept.stored = false
   }
 
   #fail(error: unknown): void {
@@ -711,7 +726,9 @@ export class ActiveSave {
   /** The account's saves, once the open one's queued writes have landed. */
   async listSaves(): Promise<SaveSummary[]> {
     await this.settled()
-    return this.account.listSaves()
+    const saves = await this.account.listSaves()
+    await this.#reconcileKept(saves)
+    return saves
   }
 
   /** The save only this browser has. It needs no answer from the account. */

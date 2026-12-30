@@ -589,6 +589,20 @@ describe('rowIn', () => {
   })
 })
 
+it('deletes a row at the version its own change in flight gave it', async () => {
+  const doc = stored(newSave())
+  const existing = { ...player(doc.clubs[0].id, 'Cole Carter'), version: 1 }
+  const { store, act } = harness({ ...doc, players: [...doc.players, existing] })
+  act([{ op: 'update', entity: 'player', row: { ...existing, name: 'Cole C.' } }])
+  act([{ op: 'delete', entity: 'player', id: existing.id }])
+
+  await applySent(store.sent[0], 1)
+
+  expect(store.sent[1].batch.writes).toEqual([
+    { op: 'delete', entity: 'player', id: existing.id, version: 2 },
+  ])
+})
+
 describe('what an ended session leaves unsent', () => {
   const renamed = (doc: SaveBundle, name: string): Edit => ({
     op: 'update',

@@ -15,7 +15,7 @@
 </script>
 
 {#each save.kept.deleted as name (name)}
-  <Toast ondismiss={() => (save.kept.deleted = save.kept.deleted.filter((n) => n !== name))}>
+  <Toast ondismiss={() => save.kept.dismissDeleted(name)}>
     {`“${name}” was deleted on another device, so your unsent changes couldn’t be saved.`}
   </Toast>
 {/each}
