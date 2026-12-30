@@ -18,7 +18,7 @@
     "dev": "node --env-file-if-exists=apps/server/.env.dev node_modules/.bin/vp run --filter './apps/*' --parallel --log labeled dev"
   },
   "devDependencies": {
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.12.0"
   },
   "overrides": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
