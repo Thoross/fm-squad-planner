@@ -396,3 +396,7 @@ in practice, this is the lever.
 - **Server v1 ticket 21 (2026-12-26, the tag deploys prod's Worker)**: a
   `server-v*` tag now deploys `fmsp-api` the same way, so `wrangler secret put`
   is not needed in either environment.
+- **sc-55 (2026-12-30, the client releases from `prod`)**: §3's `prod` GitHub
+  Environment accepts `client-v*` tags as well as `server-v*` (client ADR 0011
+  §3). A branch build still can't reach its secrets, but a client release job
+  can now read the server's.
