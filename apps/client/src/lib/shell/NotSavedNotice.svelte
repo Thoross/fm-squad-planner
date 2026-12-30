@@ -18,7 +18,9 @@
 {#if save.notSaved !== null}
   {@const reason =
     save.notSaved === 'full' && save.mode === 'account' ? fullAccount : why[save.notSaved]}
-  {@const message = `Your last change wasn't saved: ${reason}. The save has been reloaded.`}
+  {@const message = save.notSavedKept
+    ? `Your last changes weren't saved: ${reason.replace(/^it /, 'they ')}. The save has been reloaded.`
+    : `Your last change wasn't saved: ${reason}. The save has been reloaded.`}
   <Alert.Root variant="destructive" class="rounded-none border-x-0 border-t-0">
     <Alert.Description>{message}</Alert.Description>
     <Alert.Action>

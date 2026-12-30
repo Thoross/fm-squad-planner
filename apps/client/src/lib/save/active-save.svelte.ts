@@ -19,13 +19,20 @@ import {
   type WagePeriod,
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
+import { untrack } from 'svelte'
 import { session } from '#lib/auth/session.svelte.ts'
 import { depthRisk, formationSlice, type Finding } from '#lib/depth-risk/depth-risk.ts'
 import { registration, type Registration } from '#lib/registration/registration.ts'
 import { undoLabel } from '#lib/season/undo.ts'
 import { squadSlice, squadStats, type SquadStats } from '#lib/squad-stats/squad-stats.ts'
+import { KeptChanges } from './kept-changes.svelte.ts'
 import { exportSave, type SaveFile } from './save-file'
-import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
+import {
+  openLocalStore,
+  type LocalStore,
+  type PendingWrites,
+  type UnsentWrites,
+} from '#lib/storage/local.ts'
 import { isGone, openRemoteStore, type RemoteStore } from '#lib/storage/remote.ts'
 import { nextSave, selectStore, type SelectRequest, type Selection } from '#lib/storage/selector.ts'
 import { freeName } from './free-name'
@@ -116,6 +123,7 @@ export interface ActiveSaveOptions {
   readonly account?: RemoteStore
   /** `navigator.storage` by default; `null` where the browser has none. */
   readonly storage?: PersistentStorage | null
+  readonly openLocal?: () => Promise<LocalStore>
 }
 
 export class ActiveSave {
@@ -126,6 +134,10 @@ export class ActiveSave {
   /** Why the account refused the held batch, where it gave a reason. */
   heldBy: Refusal | null = $state(null)
   notSaved: NotSaved | null = $state(null)
+  /** `notSaved` is about changes kept from an ended session, not only the last one. */
+  notSavedKept = $state(false)
+  /** Unsent changes kept past the end of a session (ADR 0025 §4). */
+  readonly kept: KeptChanges
   /** A reload or a replace is swapping `current`; edits wait until it is done. */
   reloading = $state(false)
   /**
@@ -220,6 +232,12 @@ export class ActiveSave {
   #local: Promise<LocalStore> | null = null
   #store: SaveStore | null = null
   #queue: WriteQueue | null = null
+  /** Whose account the open save is in. The session forgets as it ends. */
+  #userId: string | null = null
+  /** The stash the queue's contents belong to: the one being replayed, or this expiry's. */
+  #stashId: string | null = null
+  /** Aborted when the queue is replaced or its replay is over, which lets another tab replay. */
+  #replaying = new AbortController()
   #booted: Promise<void> | null = null
   #last: Promise<unknown> = Promise.resolve()
   readonly #select: (request: SelectRequest) => Promise<Selection>
@@ -228,14 +246,17 @@ export class ActiveSave {
 
   constructor(options: ActiveSaveOptions = {}) {
     this.account = options.account ?? openRemoteStore(session, () => (this.status = 'outdated'))
+    // One connection, however often it is asked for.
+    const openLocal = options.openLocal ?? openLocalStore
+    const local = () => (this.#local ??= openLocal())
+    this.kept = new KeptChanges(local)
     this.#select =
       options.select ??
       ((request) =>
         selectStore({
           ...request,
           account: this.account,
-          // One connection, however often the selector runs.
-          openLocal: () => (this.#local ??= openLocalStore()),
+          openLocal: local,
         }))
     this.#storage = options.storage !== undefined ? options.storage : navigator.storage
   }
@@ -264,13 +285,15 @@ export class ActiveSave {
 
   /**
    * This browser alone, from `cantReach` or once the session is over. An open
-   * account save goes, with whatever it had not sent. The signed-in hint is
-   * the session's to clear.
+   * account save goes, with whatever it had not sent, kept by this expiry or
+   * not. Other stashes stay (ADR 0025 §8). The signed-in hint is the session's
+   * to clear.
    */
   continueWithoutAccount(): Promise<void> {
     this.#booted = this.#alone(async () => {
       await this.#queue?.stop()
       this.notSaved = null
+      await this.#discardKept()
       await this.#open({ localOnly: true })
     })
     return this.#booted
@@ -295,11 +318,17 @@ export class ActiveSave {
       this.mode = selection.mode
       this.#store = selection.store
       this.browser = selection.mode === 'local' ? selection.store : null
+      if (selection.mode === 'account' && selection.orphans?.length) {
+        await this.kept.orphaned(selection.orphans)
+      }
       if (selection.saveId === null) {
         this.#close('empty')
         return
       }
       await this.#adopt(await selection.store.loadSave(selection.saveId))
+      if (selection.mode === 'account' && selection.resumes) {
+        this.#markActive(selection.saveId)
+      }
     } catch (error) {
       if (asked) {
         await this.#accountFailed(error)
@@ -333,7 +362,7 @@ export class ActiveSave {
   #close(status: 'empty' | 'checking'): void {
     this.current = null
     this.snapshot = null
-    this.#queue = null
+    this.#useQueue(null)
     this.saving = 'idle'
     this.heldBy = null
     this.status = status
@@ -407,11 +436,12 @@ export class ActiveSave {
     this.replaceFailed = null
     this.saving = 'idle'
     this.heldBy = null
-    this.#queue = new WriteQueue(store, loaded.document.save.id, {
+    const queue = new WriteQueue(store, loaded.document.save.id, {
       document: () => this.#plain(),
       revision: () => this.#loaded.revision,
       stamp: (versions, revision) => this.#stamp(versions, revision),
-      reload: (reason) => this.#reload(reason),
+      reload: (reason, replaying) => this.#reload(reason, replaying),
+      replayed: () => this.#replayed(),
       outdated: () => (this.status = 'outdated'),
       status: (status, error) => {
         this.saving = status
@@ -420,7 +450,116 @@ export class ActiveSave {
       snapshot: () => this.snapshot,
       snapshotChanged: (snapshot) => (this.snapshot = snapshot),
     })
+    this.#useQueue(queue)
     this.status = 'ready'
+    if (this.mode === 'account' && session.status.kind === 'signed-in') {
+      this.#userId = session.status.userId
+      void this.#replay(queue, this.#userId, loaded.document.save.id)
+    }
+  }
+
+  #useQueue(queue: WriteQueue | null): void {
+    this.#replaying.abort()
+    this.#replaying = new AbortController()
+    this.#stashId = null
+    this.#queue = queue
+  }
+
+  /**
+   * Send the oldest stash for the save that has just opened (ADR 0025 §4). The
+   * save is reloaded after it, which comes here again for the next. The lock is
+   * held until the stash is dropped or the save closes, so no other tab sends it.
+   */
+  async #replay(queue: WriteQueue, userId: string, saveId: string): Promise<void> {
+    const { signal } = this.#replaying
+    await navigator.locks.request(`fmsp.replay:${saveId}`, async () => {
+      if (signal.aborted) {
+        return
+      }
+      const stash = await this.kept.oldest(userId, saveId)
+      await queue.settled()
+      // Changes the store won't take are ahead of it, or an import or a reload
+      // has the save, or the session or the save has gone: it waits for the save
+      // to open again, as it does after a reload.
+      const taken = queue.busy || this.reloading || signal.aborted || session.expired
+      if (stash === undefined || taken) {
+        return
+      }
+      this.#stashId = stash.id
+      this.#show(stash)
+      queue.replay(stash)
+      await new Promise((resolve) => signal.addEventListener('abort', resolve))
+    })
+  }
+
+  /**
+   * Show a stash's changes before the store has them. Any that no longer fit
+   * the save are left out: the store will refuse them too, or has them already.
+   */
+  #show({ in_flight, waiting, queued }: UnsentWrites): void {
+    for (const batch of [...(in_flight === null ? [] : [in_flight]), ...waiting, ...queued]) {
+      const before = this.#plain()
+      const edits = editsOf(batch)
+      const after = applyEdits(before, edits)
+      if (checkEdits(before, edits, after).length > 0) {
+        return
+      }
+      this.#loaded.document = after
+    }
+  }
+
+  async #replayed(): Promise<void> {
+    const id = this.#stashId!
+    this.#stashId = null
+    await this.kept.drop([id])
+    this.#replaying.abort()
+  }
+
+  /**
+   * Keep what is unsent as the session ends by itself, and otherwise look for
+   * what an earlier one kept. The root layout runs it in an `$effect`.
+   */
+  followSession(): void {
+    if (session.expired && this.mode === 'account') {
+      untrack(() => this.#keepUnsent())
+    } else if (session.status.kind === 'signed-in') {
+      untrack(() => void this.kept.load())
+    }
+  }
+
+  /** One stash per expiry: a replay cut short is kept again in its own place. */
+  #keepUnsent(): void {
+    const unsent = this.#queue?.unsentWrites()
+    if (!unsent || this.#userId === null) {
+      return
+    }
+    this.#stashId ??= crypto.randomUUID()
+    const { id: save_id, name: save_name } = this.#loaded.document.save
+    // Plain, because a batch built by a screen may hold its state.
+    const stash = $state.snapshot({
+      id: this.#stashId,
+      user_id: this.#userId,
+      save_id,
+      save_name,
+      ...unsent,
+    }) as PendingWrites
+    void this.kept.keep(stash)
+  }
+
+  /** A field can still commit its change as *You've been signed out* takes the focus. */
+  #keepIfOver(): void {
+    if (session.expired) {
+      this.#keepUnsent()
+    }
+  }
+
+  /** The user agreed to lose what this expiry kept. */
+  async #discardKept(): Promise<void> {
+    await this.kept.settled()
+    if (this.kept.safe && this.#stashId !== null) {
+      await this.kept.drop([this.#stashId])
+    }
+    this.kept.safe = false
   }
 
   #fail(error: unknown): void {
@@ -656,7 +795,11 @@ export class ActiveSave {
   async deleteOther(saveId: string, revision: Revision): Promise<DeleteOutcome> {
     try {
       const { outcome } = await this.account.deleteSave(saveId, revision)
-      return { outcome: outcome === 'deleted' ? 'deleted' : 'changed' }
+      if (outcome !== 'deleted') {
+        return { outcome: 'changed' }
+      }
+      await this.kept.forget(saveId)
+      return { outcome }
     } catch (error) {
       return { outcome: 'unconfirmed', refusal: refusalOf(error) }
     }
@@ -693,10 +836,14 @@ export class ActiveSave {
         await this.#reopen(saveId)
         if (unsent) {
           this.notSaved = 'conflict'
+          this.notSavedKept = false
         }
         return { outcome: isOpen() ? 'changed' : 'deleted' }
       }
-      this.#queue = null
+      this.#useQueue(null)
+      if (this.mode === 'account') {
+        await this.kept.forget(saveId)
+      }
       await this.#open({ inPlace: true })
       return { outcome: 'deleted' }
     } catch (error) {
@@ -736,6 +883,7 @@ export class ActiveSave {
     this.#loaded.document = applyEdits(before, edits)
     this.notSaved = null
     queue.enqueue(before, edits)
+    this.#keepIfOver()
     void this.#askPersistence()
     return { ok: true }
   }
@@ -762,11 +910,7 @@ export class ActiveSave {
       return { ok: false, reason: 'reloading' }
     }
     const before = this.#plain()
-    const edits = batch.writes.map((write): Edit =>
-      write.op === 'delete'
-        ? { op: 'delete', entity: write.entity, id: write.id }
-        : ({ op: write.op, entity: write.entity, row: write.row } as Edit),
-    )
+    const edits = editsOf(batch)
     const after = applyEdits(before, edits)
     const parsed = validateBatch(batch)
     const rejections = parsed.ok ? validateSaveAfterBatch(parsed.value, after) : parsed.rejections
@@ -776,6 +920,7 @@ export class ActiveSave {
     this.#loaded.document = after
     this.notSaved = null
     queue.send(batch)
+    this.#keepIfOver()
     void this.#askPersistence()
     return { ok: true }
   }
@@ -930,9 +1075,10 @@ export class ActiveSave {
     }
   }
 
-  async #reload(reason: ReloadReason): Promise<void> {
+  async #reload(reason: ReloadReason, replaying: boolean): Promise<void> {
     if (reason !== 'stale') {
       this.notSaved = reason
+      this.notSavedKept = replaying
     }
     await this.#reopen(this.#loaded.document.save.id)
   }
@@ -979,6 +1125,12 @@ export class ActiveSave {
     return this.#queue
   }
 }
+
+/** The row changes `batch` stands for. */
+const editsOf = (batch: Batch): Edit[] =>
+  batch.writes.map((write) =>
+    write.op === 'delete' ? { op: 'delete', entity: write.entity, id: write.id } : (write as Edit),
+  )
 
 /** A store's refusal as a result. Anything else is a bug, and is thrown. */
 const refused = (error: unknown): Extract<CreateResult, { ok: false }> => {

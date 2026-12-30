@@ -19,6 +19,7 @@ import {
   type WrittenVersion,
 } from '@thoross/fm-squad-planner-shared'
 import { makesMoot } from '#lib/season/snapshot.ts'
+import type { UnsentWrites } from '#lib/storage/local.ts'
 import { rowIn, writeFor, type Edit } from './edits.ts'
 
 export { applyEdits, checkEdits, rowIn, type Edit } from './edits.ts'
@@ -39,8 +40,13 @@ export interface QueueHost {
   revision(): Revision
   /** An applied batch's new versions and the save's new revision. */
   stamp(versions: readonly WrittenVersion[], revision: Revision): void
-  /** Reload the whole save; nothing is queued by then. */
-  reload(reason: ReloadReason): Promise<void>
+  /**
+   * Reload the whole save; nothing is queued by then. `replaying` when what was
+   * lost is a stash, which may be several changes.
+   */
+  reload(reason: ReloadReason, replaying: boolean): Promise<void>
+  /** Every batch of the replay has been answered, or one was refused and the rest dropped. */
+  replayed(): Promise<void>
   /** The stored save is newer than this code. */
   outdated(): void
   /** `held` comes with why the batch could not be stored. */
@@ -60,7 +66,41 @@ type PendingWrite = {
   positions?: readonly string[]
 }
 
+/** A stash on its way out (ADR 0025 §4). Its batches go ahead of anything made since. */
+type Replay = {
+  readonly fixed: Batch[]
+  readonly queued: Batch[]
+  /** What its batches have written so far. */
+  readonly versions: Map<string, number>
+}
+
 const key = (entity: string, id: string) => `${entity}:${id}`
+
+const rowId = (write: BatchWrite) => (write.op === 'delete' ? write.id : write.row.id)
+
+/** `batch` over the versions earlier batches returned, or its own edit would look like a conflict. */
+const rebased = (batch: Batch, versions: ReadonlyMap<string, number>): Batch => ({
+  ...batch,
+  writes: batch.writes.map((write) => {
+    const version = versions.get(key(write.entity, rowId(write)))
+    if (version === undefined) {
+      return write
+    }
+    return write.op === 'delete'
+      ? { ...write, version }
+      : ({ ...write, op: 'update', row: { ...write.row, version } } as BatchWrite)
+  }),
+})
+
+/**
+ * Row changes as one batch. One that makes the undo moot drops it too, so no
+ * Undo that can only fail is offered.
+ */
+const asBatch = (writes: BatchWrite[], undo: Snapshot | null): Batch => ({
+  batch_id: crypto.randomUUID(),
+  writes,
+  ...(makesMoot(writes, undo) ? { consume_snapshot: true as const } : {}),
+})
 
 export class WriteQueue {
   readonly #pending = new Map<string, PendingWrite>()
@@ -70,6 +110,7 @@ export class WriteQueue {
   readonly #everPrebuilt = new WeakSet<Batch>()
   #inFlight: Batch | null = null
   #held: Batch | null = null
+  #replay: Replay | null = null
   #reloadWhenIdle = false
   #waiters: (() => void)[] = []
   /** From the first dispatch until the queue is idle, held or stopped. */
@@ -87,6 +128,7 @@ export class WriteQueue {
     return (
       this.#pending.size > 0 ||
       this.#prebuilt.length > 0 ||
+      this.#replay !== null ||
       this.#inFlight !== null ||
       this.#held !== null
     )
@@ -99,13 +141,14 @@ export class WriteQueue {
   get unsent(): number {
     const rows = new Set<string>()
     let whole = this.#prebuilt.length
-    for (const batch of [this.#inFlight, this.#held]) {
+    const { fixed = [], queued = [] } = this.#replay ?? {}
+    for (const batch of [this.#inFlight, this.#held, ...fixed, ...queued]) {
       if (batch !== null && this.#everPrebuilt.has(batch)) {
         whole += 1
         continue
       }
       for (const write of batch?.writes ?? []) {
-        rows.add(key(write.entity, write.op === 'delete' ? write.id : write.row.id))
+        rows.add(key(write.entity, rowId(write)))
       }
     }
     const doc = this.host.document()
@@ -171,6 +214,49 @@ export class WriteQueue {
     void this.#pump()
   }
 
+  /**
+   * What the store has not confirmed, to keep past the end of the session (ADR
+   * 0025 §4), or null. The queue is left as it is.
+   */
+  unsentWrites(): UnsentWrites | null {
+    if (!this.busy) {
+      return null
+    }
+    const in_flight = this.#inFlight ?? this.#held
+    const replay = this.#replay
+    const ahead = replay === null ? [] : replay.queued.map((b) => rebased(b, replay.versions))
+    // Behind a replay's row changes, a whole batch keeps its place among them.
+    const waiting = replay === null ? this.#prebuilt : replay.fixed
+    const queued = replay === null ? [] : [...ahead, ...this.#prebuilt]
+    // A delete with no version yet is of a row whose create is ahead of it.
+    const writes = this.#writes(1)
+    if (writes.length > 0) {
+      const undo = [in_flight, ...waiting, ...queued].findLast((b) => b?.snapshot !== undefined)
+      queued.push(asBatch(writes, undo?.snapshot ?? this.host.snapshot()))
+    }
+    return { in_flight, waiting: [...waiting], queued }
+  }
+
+  /**
+   * Send a stash, ahead of any edit made from now on. The queue must be idle,
+   * and the host has already applied what it can of it. The save is reloaded
+   * after it, since the host's copy was a guess at what the store holds.
+   */
+  replay({ in_flight, waiting, queued }: UnsentWrites): void {
+    // An Advance Season or its undo is one change, and only those carry these.
+    const whole = in_flight?.snapshot !== undefined || in_flight?.consume_snapshot === true
+    for (const batch of [...(whole ? [in_flight] : []), ...waiting]) {
+      this.#everPrebuilt.add(batch)
+    }
+    this.#replay = {
+      fixed: [...(in_flight === null ? [] : [in_flight]), ...waiting],
+      queued: [...queued],
+      versions: new Map(),
+    }
+    this.#reloadWhenIdle = true
+    void this.#pump()
+  }
+
   /** Resend the held batch, unchanged, so its key is the same. */
   retry(): void {
     const held = this.#held
@@ -221,25 +307,43 @@ export class WriteQueue {
       this.#settle()
       return Promise.resolve()
     }
-    const batch = this.#prebuilt.shift() ?? this.#build()
+    const batch = this.#nextReplayed() ?? this.#prebuilt.shift() ?? this.#build()
     if (batch === null) {
       return this.#idle()
     }
     return this.#send(batch)
   }
 
+  #nextReplayed(): Batch | undefined {
+    const replay = this.#replay
+    const next = replay?.fixed.shift()
+    if (replay === null || next !== undefined) {
+      return next
+    }
+    const queued = replay.queued.shift()
+    return queued && rebased(queued, replay.versions)
+  }
+
   /** The next batch, built now from the save as the host holds it. */
   #build(): Batch | null {
+    const writes = this.#writes()
+    this.#pending.clear()
+    return writes.length === 0 ? null : asBatch(writes, this.host.snapshot())
+  }
+
+  /** The queued rows as the host holds them. `unstored` is the version of a row with none yet. */
+  #writes(unstored?: number): BatchWrite[] {
     const doc = this.host.document()
     const writes: BatchWrite[] = []
     for (const pending of this.#pending.values()) {
       if (pending.op === 'delete') {
-        if (pending.version !== undefined) {
+        const version = pending.version ?? unstored
+        if (version !== undefined) {
           writes.push({
             op: 'delete',
             entity: pending.entity as CreatableEntity,
             id: pending.id,
-            version: pending.version,
+            version,
           })
         }
         continue
@@ -251,18 +355,7 @@ export class WriteQueue {
       }
       writes.push(writeFor(pending.entity, row, row, pending.positions))
     }
-    this.#pending.clear()
-    if (writes.length === 0) {
-      return null
-    }
-    // A batch that makes the undo moot drops it too, so no Undo that can only
-    // fail is offered.
-    const moot = makesMoot(writes, this.host.snapshot())
-    return {
-      batch_id: crypto.randomUUID(),
-      writes,
-      ...(moot ? { consume_snapshot: true as const } : {}),
-    }
+    return writes
   }
 
   async #send(batch: Batch): Promise<void> {
@@ -274,11 +367,15 @@ export class WriteQueue {
     try {
       result = await this.store.applyBatch(this.saveId, batch)
     } catch (error) {
-      this.#inFlight = null
       const kind = isStorageError(error) ? error.kind : undefined
       if (kind === 'full') {
         return this.#lose('full')
       }
+      if (this.#replay !== null && kind === undefined) {
+        // Refused as malformed: kept, it would hold up this save at every visit.
+        return this.#lose('invalid')
+      }
+      this.#inFlight = null
       this.#held = batch
       this.host.status('held', error)
       if (kind === 'outdated') {
@@ -288,7 +385,6 @@ export class WriteQueue {
       this.#settle()
       return
     }
-    this.#inFlight = null
     if (result.outcome !== 'applied') {
       return this.#lose(result.outcome)
     }
@@ -310,13 +406,28 @@ export class WriteQueue {
     if (result.revision !== revision + 1 || batch.writes.some((w) => w.op === 'delete')) {
       this.#reloadWhenIdle = true
     }
+    if (this.#replay !== null) {
+      await this.#answered(this.#replay, result.versions)
+    }
+    this.#inFlight = null
     return this.#pump()
+  }
+
+  /** The batch stays in flight until the host has dropped the stash, so nothing overtakes that. */
+  async #answered(replay: Replay, versions: readonly WrittenVersion[]): Promise<void> {
+    for (const { entity, id, version } of versions) {
+      replay.versions.set(key(entity, id), version)
+    }
+    if (replay.fixed.length === 0 && replay.queued.length === 0) {
+      await this.host.replayed()
+      this.#replay = null
+    }
   }
 
   async #idle(): Promise<void> {
     if (this.#reloadWhenIdle) {
       this.#reloadWhenIdle = false
-      await this.host.reload('stale')
+      await this.host.reload('stale', false)
     }
     this.host.status('idle')
     this.#settle()
@@ -324,11 +435,17 @@ export class WriteQueue {
 
   /** The change can't be stored: drop everything and reload. */
   async #lose(reason: Exclude<ReloadReason, 'stale'>): Promise<void> {
+    const replaying = this.#replay !== null
+    if (replaying) {
+      await this.host.replayed()
+      this.#replay = null
+    }
+    this.#inFlight = null
     this.#pending.clear()
     this.#prebuilt = []
     this.#held = null
     this.#reloadWhenIdle = false
-    await this.host.reload(reason)
+    await this.host.reload(reason, replaying)
     this.host.status('idle')
     this.#settle()
   }

@@ -3,7 +3,7 @@
 // blocked storage, and what `deleteSave` clears from `meta`.
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { isStorageError, type StorageErrorKind } from '@thoross/fm-squad-planner-shared'
-import { LOCAL_DB_NAME, META_KEYS, openLocalStore } from '#lib/storage/local.ts'
+import { LOCAL_DB_NAME, META_KEYS, openLocalStore, type PendingWrites } from '#lib/storage/local.ts'
 import { MIGRATIONS, type MigrationChain } from '#lib/storage/local/migrations.ts'
 import { peek, poke } from './local/testing/peek'
 import schemaV2 from './local/fixtures/schema-v2.json'
@@ -425,6 +425,36 @@ describe('the local store: quota exceeded', () => {
     expect(await peek(name, 'backups', saveId)).toBeUndefined()
     expect(await store.isCurrent(saveId, revision)).toBe(true)
     expect(await store.getSnapshot(saveId)).toEqual(snapshot)
+    store.close()
+  })
+})
+
+describe('the local store: what an ended session left unsent', () => {
+  it('keeps one stash per expiry, oldest first, and takes one again in its place', async () => {
+    const name = freshName()
+    const store = await openLocalStore({ name })
+    const stash = (save_name: string): PendingWrites => ({
+      id: id(),
+      user_id: 'kp_sam',
+      save_id: id(),
+      save_name,
+      in_flight: null,
+      waiting: [],
+      queued: [],
+    })
+    const [first, second] = [stash('First career'), stash('Road to Europe')]
+    expect(await store.pendingWrites()).toEqual([])
+
+    await store.keepPendingWrites(first)
+    await store.keepPendingWrites(second)
+    expect(await peek(name, 'meta', 'pending-writes')).toEqual([first, second])
+
+    const again = { ...first, save_name: 'Renamed' }
+    await store.keepPendingWrites(again)
+    expect(await store.pendingWrites()).toEqual([again, second])
+
+    await store.dropPendingWrites([first.id])
+    expect(await store.pendingWrites()).toEqual([second])
     store.close()
   })
 })

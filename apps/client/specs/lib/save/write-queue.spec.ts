@@ -51,6 +51,7 @@ function harness(doc: SaveBundle = stored(newSave())) {
       state.revision = revision
     }),
     reload: vi.fn(() => Promise.resolve()),
+    replayed: vi.fn(() => Promise.resolve()),
     outdated: vi.fn(),
     status: (status) => state.statuses.push(status),
     snapshot: () => state.snapshot,
@@ -229,7 +230,7 @@ describe('the write queue', () => {
 
       await applySent(store.sent[0], 5)
 
-      expect(host.reload).toHaveBeenCalledWith('stale')
+      expect(host.reload).toHaveBeenCalledWith('stale', false)
     })
 
     it("reloads once idle after a delete, whose cascade bumped versions it doesn't name", async () => {
@@ -238,7 +239,7 @@ describe('the write queue', () => {
 
       await applySent(store.sent[0], 1)
 
-      expect(host.reload).toHaveBeenCalledWith('stale')
+      expect(host.reload).toHaveBeenCalledWith('stale', false)
     })
   })
 
@@ -298,7 +299,7 @@ describe('the write queue', () => {
       })
       await flushPromises()
 
-      expect(host.reload).toHaveBeenCalledWith('invalid')
+      expect(host.reload).toHaveBeenCalledWith('invalid', false)
       expect(store.sent).toHaveLength(1)
       expect(host.snapshotChanged).not.toHaveBeenCalled()
     })
@@ -348,7 +349,7 @@ describe('the write queue', () => {
       )
       await flushPromises()
 
-      expect(host.reload).toHaveBeenCalledWith(outcome)
+      expect(host.reload).toHaveBeenCalledWith(outcome, false)
       expect(store.sent).toHaveLength(1)
       expect(queue.busy).toBe(false)
     },
@@ -361,7 +362,7 @@ describe('the write queue', () => {
     store.sent[0].reject(new StorageError('full', 'full'))
     await flushPromises()
 
-    expect(host.reload).toHaveBeenCalledWith('full')
+    expect(host.reload).toHaveBeenCalledWith('full', false)
     expect(queue.busy).toBe(false)
   })
 
@@ -585,5 +586,212 @@ describe('rowIn', () => {
 
     expect(rowIn(save, 'save', save.save.id)).toBe(save.save)
     expect(rowIn(save, 'save', crypto.randomUUID())).toBeUndefined()
+  })
+})
+
+describe('what an ended session leaves unsent', () => {
+  const renamed = (doc: SaveBundle, name: string): Edit => ({
+    op: 'update',
+    entity: 'save',
+    row: { ...doc.save, name },
+  })
+  const over = () => new StorageError('unauthenticated', 'the session is over')
+
+  it('is nothing once everything is stored', async () => {
+    const { store, act, state, queue } = harness()
+    expect(queue.unsentWrites()).toBeNull()
+    act([renamed(state.doc, 'Road to Europe')])
+    await applySent(store.sent[0], 1)
+
+    expect(queue.unsentWrites()).toBeNull()
+  })
+
+  it.each(['in flight', 'held'])('holds the batch %s, and later rows', async (where) => {
+    const { store, act, state, clubId, queue } = harness()
+    const added = player(clubId, 'Cole Carter')
+    act([{ op: 'create', entity: 'player', row: added }])
+    act([{ op: 'delete', entity: 'player', id: added.id }])
+    act([renamed(state.doc, 'Road to Europe')])
+    const undone = batch([])
+    queue.send(undone)
+    if (where === 'held') {
+      store.sent[0].reject(over())
+      await flushPromises()
+    }
+
+    const unsent = queue.unsentWrites()!
+    expect(unsent.in_flight).toEqual(store.sent[0].batch)
+    expect(unsent.waiting).toEqual([undone])
+    expect(unsent.queued.map((b) => b.writes)).toEqual([
+      [
+        { op: 'delete', entity: 'player', id: added.id, version: 1 },
+        {
+          op: 'update',
+          entity: 'save',
+          row: { ...state.doc.save, name: 'Road to Europe', version: 1 },
+        },
+      ],
+    ])
+    // Looking takes nothing away.
+    expect(queue.unsentWrites()?.in_flight).toEqual(unsent.in_flight)
+    expect(queue.unsent).toBe(3)
+  })
+
+  it('drops the undo that a stashed delete would leave with nothing to undo', () => {
+    const { act, state, clubId, queue } = harness()
+    const next = season(clubId, 2027)
+    queue.send(
+      batch([{ op: 'create', entity: 'season', row: next }], {
+        snapshot: snapshotFor(state.doc.clubs[0], next),
+      }),
+    )
+    act([{ op: 'delete', entity: 'season', id: next.id }])
+
+    expect(queue.unsentWrites()?.queued).toMatchObject([{ consume_snapshot: true }])
+  })
+})
+
+describe('replaying a stash', () => {
+  /** A rename in flight, a whole batch behind it, then a second rename and a new row's edit. */
+  const stash = (doc: SaveBundle) => {
+    const added = player(doc.clubs[0].id, 'Cole Carter')
+    const save = (name: string) =>
+      ({ op: 'update', entity: 'save', row: { ...doc.save, name, version: 1 } }) as const
+    return {
+      added,
+      in_flight: batch([save('First'), { op: 'create', entity: 'player', row: added }]),
+      waiting: [batch([{ op: 'create', entity: 'season', row: season(doc.clubs[0].id, 2030) }])],
+      queued: [
+        batch([
+          save('Second'),
+          { op: 'create', entity: 'player', row: { ...added, name: 'Cole C.' } },
+          { op: 'update', entity: 'club', row: { ...doc.clubs[0], version: 1 } },
+        ]),
+        batch([{ op: 'delete', entity: 'player', id: added.id, version: 1 }]),
+      ],
+    }
+  }
+
+  it('goes in order, each queued row at the version an earlier batch returned', async () => {
+    const { store, host, queue, state } = harness()
+    const { added, ...unsent } = stash(state.doc)
+
+    queue.replay(unsent)
+    // The save, the player and the club; the waiting batch is one change.
+    expect(queue.unsent).toBe(4)
+    await applySent(store.sent[0], 1)
+    await applySent(store.sent[1], 2)
+    await applySent(store.sent[2], 3)
+    expect(host.replayed).not.toHaveBeenCalled()
+    await applySent(store.sent[3], 4)
+
+    const sent = store.sent.map((s) => s.batch)
+    expect(sent[0]).toBe(unsent.in_flight)
+    expect(sent[1]).toBe(unsent.waiting[0])
+    // Its key is the stash's own, so a replay cut short can go again.
+    expect(sent[2].batch_id).toBe(unsent.queued[0].batch_id)
+    expect(sent[2].writes).toMatchObject([
+      { op: 'update', row: { name: 'Second', version: 2 } },
+      { op: 'update', row: { id: added.id, name: 'Cole C.', version: 1 } },
+      { op: 'update', entity: 'club', row: { version: 1 } },
+    ])
+    expect(sent[3].writes).toEqual([{ op: 'delete', entity: 'player', id: added.id, version: 2 }])
+    expect(host.replayed).toHaveBeenCalledOnce()
+    expect(host.reload).toHaveBeenCalledExactlyOnceWith('stale', false)
+    expect(queue.busy).toBe(false)
+  })
+
+  it('goes ahead of an edit made meanwhile, which waits for the stash to be dropped', async () => {
+    const { store, host, queue, state, act, clubId } = harness()
+    let dropped!: () => void
+    host.replayed.mockReturnValue(new Promise((resolve) => (dropped = resolve)))
+    queue.replay({ in_flight: null, waiting: [], queued: [stash(state.doc).queued[1]] })
+    await applySent(store.sent[0], 1)
+    act([{ op: 'create', entity: 'player', row: player(clubId, 'Later') }])
+    expect(store.sent).toHaveLength(1)
+
+    dropped()
+    await flushPromises()
+
+    expect(store.sent[1].batch.writes).toMatchObject([{ row: { name: 'Later' } }])
+  })
+
+  it.each(['conflict', 'invalid', 'full', 'a refusal nothing can fix'] as const)(
+    'drops the rest of it after %s',
+    async (how) => {
+      const { store, host, queue, state } = harness()
+      queue.replay(stash(state.doc))
+      const [{ batch: sent, resolve, reject }] = store.sent
+      if (how === 'conflict') {
+        resolve({ outcome: how, batch_id: sent.batch_id, revision: 9, rows: [] })
+      } else if (how === 'invalid') {
+        resolve({ outcome: how, batch_id: sent.batch_id, rejections: [] })
+      } else {
+        reject(how === 'full' ? new StorageError(how, how) : new Error('malformed'))
+      }
+      await flushPromises()
+
+      expect(host.replayed).toHaveBeenCalledOnce()
+      expect(host.reload).toHaveBeenCalledExactlyOnceWith(
+        how.startsWith('a ') ? 'invalid' : how,
+        true,
+      )
+      expect(store.sent).toHaveLength(1)
+      expect(queue.busy).toBe(false)
+    },
+  )
+
+  it('drops nothing when it can’t be sent, and Retry carries on', async () => {
+    const { store, host, queue, state } = harness()
+    queue.replay(stash(state.doc))
+    store.sent[0].reject(new StorageError('unavailable', 'offline'))
+    await flushPromises()
+
+    expect(host.replayed).not.toHaveBeenCalled()
+    expect(queue.busy).toBe(true)
+    queue.retry()
+
+    expect(store.sent[1].batch).toBe(store.sent[0].batch)
+  })
+
+  it('hands over the rest when the session ends again, with what was done since', async () => {
+    const { store, queue, state, act, clubId } = harness()
+    const { added, ...unsent } = stash(state.doc)
+    queue.replay(unsent)
+    await applySent(store.sent[0], 1)
+    store.sent[1].reject(new StorageError('unauthenticated', 'over'))
+    await flushPromises()
+    const whole = batch([])
+    queue.send(whole)
+    act([{ op: 'create', entity: 'player', row: player(clubId, 'Later') }])
+
+    const left = queue.unsentWrites()!
+
+    expect(left.in_flight).toBe(unsent.waiting[0])
+    expect(left.waiting).toEqual([])
+    expect(left.queued).toHaveLength(4)
+    // Over what the first batch returned, which the next replay won't hear of.
+    expect(left.queued[0].writes).toMatchObject([
+      { row: { version: 2 } },
+      { op: 'update', row: { id: added.id, version: 1 } },
+      { row: { version: 1 } },
+    ])
+    expect(left.queued[2]).toBe(whole)
+    expect(left.queued[3].writes).toMatchObject([{ row: { name: 'Later' } }])
+  })
+
+  it('counts an Advance Season in flight as one change', () => {
+    const { queue, state, clubId } = harness()
+    const next = season(clubId, 2027)
+    const advance = batch(
+      [
+        { op: 'create', entity: 'season', row: next },
+        { op: 'create', entity: 'player', row: player(clubId, 'Someone') },
+      ],
+      { snapshot: snapshotFor(state.doc.clubs[0], next) },
+    )
+    queue.replay({ in_flight: advance, waiting: [], queued: [] })
+
+    expect(queue.unsent).toBe(1)
   })
 })

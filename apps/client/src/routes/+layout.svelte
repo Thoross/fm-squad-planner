@@ -10,6 +10,7 @@
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import BlockedScreen from '#lib/shell/BlockedScreen.svelte'
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
+  import KeptChangesNotices from '#lib/shell/KeptChangesNotices.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
   import SessionEndedDialog from '#lib/shell/SessionEndedDialog.svelte'
   import SignInFailed from '#lib/shell/SignInFailed.svelte'
@@ -38,6 +39,10 @@
   // A session that starts over a save only this browser has offers its upload,
   // or finishes one a closed tab left behind (ADR 0010 §§2, 5).
   $effect(() => upload.follow())
+
+  // Unsent changes are kept as a session ends by itself, and those waiting for
+  // another save are told of once their user is back (ADR 0025 §4).
+  $effect(() => activeSave.followSession())
 </script>
 
 <svelte:head>
@@ -63,6 +68,7 @@
 <SessionEndedDialog save={activeSave} />
 <div class="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2">
   <SignInFailed />
+  <KeptChangesNotices save={activeSave} />
   {#if session.signOutFailed}
     <Toast ondismiss={() => (session.signOutFailed = false)}>
       You’re signed out here, but your account’s sign-in may still be active in this browser. To end

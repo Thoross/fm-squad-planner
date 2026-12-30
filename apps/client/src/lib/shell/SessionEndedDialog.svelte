@@ -1,6 +1,6 @@
 <!-- *You've been signed out* (ADR 0025 §7): the session ended by itself over an
      account save, which stays on screen behind it. Only its buttons close it.
-     Signing in again loses unsent changes until sc-206 keeps them. -->
+     Unsent changes are kept for when the user is back (§4). -->
 <script lang="ts">
   import { page } from '$app/state'
   import * as AlertDialog from '@thoross/fm-squad-planner-design-system/ui/alert-dialog'
@@ -20,6 +20,8 @@
     const reviewing = importReview.guarded
     // It has been said, so the browser needn't ask as the page goes.
     importReview.guarded = false
+    // Signing in leaves the page, so what is being kept has to be stored first.
+    await save.kept.settled()
     await session.signIn(page.url.pathname)
     if (session.signInFailed) {
       importReview.guarded = reviewing
@@ -54,6 +56,9 @@
           <AlertDialog.Title>You’ve been signed out</AlertDialog.Title>
           <AlertDialog.Description>
             {`Sign in again to carry on with “${save.current?.document.save.name}”.`}
+            {#if save.kept.safe}
+              Your last few changes are kept and will be saved when you’re back.
+            {/if}
             {#if importReview.guarded}
               The import you were reviewing won’t be kept. You’ll need to add it again.
             {/if}

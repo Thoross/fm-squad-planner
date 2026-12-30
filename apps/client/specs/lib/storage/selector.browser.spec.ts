@@ -3,7 +3,7 @@
 import { StorageError } from '@thoross/fm-squad-planner-shared'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { SessionStatus } from '#lib/auth/session.svelte.ts'
-import { openLocalStore, type LocalStore } from '#lib/storage/local.ts'
+import { openLocalStore, type LocalStore, type PendingWrites } from '#lib/storage/local.ts'
 import { nextSave, selectStore, type SelectOptions } from '#lib/storage/selector.ts'
 import { row } from '#specs/lib/save/testing/rows.ts'
 import { scriptedStore } from '#specs/lib/save/testing/scripted-store.ts'
@@ -113,7 +113,7 @@ describe('selectStore with no local save', () => {
     const active = row({ is_active: true })
     vi.mocked(account.listSaves).mockResolvedValue([row(), active])
 
-    expect(await run()).toEqual({ mode: 'account', store: account, saveId: active.id })
+    expect(await run()).toMatchObject({ mode: 'account', store: account, saveId: active.id })
     expect(checking).toHaveBeenCalledOnce()
     expect(account.setActiveSave).not.toHaveBeenCalled()
   })
@@ -128,11 +128,72 @@ describe('selectStore with no local save', () => {
     expect(account.setActiveSave).toHaveBeenCalledWith(latest.id)
   })
 
+  describe('with changes kept from an ended session', () => {
+    const stash = (save_id: string, user_id = 'kp_sam'): PendingWrites => ({
+      id: id(),
+      user_id,
+      save_id,
+      save_name: 'Road to Europe',
+      in_flight: null,
+      waiting: [],
+      queued: [],
+    })
+    const withStashes = async (stashes: PendingWrites[]) => {
+      const local = await open(`fmsp-select-${id()}`)
+      for (const each of stashes) {
+        await local.keepPendingWrites(each)
+      }
+      return { local, ...select({ session: sessionThat(signedIn), openLocal: async () => local }) }
+    }
+    const active = row({ is_active: true })
+    const [older, newer] = [row(), row()]
+
+    it('opens the save of the user’s newest, which is not active until it loads', async () => {
+      const { run, account } = await withStashes([
+        stash(older.id),
+        stash(newer.id),
+        stash(older.id, 'kp_other'),
+      ])
+      vi.mocked(account.listSaves).mockResolvedValue([active, older, newer])
+
+      expect(await run()).toMatchObject({ saveId: newer.id, resumes: true, orphans: [] })
+      expect(account.setActiveSave).not.toHaveBeenCalled()
+    })
+
+    it('hands back those whose save is gone, and opens the usual one', async () => {
+      const [gone, theirs] = [stash(id()), stash(id(), 'kp_other')]
+      const { run, account } = await withStashes([gone, theirs])
+      vi.mocked(account.listSaves).mockResolvedValue([active])
+
+      const selection = await run()
+
+      expect(selection).toMatchObject({ saveId: active.id, orphans: [gone] })
+      expect(selection).not.toHaveProperty('resumes')
+    })
+
+    it('keeps them while the saves can’t be listed', async () => {
+      const gone = stash(id())
+      const { run, account, local } = await withStashes([gone])
+      vi.mocked(account.listSaves).mockRejectedValue(new StorageError('unavailable', 'offline'))
+
+      await expect(run()).rejects.toMatchObject({ kind: 'unavailable' })
+      expect(await local.pendingWrites()).toEqual([gone])
+    })
+
+    it('opens the usual save when they can’t be read', async () => {
+      const { run, account, local } = await withStashes([stash(newer.id)])
+      vi.mocked(account.listSaves).mockResolvedValue([active, newer])
+      vi.spyOn(local, 'pendingWrites').mockRejectedValue(new StorageError('unavailable', 'no'))
+
+      expect(await run()).toMatchObject({ saveId: active.id })
+    })
+  })
+
   it('has nothing to open in an empty account', async () => {
     const { run, account } = select({ session: sessionThat(signedIn) })
     vi.mocked(account.listSaves).mockResolvedValue([])
 
-    expect(await run()).toEqual({ mode: 'account', store: account, saveId: null })
+    expect(await run()).toMatchObject({ mode: 'account', store: account, saveId: null })
     expect(account.setActiveSave).not.toHaveBeenCalled()
   })
 

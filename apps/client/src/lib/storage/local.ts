@@ -43,6 +43,7 @@ export const LOCAL_DB_NAME = 'fmsp-local'
 export const META_KEYS = {
   activeSave: 'active-save',
   pendingUpload: 'pending-upload',
+  pendingWrites: 'pending-writes',
   uploadDeclined: (userId: string) => `upload-declined:${userId}`,
 } as const
 
@@ -69,6 +70,27 @@ export const isUploadOf = (
   pending.save_id === upload.save_id &&
   pending.revision === upload.revision
 
+/** What a queue has not sent, in the order it goes (ADR 0025 §4). */
+export interface UnsentWrites {
+  /** Sent, with no answer that it landed. It goes again unchanged, so its key is the same. */
+  readonly in_flight: Batch | null
+  /** Built whole, such as an Advance Season, and sent unchanged. */
+  readonly waiting: readonly Batch[]
+  /**
+   * Row changes, each at the version it was made over. A row an earlier batch
+   * here writes takes the version that batch returns.
+   */
+  readonly queued: readonly Batch[]
+}
+
+/** One session's unsent changes to one save, until its user is back (ADR 0025 §4). */
+export interface PendingWrites extends UnsentWrites {
+  readonly id: string
+  readonly user_id: string
+  readonly save_id: string
+  readonly save_name: string
+}
+
 export interface LocalStoreOptions {
   /** The database name. Tests use a fresh one each. */
   readonly name?: string
@@ -85,6 +107,11 @@ export interface LocalStore extends SaveStore {
    */
   keepPendingUpload(pending: PendingUpload): Promise<PendingUpload>
   clearPendingUpload(): Promise<void>
+  /** Every user's stashes, oldest first. */
+  pendingWrites(): Promise<PendingWrites[]>
+  /** Adds `stash`, or puts it in place of the one with its id. */
+  keepPendingWrites(stash: PendingWrites): Promise<void>
+  dropPendingWrites(ids: readonly string[]): Promise<void>
   /** Whether this user chose to keep a save in this browser (ADR 0010 §2). */
   uploadDeclined(userId: string): Promise<boolean>
   declineUpload(userId: string): Promise<void>
@@ -342,6 +369,35 @@ class Local implements LocalStore {
 
   clearPendingUpload(): Promise<void> {
     return this.writeMeta((meta) => meta.delete(META_KEYS.pendingUpload))
+  }
+
+  async pendingWrites(): Promise<PendingWrites[]> {
+    return ((await this.readMeta(META_KEYS.pendingWrites)) as PendingWrites[] | undefined) ?? []
+  }
+
+  keepPendingWrites(stash: PendingWrites): Promise<void> {
+    return this.changePendingWrites((kept) =>
+      kept.some(({ id }) => id === stash.id)
+        ? kept.map((other) => (other.id === stash.id ? stash : other))
+        : [...kept, stash],
+    )
+  }
+
+  dropPendingWrites(ids: readonly string[]): Promise<void> {
+    return this.changePendingWrites((kept) => kept.filter(({ id }) => !ids.includes(id)))
+  }
+
+  /** Read and written in one transaction, so two tabs can't lose each other's stash. */
+  private changePendingWrites(change: (kept: PendingWrites[]) => PendingWrites[]): Promise<void> {
+    return guard(() =>
+      withQuotaRelief(this.db, ['meta'], async (tx) => {
+        const meta = tx.objectStore('meta')
+        const kept = (await request(meta.get(META_KEYS.pendingWrites))) as
+          | PendingWrites[]
+          | undefined
+        await request(meta.put(change(kept ?? []), META_KEYS.pendingWrites))
+      }),
+    )
   }
 
   async uploadDeclined(userId: string): Promise<boolean> {
