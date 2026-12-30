@@ -96,6 +96,12 @@ export class KeptChanges {
     }
   }
 
+  /** Drop every stash of a user whose account is gone, since nothing could send them. */
+  async forgetUser(userId: string): Promise<void> {
+    await this.load()
+    await this.drop(this.#all.filter((s) => s.user_id === userId).map((s) => s.id))
+  }
+
   /** Resolves once what was asked for has been stored, or has failed. */
   async settled(): Promise<void> {
     await this.#last
