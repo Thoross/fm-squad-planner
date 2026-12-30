@@ -57,6 +57,7 @@ async function staging(page: Page, baseURL: string, answer: Answer) {
 }
 
 const account = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const accountLink = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
 
 // A font still on its way when a test ends would fail the next one.
 test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
@@ -80,7 +81,7 @@ test('signing in comes back to the same screen, and a reload stays signed in', a
   await signInFromSquad(page)
 
   await account(page, 'Keep in this browser').click()
-  await expect(account(page, 'Account: sam@example.com')).toHaveText('S')
+  await expect(accountLink(page, 'Account: sam@example.com')).toHaveText('S')
   await expect(page).toHaveURL(`${APP}/squad`)
   await expect(page.getByRole('banner')).toContainText('Leyton Orient')
   expect(seen.grants).toEqual(['authorization_code'])
@@ -89,7 +90,7 @@ test('signing in comes back to the same screen, and a reload stays signed in', a
 
   await page.reload()
 
-  await expect(account(page, 'Account: sam@example.com')).toBeVisible()
+  await expect(accountLink(page, 'Account: sam@example.com')).toBeVisible()
   expect(seen.grants).toEqual(['authorization_code', 'refresh_token'])
   expect(seen.wakes).toHaveLength(2)
   expect(seen.wakes.filter((headers) => 'authorization' in headers)).toEqual([])

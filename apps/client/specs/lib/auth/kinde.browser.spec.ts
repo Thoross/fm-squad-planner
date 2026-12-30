@@ -37,10 +37,14 @@ const onLocalhost = () =>
   })
 
 /** Leave for Kinde, and answer where the SDK sent the browser. */
-async function leave(act: 'redirectToSignIn' | 'redirectToSignUp', returnTo: string) {
+async function leave(
+  act: 'redirectToSignIn' | 'redirectToSignUp',
+  returnTo: string,
+  options?: { prompt: 'login' },
+) {
   // Specs run in a frame, where the SDK opens a popup and waits on it.
   const go = vi.spyOn(window, 'open').mockReturnValue({} as Window)
-  await (await openKinde(kinde))[act]({ returnTo })
+  await (await openKinde(kinde))[act]({ returnTo }, options)
   await vi.waitFor(() => expect(go).toHaveBeenCalled())
   return new URL(String(go.mock.calls[0]![0]))
 }
@@ -83,6 +87,15 @@ describe('leaving for Kinde', () => {
       code_challenge_method: 'S256',
     })
     expect(url.searchParams.get('prompt')).toBeNull()
+  })
+
+  it('asks Kinde to sign the user in afresh only when told to', async () => {
+    const afresh = await leave('redirectToSignIn', '/account', { prompt: 'login' })
+    expect(afresh.searchParams.get('prompt')).toBe('login')
+    vi.restoreAllMocks()
+
+    const plain = await leave('redirectToSignIn', '/account')
+    expect(plain.searchParams.get('prompt')).toBeNull()
   })
 
   it('asks for sign-up with Create an account', async () => {

@@ -23,6 +23,11 @@ contract) and 0019 (the account-management surface)
 >
 > **Amended 2026-12-29, laying out the screen for sc-54:** §5 moves Delete account
 > out of the card and says how the screen is laid out.
+>
+> **Amended 2026-12-30, building sc-54:** §2 adds a header for when no save is
+> open. §§5, 6 and 7 take the wording Figma settled, and §§6 and 7 what the two
+> calls do about time, an old client and a refused token. §8 says why the logout
+> didn't return to the planner, and what happens when it can't start.
 
 ## Context
 
@@ -77,6 +82,11 @@ screen route. It follows `session.status` (ADR 0025 §2):
 - **`signed-in`**: the email's initial. It **goes straight to `/account`**,
   with no popover.
 
+*Amended 2026-12-30 (sc-54):* with no save open there is no club, nav or save
+menu to show, so `/new`, and the account routes while signed in, get a **minimal
+header**: the app's name, the theme switch and this button. Before, a signed-in
+user with no save had no way to `/account`.
+
 ### 3. Other sign-in entry points in local mode
 
 - The save/account menu keeps ADR 0009 §12's entry. Signed out, it reads
@@ -121,6 +131,14 @@ replaces the one card with three rows.
 The author chose it over one card with a button at the end of each row, and over
 titled sections like Settings.
 
+*Amended 2026-12-30 (sc-54), from the Figma review:*
+
+- The labels that open a dialog end in "…": **Change password…** and **Delete
+  account…**. The rows have no icons and no chevron.
+- Under Delete account: "Deletes your account and every save in it."
+- When the session has ended, `/account` says "Sign in again to see your account."
+  `/saves` still says "your saves".
+
 ### 6. Change password
 
 The row opens a small dialog **before anything is called**: "You'll leave the
@@ -155,6 +173,28 @@ Cancel.
 - **`/account` knows the change by a one-time marker** in `sessionStorage`
   (ADR 0025 §3).
 - **Unsent edits are lost.** Continue doesn't send them before it leaves.
+
+*Amended 2026-12-30 (sc-54), after running the flow on staging:*
+
+- **Kinde emails a code instead of asking for the current password.** The steps
+  are email, emailed code, new password. The dialog now reads: "You'll leave the
+  planner for the sign-in page. Enter the code we email you there, then choose a
+  new password. You'll come back here signed in."
+- **"Password changed." stays.** The user comes back through `/auth/callback`
+  signed in, with the new password set.
+- **The call took 517 and 653 ms**, on a warm stack. A cold one wasn't measured.
+
+*Amended 2026-12-30 (sc-54), building it:*
+
+- The dialog's title is "Change your password?"
+- **With unsent edits it warns**: "N changes haven't been saved. They'll be lost if
+  you continue." With none, there is no warning.
+- **This call and the delete each give up after 20 s**, with no automatic retry.
+  The figure is provisional, until a cold stack is measured. It is one constant,
+  `ACCOUNT_TIMEOUT_MS`.
+- **On a `426`**, either call raises the app's own out-of-date overlay. Trying again
+  could never work.
+- A `429` for any other reason is worded as a `5xx` is.
 
 ### 7. The delete dialog: one dialog, everything at once
 
@@ -247,6 +287,23 @@ wrong — try again." The API's own `5xx` does mean nothing changed (server
 ADR 0018 §3), but one from in front of it can hide a delete that landed, and the
 client can't tell them apart.
 
+*Amended 2026-12-30 (sc-54):*
+
+- **A `4xx` other than a `401`** changed nothing, so it says "Not deleted. Something
+  went wrong. Try again later."
+- **A `401` on the first try is a no**, even if no new token can then be fetched to
+  ask again. It doesn't count as a try that may have landed, so a later `401` isn't
+  read as "already gone" because of it.
+- **After an unclear answer, a `401` to any call means the account is gone**, not only
+  one to the retry. Loading the saves again, or coming back to the window, can be
+  what finds out, and either shows §8's screen instead of *You've been signed out*.
+  The save in this browser is deleted only if its box was ticked when *Delete
+  account* was last clicked, and not unticked since.
+- **When the account refuses the edits**, the count is lost with them, so the dialog
+  says "Some changes haven't been saved".
+- **A save deleted elsewhere during the export** drops off the list, since there is
+  nothing left to copy.
+
 ### 8. The final screen
 
 On `204`, or on a `401` after a timeout or a `5xx`, follow server ADR 0018's
@@ -266,7 +323,8 @@ sequence:
 - **Continue without an account** and **Back to your save**, below, both go
   through the logout. It returns to `/`, where a boot with no hint opens the save
   in this browser, or `/new` if there is none (ADR 0025 §8).
-- **Only a `401` from the API counts**, and only on a retry. It counts even if
+- **Only a `401` from the API counts**, and only on a retry (*amended 2026-12-30:*
+  or to any other call after the unclear answer, §7). It counts even if
   Kinde then refuses the token refresh that follows it. If Kinde refuses a token
   before the retry is sent, nothing is known about the delete, and the session
   has expired as usual. `session.fetch` throws the same error for both today, so
@@ -289,6 +347,23 @@ what became of it:
 - **Its delete failed:** "Your account and its data have been deleted. The save in
   this browser couldn't be deleted.", with **Try again** and **Back to your
   save**.
+
+*Amended 2026-12-30 (sc-54), after deleting an account on staging:*
+
+- **Kinde's logout works after its user is deleted.** The next sign-in asks for
+  an email, and Kinde answers "No account found with this email" for the old one.
+- **The old session ends at once.** Straight after the `204`, the API refused the
+  access token with a `401`, and so did a second delete. Kinde refused the token
+  refresh.
+- **The logout returns to `/` only if Kinde allows the exact address.** At first it
+  stopped at Kinde's own "Signed out" page. The app sends its origin, which has no
+  trailing slash, so the allowed logout redirect URL must have none either:
+  `https://staging.fmsquad.app`. With that set, Kinde came back to the planner.
+  Production needs `https://fmsquad.app`.
+- **The delete took 649 ms**, on a warm stack.
+- **If the logout can't start, the user stays on this screen.** It says "Couldn't
+  finish signing you out. Check your connection, then try again.", and the button
+  works again. Going on to the planner would leave Kinde's session open unsaid.
 
 ### 9. The session carries the email — amends ADR 0025 §2
 

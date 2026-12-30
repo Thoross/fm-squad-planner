@@ -6,6 +6,8 @@
   import '@fontsource/nova-mono'
   import './layout.css'
   import favicon from '#lib/assets/favicon.svg'
+  import { accountDeletion } from '#lib/account/account-deletion.svelte.ts'
+  import AccountDeleted from '#lib/account/AccountDeleted.svelte'
   import { session } from '#lib/auth/session.svelte.ts'
   import { activeSave } from '#lib/save/active-save.svelte.ts'
   import BlockedScreen from '#lib/shell/BlockedScreen.svelte'
@@ -49,7 +51,10 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if activeSave.status === 'blocked'}
+{#if accountDeletion.deleted !== null}
+  <!-- Before the rest: the account's save closes under it. -->
+  <AccountDeleted deleted={accountDeletion.deleted} />
+{:else if activeSave.status === 'blocked'}
   <BlockedScreen />
 {:else if activeSave.cantReach}
   <CantReachAccount
@@ -69,7 +74,8 @@
 <div class="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2">
   <SignInFailed />
   <KeptChangesNotices save={activeSave} />
-  {#if session.signOutFailed}
+  <!-- The final screen says it itself. -->
+  {#if session.signOutFailed && accountDeletion.deleted === null}
     <Toast ondismiss={() => (session.signOutFailed = false)}>
       You’re signed out here, but your account’s sign-in may still be active in this browser. To end
       it, sign in and sign out again.

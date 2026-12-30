@@ -29,7 +29,8 @@ export interface TokenSource {
   restore(): Promise<Restored>
   /** A token with time left on it, or a new one with `force`. */
   token(options: { force: boolean }): Promise<string>
-  redirectToSignIn(appState: AppState): Promise<void>
+  /** `prompt: 'login'` asks for the user again, though Kinde still has a session. */
+  redirectToSignIn(appState: AppState, options?: { prompt: 'login' }): Promise<void>
   redirectToSignUp(appState: AppState): Promise<void>
   redirectToSignOut(): Promise<void>
 }

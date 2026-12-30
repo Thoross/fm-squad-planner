@@ -1,12 +1,12 @@
 <!-- The header's account button (ADR 0026 §2), which follows the session. While
      the boot check runs it is a blank circle, so it never says *Sign in* and
-     then flips. The signed-in button does nothing yet: `/account`, where it
-     goes, is ticket 35. -->
+     then flips. Signed in, it goes straight to `/account`. -->
 <script lang="ts">
   import { ShellHeaderAccount } from '@thoross/fm-squad-planner-design-system'
   import { Button } from '@thoross/fm-squad-planner-design-system/ui/button'
   import * as Popover from '@thoross/fm-squad-planner-design-system/ui/popover'
   import UserIcon from '@lucide/svelte/icons/user'
+  import { resolve } from '$app/paths'
   import { NO_ACCOUNTS, session } from '#lib/auth/session.svelte.ts'
 
   let { returnTo }: { returnTo: string } = $props()
@@ -33,20 +33,14 @@
 {:else if status.kind === 'signed-in'}
   {#if status.email === null}
     <!-- The ID token had no email claim (ADR 0026 §9). -->
-    <Button
-      variant="outline"
-      size="icon-sm"
-      class="rounded-full"
-      aria-label="Account"
-      aria-disabled="true"
-    >
+    <ShellHeaderAccount initials="" href={resolve('/(account)/account')}>
       <UserIcon aria-hidden="true" />
-    </Button>
+    </ShellHeaderAccount>
   {:else}
     <ShellHeaderAccount
       initials={status.email.charAt(0).toUpperCase()}
       label={`Account: ${status.email}`}
-      aria-disabled="true"
+      href={resolve('/(account)/account')}
     />
   {/if}
 {:else if status.kind === 'unavailable'}

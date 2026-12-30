@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test'
 import { ACCESS_TOKEN_LIFETIME_S, CLOCK_TOLERANCE_S } from '@/auth/verifier.ts'
+import { runMigrations } from '@/db/migrate.ts'
 import { OUTBOX_PURGE_AFTER_S, runSweep } from '@/sweep/index.ts'
 import { captureLog } from '../fixtures/captureLog.ts'
 import { startKindeStub, type KindeStub } from '../fixtures/kindeStub.ts'
 import { startNeonStub, type NeonStub } from '../fixtures/neonStub.ts'
 import { createUser, deleteUsers } from '../fixtures/saveGraph.ts'
+import { createScratchDatabase } from '../fixtures/scratchDatabase.ts'
 
 // The daily sweep (ADR 0016 §3, ADR 0018 §4, ADR 0025 §5), run as its
 // entrypoint runs it: the environment the bundle gives it, connected as
@@ -16,6 +18,8 @@ import { createUser, deleteUsers } from '../fixtures/saveGraph.ts'
 const ownerUrl = process.env.TEST_DATABASE_URL
 const sweeperUrl = process.env.SWEEPER_DATABASE_URL
 const appUrl = process.env.APP_DATABASE_URL
+const isLocal =
+  ownerUrl !== undefined && ['localhost', '127.0.0.1'].includes(new URL(ownerUrl).hostname)
 
 describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
   let owner: pg.Client
@@ -165,6 +169,38 @@ describe.skipIf(!ownerUrl || !sweeperUrl || !appUrl)('runSweep', () => {
     expect(lines).toContainEqual(
       expect.objectContaining({ severity: 'WARNING', message: 'identity delete retry failed' }),
     )
+  })
+
+  // In a database of its own: in the shared one, Kinde refuses the deletes of
+  // other specs' rows, so a run there can always have a failure to warn of.
+  it.skipIf(!isLocal)('warns of no failed delete when Kinde makes them all', async () => {
+    const scratch = await createScratchDatabase(ownerUrl!, 'sweep')
+    const client = new pg.Client({ connectionString: scratch.url })
+    try {
+      await runMigrations({ url: scratch.url })
+      await client.connect()
+      await client.query("insert into users (subject) values ('kp_kept')")
+      await client.query(
+        "insert into pending_identity_deletions (subject, requested_at) values ('kp_deleted', now())",
+      )
+      kinde.setUsers(async () => ['kp_kept', 'kp_deleted'])
+      kinde.onCall(async () => undefined)
+      const url = new URL(sweeperUrl!)
+      url.pathname = new URL(scratch.url).pathname
+      const { log, lines } = captureLog()
+
+      expect(await runSweep(env({ DATABASE_URL: url.toString() }), log)).toBe(true)
+
+      expect(deletesOf('kp_deleted')).toHaveLength(1)
+      const { rows } = await client.query(
+        'select identity_deleted_at from pending_identity_deletions',
+      )
+      expect(rows).toEqual([{ identity_deleted_at: expect.any(Date) }])
+      expect(lines.map((line) => line.message)).not.toContain('identity delete retry failed')
+    } finally {
+      await client.end()
+      await scratch.drop()
+    }
   })
 
   it('deletes no user and fails the job when Kinde cannot list its users', async () => {

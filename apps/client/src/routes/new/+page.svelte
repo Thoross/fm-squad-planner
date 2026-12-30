@@ -30,12 +30,12 @@
     ChoiceCardField,
     DatePicker,
     SettingsSection,
-    ThemeSwitch,
   } from '@thoross/fm-squad-planner-design-system'
   import ProblemsAlert from '#lib/components/ProblemsAlert.svelte'
   import { downloadFile } from '#lib/save/download.ts'
   import ImportSave from '#lib/save/ImportSave.svelte'
   import ReplaceSaveDialog from '#lib/save/ReplaceSaveDialog.svelte'
+  import NoSaveHeader from '#lib/shell/NoSaveHeader.svelte'
   import { openGridOnArrival } from '#lib/shell/arrival.ts'
   import { Spinner } from '@thoross/fm-squad-planner-design-system/ui/spinner'
   import * as ToggleGroup from '@thoross/fm-squad-planner-design-system/ui/toggle-group'
@@ -250,13 +250,7 @@
 
 <div class="flex min-h-screen flex-col bg-(--bg) text-(--text)">
   <!-- The band is navy in both themes, so its controls draw as dark. -->
-  <header data-theme="dark" class="bg-(--chrome-bg) text-(--chrome-text)">
-    <div class="mx-auto flex min-h-12 max-w-300 items-center gap-4 px-4">
-      <span class="text-base font-semibold">FM Squad Planner</span>
-      <span class="grow"></span>
-      <ThemeSwitch />
-    </div>
-  </header>
+  <NoSaveHeader />
 
   <main class="mx-auto flex w-full max-w-220 flex-col gap-5 px-4 pt-6 pb-10">
     {#if holding}

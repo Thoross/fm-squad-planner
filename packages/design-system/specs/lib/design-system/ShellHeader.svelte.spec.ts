@@ -54,6 +54,22 @@ describe('the shell header', () => {
     expect(last.parentElement!.lastElementChild).toBe(last)
   })
 
+  it('makes the account button a link, with a glyph for its initials', async () => {
+    await page.viewport(375, 700)
+    await render(ShellHeaderHarness, { linked: true })
+
+    const link = page.getByRole('link', { name: 'Your account' })
+    await expect.element(link).toHaveAttribute('href', '#account')
+    expect(link.element().querySelector('[data-testid="glyph"]')).not.toBeNull()
+    // As tall as the buttons beside it, and 44px to touch.
+    const { height } = link.element().getBoundingClientRect()
+    const button = page.getByRole('button', { name: 'Account: Jo Doe' }).element()
+    expect(height).toBe(button.getBoundingClientRect().height)
+    expect(parseFloat(getComputedStyle(link.element(), '::after').height)).toBeGreaterThanOrEqual(
+      44,
+    )
+  })
+
   it('puts a Clubs… button after the club and season, keeping the club name', async () => {
     await render(ShellHeaderHarness, { switcher: true })
 
