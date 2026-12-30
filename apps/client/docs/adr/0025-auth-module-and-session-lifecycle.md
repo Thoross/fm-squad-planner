@@ -130,6 +130,14 @@ thrown `unauthenticated` to its own error kind (ADR 0010).
   `pending-writes` (§4) in `meta`. ADR 0006's kept create-form draft is
   in-memory and is lost. That is accepted, because sign-in is never reached from
   mid-form.
+  *Amended 2026-12-29 (sc-54):* a password change also leaves a one-time marker
+  in `sessionStorage`, so `/account` can say "Password changed." (ADR 0026 §6).
+  - It is set just before the redirect that Change password starts.
+  - The callback removes it, whether or not the sign-in completed. Any other
+    sign-in or sign-up removes it as it starts, so a change abandoned at Kinde
+    can't be announced later.
+  - It isn't a cookie, because `sessionStorage` stays in the one tab and is never
+    sent to a server.
 - **"A session starts" (ADR 0010) is a state, not an event.** It is any change
   of `session.status` into `signed-in` from any other value, and that includes
   the post-paint restore at boot. The upload module watches the status in an
@@ -301,6 +309,9 @@ The user stays in local mode with that kind's own message.
 The return trip is a boot with no hint, which lands on the live local save or on
 `/new`. Because the hint is cleared **before** the redirect, a logout that never
 comes back can't leave a stale hint behind.
+
+*Amended 2026-12-29 (sc-54):* deleting the account uses steps 2 and 3 with the
+final screen between them, and skips the drain (ADR 0026 §8).
 
 ## Rejected
 
