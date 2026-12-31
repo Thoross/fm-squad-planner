@@ -301,6 +301,11 @@ Both parts are JSON-plain already (ADR 0002 §7).
   sc-55:* they are measured once by hand instead, after staging has been idle,
   and the results are recorded here. A smoke usually meets a server that a deploy
   has just woken, and one slow start shouldn't block a release.
+  *Measured 2026-12-31 on staging (sc-55):* with the container and the database
+  both asleep, `/v1/wake` answered in 3.6 s, and in under 0.3 s once awake. Over
+  the 26 hours before, the first request after an idle spell of 20 minutes or
+  more took 2.5 to 3.9 s. All three figures stay as they are. A signed-in page
+  load from idle wasn't timed.
 
 ### 7. Expiry: one modal, no loop
 
