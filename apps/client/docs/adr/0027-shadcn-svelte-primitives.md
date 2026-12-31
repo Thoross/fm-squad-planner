@@ -125,6 +125,14 @@ the edit is listed here so an `update` doesn't silently revert it:
   `w-[calc(100%_-_2rem)]`, not `w-full max-w-[calc(100%_-_2rem)]`. A caller's
   `sm:max-w-5xl` replaced that max-width, so a wide dialog touched the screen's
   edges from 640px to 1024px (fe gaps ticket 16).
+- `button/button.svelte`, the `destructive` variant: the label is
+  `--pill-error-text` and the dark tint is 12%, as in Figma. Hover keeps the
+  resting tint and shows a `border-destructive` edge, because a stronger tint
+  takes the label below 4.5:1. `focus-visible:hover:border-destructive` keeps
+  that edge while the button has keyboard focus (sc-208).
+- `dialog/dialog-footer.svelte` and `alert-dialog/alert-dialog-footer.svelte`:
+  no `bg-muted/50`, as in Figma. It took the light destructive label below
+  4.5:1 (sc-208).
 - Phone sizes (figma-alignment 05): below `sm` every tap target is 44px.
   `button/button.svelte` has `max-sm:min-h-11` in its base and
   `max-sm:min-w-11` on the four icon sizes; `input/input.svelte` has
