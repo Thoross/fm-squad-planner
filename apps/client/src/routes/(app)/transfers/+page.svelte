@@ -3,8 +3,4 @@
   import TransferPlanner from '#lib/transfers/TransferPlanner.svelte'
 </script>
 
-<svelte:head>
-  <title>Transfers · FM Squad Planner</title>
-</svelte:head>
-
 <TransferPlanner />

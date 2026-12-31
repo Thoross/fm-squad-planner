@@ -155,10 +155,6 @@
   })
 </script>
 
-<svelte:head>
-  <title>Saves · FM Squad Planner</title>
-</svelte:head>
-
 <!-- Not a list that failed: its Retry would go as it was clicked. -->
 <svelte:window onfocus={() => account !== null && listIfOpen()} />
 

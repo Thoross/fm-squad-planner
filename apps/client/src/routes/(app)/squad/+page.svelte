@@ -239,10 +239,6 @@
   }
 </script>
 
-<svelte:head>
-  <title>Squad · FM Squad Planner</title>
-</svelte:head>
-
 {#snippet flag(member: SquadMember)}
   {@const nation = member.nation && nationOf(member.nation)}
   {#if nation}

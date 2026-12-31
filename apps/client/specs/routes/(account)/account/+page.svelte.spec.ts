@@ -31,7 +31,9 @@ import { bootWith, stores } from '../../testing/mock-account-save'
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn(() => Promise.resolve()) }))
 vi.mock('$app/navigation', () => ({ goto }))
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/account') } }))
+vi.mock('$app/state', () => ({
+  page: { url: new URL('http://localhost/account'), route: { id: '/(account)/account' } },
+}))
 vi.mock('#lib/save/active-save.svelte.ts', async (importOriginal) =>
   (await import('../../testing/mock-account-save')).mockAccountSave(importOriginal),
 )

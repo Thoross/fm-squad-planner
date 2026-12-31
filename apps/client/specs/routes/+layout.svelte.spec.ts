@@ -2,6 +2,7 @@ import { page } from 'vite-plus/test/browser'
 import { createRawSnippet } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
+import { accountDeletion } from '#lib/account/account-deletion.svelte.ts'
 import { session } from '#lib/auth/session.svelte.ts'
 import { activeSave } from '#lib/save/active-save.svelte.ts'
 import { upload } from '#lib/storage/upload.svelte.ts'
@@ -43,6 +44,16 @@ describe('the root layout', () => {
     expect(document.head.querySelector('link[rel="icon"]')?.getAttribute('href')).toMatch(
       /favicon.*\.svg/,
     )
+  })
+
+  it('gives the tab the deleted account’s title over the page’s', async () => {
+    await render(Layout, { children, params: {}, data: {} })
+    await expect.poll(() => document.title).toBe('FM Squad Planner')
+
+    accountDeletion.deleted = { files: [], browser: 'none' }
+
+    await expect.poll(() => document.title).toBe('Account deleted · FM Squad Planner')
+    accountDeletion.deleted = null
   })
 
   it('boots the active save, and watches it until unmounted', async () => {
