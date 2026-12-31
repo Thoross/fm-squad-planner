@@ -116,10 +116,15 @@ test('a host with no accounts says so', async ({ page }) => {
 })
 
 // With no local save, the page the user comes back to waits on the account's saves.
-for (const { path, title } of [
+for (const { path, title, then = title } of [
   { path: '/account', title: 'Account · FM Squad Planner' },
   { path: '/saves', title: 'Saves · FM Squad Planner' },
-  { path: '/', title: 'Depth chart · FM Squad Planner' },
+  // Then, with no saves to open, on to setup.
+  {
+    path: '/',
+    title: 'Depth chart · FM Squad Planner',
+    then: 'Set up your save · FM Squad Planner',
+  },
 ]) {
   test(`coming back to ${path} announces it while its placeholder shows`, async ({
     page,
@@ -149,7 +154,7 @@ for (const { path, title } of [
     await expect(page).toHaveTitle(title)
 
     release()
-    // No saves: `/` goes on to setup, the account pages render.
-    await expect(page).toHaveTitle(path === '/' ? 'Set up your save · FM Squad Planner' : title)
+    await expect(page).toHaveTitle(then)
+    await expect(page.locator('#svelte-announcer')).toHaveText(then)
   })
 }

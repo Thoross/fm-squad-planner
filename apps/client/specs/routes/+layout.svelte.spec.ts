@@ -1,5 +1,6 @@
+import { page as appPage } from '$app/state'
 import { page } from 'vite-plus/test/browser'
-import { createRawSnippet } from 'svelte'
+import { createRawSnippet, tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { render } from 'vitest-browser-svelte'
 import { accountDeletion } from '#lib/account/account-deletion.svelte.ts'
@@ -25,10 +26,17 @@ vi.mock('#lib/storage/upload.svelte.ts', () => {
   return { upload }
 })
 
+vi.mock('$app/state', () => {
+  const page = $state({ url: new URL('http://localhost/account'), route: { id: null } })
+  return { page }
+})
+
 const children = createRawSnippet(() => ({ render: () => '<p>The page itself</p>' }))
 
 afterEach(() => {
   activeSave.status = 'booting'
+  accountDeletion.deleted = null
+  appPage.route.id = null
 })
 
 describe('the root layout', () => {
@@ -46,14 +54,18 @@ describe('the root layout', () => {
     )
   })
 
-  it('gives the tab the deleted account’s title over the page’s', async () => {
+  it('titles the tab for the deleted account, whatever page is behind it', async () => {
+    appPage.route.id = '/(account)/account'
     await render(Layout, { children, params: {}, data: {} })
-    await expect.poll(() => document.title).toBe('FM Squad Planner')
+    await expect.poll(() => document.title).toBe('Account · FM Squad Planner')
 
     accountDeletion.deleted = { files: [], browser: 'none' }
-
     await expect.poll(() => document.title).toBe('Account deleted · FM Squad Planner')
-    accountDeletion.deleted = null
+
+    // Back: the route changes, the final screen stays.
+    appPage.route.id = '/(app)/squad'
+    await tick()
+    expect(document.title).toBe('Account deleted · FM Squad Planner')
   })
 
   it('boots the active save, and watches it until unmounted', async () => {

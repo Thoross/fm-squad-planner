@@ -27,10 +27,6 @@
 <!-- Back from Kinde can bring this page back as it was left. -->
 <svelte:window onpageshow={() => (leaving = false)} />
 
-<svelte:head>
-  <title>Account deleted · FM Squad Planner</title>
-</svelte:head>
-
 <main class="mx-auto grid w-full max-w-148 gap-4 px-4 pt-16 pb-16 sm:pt-40">
   <h1
     bind:this={heading}

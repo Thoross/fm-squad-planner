@@ -26,7 +26,12 @@
 
   let { children }: LayoutProps = $props()
 
-  const title = $derived(pageTitle(page.route.id))
+  // The deleted account's screen stands in for every page, so its title does too.
+  const title = $derived(
+    accountDeletion.deleted === null
+      ? pageTitle(page.route.id)
+      : 'Account deleted · FM Squad Planner',
+  )
 
   // The shell loads the save once, for every route (ADR 0009 §2), and checks
   // it is still current whenever the tab comes back.
