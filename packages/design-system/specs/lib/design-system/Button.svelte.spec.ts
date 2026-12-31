@@ -71,7 +71,7 @@ describe('the destructive button', () => {
     'shows hover while it has keyboard focus in %s',
     async (theme) => {
       const button = await renderOn(theme, '--bg')
-      ;(button.element() as HTMLElement).focus({ focusVisible: true } as FocusOptions)
+      ;(button.element() as HTMLElement).focus()
       expect(button.element().matches(':focus-visible')).toBe(true)
       const focused = look(button.element())
 

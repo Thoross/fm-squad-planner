@@ -128,7 +128,8 @@ the edit is listed here so an `update` doesn't silently revert it:
 - `button/button.svelte`, the `destructive` variant: the label is
   `--pill-error-text` and the dark tint is 12%, as in Figma. Hover keeps the
   resting tint and shows a `border-destructive` edge, because a stronger tint
-  takes the label below 4.5:1 (sc-208).
+  takes the label below 4.5:1. `focus-visible:hover:border-destructive` keeps
+  that edge while the button has keyboard focus (sc-208).
 - `dialog/dialog-footer.svelte` and `alert-dialog/alert-dialog-footer.svelte`:
   no `bg-muted/50`, as in Figma. It took the light destructive label below
   4.5:1 (sc-208).
