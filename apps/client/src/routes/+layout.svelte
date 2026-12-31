@@ -57,7 +57,8 @@
 </script>
 
 <svelte:head>
-  <title>{title}</title>
+  <!-- A template literal, or Svelte adds a `?? ''` that no test can reach. -->
+  <title>{`${title}`}</title>
   <link rel="icon" href={favicon} />
 </svelte:head>
 
