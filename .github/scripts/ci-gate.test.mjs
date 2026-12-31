@@ -15,12 +15,11 @@ const run = (status, conclusion = null) => ({ status, conclusion, html_url: url,
 // minutes waited instead of waiting them.
 const poll = async (...runs) => {
   let minutes = 0
-  const result = await refusal(
-    async () => (runs.length > 1 ? runs.shift() : runs[0]),
-    async (ms) => {
+  const result = await refusal(async () => (runs.length > 1 ? runs.shift() : runs[0]), {
+    wait: async (ms) => {
       minutes += ms / 60_000
     },
-  )
+  })
   return { result, minutes }
 }
 
@@ -92,8 +91,10 @@ const pollFailing = async (failures) => {
       if (calls <= failures) throw new Error('HTTP 502')
       return run('completed', 'success')
     },
-    async (ms) => {
-      minutes += ms / 60_000
+    {
+      wait: async (ms) => {
+        minutes += ms / 60_000
+      },
     },
   )
   return { result, minutes }
@@ -126,20 +127,22 @@ git('commit', '-q', '--allow-empty', '-m', 'feat: x', '-m', 'Conformance-Overrid
 
 test('an annotated tag gives its reason', () => {
   git('tag', '-a', 'v1', '-m', 'v1', '-m', 'Conformance-Override: Kinde is down')
-  assert.equal(overrideReason('v1', repo), 'Kinde is down')
+  assert.equal(overrideReason('v1', 'Conformance-Override', repo), 'Kinde is down')
+  // Each release has its own trailer, and one never answers for the other.
+  assert.equal(overrideReason('v1', 'Smoke-Override', repo), '')
 })
 
 test('a lightweight tag gives none, whatever its commit says', () => {
   git('tag', 'v2')
-  assert.equal(overrideReason('v2', repo), '')
+  assert.equal(overrideReason('v2', 'Conformance-Override', repo), '')
 })
 
 test('an empty reason gives none', () => {
   git('tag', '-a', 'v3', '-m', 'v3', '-m', 'Conformance-Override:  ')
-  assert.equal(overrideReason('v3', repo), '')
+  assert.equal(overrideReason('v3', 'Conformance-Override', repo), '')
 })
 
 test('an annotated tag without the trailer gives none', () => {
   git('tag', '-a', 'v4', '-m', 'v4', '-m', 'Mentions Conformance-Override: in passing\nonly.')
-  assert.equal(overrideReason('v4', repo), '')
+  assert.equal(overrideReason('v4', 'Conformance-Override', repo), '')
 })

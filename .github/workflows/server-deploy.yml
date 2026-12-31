@@ -274,3 +274,18 @@ jobs:
           echo "Deployed \`$IMAGE_REF\` to $ENVIRONMENT." >> "$GITHUB_STEP_SUMMARY"
         env:
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+
+  # A push starts the smoke itself. A redeploy by hand has to ask for it.
+  smoke:
+    name: Start the staging smoke
+    if: (github.event_name == 'workflow_dispatch' || github.run_attempt > 1) && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/scripts/start-smoke.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

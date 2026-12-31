@@ -1,0 +1,112 @@
+name: Staging smoke
+
+# The real-Kinde smoke (client ADR 0020 §8): a new user signs up on staging,
+# uploads a save, edits it, signs out and deletes the account.
+#
+# - It runs once per push to main that deploys anything to staging. It waits until
+#   staging has the commit's client and API, and checks afterwards that no newer
+#   client replaced it, so a green run is always about its own commit.
+# - A deploy that is re-run or started by hand starts this again itself.
+# - It is a workflow of its own so that a red smoke blocks a client release and
+#   nothing else: ci-gate.mjs refuses a server-v* tag whose CI run failed.
+#   client-gate.mjs reads this file's name and the smoke job's.
+#
+# In the `staging` Environment. Secrets:
+#   RESEND_API_KEY             reads received mail; it needs full access
+#   CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET
+#                              a Cloudflare Access service token for staging
+# Variable:
+#   SMOKE_MAIL_DOMAIN          Resend's receiving domain, `<id>.resend.app`
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # By the same rules as the two deploys. A manual run has no base commit, so it
+  # counts everything as changed and always runs the smoke.
+  changes:
+    name: Anything deployed to staging
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      client: ${{ steps.changes.outputs.client }}
+      server: ${{ steps.changes.outputs.server }}
+      api_proxy: ${{ steps.changes.outputs.api_proxy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.before }}
+        run: .github/scripts/changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  ready:
+    name: Wait for staging
+    needs: changes
+    if: needs.changes.outputs.client == 'true' || needs.changes.outputs.server == 'true' || needs.changes.outputs.api_proxy == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: node .github/scripts/staging-ready.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  smoke:
+    name: Smoke test staging
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    defaults:
+      run:
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:smoke
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          SMOKE_MAIL_DOMAIN: ${{ vars.SMOKE_MAIL_DOMAIN }}
+      # Screenshots only: anyone can download this, and a trace would hold the
+      # Access token and the session.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-screenshots
+          path: apps/client/test-results/**/*.png
+          retention-days: 7
+      - name: Delete the test account
+        if: always()
+        run: npm run test:smoke:clean-up
+
+  # Its failure fails the run, so client-gate.mjs refuses the commit.
+  still:
+    name: Check staging still runs this commit
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: node .github/scripts/staging-ready.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
