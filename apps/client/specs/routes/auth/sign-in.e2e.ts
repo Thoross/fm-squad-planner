@@ -116,15 +116,11 @@ test('a host with no accounts says so', async ({ page }) => {
 })
 
 // With no local save, the page the user comes back to waits on the account's saves.
-for (const { path, title, then = title } of [
-  { path: '/account', title: 'Account · FM Squad Planner' },
-  { path: '/saves', title: 'Saves · FM Squad Planner' },
-  // Then, with no saves to open, on to setup.
-  {
-    path: '/',
-    title: 'Depth chart · FM Squad Planner',
-    then: 'Set up your save · FM Squad Planner',
-  },
+// `then` heads the page that loads: with no saves, `/saves` and `/` go on to setup.
+for (const { path, title, then } of [
+  { path: '/account', title: 'Account · FM Squad Planner', then: 'Account' },
+  { path: '/saves', title: 'Saves · FM Squad Planner', then: 'Set up your save' },
+  { path: '/', title: 'Depth chart · FM Squad Planner', then: 'Set up your save' },
 ]) {
   test(`coming back to ${path} announces it while its placeholder shows`, async ({
     page,
@@ -152,9 +148,12 @@ for (const { path, title, then = title } of [
     await expect(page).toHaveURL(`${APP}${path}`)
     await expect(page.locator('#svelte-announcer')).toHaveText(title)
     await expect(page).toHaveTitle(title)
+    const heading = page.getByRole('heading', { level: 1, name: then, exact: true })
+    await expect(heading).toBeHidden()
 
     release()
-    await expect(page).toHaveTitle(then)
-    await expect(page.locator('#svelte-announcer')).toHaveText(then)
+    await expect(heading).toBeVisible()
+    await expect(page).toHaveTitle(`${then} · FM Squad Planner`)
+    await expect(page.locator('#svelte-announcer')).toHaveText(`${then} · FM Squad Planner`)
   })
 }
