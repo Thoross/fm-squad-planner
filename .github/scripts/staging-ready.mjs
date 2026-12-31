@@ -23,6 +23,7 @@ export const APPS = [
     workflow: 'ci.yml',
     job: 'client: deploy staging',
     outputs: ['client'],
+    redeploy: 'Run CI by hand on main with `deploy` ticked.',
     newerIsFine: false,
   },
   {
@@ -30,10 +31,29 @@ export const APPS = [
     workflow: 'server-deploy.yml',
     job: 'Deploy staging',
     outputs: ['server', 'api_proxy'],
+    redeploy: 'Run Server deploy by hand on main.',
     newerIsFine: true,
   },
 ]
 const LIMIT_MINUTES = 45
+const PAGES = 5
+const PAGE_SIZE = 20
+
+// The latest runs, back to a page with a successful deploy: a run that deployed
+// nothing counts too, so the last deploy can be far down. `readPage` gives one
+// page of runs with their jobs.
+export const runsToLastDeploy = (app, readPage) => {
+  const runs = []
+  for (let page = 1; page <= PAGES; page += 1) {
+    const found = readPage(page)
+    runs.push(...found)
+    const deployed = found.some((run) =>
+      run.jobs.some((job) => job.name === app.job && job.conclusion === 'success'),
+    )
+    if (deployed || found.length < PAGE_SIZE) break
+  }
+  return runs
+}
 
 // Where one app is, from its workflow's latest runs on main with their jobs:
 // 'ready', 'waiting', or a sentence saying why it never will be.
@@ -53,9 +73,12 @@ export const stateOf = (app, sha, runs, { isInHistory, changedSince }) => {
   if (last && !changedSince(last.sha, app.outputs)) return 'ready'
   // With this commit's run over and none going, nothing is left to deploy it.
   const over = runs.every((run) => run.status === 'completed')
-  return over && runs.some((run) => run.head_sha === sha)
-    ? `The ${app.name} on staging is older than this commit. Re-run its deploy.`
-    : 'waiting'
+  if (!over || !runs.some((run) => run.head_sha === sha)) return 'waiting'
+  // By hand, not a re-run: the change may be an earlier commit's, whose run was
+  // cancelled in CI's queue, and this commit's own run would skip the deploy.
+  return last
+    ? `The ${app.name} on staging is older than this commit. ${app.redeploy}`
+    : `None of the last ${runs.length} runs deployed the ${app.name} to staging. ${app.redeploy}`
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -82,8 +105,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const check = (app) => {
     try {
       // `branch=main` leaves out a server-v* tag's run, which is prod's.
-      const { workflow_runs } = actions(`workflows/${app.workflow}/runs?branch=main&per_page=20`)
-      const runs = workflow_runs.map((run) => ({ ...run, jobs: jobsOf(run) }))
+      const path = `workflows/${app.workflow}/runs?branch=main&per_page=${PAGE_SIZE}`
+      const runs = runsToLastDeploy(app, (page) =>
+        actions(`${path}&page=${page}`).workflow_runs.map((run) => ({ ...run, jobs: jobsOf(run) })),
+      )
       return stateOf(app, GITHUB_SHA, runs, git)
     } catch (error) {
       console.log(`Couldn't read the ${app.name}'s deploys: ${error.message}`)

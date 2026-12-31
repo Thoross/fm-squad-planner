@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { APPS, stateOf } from './staging-ready.mjs'
+import { APPS, runsToLastDeploy, stateOf } from './staging-ready.mjs'
 
 const [client, api] = APPS
 
@@ -46,7 +46,21 @@ for (const app of APPS) {
 
   test(`${app.name}: refuses once the commit's deploy has failed`, () => {
     const runs = [run('2', 'failure'), run('1', 'success')]
-    assert.match(state(app, '2', runs, ['1', '2']), /older than this commit/)
+    assert.match(state(app, '2', runs, ['1', '2']), /older than this commit.*by hand on main/)
+  })
+
+  test(`${app.name}: finds a deploy behind pages of runs that deployed nothing`, () => {
+    const page = Array.from({ length: 20 }, () => run('2', 'skipped'))
+    const pages = [page, page, [run('1', 'success')], page]
+    const runs = runsToLastDeploy(app, (number) => pages[number - 1])
+    assert.equal(runs.length, 41)
+    assert.equal(state(app, '2', runs), 'ready')
+  })
+
+  test(`${app.name}: says so when no run deployed it`, () => {
+    const page = Array.from({ length: 20 }, () => run('2', 'skipped'))
+    const runs = runsToLastDeploy(app, () => page)
+    assert.match(state(app, '2', runs), /None of the last 100 runs.*by hand on main/)
   })
 }
 

@@ -16,6 +16,8 @@ fi
 
 run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow staging-smoke.yml --event push \
   --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
-if [ "$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ]; then
+# On its own line: inside the `if`, a failed call would pass for "not completed".
+status=$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json status --jq .status)
+if [ "$status" = completed ]; then
   gh run rerun "$run" --repo "$GITHUB_REPOSITORY"
 fi
