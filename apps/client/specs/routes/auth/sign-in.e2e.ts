@@ -114,3 +114,46 @@ test('a host with no accounts says so', async ({ page }) => {
 
   await expect(account(page, "Accounts aren't available on this site")).toBeVisible()
 })
+
+// With no local save, the page the user comes back to waits on the account's saves.
+// `then` heads the page that loads: with no saves, `/saves` and `/` go on to setup.
+for (const { path, title, then } of [
+  { path: '/account', title: 'Account · FM Squad Planner', then: 'Account' },
+  { path: '/saves', title: 'Saves · FM Squad Planner', then: 'Set up your save' },
+  { path: '/', title: 'Depth chart · FM Squad Planner', then: 'Set up your save' },
+]) {
+  test(`coming back to ${path} announces it while its placeholder shows`, async ({
+    page,
+    baseURL,
+  }) => {
+    await staging(page, baseURL!, { code: 'the-code' })
+    const { promise: held, resolve: release } = Promise.withResolvers<void>()
+    await page.route('https://api.staging.fmsquad.app/v1/saves', async (route) => {
+      if (route.request().method() === 'GET') {
+        await held
+      }
+      await route.fulfill({
+        headers: { ...cors, 'access-control-allow-headers': 'authorization, content-type' },
+        json: [],
+      })
+    })
+    const asked = page.waitForRequest('https://api.staging.fmsquad.app/v1/saves')
+
+    await page.goto(`${APP}${path}`)
+    if (path === '/') {
+      await account(page, 'Sign in to open a save from your account').click()
+    }
+    await asked
+
+    await expect(page).toHaveURL(`${APP}${path}`)
+    await expect(page.locator('#svelte-announcer')).toHaveText(title)
+    await expect(page).toHaveTitle(title)
+    const heading = page.getByRole('heading', { level: 1, name: then, exact: true })
+    await expect(heading).toBeHidden()
+
+    release()
+    await expect(heading).toBeVisible()
+    await expect(page).toHaveTitle(`${then} · FM Squad Planner`)
+    await expect(page.locator('#svelte-announcer')).toHaveText(`${then} · FM Squad Planner`)
+  })
+}

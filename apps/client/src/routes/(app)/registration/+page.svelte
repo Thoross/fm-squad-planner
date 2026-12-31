@@ -4,8 +4,4 @@
   import RegistrationSettings from '#lib/registration/RegistrationSettings.svelte'
 </script>
 
-<svelte:head>
-  <title>Registration · FM Squad Planner</title>
-</svelte:head>
-
 <RegistrationSettings />

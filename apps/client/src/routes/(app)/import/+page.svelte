@@ -111,10 +111,6 @@
   }
 </script>
 
-<svelte:head>
-  <title>Import · FM Squad Planner</title>
-</svelte:head>
-
 {#snippet step(number: number, title: string)}
   <h2 class="flex items-center gap-2 font-heading text-base">
     <span

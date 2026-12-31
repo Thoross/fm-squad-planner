@@ -244,10 +244,6 @@
   {/if}
 {/snippet}
 
-<svelte:head>
-  <title>Set up your save · FM Squad Planner</title>
-</svelte:head>
-
 <div class="flex min-h-screen flex-col bg-(--bg) text-(--text)">
   <!-- The band is navy in both themes, so its controls draw as dark. -->
   <NoSaveHeader />

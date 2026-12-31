@@ -91,10 +91,6 @@
   const share = (n: number, peak: number): string => `calc(${(n / peak) * 100}% - 1px)`
 </script>
 
-<svelte:head>
-  <title>Squad statistics · FM Squad Planner</title>
-</svelte:head>
-
 <h1 class="text-xl font-semibold">Squad statistics</h1>
 
 {#if stats}

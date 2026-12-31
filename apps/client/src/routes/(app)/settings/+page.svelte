@@ -48,10 +48,6 @@
   }
 </script>
 
-<svelte:head>
-  <title>Save settings · FM Squad Planner</title>
-</svelte:head>
-
 <h1 class="mb-6 font-heading text-xl font-semibold">Save settings</h1>
 
 <!-- The sections share one sheet: each draws the hairline above itself, except the first. -->

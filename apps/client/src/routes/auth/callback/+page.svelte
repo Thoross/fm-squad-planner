@@ -15,10 +15,6 @@
   })
 </script>
 
-<svelte:head>
-  <title>Signing in · FM Squad Planner</title>
-</svelte:head>
-
 <p class="flex items-center gap-2 p-4 text-(--text-muted)" role="status">
   <Spinner aria-hidden="true" />
   Signing you in…

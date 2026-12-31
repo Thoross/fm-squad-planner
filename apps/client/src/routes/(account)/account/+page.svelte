@@ -26,10 +26,6 @@
   onDestroy(() => (session.passwordChanged = false))
 </script>
 
-<svelte:head>
-  <title>Account · FM Squad Planner</title>
-</svelte:head>
-
 <div class="mx-auto grid w-full max-w-md gap-4 sm:pt-10">
   <h1 class="sr-only">Account</h1>
   {#if session.passwordChanged}

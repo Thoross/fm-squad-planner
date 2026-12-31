@@ -5,6 +5,7 @@
   import '@fontsource-variable/national-park'
   import '@fontsource/nova-mono'
   import './layout.css'
+  import { page } from '$app/state'
   import favicon from '#lib/assets/favicon.svg'
   import { accountDeletion } from '#lib/account/account-deletion.svelte.ts'
   import AccountDeleted from '#lib/account/AccountDeleted.svelte'
@@ -14,6 +15,7 @@
   import CantReachAccount from '#lib/shell/CantReachAccount.svelte'
   import KeptChangesNotices from '#lib/shell/KeptChangesNotices.svelte'
   import OutdatedOverlay from '#lib/shell/OutdatedOverlay.svelte'
+  import { pageTitle } from '#lib/shell/page-title.ts'
   import SessionEndedDialog from '#lib/shell/SessionEndedDialog.svelte'
   import SignInFailed from '#lib/shell/SignInFailed.svelte'
   import SignOutDialog from '#lib/shell/SignOutDialog.svelte'
@@ -23,6 +25,13 @@
   import type { LayoutProps } from './$types'
 
   let { children }: LayoutProps = $props()
+
+  // The deleted account's screen stands in for every page, so its title does too.
+  const title = $derived(
+    accountDeletion.deleted === null
+      ? pageTitle(page.route.id)
+      : 'Account deleted · FM Squad Planner',
+  )
 
   // The shell loads the save once, for every route (ADR 0009 §2), and checks
   // it is still current whenever the tab comes back.
@@ -48,6 +57,8 @@
 </script>
 
 <svelte:head>
+  <!-- A template literal, or Svelte adds a `?? ''` that no test can reach. -->
+  <title>{`${title}`}</title>
   <link rel="icon" href={favicon} />
 </svelte:head>
 
