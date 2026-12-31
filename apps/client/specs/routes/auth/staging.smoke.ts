@@ -60,17 +60,24 @@ const finishAtKinde = async (page: Page, password: string, nextCode: () => Promi
   }
 }
 
-test.beforeEach(async ({ context }) => {
-  // Only on the app's own requests: Kinde and the API must never see them.
-  await context.route(`${APP}/**`, (route) =>
-    route.continue({
-      headers: {
-        ...route.request().headers(),
-        'CF-Access-Client-Id': env('CF_ACCESS_CLIENT_ID'),
-        'CF-Access-Client-Secret': env('CF_ACCESS_CLIENT_SECRET'),
-      },
-    }),
-  )
+test.beforeEach(async ({ context, page }) => {
+  // Only on the app's own requests: Kinde and the API must never see them. Not
+  // `context.route`: it skips Kinde's redirects back to the app, and Access sets
+  // no cookie for a service token that would let those in.
+  const token = {
+    'CF-Access-Client-Id': env('CF_ACCESS_CLIENT_ID'),
+    'CF-Access-Client-Secret': env('CF_ACCESS_CLIENT_SECRET'),
+  }
+  const cdp = await context.newCDPSession(page)
+  cdp.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const headers = Object.entries({ ...request.headers, ...token }).map(([name, value]) => ({
+      name,
+      value,
+    }))
+    // It rejects for a request the page has since dropped.
+    cdp.send('Fetch.continueRequest', { requestId, headers }).catch(() => {})
+  })
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: `${APP}/*` }] })
   // The app keeps its access token in memory only, so it is read off its calls.
   context.on('request', (request) => {
     const { authorization } = request.headers()
